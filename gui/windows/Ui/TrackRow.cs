@@ -1,7 +1,8 @@
 // One track row: index, art, title and artist, album, like, duration and More; an episode shows its
 // date for the album, how far the account got under its title, and dims once played. A queue row is
 // compact: art (with the play button and the now-playing mark over it), title and artist across
-// the row, and the duration, which hover or focus swaps for Remove and More. Built once per container.
+// the row, and the duration (with a heart when liked), which hover or focus swaps for Remove, Like
+// and More. Built once per container.
 
 using System;
 using Microsoft.UI.Input;
@@ -22,7 +23,9 @@ internal sealed class TrackRow
     private static readonly string s_queueColumns = FormattableString.Invariant($"{Size.QueueArt} * auto");
 
     private readonly TextBlock _index = Ui.Time(0, TextKind.SecondaryCaption);
-    private readonly FontIcon _playing;
+    // The speaker over the art in a queue row; a full row makes its bouncing bars the first
+    // time it plays, as most rows never do.
+    private FrameworkElement? _playing;
     private readonly Action<TrackRow> _activate;
     // Play, Like and More: a full row makes them on first need (hover, focus, a liked track), as
     // most rows of a long list never need them; a queue row has them from the start.
@@ -39,6 +42,8 @@ internal sealed class TrackRow
     private readonly StackPanel _lines;
     // Shown in the trailing cell while the track is available offline.
     internal readonly FontIcon _pinned = Ui.Icon(Icons.Pinned, IconSize.Small);
+    // A queue row's liked mark at rest; hover or focus shows the heart itself.
+    private FontIcon? _likedMark;
     private readonly ColumnDefinition? _albumColumn;
     // Queue rows only.
     private readonly bool _queue;
@@ -60,8 +65,11 @@ internal sealed class TrackRow
         _activate = activate;
         _queue = remove != null;
         _art = new Art(ArtShape.Small, _queue ? Size.QueueArt : Size.RowArt, reuse: true);
-        _playing = _queue ? new FontIcon { Glyph = Icons.Volume, Style = Ui.Styles.Get("ScrimIcon16") } : Ui.Icon(Icons.Volume, accent: true);
-        Ui.Name(_playing, Loc.S("Tooltip_NowPlaying"));
+        if (_queue)
+        {
+            _playing = new FontIcon { Glyph = Icons.Volume, Style = Ui.Styles.Get("ScrimIcon16") };
+            Ui.Name(_playing, Loc.S("Tooltip_NowPlaying"));
+        }
         Ui.Name(_pinned, Loc.S("Offline_Available"));
         _pinned.VerticalAlignment = VerticalAlignment.Center;
         _pinned.HorizontalAlignment = HorizontalAlignment.Center;
@@ -82,11 +90,14 @@ internal sealed class TrackRow
             Ui.Square(_play, Size.QueueArt);
             _scrim = new Border { Style = Ui.Styles.Get("ArtScrimBorder") };
             var artCell = Ui.Square(new Grid { VerticalAlignment = VerticalAlignment.Center }, Size.QueueArt);
-            foreach (var e in new UIElement[] { _art.Root, _scrim, _playing, _play }) artCell.Children.Add(e);
-            _actions = Ui.Row(0, _remove, _more!);
+            foreach (var e in new UIElement[] { _art.Root, _scrim, _playing!, _play }) artCell.Children.Add(e);
+            _actions = Ui.Row(0, _remove, _like!, _more!);
             _actions.VerticalAlignment = VerticalAlignment.Center;
             var trailing = new Grid();
-            var atRest = Ui.Row(Space.XS, _pinned, _duration);
+            _likedMark = Ui.Icon(Icons.HeartFill, IconSize.Small, accent: true);
+            _likedMark.VerticalAlignment = VerticalAlignment.Center;
+            Ui.Name(_likedMark, Loc.S("Menu_Unlike"));
+            var atRest = Ui.Row(Space.XS, _likedMark, _pinned, _duration);
             atRest.HorizontalAlignment = HorizontalAlignment.Right;
             trailing.Children.Add(atRest);
             trailing.Children.Add(_actions);
@@ -97,7 +108,6 @@ internal sealed class TrackRow
         {
             _indexCell = new Grid();
             _indexCell.Children.Add(_index);
-            _indexCell.Children.Add(_playing);
             _likeCell = new Grid();
             _moreCell = new Grid();
             _moreCell.Children.Add(_pinned);
@@ -203,7 +213,13 @@ internal sealed class TrackRow
         // A track Deezer streams nowhere reads like a played one.
         _title.Style = playing ? Ui.Styles.RowTitlePlaying : played || t.Unavailable ? Ui.Styles.RowTitlePlayed : Ui.Styles.RowTitle;
         _artist.Style = Ui.TextStyle(played ? TextKind.TertiaryCaption : TextKind.SecondaryCaption);
-        _playing.Visibility = Ui.Show(playing && !_hover);
+        if (playing && _playing == null)
+        {
+            _playing = new PlayingBars();
+            Ui.Name(_playing, Loc.S("Tooltip_NowPlaying"));
+            _indexCell!.Children.Add(_playing);
+        }
+        if (_playing != null) _playing.Visibility = Ui.Show(playing && !_hover);
         if (_queue)
         {
             // The trailing cell holds the duration at rest and the actions on hover or focus,
@@ -214,6 +230,11 @@ internal sealed class TrackRow
             _duration.Visibility = Ui.Show(!reveal);
             _pinned.Visibility = Ui.Show(pinned && !reveal);
             _more!.Visibility = Ui.Show(playable);
+            bool likedHere = menus && App.Player.IsLiked(t.Id);
+            Ui.ShowLiked(_like!, likedHere);
+            _like!.IsEnabled = !App.Offline.Mode;
+            _like.Visibility = Ui.Show(menus);
+            _likedMark!.Visibility = Ui.Show(likedHere && !reveal);
             return;
         }
         // The mark gives way to More on hover or focus.
@@ -235,11 +256,11 @@ internal sealed class TrackRow
         if (_play != null) return;
         _play = RowButton(Icons.Play, "Tooltip_Play", () => _activate(this));
         _more = RowButton(Icons.More, "Tooltip_More", () => Container.ContextFlyout?.ShowAt(Container));
-        if (_queue) return;
         _like = RowAction(Ui.LikeButton(Size.RowButton, () =>
         {
             if (Track is { } t) App.Player.Like(t, !App.Player.IsLiked(t.Id));
         }));
+        if (_queue) return;
         _indexCell!.Children.Add(_play);
         _likeCell!.Children.Add(_like);
         _moreCell!.Children.Add(_more);

@@ -9,7 +9,7 @@
 # there, which asks for the desktop app, the terminal app or both.
 #
 # Usage:  gui\windows\sfx.ps1 -Tui <purpledisc-tui.exe> [-Publish <publish folder>] [-Out <folder>]
-#   -Publish defaults to build.ps1's publish folder, -Out to the folder that holds it.
+#   -Publish defaults to build.ps1's publish folder, -Out to dist\ at the repository root.
 # UPX (https://upx.github.io) is upx.exe on PATH or the file UPX_EXE names (not UPX: upx reads that variable as options).
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Tui, [string]$Publish = '', [string]$Out = '')
@@ -27,7 +27,7 @@ $Tui = (Resolve-Path $Tui).Path
 if ((Split-Path $Tui -Leaf) -ne 'purpledisc-tui.exe') { throw "-Tui must name purpledisc-tui.exe (the installer looks for that name)." }
 $upx = if ($env:UPX_EXE) { $env:UPX_EXE } else { (Get-Command upx -ErrorAction SilentlyContinue).Source }
 if (-not $upx -or -not (Test-Path $upx)) { throw 'UPX not found: put upx.exe on PATH or set UPX_EXE to its path.' }
-if (-not $Out) { $Out = Split-Path $Publish }
+if (-not $Out) { $Out = Join-Path $here '..\..\dist' }
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $exe = Join-Path (Resolve-Path $Out).Path "PurpleDisc-$version-windows-x64.exe"
 

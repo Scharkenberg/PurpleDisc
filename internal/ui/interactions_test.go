@@ -6,12 +6,11 @@ import (
 	"testing"
 
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/audio"
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/bridge"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/config"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/deezer"
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/engine"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/listens"
-	"github.com/Scharkenberg/PurpleDisc/v4/internal/mediacache"
-	"github.com/Scharkenberg/PurpleDisc/v4/internal/preload"
-	"github.com/Scharkenberg/PurpleDisc/v4/internal/queue"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/update"
 	"github.com/charmbracelet/bubbles/list"
 	"github.com/charmbracelet/bubbles/spinner"
@@ -20,23 +19,18 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// interactionModel builds a UI-only model (no client / audio device) with the
-// production browse-list configuration, for exercising key handling. The zero
-// audio.Player has no output: it reports Stopped and its non-output calls work.
+// interactionModel builds a model on the engine as it is before a sign-in (no client, no
+// player: a play reports PlayFailed, the queue and the settings work), with the production
+// browse-list configuration, for exercising key handling. The engine's queue starts empty.
 func interactionModel(s screen) *Model {
-	m := &Model{
-		screen: s,
-		search: textinput.New(),
-		q:      queue.New(),
-		player: &audio.Player{},
-		caches: &mediacache.Host{},
-		width:  80,
-		height: 24,
-	}
+	_ = engine.QueueSet("[]")
+	engine.SetRepeat(0)
+	engine.SetShuffle(false)
+	engine.SetListenContext("", "")
+	m := &Model{screen: s, search: textinput.New(), width: 80, height: 24}
 	m.list = newBrowseList(m)
 	m.list.SetSize(80, 24)
-	m.preloads = preload.New(func() *audio.Player { return m.player }, m.resolvePreload)
-	m.listens = listens.New(func() listens.Sender { return nil })
+	m.refresh()
 	return m
 }
 
@@ -47,7 +41,7 @@ func testTracks(n int) []deezer.Track {
 		ts[i] = deezer.Track{
 			ID: id, Name: "Track " + id,
 			Artists:   []deezer.Artist{{ID: id, Name: "Artist " + id}},
-			AlbumName: "Album " + id,
+			AlbumName: "Album " + id, AlbumID: "al" + id,
 		}
 	}
 	return ts
@@ -63,8 +57,54 @@ func setTrackList(m *Model, ts []deezer.Track) {
 	m.list.ResetSelected()
 }
 
+// setQueue makes ts the engine queue at i, as a play from a list does.
+func setQueue(m *Model, ts []deezer.Track, i int) {
+	_ = engine.QueueSet(tracksJSON(ts))
+	engine.QueueSetIndex(i)
+	m.ev.read = false
+	m.refresh()
+}
+
+// queueIDs is the engine queue's ids.
+func queueIDs() string {
+	ts, _, _ := engine.QueueSnapshot()
+	ids := make([]string, len(ts))
+	for i, t := range ts {
+		ids[i] = t.ID
+	}
+	return strings.Join(ids, "")
+}
+
+// playingAs shows ts with row i playing, as the engine would report it.
+func playingAs(m *Model, ts []deezer.Track, i int) {
+	m.ev.state, m.ev.queue, m.ev.index, m.ev.read = audio.Playing, ts, i, true
+	m.ev.np, m.ev.npOK = bridge.FromTrack(ts[i]), true
+}
+
 func keyRunes(m *Model, r rune) {
 	_, _ = m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+}
+
+// press is a key through Update, which reads the engine after it.
+func press(m *Model, r rune) tea.Cmd {
+	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+	return cmd
+}
+
+var keyEnter = tea.KeyMsg{Type: tea.KeyEnter}
+
+func curID(m *Model) string {
+	m.ev.read = false
+	m.refresh()
+	t, _ := m.cur()
+	return t.ID
+}
+
+func useTempConfig(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("APPDATA", dir)
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	t.Setenv("HOME", dir)
 }
 
 // ---- ctrl+f local filter ----
@@ -140,12 +180,10 @@ func TestFilterValueIncludesArtistAndAlbum(t *testing.T) {
 func TestArtistPageBuildsSectionedList(t *testing.T) {
 	m := interactionModel(screenLoading)
 	page := &deezer.ArtistPage{
-		Artist: deezer.ArtistInfo{ID: "1", Name: "Artist"},
-		Top:    testTracks(2),
-		Albums: []deezer.Album{{ID: "al1", Name: "LP", Artists: []deezer.Artist{{Name: "Artist"}}}},
-		Related: []deezer.ArtistInfo{
-			{ID: "2", Name: "Friend"},
-		},
+		Artist:  deezer.ArtistInfo{ID: "1", Name: "Artist"},
+		Top:     testTracks(2),
+		Albums:  []deezer.Album{{ID: "al1", Name: "LP", Artists: []deezer.Artist{{Name: "Artist"}}}},
+		Related: []deezer.ArtistInfo{{ID: "2", Name: "Friend"}},
 	}
 	_, _ = m.Update(artistPageMsg{page: page})
 
@@ -157,18 +195,11 @@ func TestArtistPageBuildsSectionedList(t *testing.T) {
 	if len(items) != 9 {
 		t.Fatalf("items = %d, want 9", len(items))
 	}
-	kinds := make([]rowKind, len(items))
-	for i, it := range items {
-		kinds[i] = it.(row).kind
-	}
 	want := []rowKind{rowSection, rowTrack, rowTrack, rowSection, rowSection, rowAlbum, rowSection, rowSection, rowArtist}
 	for i := range want {
-		if kinds[i] != want[i] {
-			t.Fatalf("item %d kind = %v, want %v (%v)", i, kinds[i], want[i], kinds)
+		if k := items[i].(row).kind; k != want[i] {
+			t.Fatalf("item %d kind = %v, want %v", i, k, want[i])
 		}
-	}
-	if items[3].(row).title != "" || items[4].(row).title == "" {
-		t.Fatalf("no blank row above the second section: %+v %+v", items[3], items[4])
 	}
 	if len(m.browse) != 2 || m.browse[0].ID != "a" {
 		t.Fatalf("browse should hold only the top tracks: %+v", m.browse)
@@ -176,56 +207,93 @@ func TestArtistPageBuildsSectionedList(t *testing.T) {
 	if m.list.Index() != 1 {
 		t.Fatalf("selection should start on the first entry, not the header: %d", m.list.Index())
 	}
-	// Enter on the album row opens it (returns a fetch command).
 	m.list.Select(5)
-	_, cmd := m.activate()
-	if cmd == nil {
+	if _, cmd := m.activate(); cmd == nil {
 		t.Fatal("activating an album row should return a command")
 	}
-	// Section headers do nothing.
 	m.list.Select(4)
-	_, cmd = m.activate()
-	if cmd != nil {
+	if _, cmd := m.activate(); cmd != nil {
 		t.Fatal("activating a section header should be a no-op")
 	}
 }
 
-// ---- like toggle ----
+// ---- favorites, likes and b ----
 
-func TestLikeToggleFlipsCachedSetOptimistically(t *testing.T) {
+// f on a track row likes or unlikes it by the engine's set; on an album, artist, playlist,
+// podcast or station row it is that row's favorite.
+func TestFavoriteKeyFollowsTheRow(t *testing.T) {
 	m := interactionModel(screenList)
-	ts := testTracks(2)
-	setTrackList(m, ts)
-	m.likedIDs = map[string]bool{"a": true}
-
-	// Selected row "a" is liked -> f unlikes it (optimistically removed).
-	keyRunes(m, 'f')
-	if m.likedIDs["a"] {
-		t.Fatal("unlike should remove the id from the cached set")
+	setTrackList(m, testTracks(2))
+	m.ev.favs = map[string]bool{"track:a": true}
+	_, cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'f'}})
+	if msg, ok := cmd().(favSetMsg); !ok || !msg.like || msg.on || msg.name != "Track a" {
+		t.Fatalf("f on a liked track: %+v", msg)
 	}
-	// A failed round-trip rolls the flip back.
-	_, _ = m.Update(favToggleMsg{id: "a", name: "Track a", liked: false, err: errFake})
-	if !m.likedIDs["a"] {
-		t.Fatal("failed unlike should restore the cached id")
-	}
-
-	// Selected row "b" is not liked -> f likes it.
 	m.list.Select(1)
-	keyRunes(m, 'f')
-	if !m.likedIDs["b"] {
-		t.Fatal("like should add the id to the cached set")
+	_, cmd = m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'f'}})
+	if msg := cmd().(favSetMsg); !msg.like || !msg.on {
+		t.Fatalf("f on an unliked track: %+v", msg)
+	}
+	m.list.SetItems([]list.Item{albumRow(deezer.Album{ID: "9", Name: "LP"})})
+	m.list.ResetSelected()
+	_, cmd = m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'f'}})
+	if msg := cmd().(favSetMsg); msg.like || !msg.on || msg.name != "LP" {
+		t.Fatalf("f on an album: %+v", msg)
 	}
 }
 
-func TestFavoritesViewRefreshesLikedCache(t *testing.T) {
-	m := interactionModel(screenMenu)
-	m.likedIDs = map[string]bool{"stale": true}
-	_, _ = m.Update(tracksMsg{title: "Liked", tracks: testTracks(2), favorites: true})
-	if m.likedIDs["stale"] || !m.likedIDs["a"] || !m.likedIDs["b"] {
-		t.Fatalf("favorites view should rebuild the liked cache: %v", m.likedIDs)
+// b opens the album of the highlighted track, else of the playing track, and does nothing
+// else: on an album row it neither opens nor toggles anything.
+func TestBOpensTheAlbumOnly(t *testing.T) {
+	m := interactionModel(screenList)
+	setTrackList(m, testTracks(2))
+	m.list.Select(1)
+	if _, cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'b'}}); cmd == nil || !m.loading {
+		t.Fatal("b on a track row did not open its album")
 	}
-	if m.ownPlaylists {
-		t.Fatal("a tracks view must clear the own-playlists flag")
+	m = interactionModel(screenList)
+	m.list.SetItems([]list.Item{albumRow(deezer.Album{ID: "9", Name: "LP"})})
+	if _, cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'b'}}); cmd != nil || m.loading {
+		t.Fatal("b on an album row acted")
+	}
+	m = interactionModel(screenNowPlaying)
+	setQueue(m, testTracks(2), 1)
+	if _, cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'b'}}); cmd == nil {
+		t.Fatal("b while a track plays did not open its album")
+	}
+}
+
+// The keys a station cannot take (lyrics, download, repeat, shuffle, seek, radio) do nothing
+// on it and say so in one line, the engine's reason.
+func TestStationRefusesKeysInOneLine(t *testing.T) {
+	m := interactionModel(screenNowPlaying)
+	m.acct.Premium = true
+	st := deezer.Track{ID: "s1", Name: "Station", Live: true}
+	if err := engine.QueueSet(`[{"id":"s1","name":"Station","live":true}]`); err != nil {
+		t.Fatal(err)
+	}
+	engine.QueueSetIndex(0)
+	m.ev.np, m.ev.npOK, m.ev.state = bridge.FromTrack(st), true, audio.Playing
+	m.ev.np.Live, m.ev.np.Station = true, "Station"
+	want := engine.RefusalText(engine.ReasonLive, "en")
+	for _, k := range []string{"l", "D", "r", "z", "left", "right", "m"} {
+		m.status = ""
+		var msg tea.KeyMsg
+		switch k {
+		case "left":
+			msg = tea.KeyMsg{Type: tea.KeyLeft}
+		case "right":
+			msg = tea.KeyMsg{Type: tea.KeyRight}
+		default:
+			msg = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)}
+		}
+		_, cmd := m.handleKey(msg)
+		if cmd != nil || m.status != want || m.screen != screenNowPlaying {
+			t.Fatalf("%s on a station: command %v, status %q, screen %v", k, cmd != nil, m.status, m.screen)
+		}
+	}
+	if engine.Repeat() != "off" || engine.Shuffle() {
+		t.Fatal("a station's keys changed the play order")
 	}
 }
 
@@ -234,12 +302,7 @@ func TestFavoritesViewRefreshesLikedCache(t *testing.T) {
 func TestAddToPlaylistPickerFlow(t *testing.T) {
 	m := interactionModel(screenList)
 	setTrackList(m, testTracks(2))
-
-	// The picker opens over the browse list (snapshot + restore like devices).
-	_, _ = m.Update(playlistPickMsg{
-		playlists: []deezer.Playlist{{ID: "p1", Name: "Mix"}},
-		track:     m.browse[0],
-	})
+	_, _ = m.Update(playlistPickMsg{playlists: []deezer.Playlist{{ID: "p1", Name: "Mix"}}, track: m.browse[0]})
 	if m.screen != screenPlaylistPick {
 		t.Fatalf("screen = %v, want playlist picker", m.screen)
 	}
@@ -247,10 +310,8 @@ func TestAddToPlaylistPickerFlow(t *testing.T) {
 	if len(items) != 2 || items[0].(row).action != actNewPlaylist || items[1].(row).kind != rowPlaylist {
 		t.Fatalf("picker items wrong: %+v", items)
 	}
-	// Enter on a playlist adds and restores the browse list.
 	m.list.Select(1)
-	_, cmd := m.activate()
-	if cmd == nil {
+	if _, cmd := m.activate(); cmd == nil {
 		t.Fatal("picking a playlist should return the add command")
 	}
 	if m.screen != screenList || len(m.list.Items()) != 2 || m.list.Items()[0].(row).kind != rowTrack {
@@ -266,7 +327,6 @@ func TestNewPlaylistEntryOpensTitlePrompt(t *testing.T) {
 	if m.screen != screenPlaylistPrompt || m.plPrompt != plCreateWithTrack {
 		t.Fatalf("new-playlist entry: screen=%v prompt=%v", m.screen, m.plPrompt)
 	}
-	// Enter with a title dispatches the create and leaves the prompt.
 	m.search.SetValue("Road trip")
 	_, cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyEnter})
 	if cmd == nil || m.screen == screenPlaylistPrompt {
@@ -276,12 +336,10 @@ func TestNewPlaylistEntryOpensTitlePrompt(t *testing.T) {
 
 func TestPlaylistOpsKeysOnOwnPlaylistsScreen(t *testing.T) {
 	m := interactionModel(screenMenu)
-	_, _ = m.Update(playlistsMsg{title: "My Playlists", playlists: []deezer.Playlist{{ID: "p1", Name: "Mix"}}})
+	_, _ = m.Update(playlistsMsg{title: "My playlists", playlists: []deezer.Playlist{{ID: "p1", Name: "Mix"}}})
 	if !m.ownPlaylists || m.screen != screenList {
 		t.Fatalf("playlists view: own=%v screen=%v", m.ownPlaylists, m.screen)
 	}
-
-	// R opens the rename prompt prefilled with the current title.
 	keyRunes(m, 'R')
 	if m.screen != screenPlaylistPrompt || m.plPrompt != plRename || m.search.Value() != "Mix" {
 		t.Fatalf("rename prompt: screen=%v prompt=%v value=%q", m.screen, m.plPrompt, m.search.Value())
@@ -290,8 +348,6 @@ func TestPlaylistOpsKeysOnOwnPlaylistsScreen(t *testing.T) {
 	if m.screen != screenList {
 		t.Fatalf("prompt esc should return to the playlists screen, got %v", m.screen)
 	}
-
-	// X asks for confirmation; n cancels, y deletes.
 	keyRunes(m, 'X')
 	if !m.plConfirm {
 		t.Fatal("X should arm the delete confirmation")
@@ -301,12 +357,9 @@ func TestPlaylistOpsKeysOnOwnPlaylistsScreen(t *testing.T) {
 		t.Fatal("n should cancel the delete confirmation")
 	}
 	keyRunes(m, 'X')
-	_, cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'y'}})
-	if m.plConfirm || cmd == nil {
+	if _, cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'y'}}); m.plConfirm || cmd == nil {
 		t.Fatal("y should dispatch the delete command")
 	}
-
-	// N opens the create prompt.
 	m.loading = false
 	keyRunes(m, 'N')
 	if m.screen != screenPlaylistPrompt || m.plPrompt != plCreateEmpty {
@@ -316,7 +369,7 @@ func TestPlaylistOpsKeysOnOwnPlaylistsScreen(t *testing.T) {
 
 func TestPlaylistOpsIgnoredOffPlaylistsScreen(t *testing.T) {
 	m := interactionModel(screenList)
-	setTrackList(m, testTracks(1)) // a plain browse list (ownPlaylists = false)
+	setTrackList(m, testTracks(1))
 	keyRunes(m, 'N')
 	if m.screen == screenPlaylistPrompt {
 		t.Fatal("N must be inert outside the playlists screen")
@@ -333,126 +386,81 @@ func TestUpdateNoticeIsFirstMenuRow(t *testing.T) {
 	m := interactionModel(screenMenu)
 	m.showMenu()
 	_, _ = m.Update(updateCheckMsg{info: update.Info{Latest: "9.9.9", HasUpdate: true, URL: "https://example.invalid"}})
-	r := m.list.Items()[0].(row)
-	if r.action != actUpdate || !strings.Contains(r.title, "9.9.9") {
+	if r := m.list.Items()[0].(row); r.action != actUpdate || !strings.Contains(r.title, "9.9.9") {
 		t.Fatalf("first menu row %+v", r)
 	}
 }
 
-// ---- interactive queue + queue building ----
+// ---- the queue view and queue building, on the engine queue ----
 
 func TestQueueScreenNavigationAndEditing(t *testing.T) {
 	m := interactionModel(screenList)
-	ts := testTracks(4)
-	m.q.Set(ts, 0)
+	setQueue(m, testTracks(4), 0)
 
-	keyRunes(m, 'u') // open the queue view with the cursor on the playing row
+	press(m, 'u') // open the queue view with the cursor on the playing row
 	if m.screen != screenQueue || m.queueSel != 0 {
 		t.Fatalf("queue open: screen=%v sel=%d", m.screen, m.queueSel)
 	}
-	keyRunes(m, 'j')
-	keyRunes(m, 'j')
-	if m.queueSel != 2 {
-		t.Fatalf("j j -> sel %d, want 2", m.queueSel)
-	}
-	keyRunes(m, 'k')
+	press(m, 'j')
+	press(m, 'j')
+	press(m, 'k')
 	if m.queueSel != 1 {
-		t.Fatalf("k -> sel %d, want 1", m.queueSel)
+		t.Fatalf("j j k -> sel %d, want 1", m.queueSel)
 	}
-
-	// x removes the selected (non-playing) row.
-	keyRunes(m, 'x')
-	if m.q.Len() != 3 || m.q.Tracks()[1].ID != "c" {
-		t.Fatalf("x should remove row 1: len=%d tracks[1]=%q", m.q.Len(), m.q.Tracks()[1].ID)
+	press(m, 'x') // removes row 1 (b)
+	if queueIDs() != "acd" {
+		t.Fatalf("x: queue %q, want acd", queueIDs())
 	}
-	// x on the playing row is refused.
 	m.queueSel = 0
-	keyRunes(m, 'x')
-	if m.q.Len() != 3 {
-		t.Fatal("x must not remove the playing track")
+	press(m, 'x') // the playing row is refused
+	if queueIDs() != "acd" || m.status == "" {
+		t.Fatalf("x on the playing row: queue %q, status %q", queueIDs(), m.status)
 	}
-
-	// J/K move the selected row, cursor following.
-	m.queueSel = 1 // "c"
-	keyRunes(m, 'J')
-	if m.q.Tracks()[2].ID != "c" || m.queueSel != 2 {
-		t.Fatalf("J: tracks=%v sel=%d", m.q.Tracks(), m.queueSel)
+	m.queueSel = 1 // c
+	press(m, 'J')
+	if queueIDs() != "adc" || m.queueSel != 2 {
+		t.Fatalf("J: queue %q sel %d", queueIDs(), m.queueSel)
 	}
-	keyRunes(m, 'K')
-	if m.q.Tracks()[1].ID != "c" || m.queueSel != 1 {
-		t.Fatalf("K: tracks=%v sel=%d", m.q.Tracks(), m.queueSel)
+	press(m, 'K')
+	if queueIDs() != "acd" || m.queueSel != 1 {
+		t.Fatalf("K: queue %q sel %d", queueIDs(), m.queueSel)
 	}
-
-	// enter jumps playback to the selected row.
-	_, cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyEnter})
-	if m.q.Index() != 1 || cmd == nil {
-		t.Fatalf("enter should jump to row 1 and start a play: idx=%d", m.q.Index())
+	if _, cmd := m.Update(keyEnter); cmd == nil || engine.QueueIndex() != 1 {
+		t.Fatalf("enter should jump to row 1 and start a play: index %d", engine.QueueIndex())
 	}
-
-	// g / G jump the cursor.
-	keyRunes(m, 'G')
-	if m.queueSel != m.q.Len()-1 {
+	press(m, 'G')
+	if m.queueSel != 2 {
 		t.Fatalf("G -> sel %d", m.queueSel)
 	}
-	keyRunes(m, 'g')
+	press(m, 'g')
 	if m.queueSel != 0 {
 		t.Fatalf("g -> sel %d", m.queueSel)
 	}
 }
 
+// E puts the highlighted track after the playing one, e at the end, through the engine; n
+// steps the engine queue.
 func TestBrowsePlayNextAndAddToEnd(t *testing.T) {
 	m := interactionModel(screenList)
-	ts := testTracks(3)
-	setTrackList(m, ts)
-	m.q.Set([]deezer.Track{{ID: "z", Name: "Playing"}}, 0)
-
-	// E on a selected track row queues it right after the current track.
-	m.list.Select(1) // track "b"
-	keyRunes(m, 'E')
-	if m.q.Len() != 2 || m.q.Tracks()[1].ID != "b" || m.q.Index() != 0 {
-		t.Fatalf("play-next: tracks=%v idx=%d", m.q.Tracks(), m.q.Index())
+	setTrackList(m, testTracks(3))
+	setQueue(m, []deezer.Track{{ID: "z", Name: "Playing"}}, 0)
+	m.list.Select(1) // b
+	press(m, 'E')
+	if queueIDs() != "zb" || engine.QueueIndex() != 0 {
+		t.Fatalf("play-next: queue %q at %d", queueIDs(), engine.QueueIndex())
 	}
-	// e appends to the end.
-	m.list.Select(2) // track "c"
-	keyRunes(m, 'e')
-	if m.q.Len() != 3 || m.q.Tracks()[2].ID != "c" {
-		t.Fatalf("append: tracks=%v", m.q.Tracks())
+	m.list.Select(2) // c
+	press(m, 'e')
+	if queueIDs() != "zbc" {
+		t.Fatalf("append: queue %q", queueIDs())
 	}
-	// n is the next track, also with a track row selected.
-	before := m.q.Index()
-	keyRunes(m, 'n')
-	if m.q.Index() != before+1 || m.q.Len() != 3 {
-		t.Fatalf("n should advance playback: %d -> %d, queue %d", before, m.q.Index(), m.q.Len())
+	if cmd := press(m, 'n'); cmd != nil {
+		for _, msg := range msgs(cmd) {
+			_, _ = m.Update(msg)
+		}
 	}
-}
-
-// ---- control queue snapshot cache ----
-
-func TestCtrlQueueSnapshotRebuiltOnlyOnVersionChange(t *testing.T) {
-	m := interactionModel(screenList)
-	if m.ctrlQueueSnapshot() != nil {
-		t.Fatal("empty queue should snapshot to nil")
-	}
-	m.q.Set(testTracks(3), 0)
-	s1 := m.ctrlQueueSnapshot()
-	if len(s1) != 3 || s1[0].ID != "a" {
-		t.Fatalf("snapshot = %+v", s1)
-	}
-	s2 := m.ctrlQueueSnapshot()
-	if &s1[0] != &s2[0] {
-		t.Fatal("unchanged queue must reuse the cached snapshot slice")
-	}
-	// Cursor moves don't bump the version: still cached.
-	m.q.Next()
-	s3 := m.ctrlQueueSnapshot()
-	if &s1[0] != &s3[0] {
-		t.Fatal("cursor move must not rebuild the snapshot")
-	}
-	// A queue edit does.
-	m.q.Append(deezer.Track{ID: "x", Name: "X"})
-	s4 := m.ctrlQueueSnapshot()
-	if len(s4) != 4 || s4[3].ID != "x" {
-		t.Fatalf("snapshot after append = %+v", s4)
+	if engine.QueueIndex() != 1 {
+		t.Fatalf("n should advance the engine queue: index %d", engine.QueueIndex())
 	}
 }
 
@@ -462,7 +470,6 @@ func TestMouseWheelScrollsListAndClickSelectsRow(t *testing.T) {
 	m := interactionModel(screenList)
 	setTrackList(m, testTracks(5))
 	m.list.SetSize(80, 20)
-
 	_, _ = m.Update(tea.MouseMsg{Button: tea.MouseButtonWheelDown})
 	if m.list.Index() != 1 {
 		t.Fatalf("wheel down should move the cursor, index=%d", m.list.Index())
@@ -471,9 +478,6 @@ func TestMouseWheelScrollsListAndClickSelectsRow(t *testing.T) {
 	if m.list.Index() != 0 {
 		t.Fatalf("wheel up should move the cursor back, index=%d", m.list.Index())
 	}
-
-	// Row n of a track list is under the header and the column header, at 80 and at
-	// 120 columns (where the side panel starts).
 	for _, w := range []int{80, 120} {
 		m.width = w
 		m.list.Select(0)
@@ -486,7 +490,6 @@ func TestMouseWheelScrollsListAndClickSelectsRow(t *testing.T) {
 		if m.list.Index() != 2 {
 			t.Fatalf("width %d: click should select row 2, index=%d", w, m.list.Index())
 		}
-		// The title row, the column header and below the last item do nothing.
 		for _, y := range []int{0, l.top, l.top + l.head + 5} {
 			_, _ = m.Update(tea.MouseMsg{X: 4, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
 			if m.list.Index() != 2 || m.screen != screenList {
@@ -494,11 +497,11 @@ func TestMouseWheelScrollsListAndClickSelectsRow(t *testing.T) {
 			}
 		}
 	}
-	// A second click on the selected row activates it (play => queue commit).
+	// A second click on the selected row activates it: the list becomes the engine queue.
 	m.width = 80
 	_, cmd := m.Update(tea.MouseMsg{X: 4, Y: 4, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
-	if cmd == nil || m.q.Len() != 5 || m.q.Index() != 2 {
-		t.Fatalf("click-on-selected should activate: qlen=%d idx=%d", m.q.Len(), m.q.Index())
+	if cmd == nil || queueIDs() != "abcde" || engine.QueueIndex() != 2 {
+		t.Fatalf("click-on-selected should activate: queue %q at %d", queueIDs(), engine.QueueIndex())
 	}
 }
 
@@ -507,7 +510,7 @@ func TestMouseWheelScrollsListAndClickSelectsRow(t *testing.T) {
 func TestMouseClickHeaderViewsQueueRowsAndPanel(t *testing.T) {
 	m := interactionModel(screenList)
 	setTrackList(m, testTracks(3))
-	m.q.Set(testTracks(4), 0)
+	setQueue(m, testTracks(4), 0)
 	click := func(x, y int) {
 		_, _ = m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
 	}
@@ -559,50 +562,26 @@ func TestMouseWheelScrollsHelpAndQueue(t *testing.T) {
 		t.Fatalf("wheel should scroll help, offset=%d", m.helpOffset)
 	}
 	q := interactionModel(screenQueue)
-	q.q.Set(testTracks(3), 0)
+	setQueue(q, testTracks(3), 0)
 	_, _ = q.Update(tea.MouseMsg{Button: tea.MouseButtonWheelDown})
 	if q.queueSel != 1 {
 		t.Fatalf("wheel should move the queue cursor, sel=%d", q.queueSel)
 	}
 }
 
-// errFake is a sentinel error for round-trip failure tests.
-var errFake = errFakeT{}
-
-type errFakeT struct{}
-
-func (errFakeT) Error() string { return "fake failure" }
-
-var keyEnter = tea.KeyMsg{Type: tea.KeyEnter}
-
-func curID(m *Model) string {
-	t, _ := m.q.Current()
-	return t.ID
-}
-
-func useTempConfig(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("APPDATA", dir)
-	t.Setenv("XDG_CONFIG_HOME", dir)
-	t.Setenv("HOME", dir)
-}
-
-// The ARL, playback and theme files are replaced whole, with no temp file left.
+// The ARL and theme files are replaced whole, with no temp file left.
 func TestSettingsFilesWrittenAtomically(t *testing.T) {
 	useTempConfig(t)
 	for range 2 {
 		if err := SaveARL(" arl-value "); err != nil {
 			t.Fatal(err)
 		}
-		if err := config.SavePlayback(config.Playback{Quality: 2}); err != nil {
-			t.Fatal(err)
-		}
 		if err := SaveTheme("nord"); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if pb, _ := config.LoadPlayback(); LoadARL() != "arl-value" || pb.Quality != 2 || LoadTheme() != "nord" {
-		t.Fatalf("read back %q %d %q", LoadARL(), pb.Quality, LoadTheme())
+	if LoadARL() != "arl-value" || LoadTheme() != "nord" {
+		t.Fatalf("read back %q %q", LoadARL(), LoadTheme())
 	}
 	dir, _ := config.Dir()
 	if tmps, _ := filepath.Glob(filepath.Join(dir, "*.tmp*")); len(tmps) != 0 {
@@ -614,10 +593,10 @@ func TestSettingsFilesWrittenAtomically(t *testing.T) {
 func TestEnterPlaysRowTrackAfterQueueRemoval(t *testing.T) {
 	m := interactionModel(screenList)
 	setTrackList(m, testTracks(3))
-	_, _ = m.handleKey(keyEnter) // queue a b c, playing a
-	m.queueRemove(1)             // drop b from the queue
-	m.list.Select(1)             // row b
-	_, _ = m.handleKey(keyEnter)
+	_, _ = m.Update(keyEnter) // queue a b c, playing a
+	_ = m.queueRemove(1)      // drop b from the queue
+	m.list.Select(1)          // row b
+	_, _ = m.Update(keyEnter)
 	if curID(m) != "b" {
 		t.Fatalf("Enter on row b played %q", curID(m))
 	}
@@ -629,9 +608,9 @@ func TestEnterOnRowMissingFromBrowsePlaysRowTrack(t *testing.T) {
 	setTrackList(m, testTracks(2))
 	m.browse = testTracks(1)
 	m.list.Select(1)
-	_, _ = m.handleKey(keyEnter)
-	if curID(m) != "b" || m.q.Len() != 1 {
-		t.Fatalf("played %q (queue %d), want b alone", curID(m), m.q.Len())
+	_, _ = m.Update(keyEnter)
+	if curID(m) != "b" || queueIDs() != "b" {
+		t.Fatalf("played %q (queue %q), want b alone", curID(m), queueIDs())
 	}
 }
 
@@ -653,7 +632,7 @@ func TestOverlayKeysDoNotActOnHiddenList(t *testing.T) {
 		setTrackList(m, testTracks(3))
 		m.acct.Premium = true
 		_, _ = m.handleKey(keyEnter)
-		if m.q.Len() != 0 {
+		if queueIDs() != "" {
 			t.Fatalf("screen %v: Enter replaced the queue", s)
 		}
 		keyRunes(m, 'G')
@@ -661,8 +640,7 @@ func TestOverlayKeysDoNotActOnHiddenList(t *testing.T) {
 		if m.list.Index() != 0 {
 			t.Fatalf("screen %v: list cursor moved to %d", s, m.list.Index())
 		}
-		keyRunes(m, 'D')
-		if m.downloading {
+		if _, cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'D'}}); cmd != nil {
 			t.Fatalf("screen %v: D downloaded the hidden row", s)
 		}
 	}
@@ -679,67 +657,13 @@ func TestGWithFilterSelectsLastVisible(t *testing.T) {
 	}
 }
 
-// Control-API queue edits keep the queue view's cursor on its track.
-func TestControlQueueEditsKeepQueueCursor(t *testing.T) {
-	m := interactionModel(screenQueue)
-	m.q.Set(testTracks(5), 0)
-	m.queueSel = 3 // d
-	reply := make(chan error, 1)
-	_, _ = m.Update(controlQueueEditMsg{kind: "remove", i: 1, reply: reply})
-	if <-reply != nil || m.q.Tracks()[m.queueSel].ID != "d" {
-		t.Fatalf("after remove the cursor is on %q", m.q.Tracks()[m.queueSel].ID)
-	}
-	_, _ = m.Update(controlQueueEditMsg{kind: "move", i: 3, j: 1, reply: reply}) // e before d
-	if <-reply != nil || m.q.Tracks()[m.queueSel].ID != "d" {
-		t.Fatalf("after move the cursor is on %q", m.q.Tracks()[m.queueSel].ID)
-	}
-}
-
-// A track change on the lyrics screen loads the new track's lyrics.
+// A new item on the lyrics screen loads its lyrics.
 func TestTrackChangeOnLyricsScreenReloadsLyrics(t *testing.T) {
 	m := interactionModel(screenLyrics)
-	ts := testTracks(2)
 	m.lyricsTrack = "a"
-	cmd := m.onTrackChanged(ts[1])
-	if m.lyricsTrack != "b" || cmd == nil {
+	m.ev.np, m.ev.npOK = bridge.FromTrack(testTracks(2)[1]), true
+	if cmd := m.onTrackChanged(); m.lyricsTrack != "b" || cmd == nil {
 		t.Fatalf("lyricsTrack = %q, cmd nil = %v", m.lyricsTrack, cmd == nil)
-	}
-}
-
-// A track start only records the next track: nothing is resolved until the
-// player's near-end hook runs, which arms the queue's next track once.
-func TestPreloadWaitsForNearEnd(t *testing.T) {
-	m := interactionModel(screenList)
-	ts := testTracks(3)
-	m.q.Set(ts, 0)
-	var resolved []string
-	m.player.SetGapless(true)
-	m.preloads = preload.New(func() *audio.Player { return m.player }, func(req deezer.Track) (*deezer.StreamPlan, deezer.Track, error) {
-		resolved = append(resolved, req.ID)
-		return &deezer.StreamPlan{TrackID: req.ID}, req, nil
-	})
-	_, _ = m.Update(playStartedMsg{track: ts[0], seq: m.pickSeq.Load()})
-	if len(resolved) != 0 {
-		t.Fatalf("a track start resolved %v", resolved)
-	}
-	m.preloads.Resolve() // the near-end hook
-	if len(resolved) != 1 || resolved[0] != "b" {
-		t.Fatalf("near end resolved %v, want [b]", resolved)
-	}
-	m.preloads.Resolve()
-	if len(resolved) != 1 {
-		t.Fatalf("a second run of the hook resolved %v", resolved)
-	}
-}
-
-// A track ending while a pick resolves must not advance past the pick.
-func TestFinishDuringPendingPickDoesNotAdvance(t *testing.T) {
-	m := interactionModel(screenList)
-	m.q.Set(testTracks(3), 0)
-	_ = m.playCurrent()
-	_, _ = m.Update(trackFinishedMsg{swapped: false})
-	if curID(m) != "a" {
-		t.Fatalf("finish advanced over the pending pick to %q", curID(m))
 	}
 }
 
@@ -748,7 +672,7 @@ func TestFinishDuringPendingPickDoesNotAdvance(t *testing.T) {
 func TestPlaylistDeletePromptVisibleAndDisarmed(t *testing.T) {
 	m := interactionModel(screenMenu)
 	m.ready = true
-	_, _ = m.Update(playlistsMsg{title: "My Playlists", playlists: []deezer.Playlist{{ID: "p1", Name: "Mix"}}})
+	_, _ = m.Update(playlistsMsg{title: "My playlists", playlists: []deezer.Playlist{{ID: "p1", Name: "Mix"}}})
 	keyRunes(m, 'X')
 	m.status = "something else"
 	if !strings.Contains(m.View(), "Delete playlist Mix?") {
@@ -765,8 +689,7 @@ func TestPlaylistDeletePromptVisibleAndDisarmed(t *testing.T) {
 	}
 }
 
-// Ctrl+C quits from every input, including a pending confirm and an active
-// filter.
+// Ctrl+C quits from every input, including a pending confirm and an active filter.
 func TestCtrlCAlwaysQuits(t *testing.T) {
 	ctrlC := tea.KeyMsg{Type: tea.KeyCtrlC}
 	for _, s := range []screen{screenSearch, screenRemoteInput, screenPlaylistPrompt, screenList} {
@@ -806,12 +729,11 @@ func TestLateResultDoesNotSwitchScreen(t *testing.T) {
 	if m.search.Value() != "q" {
 		t.Fatalf("q did not reach the search box (value %q)", m.search.Value())
 	}
-	if cmd != nil {
-		if _, quit := cmd().(tea.QuitMsg); quit {
+	for _, msg := range msgs(cmd) {
+		if _, quit := msg.(tea.QuitMsg); quit {
 			t.Fatal("q quit")
 		}
 	}
-	// A current result is shown.
 	_, _ = m.Update(navMsg{gen: m.nav, msg: tracksMsg{title: "LP", tracks: testTracks(2)}})
 	if m.screen != screenList {
 		t.Fatalf("current result not shown: screen %v", m.screen)
@@ -836,64 +758,40 @@ func TestStaleResultKeepsNewerRequestLoading(t *testing.T) {
 	}
 }
 
-// The resume offset applies only to its own track.
-func TestResumeOffsetStaysWithItsTrack(t *testing.T) {
-	m := interactionModel(screenList)
-	m.q.Set(testTracks(2), 0)
-	m.resumeID, m.resumeMS = "a", 5000
-	_ = m.playCurrent()
-	if m.resumeMS != 5000 {
-		t.Fatal("playCurrent dropped the offset of its own track")
-	}
-	m.q.Next()
-	_ = m.playCurrent()
-	if m.resumeID != "" || m.resumeMS != 0 {
-		t.Fatalf("offset leaked onto the next track: %q %d", m.resumeID, m.resumeMS)
-	}
-}
-
-// Shutdown writes the resume state once (at position 0 it clears a saved one);
-// a second call does nothing.
+// Shutdown with nothing playing clears a saved resume point; a second call does nothing.
 func TestShutdownIdempotent(t *testing.T) {
 	useTempConfig(t)
 	m := interactionModel(screenList)
-	m.q.Set(testTracks(1), 0)
-	m.playing = true
-	saved := func() bool {
-		r := LoadResume()
-		return r != nil
-	}
 	if err := SaveResume(testTracks(1)[0], 5000, false); err != nil {
 		t.Fatal(err)
 	}
 	m.Shutdown()
-	if saved() {
-		t.Fatal("Shutdown at position 0 kept the old resume state")
+	if LoadResume() == nil {
+		t.Fatal("Shutdown with nothing playing removed the saved point")
 	}
-	if err := SaveResume(testTracks(1)[0], 5000, false); err != nil {
-		t.Fatal(err)
-	}
+	m.shutDown = false
+	setQueue(m, testTracks(1), 0)
+	playingAs(m, testTracks(1), 0)
+	m.ev.posMS = 1000
+	m.shutDown = true // a second call
 	m.Shutdown()
-	if !saved() {
-		t.Fatal("a second Shutdown wrote the resume state again")
+	if r := LoadResume(); r == nil || r.PositionMS != 5000 {
+		t.Fatalf("a second Shutdown wrote the resume state: %+v", r)
 	}
 }
 
-// Resuming a podcast episode restores episode mode.
+// Resuming a podcast episode plays it as an episode.
 func TestResumeRestoresEpisodeMode(t *testing.T) {
 	useTempConfig(t)
 	ep := deezer.Track{ID: "ep1", Name: "Episode", DurationMS: 600000}
 	if err := SaveResume(ep, 5000, true); err != nil {
 		t.Fatal(err)
 	}
-	if r := LoadResume(); r == nil || !r.Episode {
-		t.Fatalf("resume state %+v lost the episode flag", r)
-	}
 	m := interactionModel(screenMenu)
 	m.showMenu()
 	_, _ = m.Update(keyEnter) // the Resume row
-	if !m.episodeMode || curID(m) != "ep1" || m.resumeMS != 5000 {
-		t.Fatalf("episodeMode %v, current %q, resume %d", m.episodeMode, curID(m), m.resumeMS)
+	if !m.episodeMode || curID(m) != "ep1" || queueIDs() != "" {
+		t.Fatalf("episodeMode %v, current %q, engine queue %q", m.episodeMode, curID(m), queueIDs())
 	}
 }
 
@@ -901,30 +799,23 @@ func TestResumeRestoresEpisodeMode(t *testing.T) {
 func TestSpinnerTicksOnlyWhileLoading(t *testing.T) {
 	m := interactionModel(screenList)
 	m.spinning = true
-	if _, cmd := m.Update(spinner.TickMsg{}); cmd != nil || m.spinning {
-		t.Fatal("idle spinner kept ticking")
+	if _, cmd := m.Update(spinner.TickMsg{}); m.spinning {
+		t.Fatalf("idle spinner kept ticking (%v)", cmd != nil)
 	}
-	m.q.Set(testTracks(1), 0)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'l'}}) // starts a load
-	if cmd == nil || !m.spinning {
+	setTrackList(m, testTracks(1))
+	_, _ = m.Update(keyEnter) // a play starts loading
+	if !m.spinning {
 		t.Fatal("loading did not restart the spinner")
 	}
 }
 
-// The UI tick runs only while a track is loaded or a peer is driven.
-func TestTickOnlyWhilePlaying(t *testing.T) {
+// The tick follows the engine's schedule: fast while playing, slow otherwise, never off.
+func TestTickFollowsPlayback(t *testing.T) {
 	m := interactionModel(screenList)
-	m.ticking = true
-	if _, cmd := m.Update(tickMsg{}); cmd != nil || m.ticking {
-		t.Fatal("tick kept running with nothing playing")
-	}
-	_, _ = m.Update(playStartedMsg{track: testTracks(1)[0], seq: m.pickSeq.Load()})
-	if !m.playing || !m.ticking {
-		t.Fatal("a play did not start the tick")
-	}
-	// The zero player reports Stopped: the tick closes the play and ends.
-	if _, _ = m.Update(tickMsg{}); m.playing || m.ticking {
-		t.Fatal("tick kept running after the player stopped")
+	idle := m.tickDelay()
+	playingAs(m, testTracks(1), 0)
+	if fast := m.tickDelay(); fast >= idle || fast <= 0 || idle <= 0 {
+		t.Fatalf("tick %v playing, %v idle", fast, idle)
 	}
 }
 
@@ -945,34 +836,8 @@ func TestTokenEditorHasNoLengthLimit(t *testing.T) {
 	}
 }
 
-// Play and SetDevice run in commands (the zero player has no output and would
-// panic inside Update). A play command whose pick a stop superseded does not
-// play, and a stream resolved for it is dropped.
-func TestBlockingPlayerCallsLeaveUpdate(t *testing.T) {
-	m := interactionModel(screenList)
-	m.q.Set(testTracks(2), 0)
-	_ = m.playCurrent()
-	ready := streamReadyMsg{plan: &deezer.StreamPlan{}, track: testTracks(1)[0], seq: m.pickSeq.Load()}
-	_, play := m.Update(ready)
-	if play == nil {
-		t.Fatal("stream ready did not start a play command")
-	}
-	_, _ = m.Update(playStartedMsg{track: ready.track, seq: ready.seq})
-	if !m.playing || m.resolving || m.loading {
-		t.Fatalf("play started: playing %v, resolving %v, loading %v", m.playing, m.resolving, m.loading)
-	}
-
-	_ = m.playCurrent()
-	ready.seq = m.pickSeq.Load()
-	_, play = m.Update(ready)
-	_, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'s'}})
-	if msg := play(); msg != nil {
-		t.Fatalf("superseded play command ran Play: %v", msg)
-	}
-	if _, cmd := m.Update(ready); cmd != nil || m.loading {
-		t.Fatal("stop did not cancel the pending play")
-	}
-
+// A device switch runs in a command and puts the list back.
+func TestDeviceSwitchLeavesUpdate(t *testing.T) {
 	d := interactionModel(screenDevices)
 	d.prevScreen = screenList
 	d.list.SetItems([]list.Item{deviceRow("x", "X", false)})
@@ -981,36 +846,36 @@ func TestBlockingPlayerCallsLeaveUpdate(t *testing.T) {
 	}
 }
 
-// The same track picked twice in a row plays once: the first pick's resolve
-// is stale once the second pick is made.
-func TestSameTrackPickedTwicePlaysOnce(t *testing.T) {
-	m := interactionModel(screenList)
-	m.q.Set(testTracks(2), 0)
-	_ = m.playCurrent()
-	first := m.pickSeq.Load()
-	_ = m.playCurrent()
-	m.spinning = true // no spinner tick in the returned commands
-	track := testTracks(1)[0]
-	if _, cmd := m.Update(streamReadyMsg{plan: &deezer.StreamPlan{}, track: track, seq: first}); cmd != nil {
-		t.Fatal("the first pick's resolve started a play")
+// A track played from search results is followed by the results, nothing, or its song
+// radio, as the engine's setting says; another list always plays on.
+func TestAfterSearchShapesTheQueue(t *testing.T) {
+	useTempConfig(t)
+	search := listens.Context{Type: "search_track", ID: "abc"}
+	for _, tc := range []struct {
+		mode  string
+		ctx   listens.Context
+		queue string
+		radio bool
+	}{
+		{engine.AfterSearchResults, search, "abc", false},
+		{engine.AfterSearchNone, search, "b", false},
+		{engine.AfterSearchRadio, search, "b", true},
+		{engine.AfterSearchNone, listens.Context{Type: "playlist_page", ID: "9"}, "abc", false},
+	} {
+		engine.SetAfterSearch(tc.mode)
+		m := interactionModel(screenList)
+		setTrackList(m, testTracks(3))
+		m.browseCtx = tc.ctx
+		m.list.Select(1)
+		_, cmd := m.activate()
+		if queueIDs() != tc.queue || curID(m) != "b" || cmd == nil {
+			t.Fatalf("%q from %s: queue %q playing %q, want %q playing b", tc.mode, tc.ctx.Type, queueIDs(), curID(m), tc.queue)
+		}
+		if typ, id := engine.ListenContext(); tc.radio && (typ != "track_mix_contextual" || id != "b") {
+			t.Fatalf("radio: listen context %s %s", typ, id)
+		}
 	}
-	if _, cmd := m.Update(streamReadyMsg{plan: &deezer.StreamPlan{}, track: track, seq: m.pickSeq.Load()}); cmd == nil {
-		t.Fatal("the second pick's resolve did not start a play")
-	}
-}
-
-// Tracks that top up a radio queue are appended only while that radio still
-// plays.
-func TestRadioMoreAppendsToItsQueueOnly(t *testing.T) {
-	m := interactionModel(screenList)
-	m.q.Set(testTracks(3), 0)
-	flow := listens.Context{Type: "dynamic_page_user_radio", ID: "7"}
-	m.playCtx = flow
-	_, _ = m.Update(radioMoreMsg{ctx: listens.Context{Type: "track_mix_contextual", ID: "1"}, tracks: []deezer.Track{{ID: "z"}}})
-	_, _ = m.Update(radioMoreMsg{ctx: flow, tracks: []deezer.Track{{ID: "x"}, {ID: "y"}}})
-	if ts := m.q.Tracks(); len(ts) != 5 || ts[3].ID != "x" || ts[4].ID != "y" {
-		t.Fatalf("queue %v", ts)
-	}
+	engine.SetAfterSearch(engine.AfterSearchResults)
 }
 
 func activateMenuRow(m *Model, r row) tea.Cmd {
@@ -1020,38 +885,35 @@ func activateMenuRow(m *Model, r row) tea.Cmd {
 	return cmd
 }
 
-// Flow is one tap: choosing it requests a stream that plays at once, with no
-// tracklist in between; choosing it again while it plays toggles play/pause.
+// Flow is one tap: choosing it requests a stream that plays at once, with no tracklist
+// in between; choosing it again while it plays toggles play/pause.
 func TestFlowPlaysAtOnceAndTogglesWhenPlaying(t *testing.T) {
 	m := interactionModel(screenMenu)
 	flowRow := row{kind: rowMenu, action: actFlow}
-	if cmd := activateMenuRow(m, flowRow); cmd == nil || !m.loading || m.screen != screenMenu || m.q.Len() != 0 {
-		t.Fatalf("flow: cmd %v, loading %v, screen %v, queue %d", cmd != nil, m.loading, m.screen, m.q.Len())
+	if cmd := activateMenuRow(m, flowRow); cmd == nil || !m.loading || m.screen != screenMenu || queueIDs() != "" {
+		t.Fatalf("flow: cmd %v, loading %v, screen %v, queue %q", cmd != nil, m.loading, m.screen, queueIDs())
 	}
-
 	flow := listens.Context{Type: "dynamic_page_user_radio", ID: "7"}
-	m.spinning = true
 	if _, cmd := m.Update(navMsg{gen: m.nav, msg: playNowMsg{tracks: testTracks(3), ctx: flow}}); cmd == nil {
 		t.Fatal("the Flow batch did not start playing")
 	}
-	if curID(m) != "a" || m.playCtx != flow || !m.resolving {
-		t.Fatalf("playing %q from %v, resolving %v", curID(m), m.playCtx, m.resolving)
+	if typ, _ := engine.ListenContext(); curID(m) != "a" || typ != flow.Type {
+		t.Fatalf("playing %q from %s", curID(m), typ)
 	}
-
-	m.playing, m.resolving, m.loading = true, false, false
-	seq := m.pickSeq.Load()
-	if cmd := activateMenuRow(m, flowRow); cmd != nil || m.loading || m.pickSeq.Load() != seq || m.q.Len() != 3 {
-		t.Fatalf("flow while playing restarted it: cmd %v, loading %v", cmd != nil, m.loading)
+	m.loading = false
+	playingAs(m, testTracks(3), 0)
+	if cmd := activateMenuRow(m, flowRow); cmd == nil || m.loading || queueIDs() != "abc" {
+		t.Fatalf("flow while playing restarted it: loading %v, queue %q", m.loading, queueIDs())
 	}
 }
 
 // A mood starts its own stream unless that mood is what plays.
 func TestFlowMoodTogglesOnlyItself(t *testing.T) {
 	m := interactionModel(screenList)
-	m.q.Set(testTracks(2), 0)
-	m.playing = true
-	m.playCtx = listens.Context{Type: "dynamic_page_flow_config", ID: "chill"}
-	if cmd := activateMenuRow(m, row{kind: rowMenu, action: actFlowMood, id: "chill"}); cmd != nil || m.loading {
+	setQueue(m, testTracks(2), 0)
+	playingAs(m, testTracks(2), 0)
+	engine.SetListenContext("dynamic_page_flow_config", "chill")
+	if _ = activateMenuRow(m, row{kind: rowMenu, action: actFlowMood, id: "chill"}); m.loading {
 		t.Fatal("the playing mood was restarted")
 	}
 	if cmd := activateMenuRow(m, row{kind: rowMenu, action: actFlowMood, id: "focus"}); cmd == nil || !m.loading {
@@ -1088,32 +950,16 @@ func TestFlowMoodsList(t *testing.T) {
 
 // The sleep timer cycles through the apps' presets.
 func TestSleepTimerPresets(t *testing.T) {
-	m := interactionModel(screenMenu)
-	var got []string
-	for range len(sleepMinutes) {
-		m.cycleSleepTimer()
-		switch p := m.player; {
-		case !p.SleepActive():
-			got = append(got, "off")
-		case p.SleepEndOfTrack():
-			got = append(got, "eot")
-		default:
-			got = append(got, fmtMS((p.SleepRemainingMS()+59999)/60000*60000))
-		}
+	var got []int
+	for _, mins := range sleepMinutes {
+		got = append(got, mins)
 	}
-	want := "5:00 10:00 20:00 30:00 45:00 60:00 eot off"
-	if s := strings.Join(got, " "); s != want {
-		t.Fatalf("cycle %q, want %q", s, want)
+	if want := []int{0, 5, 10, 20, 30, 45, 60, -1}; len(got) != len(want) {
+		t.Fatalf("presets %v, want %v", got, want)
 	}
-}
-
-// The format label names the codec only.
-func TestCodecLabel(t *testing.T) {
-	for raw, want := range map[string]string{
-		"": "", "MP3_128": "MP3", "MP3_320": "MP3", "mp3_64": "MP3", "FLAC": "FLAC", "AAC_96": "AAC", "OPUS": "OPUS",
-	} {
-		if got := codecLabel(raw); got != want {
-			t.Errorf("codecLabel(%q) = %q, want %q", raw, got, want)
+	for i, want := range []int{0, 5, 10, 20, 30, 45, 60, -1} {
+		if got[i] != want {
+			t.Fatalf("presets %v", got)
 		}
 	}
 }

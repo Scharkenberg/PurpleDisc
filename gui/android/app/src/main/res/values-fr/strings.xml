@@ -13,7 +13,6 @@
     <string name="action_play">Lecture</string>
     <string name="action_next">Suivant</string>
     <string name="action_previous">Précédent</string>
-    <string name="action_play_all">Tout lire</string>
     <string name="action_login">Se connecter</string>
     <string name="common_enable">Activer</string>
     <string name="common_off">Désactivé</string>
@@ -72,6 +71,11 @@
     <string name="setting_replaygain_sub">Normaliser le volume entre les titres</string>
     <string name="setting_gapless_title">Lecture sans blanc</string>
     <string name="setting_gapless_sub">Aucun silence entre les titres</string>
+    <string name="setting_after_search_title">Après un titre de la recherche</string>
+    <string name="setting_after_search_sub">Ce qui est lu quand un titre choisi dans les résultats de recherche se termine</string>
+    <string name="after_search_results">Les résultats suivants</string>
+    <string name="after_search_nothing">Rien</string>
+    <string name="after_search_radio">Radio à partir de ce titre</string>
     <string name="settings_crossfade">Fondu enchaîné</string>
     <string name="crossfade_seconds">%1$d s</string>
     <string name="settings_eq_sub">Égaliseur 10 bandes, préréglages et audio mono</string>
@@ -153,14 +157,11 @@
     <string name="nav_library">Bibliothèque</string>
 
     <string name="tv_load_error">Échec du chargement — vérifiez votre connexion.</string>
-    <string name="tv_flow_mix">Flow · votre mix</string>
-    <string name="tv_made_for_you">Fait pour vous</string>
     <string name="tv_your_library">Votre bibliothèque</string>
     <string name="tv_liked_songs">Titres favoris</string>
     <string name="tv_your_playlists">Vos playlists</string>
     <string name="tv_nothing_saved">Rien d\'enregistré pour l\'instant.</string>
     <string name="tv_search_hint">Rechercher titres, albums, playlists</string>
-    <string name="tv_featured">À LA UNE</string>
 
     <string name="tv_login_manual_prompt">Collez votre ARL Deezer</string>
     <string name="tv_login_web_prompt">Connectez-vous à Deezer — l\'ARL est capturé pour vous</string>
@@ -190,8 +191,32 @@
     <string name="tv_update_failed">Échec de la vérification — réessayez</string>
     <string name="tv_update_available">Mise à jour disponible : %1$s</string>
     <string name="tv_up_to_date">À jour (v%1$s)</string>
-    <string name="tv_toggle_on">ON</string>
-    <string name="tv_toggle_off">OFF</string>
+    <string name="playlist_edit">Modifier les détails</string>
+    <string name="playlist_description">Description</string>
+    <string name="playlist_private">Privée</string>
+    <string name="playlist_private_sub">Vous seul pouvez la voir</string>
+    <string name="playlist_collaborative">Collaborative</string>
+    <string name="playlist_collaborative_sub">D\'autres peuvent ajouter des titres</string>
+    <string name="sort_default">Ordre par défaut</string>
+    <string name="sort_artist_az">Artiste A–Z</string>
+    <string name="sort_album_az">Album A–Z</string>
+    <string name="action_sort">Trier</string>
+    <string name="queue_save_playlist">Enregistrer comme playlist</string>
+    <string name="queue_saved_playlist">Enregistrée sous %1$s</string>
+    <string name="settings_theme">Thème</string>
+    <string name="theme_system">Système</string>
+    <string name="theme_light">Clair</string>
+    <string name="theme_dark">Sombre</string>
+    <string name="pin_home">Épingler à l\'accueil</string>
+    <string name="unpin_home">Retirer de l\'accueil</string>
+    <string name="pin_home_full">L\'accueil ne peut plus rien épingler</string>
+    <string name="home_pinned">Épinglés</string>
+    <string name="tv_more_settings">Plus de réglages</string>
+    <string name="tv_more_settings_sub">Fondu enchaîné, contenu explicite, mode hors ligne, téléchargements et plus</string>
+    <string name="tv_flow_moods">Ambiances Flow</string>
+    <string name="search_recent_queries">Recherches récentes</string>
+    <string name="search_recent_picks">Ouverts récemment</string>
+    <string name="tv_open_player">Ouvrir le lecteur</string>
 
     <plurals name="n_tracks">
         <item quantity="one">%1$d titre</item>
@@ -221,6 +246,9 @@
     <string name="download_saved_generic">%1$s téléchargé</string>
     <string name="download_failed">Échec du téléchargement : %1$s</string>
     <string name="download_failed_generic">Échec du téléchargement</string>
+    <string name="download_canceled">Téléchargement annulé : %1$s</string>
+    <string name="downloads_title">Téléchargements</string>
+    <string name="download_waiting">En attente…</string>
     <string name="favorite_update_failed">Impossible de modifier « J\'aime » — vérifiez votre connexion.</string>
     <string name="preview_chip">Extrait</string>
     <string name="account_free_hint">Compte gratuit · qualité standard (128 kbps)</string>
@@ -259,6 +287,8 @@
     <string name="cd_reorder">Réorganiser</string>
     <string name="settings_material_you">Material You</string>
     <string name="settings_material_you_hint">S\'accorder aux couleurs du système</string>
+    <string name="settings_launch_mark">Animation de démarrage</string>
+    <string name="settings_launch_mark_hint">Dessiner le logo au lancement de l\'app</string>
     <string name="load_failed">Impossible de charger cette page.</string>
     <string name="lyrics_translation">Traduction</string>
     <string name="playback_failed">Ce titre n\'a pas pu être lu.</string>
@@ -277,7 +307,7 @@
     <string name="ban_track">Ne pas recommander ce titre</string>
     <string name="ban_artist">Ne pas recommander cet artiste</string>
     <string name="ban_done">C\'est noté. Nous ne recommanderons plus ce titre</string>
-    <string name="offline_keep">Disponible hors ligne</string>
+    <string name="offline_keep">Garder hors ligne</string>
     <string name="offline_remove">Retirer du hors ligne</string>
     <string name="queue_remove">Retirer de la file</string>
     <string name="queue_move_up">Monter</string>
@@ -333,4 +363,18 @@
     <string name="list_no_match">Aucun résultat pour cette recherche.</string>
     <string name="menu_go_to_album">Aller à l\'album</string>
     <string name="charts_all_genres">Tous les genres</string>
+    <string name="widget_description">Le titre en cours avec Précédent, Lecture/Pause et Suivant</string>
+    <string name="cd_output_switcher">Sortie audio</string>
+    <string name="no_playable_tracks">Aucun titre lisible.</string>
+    <string name="radio_title">Radio en direct</string>
+    <string name="radio_live">EN DIRECT</string>
+    <string name="radio_reconnecting">Reconnexion…</string>
+    <string name="radio_favorites">Stations favorites</string>
+    <string name="radio_stations">Stations</string>
+    <string name="radio_empty">Aucune station pour le moment.</string>
+    <string name="radio_unplayable">Impossible d\'écouter cette station.</string>
+    <string name="radio_add_fav">Ajouter aux favoris</string>
+    <string name="radio_remove_fav">Retirer des favoris</string>
+    <string name="radio_play">Écouter la station</string>
+    <string name="format_setting">Réglage de qualité : %1$s</string>
 </resources>

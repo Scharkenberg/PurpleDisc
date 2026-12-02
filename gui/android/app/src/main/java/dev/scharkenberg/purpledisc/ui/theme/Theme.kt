@@ -4,6 +4,7 @@ import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -43,18 +44,18 @@ private val BrandLight = lightColorScheme(
     onTertiary = Color(0xFFFFFFFF),
     tertiaryContainer = Color(0xFFFFD7F0),
     onTertiaryContainer = Color(0xFF3D0030),
-    background = Color(0xFFFFF7FE),
-    onBackground = Color(0xFF1E1A21),
-    surface = Color(0xFFFFF7FE),
-    onSurface = Color(0xFF1E1A21),
-    surfaceVariant = Color(0xFFEBDFEC),
-    onSurfaceVariant = Color(0xFF4C4450),
+    background = Color(0xFFFCF8FF),
+    onBackground = Color(0xFF1C1623),
+    surface = Color(0xFFFCF8FF),
+    onSurface = Color(0xFF1C1623),
+    surfaceVariant = Color(0xFFE9DDF3),
+    onSurfaceVariant = Color(0xFF4B4058),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFFAF1F9),
-    surfaceContainer = Color(0xFFF4EBF4),
-    surfaceContainerHigh = Color(0xFFEEE5EE),
-    surfaceContainerHighest = Color(0xFFE8E0E8),
-    outlineVariant = Color(0xFFCEC3D0),
+    surfaceContainerLow = Color(0xFFF6EFFC),
+    surfaceContainer = Color(0xFFEFE6F8),
+    surfaceContainerHigh = Color(0xFFE8DCF3),
+    surfaceContainerHighest = Color(0xFFE0D2EE),
+    outlineVariant = Color(0xFFCDBFDB),
     error = Color(0xFFBA1A1A),
     onError = Color(0xFFFFFFFF),
     errorContainer = Color(0xFFFFDAD6),
@@ -72,18 +73,18 @@ private val BrandDark = darkColorScheme(
     onTertiary = Color(0xFF5E0F4D),
     tertiaryContainer = Color(0xFFB8298F),
     onTertiaryContainer = Color(0xFFFFD7F0),
-    background = Color(0xFF151218),
-    onBackground = Color(0xFFE8E0E8),
-    surface = Color(0xFF151218),
-    onSurface = Color(0xFFE8E0E8),
-    surfaceVariant = Color(0xFF4C4450),
-    onSurfaceVariant = Color(0xFFCEC3D0),
-    surfaceContainerLowest = Color(0xFF100D13),
-    surfaceContainerLow = Color(0xFF1E1A21),
-    surfaceContainer = Color(0xFF221E25),
-    surfaceContainerHigh = Color(0xFF2C2830),
-    surfaceContainerHighest = Color(0xFF37333B),
-    outlineVariant = Color(0xFF4C4450),
+    background = Color(0xFF110C16),
+    onBackground = Color(0xFFEBE1F2),
+    surface = Color(0xFF110C16),
+    onSurface = Color(0xFFEBE1F2),
+    surfaceVariant = Color(0xFF4A3D58),
+    onSurfaceVariant = Color(0xFFD0C2DC),
+    surfaceContainerLowest = Color(0xFF0B070F),
+    surfaceContainerLow = Color(0xFF1A1321),
+    surfaceContainer = Color(0xFF211929),
+    surfaceContainerHigh = Color(0xFF2B2235),
+    surfaceContainerHighest = Color(0xFF362C42),
+    outlineVariant = Color(0xFF4A3D58),
     error = Color(0xFFFFB4AB),
     onError = Color(0xFF690005),
     errorContainer = Color(0xFF93000A),
@@ -91,12 +92,13 @@ private val BrandDark = darkColorScheme(
 )
 
 // Inter, the variable font the build copies to res/font from assets/fonts (OFL,
-// assets/fonts/Inter-OFL.txt): from Android 8 each weight a named point on its weight axis.
+// assets/fonts/Inter-OFL.txt; weights 400 to 800, scripts/build-inter.py): from Android 8 each
+// weight a named point on its weight axis.
 // Android 7's font loader cannot open the variable file (Minikin: addFont failed): it takes the
-// static Regular and SemiBold, so Medium draws as Regular and Bold or Black as SemiBold.
+// static Regular and SemiBold, so Medium draws as Regular and Bold or ExtraBold as SemiBold.
 private val Inter = if (Build.VERSION.SDK_INT >= 26) {
     FontFamily(
-        listOf(400, 500, 600, 700, 800, 900).map { w ->
+        listOf(400, 500, 600, 700, 800).map { w ->
             Font(R.font.inter, FontWeight(w), FontStyle.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(w)))
         },
     )
@@ -104,43 +106,79 @@ private val Inter = if (Build.VERSION.SDK_INT >= 26) {
     FontFamily(Font(R.font.inter_regular, FontWeight.Normal), Font(R.font.inter_semibold, FontWeight.SemiBold))
 }
 
-// The Material type scale in Inter: headings semibold and a little tighter, titles semibold. The
-// rest drop Material's tracking, which is set for Roboto and reads loose in Inter.
-private val AppTypography = Typography().run {
-    fun TextStyle.inter(weight: FontWeight = fontWeight ?: FontWeight.Normal, tighter: Boolean = false) =
-        copy(fontFamily = Inter, fontWeight = weight, letterSpacing = if (tighter) (-0.02).em else 0.sp)
+// The type scale in Inter: headings semibold and a little tighter, titles semibold; the rest drop
+// Material's tracking, which is set for Roboto and reads loose in Inter. Sizes (sp, with their line
+// heights) from display to label: the small steps sit closer to the body than Material's, as on
+// Windows (body 15, caption 13).
+private class Scale(
+    val display: IntArray, val headline: IntArray, val title: IntArray, val body: IntArray, val label: IntArray,
+)
+
+private val PhoneScale = Scale(
+    display = intArrayOf(57, 45, 36), headline = intArrayOf(32, 28, 24), title = intArrayOf(22, 17, 15),
+    body = intArrayOf(16, 15, 13), label = intArrayOf(14, 13, 12),
+)
+
+// Read from across a room: every step larger, the small ones most.
+private val TvScale = Scale(
+    display = intArrayOf(52, 44, 38), headline = intArrayOf(34, 30, 26), title = intArrayOf(22, 20, 18),
+    body = intArrayOf(18, 17, 16), label = intArrayOf(17, 16, 15),
+)
+
+private fun typographyOf(s: Scale) = Typography().run {
+    fun TextStyle.inter(size: Int, weight: FontWeight = fontWeight ?: FontWeight.Normal, tighter: Boolean = false) =
+        copy(
+            fontFamily = Inter,
+            fontWeight = weight,
+            fontSize = size.sp,
+            // Body and label lines at 1.35, headings tighter.
+            lineHeight = (if (tighter) size * 1.2f else size * 1.35f).sp,
+            letterSpacing = if (tighter) (-0.02).em else 0.sp,
+        )
     Typography(
-        displayLarge = displayLarge.inter(FontWeight.SemiBold, tighter = true),
-        displayMedium = displayMedium.inter(FontWeight.SemiBold, tighter = true),
-        displaySmall = displaySmall.inter(FontWeight.SemiBold, tighter = true),
-        headlineLarge = headlineLarge.inter(FontWeight.SemiBold, tighter = true),
-        headlineMedium = headlineMedium.inter(FontWeight.SemiBold, tighter = true),
-        headlineSmall = headlineSmall.inter(FontWeight.SemiBold, tighter = true),
-        titleLarge = titleLarge.inter(FontWeight.SemiBold),
-        titleMedium = titleMedium.inter(FontWeight.SemiBold),
-        titleSmall = titleSmall.inter(FontWeight.SemiBold),
-        bodyLarge = bodyLarge.inter(),
-        bodyMedium = bodyMedium.inter(),
-        bodySmall = bodySmall.inter(),
-        labelLarge = labelLarge.inter(FontWeight.SemiBold),
-        labelMedium = labelMedium.inter(FontWeight.Medium),
-        labelSmall = labelSmall.inter(FontWeight.Medium),
+        displayLarge = displayLarge.inter(s.display[0], FontWeight.SemiBold, tighter = true),
+        displayMedium = displayMedium.inter(s.display[1], FontWeight.SemiBold, tighter = true),
+        displaySmall = displaySmall.inter(s.display[2], FontWeight.SemiBold, tighter = true),
+        headlineLarge = headlineLarge.inter(s.headline[0], FontWeight.SemiBold, tighter = true),
+        headlineMedium = headlineMedium.inter(s.headline[1], FontWeight.SemiBold, tighter = true),
+        headlineSmall = headlineSmall.inter(s.headline[2], FontWeight.SemiBold, tighter = true),
+        titleLarge = titleLarge.inter(s.title[0], FontWeight.SemiBold),
+        titleMedium = titleMedium.inter(s.title[1], FontWeight.SemiBold),
+        titleSmall = titleSmall.inter(s.title[2], FontWeight.SemiBold),
+        bodyLarge = bodyLarge.inter(s.body[0]),
+        bodyMedium = bodyMedium.inter(s.body[1]),
+        bodySmall = bodySmall.inter(s.body[2]),
+        labelLarge = labelLarge.inter(s.label[0], FontWeight.SemiBold),
+        labelMedium = labelMedium.inter(s.label[1], FontWeight.Medium),
+        labelSmall = labelSmall.inter(s.label[2], FontWeight.Medium),
     )
 }
 
+private val AppTypography = typographyOf(PhoneScale)
+private val TvTypography = typographyOf(TvScale)
+
+// Corners as every app has them (6, 8, 12): the shapes the app had, with the two outside that
+// set (Material's extraSmall 4 and large 16) brought to 6 and 12, and sheets and dialogs 12.
 private val AppShapes = Shapes(
+    extraSmall = RoundedCornerShape(6.dp),
     small = RoundedCornerShape(8.dp),
     medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(12.dp),
+    extraLarge = RoundedCornerShape(12.dp),
 )
 
 /** Whether dynamic color (Material You) is possible on this device (API 31+). */
 val materialYouSupported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-/** The dynamic-color setting and its switch, provided from the Activity. */
+/**
+ * The look the Settings change, provided from the Activity: dynamic color and its switch, and the
+ * theme (0 as the system, 1 light, 2 dark) with its choice.
+ */
 data class MaterialYouState(
     val enabled: Boolean = true,
     val set: (Boolean) -> Unit = {},
+    val theme: Int = 0,
+    val setTheme: (Int) -> Unit = {},
 )
 
 val LocalMaterialYou = staticCompositionLocalOf { MaterialYouState() }
@@ -153,6 +191,8 @@ val LocalMaterialYou = staticCompositionLocalOf { MaterialYouState() }
 fun PurpleDiscTheme(
     dynamicColor: Boolean = true,
     dark: Boolean = isSystemInDarkTheme(),
+    // The television's larger type scale.
+    tv: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -165,5 +205,12 @@ fun PurpleDiscTheme(
             else -> BrandLight
         }
     }
-    MaterialTheme(colorScheme = colorScheme, typography = AppTypography, shapes = AppShapes, content = content)
+    MaterialTheme(
+        colorScheme = colorScheme,
+        // Material's expressive motion: springs with a little bounce.
+        motionScheme = MotionScheme.expressive(),
+        typography = if (tv) TvTypography else AppTypography,
+        shapes = AppShapes,
+        content = content,
+    )
 }

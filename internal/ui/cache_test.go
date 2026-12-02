@@ -4,53 +4,39 @@ import (
 	"testing"
 
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/config"
-	"github.com/Scharkenberg/PurpleDisc/v4/internal/deezer"
-	"github.com/Scharkenberg/PurpleDisc/v4/internal/mediacache"
-	"github.com/Scharkenberg/PurpleDisc/v4/internal/mediacache/mctest"
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/engine"
 )
 
-// cacheModel is an interaction model with its config and cache directories in
-// fresh folders and a client that is not logged in: any network resolve fails.
-func cacheModel(t *testing.T) *Model {
+// changeSetting presses enter on the Settings row labeled label.
+func changeSetting(t *testing.T, m *Model, label string) {
 	t.Helper()
+	for i, s := range m.settings() {
+		if s.label == label {
+			m.showSettings(i)
+			m.screen = screenSettings
+			_, _ = m.activate()
+			return
+		}
+	}
+	t.Fatalf("no setting %q", label)
+}
+
+// The Stream cache setting cycles the engine's budget, saves it and applies it at once.
+func TestCacheSettingCyclesBudget(t *testing.T) {
 	config.SetBaseDir(t.TempDir())
 	config.SetCacheBaseDir(t.TempDir())
 	t.Cleanup(func() {
+		_ = engine.Caches().SetMB(0)
 		config.SetBaseDir("")
 		config.SetCacheBaseDir("")
 	})
 	m := interactionModel(screenMenu)
-	m.client = deezer.New("arl")
-	return m
-}
-
-// A track whose body and meta are cached resolves from the cache, with no
-// request (the client is not logged in, so a network resolve would fail).
-func TestStreamCmdResolvesFromCache(t *testing.T) {
-	m := cacheModel(t)
-	if err := m.caches.SetMB(1); err != nil {
-		t.Fatal(err)
-	}
-	mc := m.caches.Current()
-	mctest.PutBody(t, mc, "5.MP3_128")
-	_ = mc.PutMeta("5.MP3_128", mediacache.StreamMeta{Format: "MP3_128", Encrypted: true})
-
-	msg, _ := m.streamCmd(deezer.Track{ID: "5"}, 1)().(streamReadyMsg)
-	if msg.err != nil || msg.plan == nil || msg.plan.CDNURL != "" || msg.plan.Format != "MP3_128" {
-		t.Fatalf("streamCmd = %+v, want a cache-sourced plan", msg)
-	}
-}
-
-// The Stream cache setting cycles the budget, saves it and applies it at once.
-func TestCacheSettingCyclesBudget(t *testing.T) {
-	m := cacheModel(t)
-	want := []int{1 << 10, 2 << 10, 5 << 10, 10 << 10, 20 << 10, 0}
-	for _, mb := range want {
+	for _, mb := range []int{1 << 10, 2 << 10, 5 << 10, 10 << 10, 20 << 10, 0} {
 		changeSetting(t, m, "Stream cache")
 		if got := config.LoadMedia().MediaCacheMB; got != mb {
 			t.Fatalf("budget after enter = %d MB, want %d", got, mb)
 		}
-		if on := m.caches.Current() != nil; on != (mb > 0) {
+		if on := engine.Caches().Current() != nil; on != (mb > 0) {
 			t.Fatalf("cache attached %v with a budget of %d MB", on, mb)
 		}
 	}

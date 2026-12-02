@@ -289,7 +289,6 @@ internal sealed class Session
         await ApplyPlaybackSettingsAsync();
         _ = _offline.LoadAsync();
         var account = known != null ? Task.FromResult(known) : Task.Run(DeezerCore.Account);
-        var liked = _library.RefreshLikedIdsAsync();
         var home = _library.GetAsync<HomeReply>(Library.HomeKey);
         // The menus offer Pin or Unpin from what is pinned.
         _ = _library.GetAsync<PinnedReply>(Library.PinnedKey);
@@ -320,7 +319,7 @@ internal sealed class Session
             _library.Unseed(Library.PlaylistsKey);
         }
         if (AccountKnown && painted != acct.UserId && !home.IsCompleted) await PaintFromCacheAsync(g, acct.UserId);
-        await Task.WhenAll(liked, home);
+        await home;
         if (g == _gen) _player.RefreshLikes();
     }
 

@@ -31,9 +31,7 @@
 "Sign in" = "Iniciar sesión";
 
 /* Free-account gate */
-"Premium required" = "Se requiere Premium";
 "Purple Disc needs a Deezer Premium subscription to stream. Your account: %@. Subscribe at deezer.com, then restart Purple Disc." = "Purple Disc necesita una suscripción Deezer Premium para reproducir. Tu cuenta: %@. Suscríbete en deezer.com y reinicia Purple Disc.";
-"Log in with a different account" = "Iniciar sesión con otra cuenta";
 "Quit Purple Disc" = "Salir de Purple Disc";
 
 /* Explicit badge */
@@ -50,7 +48,7 @@
 "Audio is decrypted and decoded on this device. Your ARL goes only to Deezer." = "El audio se descifra y decodifica en este dispositivo. Tu ARL solo se envía a Deezer.";
 "AGPL-3.0 · Not affiliated with Deezer." = "AGPL-3.0 · Sin afiliación con Deezer.";
 "Checking…" = "Comprobando…";
-"Check for Updates" = "Buscar actualizaciones";
+"Check for updates" = "Buscar actualizaciones";
 "Download v%@" = "Descargar v%@";
 "Done" = "Listo";
 
@@ -62,11 +60,11 @@
 "Time" = "Duración";
 "Unlike" = "Quitar Me gusta";
 "Like" = "Me gusta";
-"Add to Playlist…" = "Añadir a playlist…";
-"Go to Artist" = "Ir al artista";
+"Add to playlist…" = "Añadir a playlist…";
+"Go to artist" = "Ir al artista";
 
 /* Playlist grid + create/rename/delete */
-"New Playlist" = "Nueva playlist";
+"New playlist" = "Nueva playlist";
 "Open" = "Abrir";
 "Rename…" = "Cambiar nombre…";
 "Delete…" = "Eliminar…";
@@ -74,7 +72,7 @@
 "Create" = "Crear";
 "Cancel" = "Cancelar";
 "Name your new playlist." = "Ponle nombre a tu nueva playlist.";
-"Rename Playlist" = "Cambiar nombre de la playlist";
+"Rename playlist" = "Cambiar nombre de la playlist";
 "Save" = "Guardar";
 "Enter a new name." = "Introduce un nombre nuevo.";
 "Delete “%@”?" = "¿Eliminar «%@»?";
@@ -89,13 +87,13 @@
 "Albums" = "Álbumes";
 
 /* Settings — audio */
-"Audio Quality" = "Calidad de audio";
+"Audio quality" = "Calidad de audio";
 "Normal · MP3 128" = "Normal · MP3 128";
 "High · MP3 320" = "Alta · MP3 320";
 "HiFi · FLAC lossless" = "HiFi · FLAC sin pérdidas";
 "Applied immediately and on next launch." = "Se aplica al instante y en el próximo inicio.";
-"Output Device" = "Dispositivo de salida";
-"System Default" = "Predeterminado del sistema";
+"Output device" = "Dispositivo de salida";
+"System default" = "Predeterminado del sistema";
 "%@ (System Default)" = "%@ (predeterminado del sistema)";
 "Choose where audio plays. Switching takes effect on the next track or seek." = "Elige dónde se reproduce el audio. El cambio se aplica en la siguiente canción o al avanzar.";
 "Gapless playback" = "Reproducción sin pausas";
@@ -103,6 +101,11 @@
 "Crossfade" = "Crossfade";
 "Off" = "Desactivado";
 "Fades the end of one track into the start of the next." = "Funde el final de una canción con el inicio de la siguiente.";
+"After a track from search" = "Después de una canción de la búsqueda";
+"What plays once a track you picked in search results ends" = "Lo que suena cuando termina una canción elegida en los resultados de búsqueda";
+"The next results" = "Los siguientes resultados";
+"Nothing" = "Nada";
+"Radio from that track" = "Radio a partir de esa canción";
 "Sleep timer" = "Temporizador de sueño";
 "%d min" = "%d min";
 "End of track" = "Fin de la canción";
@@ -123,7 +126,7 @@
 "Allow on local network (LAN)" = "Permitir en la red local (LAN)";
 "Access token" = "Token de acceso";
 "None" = "Ninguno";
-"Phone Remote" = "Control desde el teléfono";
+"Phone remote" = "Control desde el teléfono";
 "Scan with your phone (same Wi-Fi), then enter the code." = "Escanea con tu teléfono (misma Wi-Fi) e introduce el código.";
 "Stored in %@" = "Guardado en %@";
 
@@ -141,8 +144,8 @@
 /* Lyrics / artist */
 "No lyrics available" = "No hay letra disponible";
 "Couldn't load this artist." = "No se pudo cargar este artista.";
-"Top Tracks" = "Canciones destacadas";
-"Related Artists" = "Artistas relacionados";
+"Top tracks" = "Canciones destacadas";
+"Related artists" = "Artistas relacionados";
 
 /* Podcasts */
 "Search podcasts" = "Buscar podcasts";
@@ -150,9 +153,9 @@
 "Podcast" = "Podcast";
 
 /* Charts */
-"Top Albums" = "Álbumes destacados";
-"Top Artists" = "Artistas destacados";
-"Top Playlists" = "Playlists destacadas";
+"Top albums" = "Álbumes destacados";
+"Top artists" = "Artistas destacados";
+"Top playlists" = "Playlists destacadas";
 
 /* Device picker */
 "Connect to a Device" = "Conectar a un dispositivo";
@@ -166,9 +169,9 @@
 "Device" = "Dispositivo";
 
 /* Add to playlist */
-"Add to Playlist" = "Añadir a playlist";
+"Add to playlist" = "Añadir a playlist";
 "New playlist…" = "Nueva playlist…";
-"Your Playlists" = "Tus playlists";
+"Your playlists" = "Tus playlists";
 
 /* Home greeting */
 "Good morning" = "Buenos días";
@@ -222,11 +225,12 @@
 "%d MB" = "%d MB";
 "%d in queue" = "%d en cola";
 "Add to queue" = "Añadir a la cola";
+"Added to queue" = "Añadido a la cola";
 "All" = "Todas";
 "Available offline" = "Disponible sin conexión";
 "Clear" = "Vaciar";
 "Download album" = "Descargar álbum";
-"Download for offline" = "Descargar sin conexión";
+"Keep offline" = "Guardar sin conexión";
 "Download playlist" = "Descargar lista de reproducción";
 "History" = "Historial";
 "Last 30 days" = "Últimos 30 días";
@@ -248,6 +252,28 @@
 "Start radio" = "Iniciar radio";
 "Stream cache" = "Caché de transmisión";
 "Total listening time" = "Tiempo total de escucha";
-"Up Next" = "A continuación";
+"Up next" = "A continuación";
 "“%@” available offline" = "“%@” disponible sin conexión";
 "“%@” is available offline" = "“%@” está disponible sin conexión";
+"Flow" = "Flow";
+"Share…" = "Compartir…";
+"Add to favorites" = "Añadir a favoritos";
+"Remove from favorites" = "Quitar de favoritos";
+"Top result" = "Resultado principal";
+"Couldn't update Like — check your connection." = "No se pudo actualizar Me gusta: comprueba tu conexión.";
+
+/* Queue and item menus */
+"No playable tracks" = "No hay pistas reproducibles";
+"Couldn't load results" = "No se pudieron cargar los resultados";
+"Playing next" = "Se reproducirá a continuación";
+"More" = "Más";
+
+/* Live radio */
+"Live radio" = "Radio en directo";
+"LIVE" = "EN DIRECTO";
+"Reconnecting…" = "Reconectando…";
+"Favorite stations" = "Emisoras favoritas";
+"Stations" = "Emisoras";
+"This station can't be played." = "Esta emisora no se puede reproducir.";
+"No stations here right now." = "No hay emisoras por ahora.";
+"Play station" = "Reproducir emisora";

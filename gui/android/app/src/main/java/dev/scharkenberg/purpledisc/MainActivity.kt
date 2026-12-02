@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -29,6 +30,8 @@ import dev.scharkenberg.purpledisc.engine.Engine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.ViewModelProvider
+import android.content.Intent
 
 class MainActivity : ComponentActivity() {
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -42,13 +45,25 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= since && checkSelfPermission(name) != PackageManager.PERMISSION_GRANTED) permission.launch(name)
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        ViewModelProvider(this)[AppViewModel::class.java].shortcut = intent.action
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // The system bars follow the theme, which follows the system.
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         // The theme's circle is for the starting window only, never behind a page.
         window.setBackgroundDrawable(ColorDrawable(getColor(R.color.window_background)))
+        val prefs = Prefs(this)
+        val launchMark = prefs.launchMark
+        // Kept by the system for the next cold start.
+        if (Build.VERSION.SDK_INT >= 33) {
+            splashScreen.setSplashScreenTheme(if (launchMark) R.style.Theme_PurpleDisc else R.style.Theme_PurpleDisc_NoSplash)
+        }
         val player = (application as PurpleDiscApplication).player
+        if (savedInstanceState == null) ViewModelProvider(this)[AppViewModel::class.java].shortcut = intent?.action
         lifecycleScope.launch {
             player.state.first { it.isPlaying }
             ask(Manifest.permission.POST_NOTIFICATIONS)
@@ -58,11 +73,12 @@ class MainActivity : ComponentActivity() {
             ask(Manifest.permission.ACCESS_LOCAL_NETWORK)
         }
         setContent {
-            val prefs = remember { Prefs(this@MainActivity) }
             // Opt-in Material You: read the saved choice, and let the Settings
             // switch flip it live (updates the pref + this state → theme recomposes).
             var dynamicColor by remember { mutableStateOf(prefs.materialYou) }
-            PurpleDiscTheme(dynamicColor = dynamicColor) {
+            var theme by remember { mutableStateOf(prefs.theme) }
+            val systemDark = isSystemInDarkTheme()
+            PurpleDiscTheme(dynamicColor = dynamicColor, dark = when (theme) { 1 -> false; 2 -> true; else -> systemDark }) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,
@@ -71,11 +87,19 @@ class MainActivity : ComponentActivity() {
                     // Kept across recompositions: the window-layout flow emits again each time the
                     // app returns to the foreground, and a new value of a static local would redraw
                     // the whole app.
-                    val materialYou = remember(dynamicColor) {
-                        MaterialYouState(enabled = dynamicColor) { v ->
-                            prefs.materialYou = v
-                            dynamicColor = v
-                        }
+                    val materialYou = remember(dynamicColor, theme) {
+                        MaterialYouState(
+                            enabled = dynamicColor,
+                            set = { v ->
+                                prefs.materialYou = v
+                                dynamicColor = v
+                            },
+                            theme = theme,
+                            setTheme = { t ->
+                                prefs.theme = t
+                                theme = t
+                            },
+                        )
                     }
                     // Foldable posture (tabletop/book) drives the optional split
                     // layouts; flat devices keep the classic single-pane UI.
@@ -83,7 +107,7 @@ class MainActivity : ComponentActivity() {
                         LocalFoldState provides rememberFoldState(this),
                         LocalMaterialYou provides materialYou,
                     ) {
-                        PurpleDiscApp(vm)
+                        PurpleDiscApp(vm, launchMark)
                     }
                 }
             }

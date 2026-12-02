@@ -31,9 +31,7 @@
 "Sign in" = "تسجيل الدخول";
 
 /* Free-account gate */
-"Premium required" = "يلزم اشتراك Premium";
 "Purple Disc needs a Deezer Premium subscription to stream. Your account: %@. Subscribe at deezer.com, then restart Purple Disc." = "يحتاج Purple Disc إلى اشتراك Deezer Premium للبث. حسابك: %@. اشترك عبر deezer.com ثم أعد تشغيل Purple Disc.";
-"Log in with a different account" = "تسجيل الدخول بحساب آخر";
 "Quit Purple Disc" = "إنهاء Purple Disc";
 
 /* Explicit badge */
@@ -50,7 +48,7 @@
 "Audio is decrypted and decoded on this device. Your ARL goes only to Deezer." = "يُفك تشفير الصوت ويُفك ترميزه على هذا الجهاز. لا يُرسَل ARL إلا إلى Deezer.";
 "AGPL-3.0 · Not affiliated with Deezer." = "AGPL-3.0 · غير مرتبط بـ Deezer.";
 "Checking…" = "جارٍ التحقق…";
-"Check for Updates" = "التحقق من التحديثات";
+"Check for updates" = "التحقق من التحديثات";
 "Download v%@" = "تنزيل الإصدار %@";
 "Done" = "تم";
 
@@ -62,11 +60,11 @@
 "Time" = "المدة";
 "Unlike" = "إلغاء الإعجاب";
 "Like" = "إعجاب";
-"Add to Playlist…" = "إضافة إلى قائمة تشغيل…";
-"Go to Artist" = "الانتقال إلى الفنان";
+"Add to playlist…" = "إضافة إلى قائمة تشغيل…";
+"Go to artist" = "الانتقال إلى الفنان";
 
 /* Playlist grid + create/rename/delete */
-"New Playlist" = "قائمة تشغيل جديدة";
+"New playlist" = "قائمة تشغيل جديدة";
 "Open" = "فتح";
 "Rename…" = "إعادة تسمية…";
 "Delete…" = "حذف…";
@@ -74,7 +72,7 @@
 "Create" = "إنشاء";
 "Cancel" = "إلغاء";
 "Name your new playlist." = "أدخل اسمًا لقائمة التشغيل الجديدة.";
-"Rename Playlist" = "إعادة تسمية قائمة التشغيل";
+"Rename playlist" = "إعادة تسمية قائمة التشغيل";
 "Save" = "حفظ";
 "Enter a new name." = "أدخل اسمًا جديدًا.";
 "Delete “%@”?" = "حذف ”%@“؟";
@@ -89,13 +87,13 @@
 "Albums" = "الألبومات";
 
 /* Settings — audio */
-"Audio Quality" = "جودة الصوت";
+"Audio quality" = "جودة الصوت";
 "Normal · MP3 128" = "عادية · MP3 128";
 "High · MP3 320" = "عالية · MP3 320";
 "HiFi · FLAC lossless" = "HiFi · FLAC بلا فقدان";
 "Applied immediately and on next launch." = "يُطبَّق فورًا وعند التشغيل التالي.";
-"Output Device" = "جهاز الإخراج";
-"System Default" = "افتراضي النظام";
+"Output device" = "جهاز الإخراج";
+"System default" = "افتراضي النظام";
 "%@ (System Default)" = "%@ (افتراضي النظام)";
 "Choose where audio plays. Switching takes effect on the next track or seek." = "اختر مكان تشغيل الصوت. يسري التغيير عند الأغنية التالية أو عند التنقل.";
 "Gapless playback" = "تشغيل دون فواصل";
@@ -103,6 +101,11 @@
 "Crossfade" = "التلاشي المتقاطع";
 "Off" = "إيقاف";
 "Fades the end of one track into the start of the next." = "يمزج نهاية أغنية مع بداية الأغنية التالية.";
+"After a track from search" = "بعد مقطع من البحث";
+"What plays once a track you picked in search results ends" = "ما يُشغَّل عند انتهاء مقطع اخترته من نتائج البحث";
+"The next results" = "النتائج التالية";
+"Nothing" = "لا شيء";
+"Radio from that track" = "راديو من هذا المقطع";
 "Sleep timer" = "مؤقت النوم";
 "%d min" = "%d دقيقة";
 "End of track" = "عند انتهاء الأغنية";
@@ -123,7 +126,7 @@
 "Allow on local network (LAN)" = "السماح على الشبكة المحلية (LAN)";
 "Access token" = "رمز الوصول";
 "None" = "بلا";
-"Phone Remote" = "التحكم عبر الهاتف";
+"Phone remote" = "التحكم عبر الهاتف";
 "Scan with your phone (same Wi-Fi), then enter the code." = "امسح الرمز بهاتفك (نفس شبكة Wi-Fi)، ثم أدخل الرمز.";
 "Stored in %@" = "مخزَّن في %@";
 
@@ -141,8 +144,8 @@
 /* Lyrics / artist */
 "No lyrics available" = "لا تتوفر كلمات";
 "Couldn't load this artist." = "تعذّر تحميل هذا الفنان.";
-"Top Tracks" = "أفضل الأغاني";
-"Related Artists" = "فنانون ذوو صلة";
+"Top tracks" = "أفضل الأغاني";
+"Related artists" = "فنانون ذوو صلة";
 
 /* Podcasts */
 "Search podcasts" = "ابحث في البودكاست";
@@ -150,9 +153,9 @@
 "Podcast" = "بودكاست";
 
 /* Charts */
-"Top Albums" = "أفضل الألبومات";
-"Top Artists" = "أفضل الفنانين";
-"Top Playlists" = "أفضل قوائم التشغيل";
+"Top albums" = "أفضل الألبومات";
+"Top artists" = "أفضل الفنانين";
+"Top playlists" = "أفضل قوائم التشغيل";
 
 /* Device picker */
 "Connect to a Device" = "الاتصال بجهاز";
@@ -166,9 +169,9 @@
 "Device" = "جهاز";
 
 /* Add to playlist */
-"Add to Playlist" = "إضافة إلى قائمة تشغيل";
+"Add to playlist" = "إضافة إلى قائمة تشغيل";
 "New playlist…" = "قائمة تشغيل جديدة…";
-"Your Playlists" = "قوائم التشغيل الخاصة بك";
+"Your playlists" = "قوائم التشغيل الخاصة بك";
 
 /* Home greeting */
 "Good morning" = "صباح الخير";
@@ -222,11 +225,12 @@
 "%d MB" = "%d ميغابايت";
 "%d in queue" = "%d في قائمة الانتظار";
 "Add to queue" = "إضافة إلى قائمة الانتظار";
+"Added to queue" = "تمت الإضافة إلى قائمة الانتظار";
 "All" = "الكل";
 "Available offline" = "متوفّر دون اتصال";
 "Clear" = "مسح";
 "Download album" = "تنزيل الألبوم";
-"Download for offline" = "تنزيل للاستماع دون اتصال";
+"Keep offline" = "حفظ دون اتصال";
 "Download playlist" = "تنزيل قائمة التشغيل";
 "History" = "السجل";
 "Last 30 days" = "آخر 30 يومًا";
@@ -248,6 +252,28 @@
 "Start radio" = "بدء الراديو";
 "Stream cache" = "التخزين المؤقت للتدفق";
 "Total listening time" = "إجمالي مدة الاستماع";
-"Up Next" = "التالي";
+"Up next" = "التالي";
 "“%@” available offline" = "“%@” متوفّر دون اتصال";
 "“%@” is available offline" = "“%@” متوفّر دون اتصال";
+"Flow" = "Flow";
+"Share…" = "مشاركة…";
+"Add to favorites" = "إضافة إلى المفضلة";
+"Remove from favorites" = "إزالة من المفضلة";
+"Top result" = "أفضل نتيجة";
+"Couldn't update Like — check your connection." = "تعذّر تحديث الإعجاب — تحقّق من اتصالك.";
+
+/* Queue and item menus */
+"No playable tracks" = "لا توجد مقاطع قابلة للتشغيل";
+"Couldn't load results" = "تعذّر تحميل النتائج";
+"Playing next" = "سيُشغَّل تالياً";
+"More" = "المزيد";
+
+/* Live radio */
+"Live radio" = "الراديو المباشر";
+"LIVE" = "مباشر";
+"Reconnecting…" = "جارٍ إعادة الاتصال…";
+"Favorite stations" = "المحطات المفضلة";
+"Stations" = "المحطات";
+"This station can't be played." = "لا يمكن تشغيل هذه المحطة.";
+"No stations here right now." = "لا توجد محطات حاليًا.";
+"Play station" = "تشغيل المحطة";

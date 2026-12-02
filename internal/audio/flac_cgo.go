@@ -1,5 +1,3 @@
-//go:build cgo
-
 package audio
 
 /*
@@ -142,6 +140,9 @@ func newFLACStream(r io.ReadSeeker) (*flacStream, error) {
 // info is the stream's length in samples (0: unknown) and its sample rate.
 func (d *drFLAC) info() (samples uint64, rate uint32) { return d.samples, d.rate }
 
+// bits is the stream's bit depth.
+func (d *drFLAC) bits() int { return int(d.f.bitsPerSample) }
+
 func (d *drFLAC) Read(p []byte) (int, error) {
 	if len(d.pending) > 0 {
 		n := copy(p, d.pending)
@@ -168,18 +169,13 @@ func (d *drFLAC) Read(p []byte) (int, error) {
 	if n == 0 {
 		return 0, d.end()
 	}
-	if cap(d.conv) < n*frameBytes {
-		d.conv = make([]byte, n*frameBytes)
+	var pos []byte
+	if d.channels < len(flacPositions) {
+		pos = flacPositions[d.channels]
 	}
-	out := d.conv[:n*frameBytes]
-	for i := 0; i < n; i++ {
-		l := buf[i*d.channels]
-		r := l
-		if d.channels > 1 {
-			r = buf[i*d.channels+1]
-		}
-		o := i * frameBytes
-		out[o], out[o+1], out[o+2], out[o+3] = byte(l), byte(l>>8), byte(r), byte(r>>8)
+	out := toStereo(d.conv, buf[:n*d.channels], d.channels, pos)
+	if !stereoAsIs(d.channels, pos) {
+		d.conv = out // mixed into d.conv: kept for the next block
 	}
 	c := copy(p, out)
 	d.pending = out[c:]

@@ -43,7 +43,7 @@ struct HistoryView: View {
                     }
 
                     if !recent.isEmpty {
-                        Section("Recently Played") {
+                        Section("Recently played") {
                             ForEach(recent) { entry in
                                 Button {
                                     replay(entry)
@@ -79,18 +79,18 @@ struct HistoryView: View {
                 .listStyle(.plain)
             }
         }
-        .navigationTitle("Recently Played")
+        .navigationTitle("Recently played")
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .refreshable { await load() }
     }
 
-    /// Track-only history rows — episodes replay through the podcast player, so
-    /// they're excluded from the music queue we build for a tapped song.
+    /// History rows other than episodes: episodes replay through the podcast player, so
+    /// they're excluded from the queue built for a tapped song or station.
     private var trackEntries: [HistoryEntry] { recent.filter { !$0.isEpisode } }
 
-    /// Replay a history row (B14): an episode routes to the podcast player; a
-    /// song starts a queue of the recent songs at the tapped one.
+    /// Replay a history row: an episode routes to the podcast player; a song or a
+    /// station starts a queue of the recent ones at the tapped one, each as its kind.
     private func replay(_ entry: HistoryEntry) {
         if entry.isEpisode {
             player.playEpisode(entry.asEpisode)

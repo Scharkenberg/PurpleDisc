@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/charmbracelet/bubbles/list"
@@ -60,5 +61,48 @@ func TestHelpKeysScrollOverlayInsteadOfHiddenList(t *testing.T) {
 	_, _ = m.handleKey(tea.KeyMsg{Type: tea.KeyPgUp})
 	if m.helpOffset != 0 {
 		t.Fatalf("page up should clamp help offset to zero, got %d", m.helpOffset)
+	}
+}
+
+func TestSearchUpDownBrowsesRecentQueries(t *testing.T) {
+	m := navigationModel(screenList)
+	_, _ = m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
+	m.searchHist = []string{"newest", "older"}
+
+	steps := []struct {
+		key  tea.KeyType
+		want string
+	}{
+		{tea.KeyUp, "newest"}, {tea.KeyUp, "older"}, {tea.KeyUp, "older"},
+		{tea.KeyDown, "newest"}, {tea.KeyDown, ""}, {tea.KeyDown, ""},
+	}
+	for i, s := range steps {
+		_, _ = m.handleKey(tea.KeyMsg{Type: s.key})
+		if got := m.search.Value(); got != s.want {
+			t.Fatalf("step %d: input %q, want %q", i, got, s.want)
+		}
+	}
+	if m.screen != screenSearch {
+		t.Fatalf("arrows left the search screen: %v", m.screen)
+	}
+}
+
+// D while a download job runs cancels it; the footer follows the job until it ends.
+func TestDownloadKeyAgainCancels(t *testing.T) {
+	m := interactionModel(screenList)
+	m.dlJob = 42
+	_, cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'D'}})
+	if cmd == nil {
+		t.Fatal("D during a download did not cancel it")
+	}
+	if _, ok := cmd().(engineDoneMsg); !ok {
+		t.Fatal("the cancel did not go to the engine")
+	}
+	m.followDownload() // the engine knows no job 42: the footer stops following it
+	if m.dlJob != 0 {
+		t.Fatalf("still following job %d", m.dlJob)
+	}
+	if !strings.Contains(volStatus(0.5), "50") {
+		t.Fatal("volume status")
 	}
 }

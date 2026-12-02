@@ -66,9 +66,8 @@ struct LyricsView: View {
     // MARK: - Synced (Apple Music style, tap-to-seek + auto-scroll)
 
     private var syncedView: some View {
-        // Explicit line width from the actual viewport so long lines WRAP in
-        // portrait (previously they rendered as single wide lines and got
-        // clipped off the left; only fit unwrapped in landscape's width).
+        // Explicit line width from the actual viewport so long lines wrap in
+        // portrait instead of running past the left edge.
         GeometryReader { geo in
             ScrollViewReader { proxy in
                 ScrollView(showsIndicators: false) {

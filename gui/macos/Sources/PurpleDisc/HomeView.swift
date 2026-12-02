@@ -48,11 +48,11 @@ struct HomeView: View {
                     }
                 } else if let data = app.homeData {
                     if !data.topTracks.isEmpty {
-                        railHeader(L("Top Tracks"))
+                        railHeader(L("Top tracks"))
                         trackRail(data.topTracks)
                     }
                     if !data.topAlbums.isEmpty {
-                        railHeader(L("Top Albums"))
+                        railHeader(L("Top albums"))
                         rail {
                             ForEach(data.topAlbums) { a in
                                 TileCard(url: a.artworkUrl, title: a.name,
@@ -63,7 +63,7 @@ struct HomeView: View {
                         }
                     }
                     if !data.playlists.isEmpty {
-                        railHeader(L("Your Playlists"))
+                        railHeader(L("Your playlists"))
                         rail {
                             ForEach(data.playlists) { p in
                                 TileCard(url: p.artworkUrl, title: p.name,
@@ -217,7 +217,7 @@ private struct HomeTrackCard: View {
                       systemImage: app.isLiked(track) ? "heart.fill" : "heart")
             }
             Button { app.beginAddToPlaylist(track) } label: {
-                Label(L("Add to Playlist…"), systemImage: "text.badge.plus")
+                Label(L("Add to playlist…"), systemImage: "text.badge.plus")
             }
             // Downloads are premium-only. Disabled (not hidden) so free-plan
             // users see why via the help tooltip.
@@ -228,7 +228,7 @@ private struct HomeTrackCard: View {
             .help(app.isPremium ? L("Download") : L("Requires a paid Deezer plan"))
             if let aid = track.artists.first?.id {
                 Button { app.openArtist(aid) } label: {
-                    Label(L("Go to Artist"), systemImage: "music.mic")
+                    Label(L("Go to artist"), systemImage: "music.mic")
                 }
             }
         }

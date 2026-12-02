@@ -1,5 +1,14 @@
 package dev.scharkenberg.purpledisc.ui.screens
 
+import androidx.compose.material.icons.filled.Edit
+import dev.scharkenberg.purpledisc.ui.components.PlaylistEditDialog
+import androidx.compose.runtime.saveable.rememberSaveable
+import dev.scharkenberg.purpledisc.ui.components.ListControls
+import dev.scharkenberg.purpledisc.ui.components.TrackSort
+import dev.scharkenberg.purpledisc.ui.components.arrangeTracks
+import kotlinx.coroutines.CoroutineScope
+import android.widget.Toast
+import androidx.compose.material.icons.filled.PushPin
 import dev.scharkenberg.purpledisc.ui.components.listEnd
 import dev.scharkenberg.purpledisc.ui.components.GradientButton
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -72,34 +81,46 @@ import dev.scharkenberg.purpledisc.ui.components.TrackRow
 import dev.scharkenberg.purpledisc.ui.components.formatTotal
 import dev.scharkenberg.purpledisc.ui.components.idKeys
 import dev.scharkenberg.purpledisc.ui.components.rememberLoad
+import dev.scharkenberg.purpledisc.ui.components.WashedBar
+import dev.scharkenberg.purpledisc.ui.components.WashedHeader
+import dev.scharkenberg.purpledisc.ui.components.rememberWash
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.graphics.Color
 import dev.scharkenberg.purpledisc.ui.components.shareLink
 import dev.scharkenberg.purpledisc.ui.theme.Size
 import dev.scharkenberg.purpledisc.ui.theme.Space
 import kotlinx.coroutines.launch
+import dev.scharkenberg.purpledisc.ui.components.FavoriteHeart
+import dev.scharkenberg.purpledisc.ui.components.CollectionSheet
+import dev.scharkenberg.purpledisc.ui.components.CollectionSheetRequest
 
 /** An album, a playlist, Liked songs or Flow ([kind]): a header, then the tracks. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CollectionScreen(kind: String, id: String, title: String, player: PlayerController, onBack: () -> Unit) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {},
-                navigationIcon = {
-                    AppIconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        CollectionContent(kind, id, title, player, Modifier.fillMaxSize().padding(padding))
+    val list = rememberLazyListState()
+    var wash by remember { mutableStateOf<Color?>(null) }
+    Scaffold(topBar = { WashedBar(title, list, wash ?: MaterialTheme.colorScheme.surface, onBack) }) { padding ->
+        CollectionContent(kind, id, title, player, Modifier.fillMaxSize().padding(padding), list) { wash = it }
     }
 }
 
 /** The page body without its bar, for the fold's book layout too. */
 @Composable
-fun CollectionContent(kind: String, id: String, title: String, player: PlayerController, modifier: Modifier = Modifier) {
+fun CollectionContent(
+    kind: String,
+    id: String,
+    title: String,
+    player: PlayerController,
+    modifier: Modifier = Modifier,
+    list: LazyListState = rememberLazyListState(),
+    onWash: (Color) -> Unit = {},
+) {
     val offlineMode = LocalOfflineMode.current
     val context = when (kind) {
         "album" -> ListenContext("album_page", id)
@@ -122,10 +143,22 @@ fun CollectionContent(kind: String, id: String, title: String, player: PlayerCon
     }
     val playlist = meta?.takeIf { kind == "playlist" }?.firstOrNull { it.id == id }
     val ownId = playlist?.takeIf { it.ownerId.isNotEmpty() && it.ownerId == Engine.userId() }?.id
+    // Liked songs and playlists can be searched and sorted; an album keeps its running order.
+    val arrangeable = kind != "album"
+    var query by rememberSaveable(kind, id) { mutableStateOf("") }
+    var sort by rememberSaveable(kind, id) { mutableStateOf(TrackSort.DEFAULT) }
     LoadView(load, retry, Icons.AutoMirrored.Filled.QueueMusic, stringResource(R.string.tracklist_empty), modifier, isEmpty = { it.isEmpty() }) { tracks ->
-        val keys = remember(tracks) { idKeys(tracks) { it.id } }
+        val all = tracks
+        val shown = remember(all, query, sort) { if (arrangeable) arrangeTracks(all, query, sort) else all }
+        val keys = remember(shown) { idKeys(shown) { it.id } }
+        val cover = playlist?.artworkUrl ?: all.first().artworkUrl
+        val wash = rememberWash(cover)
+        SideEffect { onWash(wash) }
         val header = @Composable {
-            CollectionHeader(kind, id, title, playlist?.artworkUrl ?: tracks.first().artworkUrl, subtitle(kind, playlist, tracks), tracks, player, context, own = ownId != null)
+            WashedHeader(wash) {
+                CollectionHeader(kind, id, title, cover, subtitle(kind, playlist, all), all, player, context, own = ownId != null)
+            }
+            if (arrangeable && all.size >= LIST_CONTROLS_MIN) ListControls(query, { query = it }, sort, { sort = it })
         }
         // A wide window: the header holds still on the left while the tracks scroll on the right.
         Box(modifier) {
@@ -133,22 +166,25 @@ fun CollectionContent(kind: String, id: String, title: String, player: PlayerCon
                 Row(Modifier.fillMaxSize()) {
                     Column(Modifier.weight(0.4f).fillMaxHeight().verticalScroll(rememberScrollState())) { header() }
                     LazyColumn(Modifier.weight(0.6f).fillMaxHeight().padding(top = Space.l), contentPadding = listEnd()) {
-                        itemsIndexed(tracks, key = { i, _ -> keys[i] }) { i, t ->
-                            TrackRow(t, player, context, onClick = { player.playQueue(tracks, i, context) }, playlistId = ownId)
+                        itemsIndexed(shown, key = { i, _ -> keys[i] }) { i, t ->
+                            TrackRow(t, player, context, onClick = { player.playQueue(shown, i, context) }, playlistId = ownId)
                         }
                     }
                 }
             } else {
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = listEnd()) {
+                LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = listEnd()) {
                     item { header() }
-                    itemsIndexed(tracks, key = { i, _ -> keys[i] }) { i, t ->
-                        TrackRow(t, player, context, onClick = { player.playQueue(tracks, i, context) }, playlistId = ownId)
+                    itemsIndexed(shown, key = { i, _ -> keys[i] }) { i, t ->
+                        TrackRow(t, player, context, onClick = { player.playQueue(shown, i, context) }, playlistId = ownId)
                     }
                 }
             }
         }
     }
 }
+
+// The search and sort show from this many tracks on.
+private const val LIST_CONTROLS_MIN = 8
 
 @Composable
 private fun subtitle(kind: String, playlist: Playlist?, tracks: List<Track>): String {
@@ -176,16 +212,15 @@ private fun CollectionHeader(
     val offlineMode = LocalOfflineMode.current
     val scope = rememberCoroutineScope()
     val pinnable = kind == "album" || kind == "playlist"
-    var favorite by remember { mutableStateOf<Boolean?>(null) }
     var pinned by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
     LaunchedEffect(kind, id) {
         if (!pinnable) return@LaunchedEffect
-        if (!offlineMode && !own) favorite = Engine.isFavorite(kind, id).takeIf { it >= 0 }?.let { it == 1 }
         pinned = Engine.offlineCollections()?.any { it.kind == kind && it.id == id } == true
     }
     Column(Modifier.fillMaxWidth().padding(Space.l), horizontalAlignment = Alignment.CenterHorizontally) {
-        Artwork(cover, Modifier.size(Size.hero), shape = MaterialTheme.shapes.large, shown = Size.hero)
+        Artwork(cover, Modifier.size(Size.cover).shadow(Size.coverShadow, MaterialTheme.shapes.large), shape = MaterialTheme.shapes.large, shown = Size.cover)
         Spacer(Modifier.height(Space.l))
         Text(title.ifBlank { stringResource(R.string.unknown_title) }, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
         Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
@@ -201,21 +236,7 @@ private fun CollectionHeader(
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            favorite?.let { on ->
-                val likePress = remember { MutableInteractionSource() }
-                IconToggleButton(checked = on, modifier = Modifier.pressScale(likePress), interactionSource = likePress, onCheckedChange = {
-                    favorite = !on
-                    scope.launch {
-                        // The library's kept list of this kind is stale once it took.
-                        if (Engine.setFavorite(kind, id, !on)) Library.drop(if (kind == "album") "library:album" else "playlists") else favorite = on
-                    }
-                }) {
-                    Icon(
-                        if (on) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                        contentDescription = stringResource(if (on) R.string.menu_remove_favorite else R.string.menu_add_favorite),
-                    )
-                }
-            }
+            if (pinnable && !offlineMode && !own) FavoriteHeart(kind, id, tint = MaterialTheme.colorScheme.onSurface)
             if (pinnable && player.premium && (pinned || !offlineMode)) {
                 val pinPress = remember { MutableInteractionSource() }
                 IconToggleButton(checked = pinned, modifier = Modifier.pressScale(pinPress), interactionSource = pinPress, onCheckedChange = { scope.launch { if (player.pinCollection(kind, id, title, !pinned)) pinned = !pinned } }) {
@@ -228,29 +249,9 @@ private fun CollectionHeader(
             MoreButton { more = true }
         }
     }
-    if (more) CollectionSheet(kind, id, title, tracks, player, context, onDismiss = { more = false })
-}
-
-// Play next, Add to queue, Share, and the premium download of an album or playlist.
-@Composable
-private fun CollectionSheet(kind: String, id: String, title: String, tracks: List<Track>, player: PlayerController, context: ListenContext, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
-    val offlineMode = LocalOfflineMode.current
-    ActionSheet(onDismiss) { close ->
-        SheetItem(Icons.AutoMirrored.Filled.PlaylistPlay, stringResource(R.string.action_play_next)) {
-            close { player.playNext(tracks, context) }
-        }
-        SheetItem(Icons.AutoMirrored.Filled.QueueMusic, stringResource(R.string.action_add_to_queue)) {
-            close { player.addToQueue(tracks, context) }
-        }
-        if (kind == "album" || kind == "playlist") {
-            SheetItem(Icons.Filled.Share, stringResource(R.string.menu_share)) { close { shareLink(ctx, kind, id) } }
-            if (player.premium && !offlineMode) {
-                val label = stringResource(if (kind == "album") R.string.action_download_album else R.string.action_download_playlist)
-                SheetItem(Icons.Filled.Download, label) {
-                    close { if (kind == "album") player.downloadAlbum(id, title) else player.downloadPlaylist(id, title) }
-                }
-            }
-        }
-    }
+    if (more) CollectionSheet(CollectionSheetRequest(kind, id, title, tracks, context), player, scope,
+        onMessage = { Toast.makeText(ctx, it, Toast.LENGTH_SHORT).show() }, onDismiss = { more = false },
+        onEdit = if (own && kind == "playlist") ({ editing = true }) else null)
+    if (editing) PlaylistEditDialog(id, scope, onDismiss = { editing = false })
 }

@@ -77,12 +77,19 @@ struct Track: Decodable, Hashable, Identifiable {
     let albumName: String
     let artworkUrl: String
     let explicit: Bool
+    /// A radio station (kind "live"): what it may do is the engine's answer (`Engine.allows`).
+    /// A playing station's name is what it plays now, `station` its name.
+    var isLive = false
+    var station = ""
+    var reconnecting = false
 
     /// Manual constructor (e.g. adapting a podcast `Episode` to a `Track` for
     /// the player queue) — the engine only ever adapts episodes client-side.
     init(id: String, name: String, durationMs: Int64, artists: [Artist] = [],
          artistLine: String? = nil, artistId: String? = nil, albumName: String = "",
-         artworkUrl: String = "", explicit: Bool = false) {
+         artworkUrl: String = "", explicit: Bool = false, isLive: Bool = false, station: String = "") {
+        self.isLive = isLive
+        self.station = station
         self.id = id
         self.name = name
         self.durationMs = durationMs
@@ -106,6 +113,19 @@ struct Track: Decodable, Hashable, Identifiable {
         albumName = c.first(["albumName", "AlbumName"])
         artworkUrl = c.first(["artworkUrl", "ArtworkURL"])
         explicit = c.first(["explicit", "Explicit"])
+        isLive = c.first(["live"], default: false)
+        station = c.first(["station"], default: "")
+        reconnecting = c.first(["reconnecting"], default: false)
+    }
+
+    /// The kind the engine's rules and calls take: "live" a station, else "track".
+    var kind: String { isLive ? "live" : "track" }
+
+    /// Line two of a playing item: a station's song artist and the station (just the artist
+    /// when the title already is the station), else the artist.
+    var secondLine: String {
+        guard isLive else { return artistLine }
+        return [artistLine, station == name ? "" : station].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     var durationText: String { Self.timeText(durationMs) }
@@ -211,6 +231,12 @@ struct Podcast: Decodable, Hashable, Identifiable {
     let episodeCount: Int
 }
 struct PodcastsResponse: Decodable { let podcasts: [Podcast] }
+
+/// A search's top result (BestResultJSON): type "Track", "Album", "Artist", "Playlist" or "Podcast".
+struct SearchItem: Decodable, Hashable {
+    let type: String
+    let id: String
+}
 
 struct Episode: Decodable, Hashable, Identifiable {
     let id: String
@@ -330,14 +356,16 @@ struct HistoryEntry: Decodable, Hashable, Identifiable {
     // Distinct rows even when the same track appears multiple times.
     var id: String { "\(trackId)-\(startedAt)" }
 
-    /// A podcast episode rather than a song — replay routes through the episode
-    /// player instead of the music-track resolver (B14).
+    /// A podcast episode rather than a song: replay routes through the episode player.
     var isEpisode: Bool { kind == "episode" }
 
     /// Adapt a history row to a Track so it can flow through the normal player
-    /// queue (duration is unknown here — the engine resolves the real one).
+    /// queue (duration is unknown here: the engine resolves the real one). A station
+    /// stays a station, under its name.
     var asTrack: Track {
-        Track(id: trackId, name: title, durationMs: 0, artistLine: artist, albumName: album ?? "")
+        kind == "live"
+            ? Track(id: trackId, name: title, durationMs: 0, isLive: true, station: title)
+            : Track(id: trackId, name: title, durationMs: 0, artistLine: artist, albumName: album ?? "")
     }
 
     /// Adapt an episode history row to an Episode so it replays via the podcast
@@ -374,4 +402,52 @@ struct HistoryStats: Decodable {
     let topTracks: [HistoryTrackStat]
     let topArtists: [HistoryArtistStat]
     let totalSeconds: Int64
+}
+
+// MARK: - Live radio
+
+/// A radio station; `playable` is false for one the engine cannot decode.
+struct Station: Decodable, Hashable, Identifiable {
+    let id: String
+    let name: String
+    var country: String? = nil
+    var picture: String? = nil
+    var playable: Bool? = nil
+
+    var canPlay: Bool { playable == true }
+    var asTrack: Track { Track(id: id, name: name, durationMs: 0, artworkUrl: picture ?? "", isLive: true, station: name) }
+}
+
+struct StationSection: Decodable, Hashable { let title: String; let stations: [Station] }
+
+/// The Radio page: favorite stations (kept on this device), then Deezer's rows.
+struct RadioPage: Decodable { let favorites: [Station]; let sections: [StationSection] }
+
+/// The format chip's panel (engine FormatDetails): the stream as it plays ("HE-AAC v2 · 48 kbps"),
+/// what else its decoder found ("44.1 kHz"), and the quality setting when a track plays below it.
+struct FormatDetails: Decodable, Sendable {
+    var label = ""
+    var codec = ""
+    var detail = ""
+    var setting = ""
+    var preview = false
+
+    enum CodingKeys: String, CodingKey { case label, codec, detail, setting, preview }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        label = try c.decodeIfPresent(String.self, forKey: .label) ?? ""
+        codec = try c.decodeIfPresent(String.self, forKey: .codec) ?? ""
+        detail = try c.decodeIfPresent(String.self, forKey: .detail) ?? ""
+        setting = try c.decodeIfPresent(String.self, forKey: .setting) ?? ""
+        preview = try c.decodeIfPresent(Bool.self, forKey: .preview) ?? false
+    }
+
+    /// The line under the label: what the decoder found, a preview.
+    func facts(preview previewText: String) -> String {
+        var parts: [String] = []
+        if !detail.isEmpty { parts.append(detail) }
+        if preview { parts.append(previewText) }
+        return parts.joined(separator: " · ")
+    }
 }

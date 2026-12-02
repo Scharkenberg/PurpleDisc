@@ -43,7 +43,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,12 +65,37 @@ import dev.scharkenberg.purpledisc.ui.components.dragHandle
 import dev.scharkenberg.purpledisc.ui.components.rememberDragDropState
 import dev.scharkenberg.purpledisc.ui.theme.Size
 import dev.scharkenberg.purpledisc.ui.theme.Space
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.widget.Toast
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import dev.scharkenberg.purpledisc.engine.Engine
+import dev.scharkenberg.purpledisc.ui.components.LocalOfflineMode
+import dev.scharkenberg.purpledisc.ui.components.NameDialog
+import dev.scharkenberg.purpledisc.data.Library
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QueueScreen(player: PlayerController, onBack: () -> Unit, onMore: (QueueEntry) -> Unit) {
-    val state by player.state.collectAsState()
-    val offlineIds by player.offlineIds.collectAsState()
+    val state by player.state.collectAsStateWithLifecycle()
+    val offlineIds by player.offlineIds.collectAsStateWithLifecycle()
+    var naming by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    // The queue as a new playlist of the account, its episodes left out.
+    if (naming) {
+        NameDialog(stringResource(R.string.queue_save_playlist), "", onDismiss = { naming = false }) { title ->
+            naming = false
+            val ids = state.queue.map { it.track }.filterNot { it.isEpisode }.map { it.id }
+            scope.launch {
+                val ok = Engine.createPlaylistWith(title, ids) != null
+                if (ok) Library.drop("playlists")
+                Toast.makeText(context, if (ok) context.getString(R.string.queue_saved_playlist, title) else context.getString(R.string.load_failed), Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -88,6 +112,11 @@ fun QueueScreen(player: PlayerController, onBack: () -> Unit, onMore: (QueueEntr
                     }
                 },
                 actions = {
+                    if (state.queue.any { !it.track.isEpisode } && !LocalOfflineMode.current) {
+                        AppIconButton(onClick = { naming = true }) {
+                            Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = stringResource(R.string.queue_save_playlist))
+                        }
+                    }
                     if (state.queue.size > 1) {
                         AppIconButton(onClick = { player.clearQueue() }) {
                             Icon(Icons.Filled.DeleteSweep, contentDescription = stringResource(R.string.action_clear_queue))
@@ -239,7 +268,7 @@ private fun QueueRow(
 // shows it; alone in following the position, so the screen around it stays still.
 @Composable
 private fun QueueLeft(player: PlayerController, state: PlayerState) {
-    val progress by player.progress.collectAsState()
+    val progress by player.progress.collectAsStateWithLifecycle()
     val rest = remember(state.queue, state.index) { state.queue.drop(state.index + 1).sumOf { it.track.durationMs } }
     val current = (progress.durationMs - progress.positionMs).coerceAtLeast(0L)
     val minutes = (rest + current) / 60_000L

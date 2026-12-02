@@ -70,7 +70,7 @@ struct RecentlyPlayedView: View {
             if !stats.topTracks.isEmpty || !stats.topArtists.isEmpty {
                 HStack(alignment: .top, spacing: 24) {
                     if !stats.topTracks.isEmpty {
-                        statColumn(L("Top Tracks")) {
+                        statColumn(L("Top tracks")) {
                             ForEach(Array(stats.topTracks.prefix(5).enumerated()), id: \.element.id) { i, t in
                                 StatRow(rank: i + 1, title: t.title, sub: t.artist,
                                         trailing: Lp("%d plays", t.plays),
@@ -81,7 +81,7 @@ struct RecentlyPlayedView: View {
                         }
                     }
                     if !stats.topArtists.isEmpty {
-                        statColumn(L("Top Artists")) {
+                        statColumn(L("Top artists")) {
                             ForEach(Array(stats.topArtists.prefix(5).enumerated()), id: \.element.id) { i, a in
                                 StatRow(rank: i + 1, title: a.artist, sub: nil,
                                         trailing: Lp("%d plays", a.plays),
@@ -94,7 +94,7 @@ struct RecentlyPlayedView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(18)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16))
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 8))
         .padding(.horizontal, 24).padding(.bottom, 8)
     }
 
@@ -150,7 +150,7 @@ private struct StatRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text("\(rank)").font(.inter(size: 11)).monospacedDigit()
+            Text("\(rank)").font(.inter(size: 11))
                 .foregroundStyle(DZ.textSec).frame(width: 16, alignment: .trailing)
             VStack(alignment: .leading, spacing: 0) {
                 Text(title).font(.inter(size: 12, weight: .medium))
@@ -175,6 +175,7 @@ private struct StatRow: View {
 // HistoryRowView — one recently-played entry. Plays on tap; shows a relative
 // timestamp ("2h ago") on the right and a waveform when it's the current track.
 private struct HistoryRowView: View {
+    @EnvironmentObject var app: AppState
     let index: Int
     let entry: HistoryEntry
     let isCurrent: Bool
@@ -186,6 +187,7 @@ private struct HistoryRowView: View {
             ZStack {
                 if isCurrent {
                     Image(systemName: "waveform").foregroundStyle(DZ.accent)
+                        .symbolEffect(.variableColor.iterative, isActive: app.state == .playing)
                 } else if hover {
                     Image(systemName: "play.fill").foregroundStyle(DZ.textPri)
                 } else {
@@ -202,6 +204,12 @@ private struct HistoryRowView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
+            if !entry.isEpisode && !entry.trackId.isEmpty {
+                // A station's heart is its favorite: the engine's key for the row's kind says which.
+                let on = app.isItemLiked(entry.kind ?? "track", entry.trackId)
+                HeartButton(on: on) { app.toggleItem(entry.kind ?? "track", entry.trackId) }
+                    .opacity(on || hover ? 1 : 0)
+            }
             Text(relativeTime(entry.startedAt))
                 .font(.inter(size: 11)).foregroundStyle(DZ.textSec)
                 .lineLimit(1).fixedSize()

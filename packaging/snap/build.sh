@@ -3,7 +3,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
-OUT="$HERE/dist"
+OUT="$ROOT/dist"
 IMAGE="ghcr.io/canonical/snapcraft@sha256:0443273552768a3230c2ede3aa47e567da0242bfbb0a7bb1283093208c404a0c"
 SNAPCRAFT_COMMIT="4a76630698678f9617ccc137a4e6ff93e4eb3e89"
 VERSION="$(sed -n 's/^version: "\([^"]*\)"/\1/p' "$HERE/snapcraft.yaml")"

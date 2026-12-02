@@ -58,6 +58,15 @@ internal sealed partial class Player
 
     // The queue row, or what the engine reports (a control-API play, the track on a Connect device).
     public Track? Current { get; internal set; }
+    // What the playing station plays now (its title on line one, the station on line two); null
+    // when no station plays or it has sent no title yet.
+    public Track? LiveNow { get; internal set; }
+    // A station plays: its title line and reconnect state show (what it may do is Refuses).
+    public bool IsLive => Current?.IsLive == true;
+    // The engine refuses action for the current item (a station: seek, shuffle, repeat, lyrics, ...).
+    public bool Refuses(string action) => Current is { } t && Rules.Refusal(t.Kind, action) != "";
+    // The engine's sentence for the current item's refusal of action, "" when it allows it.
+    public string RefusalText(string action) => Current is { } t ? Rules.RefusalText(Rules.Refusal(t.Kind, action)) : "";
     public PlayState State { get; internal set; }
     public long PositionMs { get; internal set; }
     public long DurationMs { get; internal set; }
@@ -69,6 +78,8 @@ internal sealed partial class Player
     public string CastName { get; private set; } = "";
     public bool IsCasting => CastAddress.Length > 0;
     public string Format { get; internal set; } = "";
+    // The chip for the playing stream, the engine's ("MP3", "FLAC"): no app splits the label.
+    public string FormatChip { get; internal set; } = "";
     public bool IsPreview { get; private set; }
     public IReadOnlyList<Track> Queue => _queue;
     public int QueueIndex => _queueIndex;
@@ -122,6 +133,7 @@ internal sealed partial class Player
         _resumeTrack = null;
         _resumeMs = 0;
         Current = null;
+        LiveNow = null;
         CastAddress = "";
         CastName = "";
         QueueChanged?.Invoke(new(QueueChangeKind.Reset));
@@ -171,6 +183,7 @@ internal sealed partial class Player
 
     public void Seek(long ms)
     {
+        if (Refuses("seek")) return;
         SetPositionBase(ms, Environment.TickCount64);
         PositionMs = ms;
         PositionChanged?.Invoke();
@@ -202,12 +215,24 @@ internal sealed partial class Player
         if (on) UpdatePreload();
     }
 
-    public bool IsLiked(string id) => _library.IsLiked(id);
+    // What a heart likes: a track itself; for a playing station, the song it plays now as the
+    // Deezer track the engine found for it (null while there is none). The station's own
+    // favorite is on its page and in the Radio page's menus.
+    public Track? HeartOf(Track t) => !t.IsLive ? t
+        : t.Id == Current?.Id && LiveNow is { SongId.Length: > 0 } s
+            ? new Track { Id = s.SongId, Name = s.Name, ArtistLine = s.ArtistLine, ArtworkUrl = s.ArtworkUrl }
+            : null;
 
-    // Callers offer it for tracks only (an id, not an episode).
+    // The current item's heart when id is it, else a track's like.
+    public bool IsLiked(string id) => Current is { } t && t.Id == id
+        ? HeartOf(t) is { } h && _library.ItemFavorite(h) == true
+        : _library.IsLiked(id);
+
+    // Callers offer it for tracks and a playing station's song (not an episode).
     public async void Like(Track t, bool like)
     {
-        var done = _library.SetLikedAsync(t, like);
+        if (HeartOf(t) is not { } h) return;
+        var done = _library.SetItemFavoriteAsync(h, like);
         LikeChanged?.Invoke(t.Id);
         if (await done) return;
         LikeChanged?.Invoke(t.Id);

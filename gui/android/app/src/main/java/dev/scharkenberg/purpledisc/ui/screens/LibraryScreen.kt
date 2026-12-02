@@ -1,6 +1,10 @@
 package dev.scharkenberg.purpledisc.ui.screens
 
+import dev.scharkenberg.purpledisc.ui.components.CollectionSheetRequest
 import dev.scharkenberg.purpledisc.ui.components.listEnd
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import dev.scharkenberg.purpledisc.ui.components.DownloadJobs
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -15,6 +19,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Podcasts
+import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -22,7 +27,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
@@ -43,6 +47,7 @@ import dev.scharkenberg.purpledisc.ui.components.SectionHeader
 import dev.scharkenberg.purpledisc.ui.components.TrackRow
 import dev.scharkenberg.purpledisc.ui.components.rememberLoad
 import dev.scharkenberg.purpledisc.ui.theme.Space
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** The Library tab: one row per page. Offline mode keeps the pages that need no network. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -55,6 +60,7 @@ fun LibraryScreen(offlineMode: Boolean, onNavigate: (String) -> Unit) {
             add(Triple(Icons.Filled.Album, R.string.section_albums, Routes.ALBUMS))
             add(Triple(Icons.Filled.Person, R.string.section_artists, Routes.ARTISTS))
             add(Triple(Icons.Filled.Podcasts, R.string.podcasts_title, Routes.PODCASTS))
+            add(Triple(Icons.Filled.Radio, R.string.radio_title, Routes.RADIO))
         }
         add(Triple(Icons.Filled.DownloadDone, R.string.library_downloaded, Routes.DOWNLOADED))
         add(Triple(Icons.Filled.History, R.string.section_recently_played, Routes.HISTORY))
@@ -89,16 +95,16 @@ fun LibraryListScreen(kind: String, onBack: () -> Unit, onNavigate: (String) -> 
     // One row shape for the three kinds: title, subtitle, cover, route.
     val (load, retry) = rememberLoad("library:$kind") {
         when (kind) {
-            "album" -> Engine.libraryAlbums()?.map { listOf(it.name, it.artistLine, it.artworkUrl, Routes.album(it.id, it.name)) }
-            "artist" -> Engine.libraryArtists()?.map { listOf(it.name, "", it.artworkUrl, Routes.artist(it.id, it.name)) }
-            else -> Engine.libraryPodcasts()?.map { listOf(it.name, "", it.artworkUrl, Routes.podcast(it.id, it.name)) }
+            "album" -> Engine.libraryAlbums()?.map { listOf(it.name, it.artistLine, it.artworkUrl, Routes.album(it.id, it.name), it.id) }
+            "artist" -> Engine.libraryArtists()?.map { listOf(it.name, "", it.artworkUrl, Routes.artist(it.id, it.name), it.id) }
+            else -> Engine.libraryPodcasts()?.map { listOf(it.name, "", it.artworkUrl, Routes.podcast(it.id, it.name), it.id) }
         }
     }
     Scaffold(topBar = { PageBar(title, onBack) }) { padding ->
         LoadView(load, retry, icon, stringResource(R.string.tracklist_empty), Modifier.padding(padding), isEmpty = { it.isEmpty() }) { list ->
             LazyColumn(Modifier.fillMaxSize().padding(padding).readableWidth(), contentPadding = listEnd()) {
-                items(list, key = { it[3] }) { (name, sub, art, route) ->
-                    CoverRow(name, sub, art, onClick = { onNavigate(route) }, round = kind == "artist")
+                items(list, key = { it[3] }) { (name, sub, art, route, id) ->
+                    CoverRow(name, sub, art, onClick = { onNavigate(route) }, round = kind == "artist", favorite = kind to id)
                 }
             }
         }
@@ -111,20 +117,24 @@ fun LibraryListScreen(kind: String, onBack: () -> Unit, onNavigate: (String) -> 
  */
 @Composable
 fun DownloadedScreen(player: PlayerController, onBack: () -> Unit, onNavigate: (String) -> Unit) {
-    val offlineIds by player.offlineIds.collectAsState()
+    val offlineIds by player.offlineIds.collectAsStateWithLifecycle()
     val load by produceState<Load<Pair<List<OfflineCollection>, List<Track>>>>(Load.Loading, offlineIds) {
         val collections = Engine.offlineCollections()
         val tracks = Engine.offlineTracksOrNull("track", "")
         value = if (collections == null || tracks == null) Load.Failed else Load.Ready(collections.filter { it.kind != "track" } to tracks)
     }
+    val jobs by player.downloads.collectAsStateWithLifecycle()
     val context = ListenContext.NONE
     Scaffold(topBar = { PageBar(stringResource(R.string.library_downloaded), onBack) }) { padding ->
-        LoadView(load, player::refreshOfflineIds, Icons.Filled.DownloadDone, stringResource(R.string.offline_empty), Modifier.padding(padding), isEmpty = { it.first.isEmpty() && it.second.isEmpty() }) { (collections, tracks) ->
-            LazyColumn(Modifier.fillMaxSize().padding(padding).readableWidth(), contentPadding = listEnd()) {
+      Column(Modifier.fillMaxSize().padding(padding)) {
+        // The downloads to the folder, while this session has any, above the music kept offline.
+        Box(Modifier.readableWidth()) { DownloadJobs(jobs, player::cancelDownload) }
+        LoadView(load, player::refreshOfflineIds, Icons.Filled.DownloadDone, stringResource(R.string.offline_empty), isEmpty = { it.first.isEmpty() && it.second.isEmpty() }) { (collections, tracks) ->
+            LazyColumn(Modifier.fillMaxSize().readableWidth(), contentPadding = listEnd()) {
                 items(collections, key = { "${it.kind}:${it.id}" }) { c ->
                     val count = pluralStringResource(R.plurals.n_tracks, c.trackCount, c.trackCount)
                     val line = if (c.fetched < c.trackCount) stringResource(R.string.offline_progress, c.fetched, c.trackCount) else count
-                    CoverRow(c.title, line, c.cover, onClick = {
+                    CoverRow(c.title, line, c.cover, favorite = ("album" to c.id).takeIf { c.kind == "album" }, menu = CollectionSheetRequest(c.kind, c.id, c.title), onClick = {
                         onNavigate(if (c.kind == "album") Routes.album(c.id, c.title) else Routes.playlist(c.id, c.title))
                     })
                 }
@@ -136,5 +146,6 @@ fun DownloadedScreen(player: PlayerController, onBack: () -> Unit, onNavigate: (
                 }
             }
         }
+      }
     }
 }

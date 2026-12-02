@@ -4,16 +4,19 @@
 #   2. for each CPU type, assembles the phone flavor's release APK (-Tv: also the Android TV one)
 #      with one Gradle call, signs it with apksigner (v2 and v3; Android 7, the oldest supported,
 #      reads v2) and verifies it,
-#   3. writes them to gui\android\dist (replacing the APKs there) and deletes the build folders
+#   3. writes them to dist\ at the repository root (replacing the APKs there) and deletes the build folders
 #      once at the end.
 #
-# Usage:  gui\android\release.ps1 [-Abi arm64-v8a[,x86_64]] [-Tv] [-Keystore <file>]
+# Usage:  gui\android\release.ps1 [-Abi arm64-v8a[,x86_64]] [-Tv] [-Keystore <file>] [-Clean]
+# The build folders and Gradle's daemon stay, so the next build compiles only what changed
+# (deleting them made every build start cold). -Clean deletes them.
 # The key: -Keystore (password in ANDROID_KEYSTORE_PASSWORD), else ANDROID_KEYSTORE_FILE, else
 # the SDK's debug keystore.
 param(
     [ValidateSet('arm64-v8a', 'x86_64')][string[]]$Abi = @('arm64-v8a'),
     [switch]$Tv,
-    [string]$Keystore
+    [string]$Keystore,
+    [switch]$Clean
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'env.ps1')
@@ -31,9 +34,10 @@ try {
     }
     $apksigner = Join-Path $env:ANDROID_HOME 'build-tools\37.0.0\apksigner.bat'
     $version = [regex]::Match((Get-Content (Join-Path $AndroidDir 'app\build.gradle.kts') -Raw), 'versionName = "([^"]+)"').Groups[1].Value
-    $dist = Join-Path $AndroidDir 'dist'
+    $dist = Join-Path $AndroidDir '..\..\dist'
     New-Item -ItemType Directory -Force $dist | Out-Null
-    Get-ChildItem $dist -Filter *.apk | Remove-Item
+    $dist = (Resolve-Path $dist).Path
+    Get-ChildItem $dist -Filter 'PurpleDisc-*.apk' | Remove-Item
     $tasks = @('assembleMobileRelease') + $(if ($Tv) { 'assembleTvRelease' } else { @() })
     $flavors = @('mobile') + $(if ($Tv) { 'tv' } else { @() })
 
@@ -45,7 +49,7 @@ try {
         Push-Location $AndroidDir
         try {
             # Tools' output goes to the host: only APK paths are collected in $out.
-            & .\gradlew.bat --no-daemon @tasks "-Pabi=$a" | Out-Host
+            & .\gradlew.bat @tasks "-Pabi=$a" | Out-Host
             if ($LASTEXITCODE) { throw "gradle failed ($LASTEXITCODE)" }
         }
         finally {
@@ -68,8 +72,11 @@ try {
         }
     }
 
-    Write-Host '==> Cleaning the build folders' -ForegroundColor Cyan
-    foreach ($d in 'app\build', 'build', '.kotlin', '.gradle') { Remove-Item -Recurse -Force (Join-Path $AndroidDir $d) -ErrorAction SilentlyContinue }
+    if ($Clean) {
+        Write-Host '==> Cleaning the build folders' -ForegroundColor Cyan
+        & (Join-Path $AndroidDir 'gradlew.bat') -p $AndroidDir --stop | Out-Null
+        foreach ($d in 'app\build', 'build', '.kotlin', '.gradle') { Remove-Item -Recurse -Force (Join-Path $AndroidDir $d) -ErrorAction SilentlyContinue }
+    }
 
     foreach ($apk in $out) { Write-Host ("==> {0} ({1:N1} MB)" -f $apk, ((Get-Item $apk).Length / 1MB)) -ForegroundColor Green }
     Write-Host 'Android refuses to install it over a copy signed with another key (the store''s or upstream''s) until that copy is uninstalled.'

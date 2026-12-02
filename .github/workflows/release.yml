@@ -21,7 +21,7 @@ jobs:
       windows: ${{ steps.c.outputs.windows }}
       linux: ${{ steps.c.outputs.linux }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - id: c
         run: |
           for d in macos gnome kde windows linux; do
@@ -30,7 +30,7 @@ jobs:
 
   # ---- Terminal client (TUI) ----
   # The audio engine uses malgo (miniaudio), which needs cgo on every platform,
-  # so all targets build with CGO_ENABLED=1 (was pure-Go under oto). darwin/amd64
+  # so all targets build with CGO_ENABLED=1. darwin/amd64
   # is cross-built on the arm64 macOS runner via clang -arch x86_64; Windows uses
   # mingw gcc.
   tui:
@@ -46,14 +46,14 @@ jobs:
         include:
           # upx: the UPX 5.3.0 release asset that packs this binary, with its SHA-256.
           # None for macOS: UPX publishes no macOS build, and a packed Mach-O breaks code signing.
-          - { goos: linux,   goarch: amd64, runner: ubuntu-24.04,     cgo: 1, upx: upx-5.3.0-amd64_linux.tar.xz, upxsha: 79cea8a50b6fa102d10c7b79a419cd77dead3cc2d78661de2dc5e5815dc505c1 }
-          - { goos: linux,   goarch: arm64, runner: ubuntu-24.04-arm, cgo: 1, upx: upx-5.3.0-arm64_linux.tar.xz, upxsha: 2a4afa860ac7aa6968f88df7841823746e5d00ba56affdf9342c2f5254fb776f }
-          - { goos: darwin,  goarch: arm64, runner: macos-latest,     cgo: 1 }
-          - { goos: darwin,  goarch: amd64, runner: macos-latest,     cgo: 1 }
-          - { goos: windows, goarch: amd64, runner: windows-latest,   cgo: 1, upx: upx-5.3.0-win64.zip,          upxsha: d127996c76615e431be810e9c8d2910dbe3dd400600c5c0c50276fc5a17a9705 }
+          - { goos: linux,   goarch: amd64, runner: ubuntu-24.04,     upx: upx-5.3.0-amd64_linux.tar.xz, upxsha: 79cea8a50b6fa102d10c7b79a419cd77dead3cc2d78661de2dc5e5815dc505c1 }
+          - { goos: linux,   goarch: arm64, runner: ubuntu-24.04-arm, upx: upx-5.3.0-arm64_linux.tar.xz, upxsha: 2a4afa860ac7aa6968f88df7841823746e5d00ba56affdf9342c2f5254fb776f }
+          - { goos: darwin,  goarch: arm64, runner: macos-latest }
+          - { goos: darwin,  goarch: amd64, runner: macos-latest }
+          - { goos: windows, goarch: amd64, runner: windows-latest,   upx: upx-5.3.0-win64.zip,          upxsha: d127996c76615e431be810e9c8d2910dbe3dd400600c5c0c50276fc5a17a9705 }
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version: "1.27.4"
       - name: Install ALSA (linux)
@@ -64,7 +64,7 @@ jobs:
         env:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
-          CGO_ENABLED: ${{ matrix.cgo }}
+          CGO_ENABLED: "1"
         run: |
           EXT=""; [ "$GOOS" = windows ] && EXT=".exe"
           OUT="purpledisc-tui-${GOOS}-${GOARCH}${EXT}"
@@ -97,13 +97,13 @@ jobs:
           "./$ARTIFACT" -version   # the packed binary still starts
       - name: Upload to release
         if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: ${{ env.ARTIFACT }}
           fail_on_unmatched_files: true
       - name: Attest build provenance (tui binary)
         if: startsWith(github.ref, 'refs/tags/')
-        uses: actions/attest-build-provenance@v1
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: '${{ env.ARTIFACT }}'
 
@@ -112,7 +112,7 @@ jobs:
   # SwiftUICore 26), so this requires the macos-26 runner image. That image is
   # rolling out (actions/runner-images#13739) and may be missing or buggy on a
   # given account/region, so keep the job non-blocking until it's GA — a failure
-  # here must not fail the release (the TUI darwin matrix is cgo-free + unaffected).
+  # here must not fail the release (the TUI darwin matrix is built apart and unaffected).
   macos-app:
     needs: detect
     if: needs.detect.outputs.macos == 'true'
@@ -125,12 +125,12 @@ jobs:
     env:
       SIGN: ${{ secrets.MACOS_CERTIFICATE_P12 != '' && secrets.APPLE_API_KEY_P8 != '' }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Select Xcode 26
         uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: "26.0"
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         with:
           go-version: "1.27.4"
       - name: Build universal app bundle (arm64 + x86_64)
@@ -198,7 +198,7 @@ jobs:
 
       - name: Upload to release
         if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: PurpleDisc-macos-universal.zip
 
@@ -214,8 +214,8 @@ jobs:
           - { runner: ubuntu-24.04-arm, arch: aarch64 }
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version: "1.27.4"
       - name: Install deps
@@ -228,10 +228,12 @@ jobs:
           mkdir -p stage/fonts
           cp gui/gnome/purpledisc-gnome stage/
           cp assets/fonts/InterVariable.ttf assets/fonts/Inter-OFL.txt stage/fonts/
+          cp internal/audio/cdec/faad2/COPYING stage/fonts/FAAD2-COPYING.txt
+          cp internal/audio/cdec/faac/COPYING stage/fonts/FAAC-COPYING.txt
           tar -czf PurpleDisc-gnome-${{ matrix.arch }}.tar.gz -C stage .
       - name: Upload to release
         if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: PurpleDisc-gnome-${{ matrix.arch }}.tar.gz
 
@@ -247,8 +249,8 @@ jobs:
           - { runner: ubuntu-24.04-arm, arch: aarch64 }
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version: "1.27.4"
       - name: Install deps
@@ -259,7 +261,7 @@ jobs:
         run: cp gui/kde/purpledisc-kde PurpleDisc-kde-${{ matrix.arch }}
       - name: Upload to release
         if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: PurpleDisc-kde-${{ matrix.arch }}
 
@@ -275,8 +277,8 @@ jobs:
           - { runner: ubuntu-24.04-arm, arch: aarch64 }
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version: "1.27.4"
       - name: Install deps
@@ -284,10 +286,10 @@ jobs:
       - name: Build unified bundle
         run: cd gui/linux && chmod +x build.sh && ./build.sh
       - name: Package
-        run: tar -C gui/linux/dist -czf PurpleDisc-linux-${{ matrix.arch }}.tar.gz .
+        run: tar -C dist/linux -czf PurpleDisc-linux-${{ matrix.arch }}.tar.gz .
       - name: Upload to release
         if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: PurpleDisc-linux-${{ matrix.arch }}.tar.gz
 
@@ -303,11 +305,11 @@ jobs:
     env:
       SIGN: ${{ secrets.AZURE_CLIENT_ID != '' && secrets.TRUSTED_SIGNING_ACCOUNT_NAME != '' }}
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version: "1.27.4"
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "11.0.x"
       - name: Build (Go c-shared DLL + dotnet publish)
@@ -323,7 +325,7 @@ jobs:
           "UPX_EXE=$(Resolve-Path upx/upx-5.3.0-win64/upx.exe)" >> $env:GITHUB_ENV
       - name: Build the 32-bit Win32 GUI
         shell: pwsh
-        run: gui/win32/build.ps1 -Out gui/win32/dist/PurpleDisc-win32-x86.exe
+        run: gui/win32/build.ps1 -Out dist/PurpleDisc-win32-x86.exe
       - name: Locate publish dir
         id: pub
         shell: pwsh
@@ -339,7 +341,7 @@ jobs:
         # Signs only the launcher exe (SmartScreen assesses the exe the user runs;
         # the WinAppSDK DLLs are already Microsoft-signed and libdeezercore.dll is
         # loaded by the signed exe, so re-signing every DLL is unnecessary).
-        uses: azure/trusted-signing-action@v0
+        uses: azure/trusted-signing-action@v2
         with:
           azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
@@ -355,7 +357,7 @@ jobs:
           timestamp-digest: SHA256
       - name: Sign Win32 GUI (Azure Trusted Signing)
         if: env.SIGN == 'true'
-        uses: azure/trusted-signing-action@v0
+        uses: azure/trusted-signing-action@v2
         with:
           azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
@@ -363,7 +365,7 @@ jobs:
           endpoint: ${{ secrets.TRUSTED_SIGNING_ENDPOINT }}
           trusted-signing-account-name: ${{ secrets.TRUSTED_SIGNING_ACCOUNT_NAME }}
           certificate-profile-name: ${{ secrets.TRUSTED_SIGNING_CERT_PROFILE }}
-          files-folder: gui/win32/dist
+          files-folder: dist
           files-folder-filter: exe
           files-folder-recurse: false
           file-digest: SHA256
@@ -385,7 +387,7 @@ jobs:
       - name: Sign the installer (Azure Trusted Signing)
         if: env.SIGN == 'true'
         # After joining: the signature covers the stub, its config and the archive.
-        uses: azure/trusted-signing-action@v0
+        uses: azure/trusted-signing-action@v2
         with:
           azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
@@ -404,19 +406,19 @@ jobs:
         run: Compress-Archive -Path (Join-Path '${{ steps.pub.outputs.dir }}' '*') -DestinationPath PurpleDisc-windows-x64.zip
       - name: Upload to release
         if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: |
             PurpleDisc-windows-x64.zip
             installer/PurpleDisc-*-windows-x64.exe
-            gui/win32/dist/PurpleDisc-win32-x86.exe
+            dist/PurpleDisc-win32-x86.exe
 
   # ---- Android app (Kotlin/Compose via gomobile AAR) ----
   android:
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Validate Android release version
         run: |
           if ! [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -436,13 +438,13 @@ jobs:
             exit 1
           fi
           echo "ANDROID_BASE_VERSION_CODE=$BASE_VERSION_CODE" >> "$GITHUB_ENV"
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         with:
           go-version: "1.27.4"
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "27"
       - uses: android-actions/setup-android@v4
         with:
           # "tools" (default) drags in an Android Emulator update we never
@@ -572,7 +574,7 @@ jobs:
 
       - name: Upload to release
         if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: |
             PurpleDisc-android*.apk
@@ -590,7 +592,7 @@ jobs:
     runs-on: macos-26
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Select Xcode 26
         uses: maxim-lobanov/setup-xcode@v1
         with:
@@ -625,7 +627,7 @@ jobs:
           # never succeeded.
           [ "$ok" -eq 1 ] || { bounce; xcodebuild -downloadAllPlatforms; }
           echo "== installed iOS SDKs =="; xcodebuild -showsdks 2>/dev/null | grep -i iphoneos || true
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         with:
           go-version: "1.27.4"
       - name: Build Pdmobile.xcframework (gomobile bind ios)
@@ -653,7 +655,7 @@ jobs:
           zip -qry ../../PurpleDisc-ios-unsigned.ipa Payload
       - name: Upload to release
         if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: PurpleDisc-ios-unsigned.ipa
 
@@ -676,7 +678,7 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Download release assets
         env:
           GH_TOKEN: ${{ github.token }}
@@ -747,12 +749,12 @@ jobs:
           test -s SHA256SUMS.txt
           cat SHA256SUMS.txt
       - name: Upload checksums
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: SHA256SUMS.txt
           body_path: RELEASE_NOTES.md
       - name: Attest build provenance (checksums)
-        uses: actions/attest-build-provenance@v1
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: 'SHA256SUMS.txt'
 
@@ -767,7 +769,7 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           # create-pull-request configures its own token. Keeping checkout's
           # credential too sends duplicate Authorization headers on git fetch.
@@ -814,7 +816,7 @@ jobs:
             "$SOURCE_SHA256" \
             "$RELEASE_DATE"
       - name: Preserve updated manifests
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: package-manifests-${{ github.ref_name }}
           path: |
@@ -830,7 +832,7 @@ jobs:
         # Some repositories disable PR creation by GITHUB_TOKEN. The validated
         # manifests remain available as the artifact above if that setting is off.
         continue-on-error: true
-        uses: peter-evans/create-pull-request@v6
+        uses: peter-evans/create-pull-request@v8
         with:
           token: ${{ github.token }}
           commit-message: "chore(release): update packaging manifests for ${{ github.ref_name }}"

@@ -86,6 +86,17 @@ func T(key string) string {
 	return key
 }
 
+// TIn is key in the language of locale (parsed as SetLocale parses it), whatever the active
+// one: a host of the engine asks in its own UI language.
+func TIn(locale, key string) string {
+	if cat := catalogs[parseLocale(locale)]; cat != nil {
+		if s, ok := cat.strings[key]; ok && s != "" {
+			return s
+		}
+	}
+	return key
+}
+
 // Tf is T followed by fmt.Sprintf, for messages with format placeholders.
 func Tf(key string, args ...any) string {
 	return fmt.Sprintf(T(key), args...)

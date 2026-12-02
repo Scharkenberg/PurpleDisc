@@ -16,7 +16,15 @@ struct Track: Codable, Hashable, Identifiable {
     let albumName: String
     let artworkUrl: String
     let explicit: Bool   // explicit lyrics/content — shows an "E" badge
+    // A radio station (kind "live"): what it may do is the engine's answer (`Core.allows`).
+    // A playing station's name is what it plays now, `station` its name.
+    var live: Bool? = nil
+    var station: String? = nil
+    var reconnecting: Bool? = nil
 
+    var isLive: Bool { live == true }
+    /// The kind the engine's rules and calls take: "live" a station, else "track".
+    var kind: String { isLive ? "live" : "track" }
     var durationText: String { Self.timeText(durationMs) }
 
     static func timeText(_ ms: Int64) -> String {
@@ -24,6 +32,26 @@ struct Track: Codable, Hashable, Identifiable {
         return String(format: "%d:%02d", s / 60, s % 60)
     }
 }
+
+/// A radio station (live radio); `playable` is false for one the engine cannot decode.
+struct Station: Codable, Hashable, Identifiable {
+    let id: String
+    let name: String
+    var country: String? = nil
+    var picture: String? = nil
+    var playable: Bool? = nil
+
+    var canPlay: Bool { playable == true }
+    var asTrack: Track {
+        Track(id: id, name: name, durationMs: 0, artists: [], artistLine: "", albumName: "",
+              artworkUrl: picture ?? "", explicit: false, live: true, station: name)
+    }
+}
+
+struct StationSection: Codable, Hashable { let title: String; let stations: [Station] }
+
+/// The Radio page: favorite stations (kept on this device), then Deezer's rows.
+struct RadioPage: Codable { let favorites: [Station]; let sections: [StationSection] }
 
 struct Album: Codable, Hashable, Identifiable {
     let id: String
@@ -42,6 +70,16 @@ struct Playlist: Codable, Hashable, Identifiable {
 }
 
 struct TracksResponse: Codable { let tracks: [Track] }
+
+// A search's top result (DZBestResultJSON): type "Track", "Album", "Artist", "Playlist" or
+// "Podcast".
+struct SearchItem: Codable, Hashable {
+    let type: String
+    let id: String
+    var title: String?
+    var subtitle: String?
+    var picture: String?
+}
 struct PlaylistsResponse: Codable { let playlists: [Playlist] }
 struct SearchResponse: Codable {
     let tracks: [Track]
@@ -193,9 +231,7 @@ struct HistoryEntry: Codable, Hashable, Identifiable {
     let album: String?
     let startedAt: Int64          // unix seconds
     let durationPlayedSec: Int64  // seconds actually listened
-    // "episode" for a podcast episode, otherwise a music track. Optional +
-    // tolerant so a history file written before the engine emitted `kind` still
-    // decodes (a missing value simply routes as a music track — the old path).
+    // The engine's kind: "track", "episode" (a podcast), "live" (a station).
     let kind: String?
 
     var id: String { "\(trackId)#\(startedAt)" }
@@ -251,4 +287,33 @@ struct UpdateInfo: Codable {
     let hasUpdate: Bool
     let url: String
     let notes: String
+}
+
+/// The format chip's panel (engine FormatDetails): the stream as it plays ("HE-AAC v2 · 48 kbps"),
+/// what else its decoder found ("44.1 kHz"), and the quality setting when a track plays below it.
+struct FormatDetails: Decodable, Sendable {
+    var label = ""
+    var codec = ""
+    var detail = ""
+    var setting = ""
+    var preview = false
+
+    enum CodingKeys: String, CodingKey { case label, codec, detail, setting, preview }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        label = try c.decodeIfPresent(String.self, forKey: .label) ?? ""
+        codec = try c.decodeIfPresent(String.self, forKey: .codec) ?? ""
+        detail = try c.decodeIfPresent(String.self, forKey: .detail) ?? ""
+        setting = try c.decodeIfPresent(String.self, forKey: .setting) ?? ""
+        preview = try c.decodeIfPresent(Bool.self, forKey: .preview) ?? false
+    }
+
+    /// The line under the label: what the decoder found, a preview.
+    func facts(preview previewText: String) -> String {
+        var parts: [String] = []
+        if !detail.isEmpty { parts.append(detail) }
+        if preview { parts.append(previewText) }
+        return parts.joined(separator: " · ")
+    }
 }

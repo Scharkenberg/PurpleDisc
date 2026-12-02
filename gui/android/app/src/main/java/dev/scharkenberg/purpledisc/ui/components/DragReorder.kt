@@ -1,5 +1,7 @@
 package dev.scharkenberg.purpledisc.ui.components
 
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListItemInfo
@@ -111,18 +113,28 @@ fun rememberDragDropState(
  * the gesture survives the row moving. An immediate (no long-press) drag leaves the rest of
  * the row free for tap and swipe.
  */
-fun Modifier.dragHandle(dragDropState: DragDropState, key: Any): Modifier =
-    pointerInput(dragDropState, key) {
+@Composable
+fun Modifier.dragHandle(dragDropState: DragDropState, key: Any): Modifier {
+    // A tick as the row is picked up and as it is dropped.
+    val haptic = LocalHapticFeedback.current
+    return pointerInput(dragDropState, key) {
         detectDragGestures(
-            onDragStart = { dragDropState.onDragStart(key) },
+            onDragStart = {
+                haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                dragDropState.onDragStart(key)
+            },
             onDrag = { change, dragAmount ->
                 change.consume()
                 dragDropState.onDrag(dragAmount.y)
             },
-            onDragEnd = { dragDropState.onDragInterrupted() },
+            onDragEnd = {
+                haptic.performHapticFeedback(HapticFeedbackType.GestureEnd)
+                dragDropState.onDragInterrupted()
+            },
             onDragCancel = { dragDropState.onDragInterrupted() },
         )
     }
+}
 
 /**
  * Wraps a LazyColumn item so the dragged row lifts above its neighbors and

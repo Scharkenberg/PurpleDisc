@@ -45,7 +45,7 @@ fun TvApp(vm: AppViewModel) {
                     if (vm.busy) {
                         CircularProgressIndicator()
                     } else {
-                        TvPill(stringResource(R.string.action_retry), onClick = { vm.retry() })
+                        TvButton(stringResource(R.string.action_retry), onClick = { vm.retry() })
                     }
                 }
             }

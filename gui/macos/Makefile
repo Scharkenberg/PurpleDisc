@@ -29,6 +29,8 @@ corelib:
 fonts:
 	mkdir -p Sources/PurpleDisc/Resources/Fonts
 	cp $(ROOT)/assets/fonts/InterVariable.ttf $(ROOT)/assets/fonts/Inter-OFL.txt Sources/PurpleDisc/Resources/Fonts/
+	cp $(ROOT)/internal/audio/cdec/faad2/COPYING Sources/PurpleDisc/Resources/Fonts/FAAD2-COPYING.txt
+	cp $(ROOT)/internal/audio/cdec/faac/COPYING Sources/PurpleDisc/Resources/Fonts/FAAC-COPYING.txt
 
 build: corelib fonts
 	swift build -c $(CONFIG) --arch arm64 --arch x86_64

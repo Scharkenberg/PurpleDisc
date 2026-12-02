@@ -23,6 +23,9 @@ object Size {
     val mark = 28.dp
     // A page's large cover or portrait, and the phone remote's QR code.
     val hero = 200.dp
+    // An album's, a playlist's or an artist's cover over its wash, and its soft shadow.
+    val cover = 240.dp
+    val coverShadow = 16.dp
     // The launch mark's box, and the spinner's drop below its center.
     val launchMark = 192.dp
     val launchSpinner = 136.dp
@@ -35,6 +38,23 @@ object Move {
     val titleSlide = 8.dp
     val nudge = 5.dp
     val ring = 2.dp
+}
+
+/**
+ * Durations in ms, the same in every app: a press, a small change (a like, a toggle), a page or
+ * sheet, a cover's crossfade. The system's animator scale applies (0 turns them off).
+ */
+object Motion {
+    const val PRESS = 100
+    const val SMALL = 150
+    const val PAGE = 300
+    const val COVER = 200
+    // A like's pop and ring; one bounce of the first now-playing bar (the others run slower).
+    const val LIKE = 400
+    const val BARS = 900
+    const val BARS_STEP = 170
+    // A card's cover settling in as it first appears.
+    const val CARD_IN = 350
 }
 
 /** The circle of the app's mark (assets/icon.svg). */

@@ -1,6 +1,6 @@
 // The title-bar search box: searches as you type (two characters or more, after a
-// pause) and on Enter. Empty and focused, it offers the account's recent searches, and clearing
-// them (asked first).
+// pause) and on Enter. Empty and focused, it offers the queries searched on this device, the
+// account's recent picks, and clearing them (asked first).
 
 using System;
 using System.Collections.Generic;
@@ -17,8 +17,8 @@ namespace PurpleDisc;
 internal sealed class SearchBox
 {
     private readonly Navigator _navigator;
-    // The suggestions shown: recent searches, then Clear (null).
-    private List<SearchItem?> _recent = new();
+    // The suggestions shown: recent queries (string), recent picks (SearchItem), then Clear (null).
+    private List<object?> _recent = new();
 
     public AutoSuggestBox Root { get; } = new()
     {
@@ -56,7 +56,12 @@ internal sealed class SearchBox
         {
             debounce.Stop();
             if (e.ChosenSuggestion is string chosen) Pick(chosen);
-            else Search(force: true);
+            else
+            {
+                string q = Root.Text.Trim();
+                if (q.Length > 0 && App.Session.SignedIn) Task.Run(() => DeezerCore.DZAddSearchQuery(q));
+                Search(force: true);
+            }
         };
         // Choosing a suggestion with the keys would put its text in the box: it opens instead.
         Root.SuggestionChosen += (_, _) => Root.Text = "";
@@ -64,10 +69,13 @@ internal sealed class SearchBox
 
     private async void ShowRecent()
     {
-        if (!App.Session.SignedIn || App.Offline.Mode) return;
-        var (items, _) = await Task.Run(() => DeezerCore.SearchHistory(Count.SearchHistory));
-        if (Root.Text.Length > 0 || items.Length == 0) return;
-        _recent = [.. items, null];
+        if (!App.Session.SignedIn) return;
+        // The queries are kept on this device, so they show offline too; the picks are the account's.
+        bool offline = App.Offline.Mode;
+        var (queries, items) = await Task.Run(() => (DeezerCore.SearchQueries(Count.SearchQueries),
+            offline ? Array.Empty<SearchItem>() : DeezerCore.SearchHistory(Count.SearchHistory).Items));
+        if (Root.Text.Length > 0 || queries.Length + items.Length == 0) return;
+        _recent = [.. queries.Select(x => (object?)x.Q), .. items, null];
         // The same closed list type as the tile grid: Native AOT has its vector interop.
         Root.ItemsSource = new ObservableCollection<object>(_recent.Select(Line));
         Root.IsSuggestionListOpen = Root.FocusState != FocusState.Unfocused;
@@ -78,7 +86,14 @@ internal sealed class SearchBox
         Root.ItemsSource = null;
         int i = _recent.Select(Line).ToList().IndexOf(chosen);
         if (i < 0) return;
-        if (_recent[i] is { } item)
+        if (_recent[i] is string q)
+        {
+            Root.Text = q;
+            _ = Task.Run(() => DeezerCore.DZAddSearchQuery(q));
+            Search(force: true);
+            return;
+        }
+        if (_recent[i] is SearchItem item)
         {
             SearchView.OpenItem(item);
             return;
@@ -88,9 +103,13 @@ internal sealed class SearchBox
         else Toast.Error(Loc.S("Error_Generic"), "");
     }
 
-    // "Title · Kind", or Clear.
-    private static string Line(SearchItem? r) =>
-        r == null ? Loc.S("Search_ClearRecent") : string.Join(" · ", new[] { r.Title, SearchView.KindLabel(r.Type) }.Where(s => s.Length > 0));
+    // A query as typed, a pick as "Title · Kind", or Clear.
+    private static string Line(object? r) => r switch
+    {
+        string q => q,
+        SearchItem i => string.Join(" · ", new[] { i.Title, SearchView.KindLabel(i.Type) }.Where(s => s.Length > 0)),
+        _ => Loc.S("Search_ClearRecent"),
+    };
 
     public bool Focus()
     {
@@ -113,7 +132,11 @@ internal sealed class SearchBox
             return;
         }
         if (!force && q.Length < Count.SearchMinChars) return;
-        if (_navigator.Current is SearchView view) view.Run(q, force);
+        if (_navigator.Current is SearchView view)
+        {
+            view.Run(q, force);
+            _navigator.Retarget(q);
+        }
         else _navigator.Push<SearchView>(q);
     }
 }

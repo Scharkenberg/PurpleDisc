@@ -85,6 +85,14 @@
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Like</source>
+        <translation>J’aime</translation>
+    </message>
+    <message>
+        <source>Top result</source>
+        <translation>Meilleur résultat</translation>
+    </message>
+    <message>
         <location filename="../src/mainwindow.cpp" line="424"/>
         <source>Terminal</source>
         <translation>Terminal</translation>
@@ -106,12 +114,12 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="708"/>
-        <source>Phone Remote</source>
+        <source>Phone remote</source>
         <translation>Télécommande téléphone</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="713"/>
-        <source>Enable Phone Remote</source>
+        <source>Enable phone remote</source>
         <translation>Activer la télécommande téléphone</translation>
     </message>
     <message>
@@ -154,19 +162,13 @@
         <translation>HiFi (FLAC)</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="892"/>
         <source>Quality: %1</source>
         <translation>Qualité : %1</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="897"/>
-        <source> — your plan has no HiFi; the engine will fall back</source>
-        <translation> — votre offre n&apos;inclut pas le HiFi ; le moteur basculera sur une qualité inférieure</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="899"/>
-        <source> — your plan has no High quality; the engine will fall back</source>
-        <translation> — votre offre n&apos;inclut pas la haute qualité ; le moteur basculera sur une qualité inférieure</translation>
+        <location filename="../src/mainwindow.cpp" line="892"/>
+        <source>Audio quality: %1</source>
+        <translation>Qualité audio : %1</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="907"/>
@@ -250,7 +252,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="1005"/>
-        <source>&amp;Up Next queue</source>
+        <source>&amp;Up next queue</source>
         <translation>&amp;File d'attente</translation>
     </message>
     <message>
@@ -358,13 +360,13 @@
         <location filename="../src/mainwindow.cpp" line="2781"/>
         <location filename="../src/mainwindow.cpp" line="2834"/>
         <location filename="../src/mainwindow.cpp" line="2984"/>
-        <source>Top Tracks</source>
+        <source>Top tracks</source>
         <translation>Titres populaires</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="1194"/>
         <location filename="../src/mainwindow.cpp" line="1356"/>
-        <source>Your Playlists</source>
+        <source>Your playlists</source>
         <translation>Vos playlists</translation>
     </message>
     <message>
@@ -430,7 +432,7 @@
         <location filename="../src/mainwindow.cpp" line="1363"/>
         <location filename="../src/mainwindow.cpp" line="2494"/>
         <location filename="../src/mainwindow.cpp" line="2569"/>
-        <source>New Playlist</source>
+        <source>New playlist</source>
         <translation>Nouvelle playlist</translation>
     </message>
     <message>
@@ -478,8 +480,8 @@
         <location filename="../src/mainwindow.cpp" line="2335"/>
         <location filename="../src/mainwindow.cpp" line="2661"/>
         <location filename="../src/mainwindow.cpp" line="3632"/>
-        <source>Download for offline</source>
-        <translation>Télécharger pour l'écoute hors ligne</translation>
+        <source>Keep offline</source>
+        <translation>Garder hors ligne</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="1506"/>
@@ -510,7 +512,7 @@
         <location filename="../src/mainwindow.cpp" line="1660"/>
         <location filename="../src/mainwindow.cpp" line="3578"/>
         <location filename="../src/mainwindow.cpp" line="3588"/>
-        <source>Up Next</source>
+        <source>Up next</source>
         <translation>À suivre</translation>
     </message>
     <message>
@@ -621,14 +623,8 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2216"/>
-        <source>Remove from Liked Songs</source>
-        <translation>Retirer des Titres favoris</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2217"/>
-        <location filename="../src/mainwindow.cpp" line="2655"/>
-        <source>Add to Liked Songs</source>
-        <translation>Ajouter aux Titres favoris</translation>
+        <source>Unlike</source>
+        <translation>Je n’aime plus</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2230"/>
@@ -707,7 +703,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2464"/>
-        <source>Add to Playlist</source>
+        <source>Add to playlist</source>
         <translation>Ajouter à une playlist</translation>
     </message>
     <message>
@@ -769,7 +765,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2593"/>
-        <source>Rename Playlist</source>
+        <source>Rename playlist</source>
         <translation>Renommer la playlist</translation>
     </message>
     <message>
@@ -789,7 +785,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2614"/>
-        <source>Delete Playlist</source>
+        <source>Delete playlist</source>
         <translation>Supprimer la playlist</translation>
     </message>
     <message>
@@ -809,12 +805,12 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2646"/>
-        <source>Go to Artist</source>
+        <source>Go to artist</source>
         <translation>Aller à l&apos;artiste</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2648"/>
-        <source>Show Lyrics</source>
+        <source>Show lyrics</source>
         <translation>Afficher les paroles</translation>
     </message>
     <message>
@@ -835,7 +831,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2656"/>
-        <source>Add to Playlist…</source>
+        <source>Add to playlist…</source>
         <translation>Ajouter à une playlist…</translation>
     </message>
     <message>
@@ -857,7 +853,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2804"/>
-        <source>Related Artists</source>
+        <source>Related artists</source>
         <translation>Artistes similaires</translation>
     </message>
     <message>
@@ -882,7 +878,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2996"/>
-        <source>Top Artists</source>
+        <source>Top artists</source>
         <translation>Artistes les plus écoutés</translation>
     </message>
     <message>
@@ -1150,6 +1146,66 @@
         <source>Requires a paid Deezer plan</source>
         <translation>Nécessite un abonnement Deezer payant</translation>
     </message>
+    <message>
+        <source>Copy link</source>
+        <translation>Copier le lien</translation>
+    </message>
+    <message>
+        <source>Link copied</source>
+        <translation>Lien copié</translation>
+    </message>
+    <message>
+        <source>No playable tracks</source>
+        <translation>Aucun titre lisible</translation>
+    </message>
+    <message>
+        <source>Add to favorites</source>
+        <translation>Ajouter aux favoris</translation>
+    </message>
+    <message>
+        <source>Remove from favorites</source>
+        <translation>Retirer des favoris</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t add to favorites</source>
+        <translation>Impossible d&apos;ajouter aux favoris</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t remove from favorites</source>
+        <translation>Impossible de retirer des favoris</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t load results</source>
+        <translation>Impossible de charger les résultats</translation>
+    </message>
+    <message>
+        <source>Live radio</source>
+        <translation>Radio en direct</translation>
+    </message>
+    <message>
+        <source>LIVE</source>
+        <translation>EN DIRECT</translation>
+    </message>
+    <message>
+        <source>Reconnecting…</source>
+        <translation>Reconnexion…</translation>
+    </message>
+    <message>
+        <source>Favorite stations</source>
+        <translation>Stations favorites</translation>
+    </message>
+    <message>
+        <source>Stations</source>
+        <translation>Stations</translation>
+    </message>
+    <message>
+        <source>This station can&apos;t be played.</source>
+        <translation>Impossible d&apos;écouter cette station.</translation>
+    </message>
+    <message>
+        <source>No stations here right now.</source>
+        <translation>Aucune station pour le moment.</translation>
+    </message>
 </context>
 <context>
     <name>SettingsDialog</name>
@@ -1242,6 +1298,26 @@
         <translation>Fondu enchaîné</translation>
     </message>
     <message>
+        <source>After a track from search</source>
+        <translation>Après un titre de la recherche</translation>
+    </message>
+    <message>
+        <source>What plays once a track you picked in search results ends</source>
+        <translation>Ce qui est lu quand un titre choisi dans les résultats de recherche se termine</translation>
+    </message>
+    <message>
+        <source>The next results</source>
+        <translation>Les résultats suivants</translation>
+    </message>
+    <message>
+        <source>Nothing</source>
+        <translation>Rien</translation>
+    </message>
+    <message>
+        <source>Radio from that track</source>
+        <translation>Radio à partir de ce titre</translation>
+    </message>
+    <message>
         <source>5 minutes</source>
         <translation>5 minutes</translation>
     </message>
@@ -1252,11 +1328,6 @@
     <message>
         <source>20 minutes</source>
         <translation>20 minutes</translation>
-    </message>
-    <message>
-        <location filename="../src/settingsdialog.cpp" line="234"/>
-        <source>15 minutes</source>
-        <translation>15 minutes</translation>
     </message>
     <message>
         <location filename="../src/settingsdialog.cpp" line="235"/>
@@ -1330,6 +1401,10 @@
         <translation>Continuer la lecture en arrière-plan (réduire dans la zone de notification)</translation>
     </message>
     <message>
+        <source>Show a notification when the track changes while the window is in the background</source>
+        <translation>Afficher une notification au changement de titre quand la fenêtre est en arrière-plan</translation>
+    </message>
+    <message>
         <location filename="../src/settingsdialog.cpp" line="440"/>
         <source>When enabled, closing the window hides it to the system tray and the music keeps playing. Use the tray icon to restore or quit.</source>
         <translation>Lorsque cette option est activée, fermer la fenêtre la masque dans la zone de notification et la musique continue. Utilisez l&apos;icône de la zone de notification pour la restaurer ou quitter.</translation>
@@ -1361,7 +1436,7 @@
     </message>
     <message>
         <location filename="../src/settingsdialog.cpp" line="467"/>
-        <source>Enable Phone Remote</source>
+        <source>Enable phone remote</source>
         <translation>Activer la télécommande téléphone</translation>
     </message>
     <message>
@@ -1376,7 +1451,7 @@
     </message>
     <message>
         <location filename="../src/settingsdialog.cpp" line="517"/>
-        <source>Check for Updates</source>
+        <source>Check for updates</source>
         <translation>Rechercher des mises à jour</translation>
     </message>
     <message>

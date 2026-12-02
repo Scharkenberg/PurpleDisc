@@ -10,12 +10,11 @@ namespace PurpleDisc.Tests;
 public class EngineQueueMirrorTests
 {
     private readonly FakeEngineQueue _engine = new();
-    private readonly List<string> _log = new();
     private readonly EngineQueueMirror _mirror;
 
     public EngineQueueMirrorTests()
     {
-        _mirror = new EngineQueueMirror(_engine, m => { lock (_log) _log.Add(m); });
+        _mirror = new EngineQueueMirror(_engine);
         _mirror.SetKnownVersion(_engine.Version()); // as Player.StartAsync does at startup
     }
 
@@ -151,7 +150,7 @@ public class EngineQueueMirrorTests
     public async Task Edit_InsertNextAppliesGranularly()
     {
         await SetSynced(Q("a", "b", "c"), 1);
-        _mirror.InsertNext(new Track { Id = "x" }, Q("a", "b", "x", "c"), 1, 1);
+        _mirror.InsertNext([new Track { Id = "x" }], Q("a", "b", "x", "c"), 1, 1);
         await DrainAsync();
 
         Assert.Equal(1, _engine.CallCount("Set "));
@@ -163,7 +162,7 @@ public class EngineQueueMirrorTests
     public async Task Append_AddsAtTheEndWithoutAFullReplace()
     {
         await SetSynced(Q("a", "b", "c"), 1);
-        _mirror.Append(new Track { Id = "x" });
+        _mirror.Append([new Track { Id = "x" }]);
         await DrainAsync();
 
         Assert.Equal(1, _engine.CallCount("Set "));
@@ -177,7 +176,7 @@ public class EngineQueueMirrorTests
     public async Task Set_AfterAppend_SendsTheWholeQueueAgain()
     {
         await SetSynced(Q("a", "b"), 0);
-        _mirror.Append(new Track { Id = "c" });
+        _mirror.Append([new Track { Id = "c" }]);
         _mirror.Set(Q("a", "b"), 0, mirrored: true);
         await DrainAsync();
 
@@ -190,7 +189,7 @@ public class EngineQueueMirrorTests
     {
         await SetSynced(Q("a", "b"), 1);
         int seen = -1;
-        _mirror.Append(new Track { Id = "c" }, () => seen = _engine.Ids.Count);
+        _mirror.Append([new Track { Id = "c" }], () => seen = _engine.Ids.Count);
         await DrainAsync();
         Assert.Equal(3, seen);
     }
@@ -357,18 +356,6 @@ public class EngineQueueMirrorTests
         Assert.Equal(0, _mirror.Pending);
     }
 
-    [Fact]
-    public async Task Pending_ReturnsToZero_AndChainSurvivesAFailingOp()
-    {
-        await SetSynced(Q("a", "b"), 0);
-        _mirror.Run(_ => throw new InvalidOperationException("boom"));
-        _mirror.SetIndex(1);
-        await DrainAsync();
-
-        Assert.Equal(0, _mirror.Pending);
-        Assert.Equal(1, _engine.Index()); // the op after the failure still ran
-        lock (_log) Assert.Contains(_log, m => m.Contains("boom"));
-    }
 
     [Fact]
     public async Task Ops_ReachTheEngineInCallOrder()

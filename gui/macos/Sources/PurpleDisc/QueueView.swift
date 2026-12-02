@@ -1,8 +1,8 @@
 import SwiftUI
 
-// UpNextView — the editable play-queue sheet ("Up Next"). Renders the app-owned
+// UpNextView — the editable play-queue sheet ("Up next"). Renders the app-owned
 // play queue with the currently-playing row highlighted; tap a row to jump, drag
-// to reorder, remove upcoming rows, "Download for offline" from any row, and
+// to reorder, remove upcoming rows, "Keep offline" from any row, and
 // Clear the up-next. Backed by AppState's queue (queueTracks / currentQueueIndex)
 // and mutated only through its queue-edit methods, which re-mirror into the
 // engine so playback stays correct.
@@ -45,7 +45,7 @@ struct UpNextView: View {
         HStack(spacing: 10) {
             Image(systemName: "list.bullet").font(.inter(size: 15)).foregroundStyle(DZ.accent)
             VStack(alignment: .leading, spacing: 1) {
-                Text(L("Up Next")).font(.inter(size: 16, weight: .bold)).foregroundStyle(DZ.textPri)
+                Text(L("Up next")).font(.inter(size: 16, weight: .bold)).foregroundStyle(DZ.textPri)
                 Text(Lf("%d in queue", app.queueTracks.count))
                     .font(.inter(size: 11)).foregroundStyle(DZ.textSec)
             }
@@ -89,10 +89,11 @@ private struct QueueRow: View {
             ZStack {
                 if isCurrent {
                     Image(systemName: "waveform").foregroundStyle(DZ.accent)
+                        .symbolEffect(.variableColor.iterative, isActive: app.state == .playing)
                 } else if hover {
                     Image(systemName: "play.fill").foregroundStyle(DZ.textPri).font(.inter(size: 11))
                 } else {
-                    Text("\(index + 1)").foregroundStyle(DZ.textSec).monospacedDigit()
+                    Text("\(index + 1)").foregroundStyle(DZ.textSec)
                         .font(.inter(size: 12))
                 }
             }
@@ -109,7 +110,9 @@ private struct QueueRow: View {
                 Text(track.artistLine).font(.inter(.caption)).foregroundStyle(DZ.textSec).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Text(track.durationText).font(.inter(size: 11)).monospacedDigit()
+            HeartButton(on: app.isLiked(track)) { app.toggleLike(track) }
+                .opacity(app.isLiked(track) || hover ? 1 : 0.35)
+            Text(track.durationText).font(.inter(size: 11))
                 .foregroundStyle(DZ.textSec)
             // Remove upcoming rows (never the playing one).
             if !isCurrent {
@@ -138,10 +141,10 @@ private struct QueueRow: View {
                 }
             }
             Button { app.downloadForOffline(track) } label: {
-                Label(L("Download for offline"), systemImage: "arrow.down.circle.dotted")
+                Label(L("Keep offline"), systemImage: "arrow.down.circle.dotted")
             }
             .disabled(!app.isPremium)
-            .help(app.isPremium ? L("Download for offline") : L("Requires a paid Deezer plan"))
+            .help(app.isPremium ? L("Keep offline") : L("Requires a paid Deezer plan"))
         }
     }
 }

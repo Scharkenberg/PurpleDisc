@@ -1037,6 +1037,21 @@
   <data name="Settings_SingleDeviceOff" xml:space="preserve">
     <value>Plays alongside your account&apos;s other players</value>
   </data>
+  <data name="Settings_AfterSearch" xml:space="preserve">
+    <value>After a track from search</value>
+  </data>
+  <data name="Settings_AfterSearchDesc" xml:space="preserve">
+    <value>What plays once a track you picked in search results ends</value>
+  </data>
+  <data name="Settings_AfterSearchResults" xml:space="preserve">
+    <value>The next results</value>
+  </data>
+  <data name="Settings_AfterSearchNone" xml:space="preserve">
+    <value>Nothing</value>
+  </data>
+  <data name="Settings_AfterSearchRadio" xml:space="preserve">
+    <value>Radio from that track</value>
+  </data>
   <data name="Login_ExpiredTitle" xml:space="preserve">
     <value>Session expired</value>
   </data>
@@ -1363,5 +1378,56 @@
   </data>
   <data name="Menu_Off" xml:space="preserve">
     <value>Off</value>
+  </data>
+  <data name="Downloads_Header" xml:space="preserve">
+    <value>Downloads to the folder</value>
+  </data>
+  <data name="Download_Waiting" xml:space="preserve">
+    <value>Waiting…</value>
+  </data>
+  <data name="Download_Running" xml:space="preserve">
+    <value>Downloading…</value>
+  </data>
+  <data name="Download_CanceledFormat" xml:space="preserve">
+    <value>Download of {0} canceled</value>
+  </data>
+  <data name="Menu_Share" xml:space="preserve">
+    <value>Share…</value>
+  </data>
+  <data name="Settings_SystemAccent" xml:space="preserve">
+    <value>Accent color</value>
+  </data>
+  <data name="Settings_SystemAccentOn" xml:space="preserve">
+    <value>Windows&apos; accent color (from the next start)</value>
+  </data>
+  <data name="Settings_SystemAccentOff" xml:space="preserve">
+    <value>Purple Disc purple</value>
+  </data>
+  <data name="Nav_Radio" xml:space="preserve">
+    <value>Live radio</value>
+  </data>
+  <data name="Radio_Live" xml:space="preserve">
+    <value>LIVE</value>
+  </data>
+  <data name="Radio_Reconnecting" xml:space="preserve">
+    <value>Reconnecting…</value>
+  </data>
+  <data name="Radio_Favorites" xml:space="preserve">
+    <value>Favorite stations</value>
+  </data>
+  <data name="Section_Stations" xml:space="preserve">
+    <value>Stations</value>
+  </data>
+  <data name="Empty_Radio" xml:space="preserve">
+    <value>No stations here right now.</value>
+  </data>
+  <data name="Radio_Unplayable" xml:space="preserve">
+    <value>This station can&apos;t be played.</value>
+  </data>
+  <data name="Link_Copied_livestream" xml:space="preserve">
+    <value>Link to the station copied.</value>
+  </data>
+  <data name="Radio_Play" xml:space="preserve">
+    <value>Play station</value>
   </data>
 </root>

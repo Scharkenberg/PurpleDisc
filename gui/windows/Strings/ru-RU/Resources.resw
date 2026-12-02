@@ -995,6 +995,21 @@
   <data name="Settings_SingleDeviceOff" xml:space="preserve">
     <value>Играет одновременно с другими плеерами аккаунта</value>
   </data>
+  <data name="Settings_AfterSearch" xml:space="preserve">
+    <value>После трека из поиска</value>
+  </data>
+  <data name="Settings_AfterSearchDesc" xml:space="preserve">
+    <value>Что играет, когда заканчивается трек, выбранный в результатах поиска</value>
+  </data>
+  <data name="Settings_AfterSearchResults" xml:space="preserve">
+    <value>Следующие результаты</value>
+  </data>
+  <data name="Settings_AfterSearchNone" xml:space="preserve">
+    <value>Ничего</value>
+  </data>
+  <data name="Settings_AfterSearchRadio" xml:space="preserve">
+    <value>Радио по этому треку</value>
+  </data>
   <data name="Login_ExpiredTitle" xml:space="preserve">
     <value>Сеанс истёк</value>
   </data>
@@ -1321,5 +1336,56 @@
   </data>
   <data name="Menu_Off" xml:space="preserve">
     <value>Выкл.</value>
+  </data>
+  <data name="Downloads_Header" xml:space="preserve">
+    <value>Загрузки в папку</value>
+  </data>
+  <data name="Download_Waiting" xml:space="preserve">
+    <value>В очереди…</value>
+  </data>
+  <data name="Download_Running" xml:space="preserve">
+    <value>Загрузка…</value>
+  </data>
+  <data name="Download_CanceledFormat" xml:space="preserve">
+    <value>Загрузка «{0}» отменена</value>
+  </data>
+  <data name="Menu_Share" xml:space="preserve">
+    <value>Поделиться…</value>
+  </data>
+  <data name="Settings_SystemAccent" xml:space="preserve">
+    <value>Цвет акцента</value>
+  </data>
+  <data name="Settings_SystemAccentOn" xml:space="preserve">
+    <value>Цвет акцента Windows (со следующего запуска)</value>
+  </data>
+  <data name="Settings_SystemAccentOff" xml:space="preserve">
+    <value>Фиолетовый Purple Disc</value>
+  </data>
+  <data name="Nav_Radio" xml:space="preserve">
+    <value>Радио в эфире</value>
+  </data>
+  <data name="Radio_Live" xml:space="preserve">
+    <value>ЭФИР</value>
+  </data>
+  <data name="Radio_Reconnecting" xml:space="preserve">
+    <value>Переподключение…</value>
+  </data>
+  <data name="Radio_Favorites" xml:space="preserve">
+    <value>Избранные станции</value>
+  </data>
+  <data name="Section_Stations" xml:space="preserve">
+    <value>Станции</value>
+  </data>
+  <data name="Empty_Radio" xml:space="preserve">
+    <value>Сейчас здесь нет станций.</value>
+  </data>
+  <data name="Radio_Unplayable" xml:space="preserve">
+    <value>Эту станцию нельзя воспроизвести.</value>
+  </data>
+  <data name="Link_Copied_livestream" xml:space="preserve">
+    <value>Ссылка на станцию скопирована.</value>
+  </data>
+  <data name="Radio_Play" xml:space="preserve">
+    <value>Слушать станцию</value>
   </data>
 </root>

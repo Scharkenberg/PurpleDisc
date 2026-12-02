@@ -88,9 +88,11 @@ internal static partial class Harness
             if (s_canvas.XamlRoot is { } root) Ui.FollowScale(root);
             string only = Environment.GetEnvironmentVariable("HARNESS_ONLY") ?? "";
             foreach (var (name, test) in new (string, Func<Task>)[]
-                { ("bar", TestBar), ("states", TestStates), ("tiles", TestTiles), ("rows", TestRows), ("fills", TestFills), ("stale", TestStale), ("transport", TestTransport), ("chrome", TestChrome), ("frame", TestFrame), ("resize", TestResize), ("backdrop", TestBackdrop),("layout", TestLayout), ("cards", TestCards), ("pane", TestPane), ("rail", TestRail),("pages", TestPages), ("offline", TestOffline), ("cost", TestCost), ("memory", TestMemory), ("fixes", TestFixes), ("avatar", TestAvatar) })
+                { ("bar", TestBar), ("states", TestStates), ("tiles", TestTiles), ("rows", TestRows), ("fills", TestFills), ("stale", TestStale), ("transport", TestTransport), ("chrome", TestChrome), ("frame", TestFrame), ("resize", TestResize), ("backdrop", TestBackdrop),("layout", TestLayout), ("cards", TestCards), ("pane", TestPane), ("rail", TestRail),("pages", TestPages), ("offline", TestOffline), ("cost", TestCost), ("memory", TestMemory), ("fixes", TestFixes), ("wash", TestWash), ("avatar", TestAvatar), ("hearts", TestHearts), ("fonts", TestFonts), ("back", TestBack), ("tray", TestTray), ("barcost", TestBarCost) })
             {
                 if (only.Length > 0 && !only.Split(',').Contains(name)) continue;
+                // Three minutes of CPU sampling: run only when named.
+                if (only.Length == 0 && name == "barcost") continue;
                 Log("=== " + name);
                 var clock = Stopwatch.StartNew();
                 try { await test(); }
@@ -348,7 +350,8 @@ internal static partial class Harness
         return "HIDDEN (detached)";
     }
 
-    private static async Task Shot(UIElement e, string name)
+    // Saves e as name.png and returns its pixels (BGRA) and size.
+    private static async Task<(byte[] Px, int W, int H)> Shot(UIElement e, string name)
     {
         var rtb = new RenderTargetBitmap();
         await rtb.RenderAsync(e);
@@ -359,6 +362,167 @@ internal static partial class Harness
         enc.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, (uint)rtb.PixelWidth, (uint)rtb.PixelHeight, 96, 96, px);
         await enc.FlushAsync();
         Log($"  screenshot {name}.png");
+        return (px, rtb.PixelWidth, rtb.PixelHeight);
+    }
+
+    // A collection header and the player bar on a light and a dark cover's wash, in both themes:
+    // the washes are the engine's answers (pictures.WashAlpha) for each theme's surface and text
+    // (WashOn); the title's contrast is read from the captured pixels (the most common
+    // color of its box's top and bottom rows, where no glyph reaches, against the pixel that
+    // differs from it most).
+    private static async Task TestWash()
+    {
+        var covers = new (string Name, string Color, double Dark, double Light)[] { ("light", "#f5f0e6", 0.40, 0.45), ("dark", "#141018", 0.45, 0.45) };
+        foreach (var theme in new[] { ElementTheme.Dark, ElementTheme.Light })
+        {
+            var surface = theme == ElementTheme.Dark ? Windows.UI.Color.FromArgb(255, 0x20, 0x20, 0x20) : Windows.UI.Color.FromArgb(255, 0xf3, 0xf3, 0xf3);
+            foreach (var c in covers)
+            {
+                var wash = new Wash { Color = c.Color, Alpha = theme == ElementTheme.Dark ? c.Dark : c.Light };
+                var hero = new Hero(ArtShape.Large, Size.HeroArt);
+                hero.Set("Album", "Wash title", "Artist’s “best”, 10 tracks", "");
+                var bar = new PlayerBar(DispatcherQueue.GetForCurrentThread());
+                var barTitle = (TextBlock)typeof(PlayerBar).GetField("_title", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(bar)!;
+                App.Player.Current = new Track { Id = "w", Name = "Wash title", ArtistLine = "Artist", DurationMs = 200000 };
+                bar.RenderTrack();
+                var page = new StackPanel { RequestedTheme = theme, Background = new SolidColorBrush(surface), Children = { hero.Washed, bar.Root } };
+                await Host(page, 1072, 520);
+                await Settle();
+                CoverTint.Apply((LinearGradientBrush)hero.Washed.Background, wash);
+                CoverTint.Apply((LinearGradientBrush)bar.Root.Background, wash);
+                await Settle(Timing.WashFadeMs + 300);
+                var shot = await Shot(page, $"wash-{theme.ToString().ToLowerInvariant()}-{c.Name}");
+                double scale = shot.W / page.ActualWidth;
+                foreach (var (where, tb) in new[] { ("header", hero._title), ("bar", barTitle) })
+                {
+                    var r = tb.TransformToVisual(page).TransformBounds(new Windows.Foundation.Rect(0, 0, tb.ActualWidth, tb.ActualHeight));
+                    var (ratio, back) = TextContrast(shot, r, scale);
+                    Log($"wash {theme} theme, {c.Name} cover {c.Color} at {wash.Alpha:0.00}: {where} title {ratio:0.0}:1 on {back} -> {(ratio >= 4.5 ? "ok" : "WRONG")}");
+                }
+            }
+        }
+        App.Player.Current = null;
+    }
+
+    // The search's top result as its kind's own row or tile (a track row with its heart and More,
+    // an album tile), and the hearts over tiles: shown on a favorite, not on another tile nor on the
+    // account's own playlist.
+    // What the now-playing bars cost: the process's CPU over 60 s with a list whose playing row
+    // bounces, then paused (the bars at rest), then playing with the window hidden. Not in the
+    // default list (three minutes).
+    private static async Task TestBarCost()
+    {
+        var tracks = Enumerable.Range(0, 30).Select(i => new Track { Id = "bc" + i, Name = "Song " + i, ArtistLine = "Artist", DurationMs = 200000 }).ToList();
+        var self = System.Diagnostics.Process.GetCurrentProcess();
+        async Task<double> Cpu(int seconds)
+        {
+            self.Refresh();
+            double a = self.TotalProcessorTime.TotalMilliseconds;
+            await Task.Delay(seconds * 1000);
+            self.Refresh();
+            return self.TotalProcessorTime.TotalMilliseconds - a;
+        }
+        foreach (var (name, state, visible) in new[] { ("playing", PlayState.Playing, true), ("paused", PlayState.Paused, true), ("playing, window hidden", PlayState.Playing, false) })
+        {
+            App.Player.Current = tracks[3];
+            App.Player.State = state;
+            App.Player.SetVisible(visible);
+            var list = new TrackList();
+            list.SetItems(tracks);
+            await Host(list.Root, 1000);
+            await Settle(1000);
+            int bars = Descendants<PlayingBars>(list.Root).Count(b => Shown(b) == "visible");
+            Log($"bars {name}: {bars} shown, CPU over 60 s {await Cpu(60):0} ms");
+        }
+        App.Player.SetVisible(true);
+        App.Player.State = PlayState.Stopped;
+        App.Player.Current = null;
+    }
+
+    private static async Task TestHearts()
+    {
+        var tracks = Enumerable.Range(0, 6).Select(i => new Track { Id = "ht" + i, Name = "Song " + i, ArtistLine = "Artist", AlbumName = "Album", DurationMs = 200000 }).ToList();
+        var albums = Enumerable.Range(0, 4).Select(i => new Album { Id = "ha" + i, Name = "Album " + i }).ToList();
+        Favorites("album:ha1");
+        var search = new SearchView();
+        await Host(search.Root, 1000);
+        var result = new CatalogReply { Tracks = tracks, Albums = albums };
+        search._result = result;
+        search._query = "abc";
+        foreach (var (kind, item) in new[] { ("track", new SearchItem { Type = "Track", Id = "ht2", Title = "Song 2", Subtitle = "Artist" }), ("album", new SearchItem { Type = "Album", Id = "ha1", Title = "Album 1", Subtitle = "Artist" }) })
+        {
+            search._bestItem = item;
+            search.ShowBest(item, result);
+            search.ApplyFilter();
+            await Settle(500);
+            var best = search._bestSection.Root;
+            var rows = Descendants<FrameworkElement>(best).Count(e => e.Tag is TrackRow && Shown(e) == "visible");
+            var tiles = Descendants<MediaTile>(best).Where(t => Shown(t) == "visible").ToList();
+            bool ok = kind == "track" ? rows == 1 && tiles.Count == 0 && search._bestTrack.Items[0].Id == "ht2"
+                                      : rows == 0 && tiles.Count == 1 && tiles[0].Item is Album { Id: "ha1" };
+            Log($"top result {kind}: {rows} track rows, {tiles.Count} tiles -> {(ok ? "ok" : "WRONG")}");
+            await Shot(s_box, "search-best-" + kind);
+        }
+        var heartField = typeof(MediaTile).GetField("_heart", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var grid = TileGrids.Albums();
+        grid.SetItems(albums);
+        var own = TileGrids.Playlists();
+        own.SetItems([new Playlist { Id = "hp", Name = "Mine", OwnerId = App.Session.Account.UserId.Length > 0 ? App.Session.Account.UserId : "nobody" }]);
+        var page = new StackPanel { Children = { grid.Root, own.Root } };
+        await Host(page, 1000);
+        await Settle(500);
+        foreach (var t in Descendants<MediaTile>(page).Where(t => t.Item is Album))
+        {
+            var heart = (Button?)heartField.GetValue(t);
+            bool fav = t.Item is Album { Id: "ha1" };
+            bool shown = heart != null && heart.Opacity > 0.5;
+            Log($"tile heart {((Album)t.Item!).Id}: favorite {fav}, heart shown {shown} -> {(fav == shown ? "ok" : "WRONG")}");
+        }
+        await Shot(page, "tile-hearts");
+        // A playing row's bars and a liked row's heart, in both themes.
+        Favorites("track:ht1");
+        App.Player.Current = tracks[2];
+        App.Player.State = PlayState.Playing;
+        foreach (var theme in new[] { ElementTheme.Dark, ElementTheme.Light })
+        {
+            var list = new TrackList();
+            list.SetItems(tracks.Take(4).ToList());
+            var box = new Grid { RequestedTheme = theme, Background = new SolidColorBrush(theme == ElementTheme.Dark ? Windows.UI.Color.FromArgb(255, 0x20, 0x20, 0x20) : Windows.UI.Color.FromArgb(255, 0xf3, 0xf3, 0xf3)), Children = { list.Root } };
+            await Host(box, 900, 320);
+            await Settle(600);
+            await Shot(box, "rows-playing-" + theme.ToString().ToLowerInvariant());
+        }
+        App.Player.State = PlayState.Stopped;
+        App.Player.Current = null;
+    }
+
+    private static (double Ratio, string Back) TextContrast((byte[] Px, int W, int H) shot, Windows.Foundation.Rect r, double scale)
+    {
+        var counts = new Dictionary<uint, int>();
+        var all = new List<uint>();
+        int top = (int)(r.Top * scale), bottom = Math.Min(shot.H, (int)(r.Bottom * scale)) - 1;
+        for (int y = top; y <= bottom; y++)
+            for (int x = (int)(r.Left * scale); x < Math.Min(shot.W, (int)(r.Right * scale)); x++)
+            {
+                int i = (y * shot.W + x) * 4;
+                uint v = (uint)(shot.Px[i + 2] << 16 | shot.Px[i + 1] << 8 | shot.Px[i]);
+                all.Add(v);
+                if (y == top || y == bottom) counts[v] = counts.GetValueOrDefault(v) + 1;
+            }
+        uint back = counts.MaxBy(kv => kv.Value).Key;
+        double best = all.Max(v => Contrast(v, back));
+        return (best, $"#{back:x6}");
+    }
+
+    private static double Contrast(uint a, uint b)
+    {
+        static double L(uint c)
+        {
+            static double Lin(uint v) { double s = v / 255.0; return s <= 0.04045 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4); }
+            return 0.2126 * Lin(c >> 16 & 0xff) + 0.7152 * Lin(c >> 8 & 0xff) + 0.0722 * Lin(c & 0xff);
+        }
+        double la = L(a), lb = L(b);
+        return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
     }
 
     // Does each of the bar's three groups fit its column? Columns: now playing, transport, right-hand buttons.
@@ -399,36 +563,58 @@ internal static partial class Harness
 
         // Widening the bar never narrows the seek slider, nothing is cut off on the way, and the
         // times and the sound-mode chip show whole at every width (a one-hour length, the widest).
-        App.Player.Current = new Track { Id = "t", Name = "A title", ArtistLine = "An artist", DurationMs = 3_723_000 };
-        App.Player.DurationMs = 3_723_000L;
-        App.Player.Format = "FLAC · 24-bit 96 kHz";
-        bar.RenderTrack();
-        bar._dur.Text = Fmt.Time(3_723_000);
-        bar._pos.Text = Fmt.Time(3_722_000);
-        bool Whole(FrameworkElement e) => e.Visibility == Visibility.Visible && e.ActualWidth > 0 && e.ActualWidth >= e.DesiredSize.Width - 0.5
-            && LayoutInformation.GetLayoutSlot(e).Width >= e.DesiredSize.Width - 0.5;
-        double lastSlider = 0, lastW = 0, worst = 0, minSlider = double.MaxValue;
-        string where = "", lost = "";
-        int cut = 0;
-        foreach (double w in Enumerable.Range(0, (1400 - 480) / 8 + 1).Select(k => 480.0 + 8 * k).Concat([719, 899]).Order())
+        // A time is whole when its slot holds its text at its own width; a time the bar hid for want of
+        // room is not cut (one physical pixel of layout rounding allowed). Swept with a track (3:45) and
+        // hour-long items (62:03, 102:03).
+        static double Natural(TextBlock t)
         {
-            s_box.Width = w;
-            await Settle(60);
-            double slider = bar._seek.ActualWidth;
-            if (!Whole(bar._pos) || !Whole(bar._dur) || !Whole(bar._format)) lost += $" {w}";
-            if (w is 480 or 576 or 720 or 896 or 1200) Log($"  sweep w={w}: slider {slider:F0}, times {bar._pos.ActualWidth:F0}/{bar._dur.ActualWidth:F0}, chip {bar._format.ActualWidth:F0}");
-            double sum = cd[0].ActualWidth + cd[1].ActualWidth + cd[2].ActualWidth + 2 * g.ColumnSpacing + g.Padding.Left + g.Padding.Right;
-            if (sum > w + 0.5) cut++;
-            if (lastSlider - slider > worst)
-            {
-                worst = lastSlider - slider;
-                where = $"{lastW}->{w}";
-            }
-            minSlider = Math.Min(minSlider, slider);
-            lastSlider = slider;
-            lastW = w;
+            var c = Ui.Time(0);
+            c.Text = t.Text;
+            c.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            return c.DesiredSize.Width;
         }
-        Log($"sweep 480..1400 px: slider at least {minSlider:F0} px, largest narrowing {worst:F0} px {where}, widths cut off {cut}, times or chip not whole at{(lost.Length > 0 ? lost : " none")} -> {(worst <= 1 && cut == 0 && lost.Length == 0 ? "ok" : "WRONG")}");
+        bool Whole(TextBlock e) => e.Visibility != Visibility.Visible
+            || (e.ActualWidth >= Natural(e) - 1 && LayoutInformation.GetLayoutSlot(e).Width >= Natural(e) - 1);
+        bool ChipWhole(FrameworkElement e) => e.Visibility == Visibility.Visible && e.ActualWidth > 0 && e.ActualWidth >= e.DesiredSize.Width - 0.5
+            && LayoutInformation.GetLayoutSlot(e).Width >= e.DesiredSize.Width - 0.5;
+        App.Player.Format = "FLAC · lossless"; // the widest chip, as the engine names it
+        App.Player.FormatChip = "FLAC";
+        foreach (long length in new long[] { 225_000, 3_723_000, 6_123_000 })
+        {
+            App.Player.Current = new Track { Id = "t" + length, Name = "A title", ArtistLine = "An artist", DurationMs = length };
+            App.Player.DurationMs = length;
+            App.Player.PositionMs = length - 1000;
+            bar.RenderTrack();
+            bar.RenderPosition();
+            double lastSlider = 0, lastW = 0, worst = 0, minSlider = double.MaxValue;
+            string where = "", lost = "", hidden = "";
+            int cut = 0;
+            foreach (double w in Enumerable.Range(0, (1400 - 480) / 8 + 1).Select(k => 480.0 + 8 * k).Concat([719, 899]).Order())
+            {
+                s_box.Width = w;
+                await Settle(60);
+                double slider = bar._seek.ActualWidth;
+                if (!Whole(bar._pos) || !Whole(bar._dur) || !ChipWhole(bar._format)) lost += $" {w}";
+                if (bar._pos.Visibility != Visibility.Visible) hidden += $" {w}";
+
+                if (w is 480 or 560 or 720 or 760 or 896 or 1200) Log($"  sweep {Fmt.Time(length)} w={w}: slider {slider:F0}, times {(bar._pos.Visibility == Visibility.Visible ? $"{bar._pos.ActualWidth:F0}/{bar._dur.ActualWidth:F0} of {Natural(bar._dur):F0}" : "hidden")}, chip {bar._format.ActualWidth:F2} in {bar._formatButton.ActualWidth:F2} of {PlayerBar.SideWidth():F2}, like {bar._like.ActualWidth:F2}");
+                double sum = cd[0].ActualWidth + cd[1].ActualWidth + cd[2].ActualWidth + 2 * g.ColumnSpacing + g.Padding.Left + g.Padding.Right;
+                if (sum > w + 0.5)
+                {
+                    cut++;
+                    lost += $" (cut {w}: {sum - w:F0} px, columns {cd[0].ActualWidth:F0}/{cd[1].ActualWidth:F0}/{cd[2].ActualWidth:F0})";
+                }
+                if (lastSlider - slider > worst)
+                {
+                    worst = lastSlider - slider;
+                    where = $"{lastW}->{w}";
+                }
+                minSlider = Math.Min(minSlider, slider);
+                lastSlider = slider;
+                lastW = w;
+            }
+            Log($"sweep {Fmt.Time(length)} 480..1400 px: slider at least {minSlider:F0} px, largest narrowing {worst:F0} px {where}, widths cut off {cut}, times hidden at{(hidden.Length > 0 ? hidden : " none")}, times or chip not whole at{(lost.Length > 0 ? lost : " none")} -> {(worst <= 1 && cut == 0 && lost.Length == 0 ? "ok" : "WRONG")}");
+        }
         App.Player.Format = "";
 
         // The seek slider while a play loads (the engine still plays the old stream) and once it plays.
@@ -487,6 +673,56 @@ internal static partial class Harness
         Log($"w={s_box.Width}: a track the other session did not name shows its label alone: {unnamed}, ends at {unnamedEnd:F0}, " +
             $"its column at {cd[0].ActualWidth + g.Padding.Left:F0} -> {(unnamed && unnamedEnd <= cd[0].ActualWidth + g.Padding.Left + 0.5 ? "ok" : "WRONG")}");
         player.Elsewhere = new();
+
+        // A station: LIVE (or Reconnecting…) where the times stand, whole at every width; the seek
+        // bar, shuffle and repeat off; line one what it plays now, line two its artist and the
+        // station. Shots in both themes.
+        player.Current = new Track { Id = "st1", Name = "Station One", Station = "Station One", IsLive = true };
+        player.LiveNow = new Track { Id = "st1", Name = "A song on the radio", ArtistLine = "An artist", Station = "Station One", IsLive = true };
+        player.DurationMs = 0;
+        player.PositionMs = 0;
+        player.State = PlayState.Playing;
+        bar.RenderTrack();
+        bar.RenderPosition();
+        bar.RenderTransport();
+        string liveLost = "";
+        foreach (double w in Enumerable.Range(0, (1400 - 480) / 40 + 1).Select(k => 480.0 + 40 * k))
+        {
+            s_box.Width = w;
+            await Settle(60);
+            double sum = cd[0].ActualWidth + cd[1].ActualWidth + cd[2].ActualWidth + 2 * g.ColumnSpacing + g.Padding.Left + g.Padding.Right;
+            if (!Whole(bar._pos) || sum > w + 0.5) liveLost += $" {w}";
+        }
+        bool liveText = bar._pos.Text == Loc.S("Radio_Live") && bar._dur.Text.Length == 0;
+        bool liveOff = !bar._seek.IsEnabled && !bar._shuffle.IsEnabled && !bar._repeat.IsEnabled;
+        bool liveLines = bar._title.Text == "A song on the radio" && bar._artistText.Text == "An artist · Station One";
+        Log($"station: times '{bar._pos.Text}'/'{bar._dur.Text}', seek {bar._seek.IsEnabled}, shuffle {bar._shuffle.IsEnabled}, repeat {bar._repeat.IsEnabled}, " +
+            $"lines '{bar._title.Text}' / '{bar._artistText.Text}', not whole at{(liveLost.Length > 0 ? liveLost : " none")} -> {(liveText && liveOff && liveLines && liveLost.Length == 0 ? "ok" : "WRONG")}");
+        player.LiveNow = new Track { Id = "st1", Name = "Station One", Station = "Station One", IsLive = true, Reconnecting = true };
+        bar.RenderTrack();
+        bar.RenderPosition();
+        string reLost = "";
+        foreach (double w in new double[] { 480, 560, 720, 900, 1180 })
+        {
+            s_box.Width = w;
+            await Settle(120);
+            if (!Whole(bar._pos)) reLost += $" {w}";
+        }
+        Log($"station reconnecting: '{bar._pos.Text}', line two '{bar._artistText.Text}', not whole at{(reLost.Length > 0 ? reLost : " none")} -> " +
+            (bar._pos.Text == Loc.S("Radio_Reconnecting") && reLost.Length == 0 ? "ok" : "WRONG"));
+        player.LiveNow = new Track { Id = "st1", Name = "A song on the radio", ArtistLine = "An artist", Station = "Station One", IsLive = true };
+        bar.RenderTrack();
+        bar.RenderPosition();
+        foreach (var theme in new[] { ElementTheme.Light, ElementTheme.Dark })
+        {
+            s_box.RequestedTheme = theme;
+            s_box.Width = 900;
+            await Settle(350);
+            await Shot(s_box, "bar-live-900-" + theme.ToString().ToLowerInvariant());
+        }
+        s_box.RequestedTheme = ElementTheme.Default;
+        player.LiveNow = null;
+
         player.Current = null;
         player.State = PlayState.Stopped;
         bar.RenderTransport();
@@ -556,6 +792,29 @@ internal static partial class Harness
         state.ShowContent();
         await Settle(800);
         Log($"row-limited grid (2 rows, 40 albums, 1000 px): filled {fills.Count}x: {string.Join("; ", fills)} -> {(fills.Count == 1 ? "ok" : "MADE AGAIN")}");
+
+        // Station tiles: the logo, the name, the country or why it does not play; both themes.
+        var stations = new List<Station>
+        {
+            new() { Id = "1", Name = "Radio One", Country = "DE", Playable = true },
+            new() { Id = "2", Name = "An AAC-only station with a long name", Country = "FR", Playable = false },
+            new() { Id = "3", Name = "Radio Three", Country = "GB", Playable = true },
+        };
+        foreach (var theme in new[] { ElementTheme.Light, ElementTheme.Dark })
+        {
+            var sgrid = TileGrids.Stations(() => stations);
+            var ssection = Section.TilesTitled("Stations for you", sgrid, 1);
+            var page = Ui.Page(ssection.Root);
+            page.RequestedTheme = theme;
+            await Host(page, 700);
+            sgrid.SetItems(stations);
+            await Settle(600);
+            var tiles = Descendants<MediaTile>(sgrid.Root).ToList();
+            var texts = tiles.SelectMany(Descendants<TextBlock>).Select(x => x.Text).Where(x => x.Length > 0).ToList();
+            bool ok = tiles.Count == 3 && texts.Contains("Radio One") && texts.Contains("DE") && texts.Contains(Loc.S("Radio_Unplayable"));
+            Log($"station tiles ({theme}): {tiles.Count} tiles, texts [{string.Join(" | ", texts)}] -> {(ok ? "ok" : "WRONG")}");
+            await Shot(page, "tiles-stations-" + theme.ToString().ToLowerInvariant());
+        }
 
         // A CDN picture is asked for at the smallest size that covers the decode size; a URL without a size is left alone.
         string sizedUrl = Ui.SizedArt("https://e-cdns-images.dzcdn.net/images/cover/ab12/250x250-000000-80-0-0.jpg", 300);
@@ -852,14 +1111,18 @@ internal static partial class Harness
 
     private static void Seed(string key, Reply r) => App.Library.Store(key, r, DateTime.UtcNow);
 
-    // A local shuffle or repeat change is sent on the play chain, behind any DZPlay still resolving
+    // The engine's favorites set as the app keeps it ("album:<id>", ...).
+    private static void Favorites(params string[] keys) =>
+        typeof(Library).GetField("_favorites", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(App.Library, new HashSet<string>(keys));
+
+    // A local shuffle or repeat change is sent on the play chain, behind any DZPlayItem still resolving
     // its stream. This feeds the poll what the engine reports until that call runs: the old value.
     private static async Task TestTransport()
     {
         var player = App.Player;
-        EngineSnap EngineStill(bool shuffle, RepeatMode repeat) => new(0, 0, 0, 0, "", null, -1, -1, "", true, "", false, repeat, shuffle,
+        EngineSnap EngineStill(bool shuffle, RepeatMode repeat) => new(0, 0, 0, 0, "", null, -1, -1, "", true, "", "", false, repeat, shuffle,
             player.Volume, "", 0, Environment.TickCount64, DispatchGen: player._playDispatchGen);
-        // The play chain stays busy past the poll, as with a DZPlay on a slow connection, until the
+        // The play chain stays busy past the poll, as with a DZPlayItem on a slow connection, until the
         // returned source is completed.
         TaskCompletionSource Busy()
         {
@@ -885,7 +1148,7 @@ internal static partial class Harness
         Log($"Play here answered after a newer play: the newer play stays: now {player.Current?.Id} -> {(player.Current?.Id == "newer" ? "ok" : "WRONG")}");
 
         // The poll's rules, fed snapshots as the engine reports them.
-        EngineSnap Snap(PlayState st, string nowId, long pos, long dur) => new((int)st, pos, dur, 0, nowId, null, -1, -1, "", false, "", false,
+        EngineSnap Snap(PlayState st, string nowId, long pos, long dur) => new((int)st, pos, dur, 0, nowId, null, -1, -1, "", false, "", "", false,
             player.Repeat, player.Shuffle, player.Volume, "", 0, Environment.TickCount64, DispatchGen: player._playDispatchGen, StopsInFlight: player._stopsInFlight);
 
         player.Current = new Track { Id = "new", DurationMs = 200000 };
@@ -1167,8 +1430,7 @@ internal static partial class Harness
         public long Version, NowVersion, AwayVersion, PosNow, DurNow;
         public string NowJson = "{\"id\":\"t\"}";
         public long NowPlayingVersion() => NowVersion;
-        public int FinishedCount() => 0;
-        public int State() => StateNow;
+        public (int Finished, int State) FinishedState() => (0, StateNow);
         public long PositionMs() => PosNow;
         public long DurationMs() => DurNow;
         public int QueueIndex() => -1;
@@ -1176,6 +1438,7 @@ internal static partial class Harness
         public LastErrorReply LastError() { LastErrorReads++; return new() { Error = "failed" }; }
         public byte[] NowPlayingUtf8() { NowReads++; return System.Text.Encoding.UTF8.GetBytes(NowJson); }
         public string Format() => "";
+        public string FormatChip() => "";
         public bool IsPreview() => false;
         public RepeatMode Repeat() => RepeatMode.Off;
         public bool Shuffle() => false;
@@ -1184,6 +1447,7 @@ internal static partial class Harness
         public bool Expired;
         public bool SessionExpired() => Expired;
         public long ElsewhereVersion() => AwayVersion;
+        public long FavoritesVersion() => 0;
         public Elsewhere Elsewhere() { ElsewhereReads++; return new() { Track = new() { Id = "web" }, UntilMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 207000 }; }
     }
 
@@ -1299,6 +1563,339 @@ internal static partial class Harness
         bool drawn = Descendants<Border>(logo).Any(b => Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementChildVisual(b) != null);
         Log($"logo {logo.ActualWidth:0} x {logo.ActualHeight:0} (asked {Size.AppIcon:0}), child visual {drawn} -> " +
             (logo.ActualWidth == Size.AppIcon && logo.ActualHeight == Size.AppIcon && drawn ? "ok" : "WRONG"));
+    }
+
+    // A search refined in the box, then a page opened from it: Back shows the refined search,
+    // not the query the search page was first opened with.
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct BitmapInfoHeader { public int Size, Width, Height; public short Planes, BitCount; public int Compression, SizeImage, XPels, YPels, ClrUsed, ClrImportant; }
+    [System.Runtime.InteropServices.LibraryImport("gdi32.dll")]
+    private static partial IntPtr CreateDIBSection(IntPtr hdc, in BitmapInfoHeader bmi, uint usage, out IntPtr bits, IntPtr section, uint offset);
+    [System.Runtime.InteropServices.LibraryImport("gdi32.dll")]
+    private static partial int GdiFlush();
+
+    // The tray menu's items as it draws them (into a bitmap, off screen) in every language, at 100
+    // and 150 %, light and dark: each label inside its row, the first item highlighted with its
+    // corners rounded and inset from the edges. High contrast keeps the system's menu (not drawn).
+    private static async Task TestTray()
+    {
+        string[] keys = ["Tray_Open", "", "Tooltip_Play", "Tooltip_Next", "Tooltip_Previous", "", "Tray_Quit"];
+        static uint Rgb(uint colorref) => (colorref & 0xFF) << 16 | (colorref & 0xFF00) | (colorref >> 16 & 0xFF);
+        int variants = 0;
+        var wrongs = new List<string>();
+        foreach (var (tag, _) in Loc.Languages)
+        {
+            if (tag.Length == 0) continue;
+            Loc.SetLanguage(tag);
+            string[] items = [.. keys.Select(k => k.Length == 0 ? "" : Loc.S(k))];
+            foreach (double scale in new[] { 1.0, 1.5 })
+            foreach (bool dark in new[] { false, true })
+            {
+                const int W = 800, H = 400;
+                IntPtr dc = NativeMethods.CreateCompatibleDC(IntPtr.Zero);
+                IntPtr bmp = CreateDIBSection(dc, new BitmapInfoHeader { Size = 40, Width = W, Height = -H, Planes = 1, BitCount = 32 }, 0, out IntPtr bits, IntPtr.Zero, 0);
+                IntPtr old = NativeMethods.SelectObject(dc, bmp);
+                var rows = Tray.Paint(dc, items, dark, scale, 0);
+                GdiFlush();
+                var raw = new int[W * H];
+                System.Runtime.InteropServices.Marshal.Copy(bits, raw, 0, raw.Length);
+                NativeMethods.SelectObject(dc, old);
+                NativeMethods.DeleteObject(bmp);
+                NativeMethods.DeleteDC(dc);
+                variants++;
+
+                var colors = dark ? TrayMenu.Dark : TrayMenu.Light;
+                uint bg = Rgb(colors[0]), hot = Rgb(colors[1]);
+                uint At(int x, int y) => (uint)raw[y * W + x] & 0xFFFFFF;
+                int Px(int dip) => (int)Math.Round(dip * scale);
+                string name = $"{tag} {scale * 100:0} % {(dark ? "dark" : "light")}";
+                for (int i = 0; i < items.Length; i++)
+                {
+                    if (items[i].Length == 0) continue;
+                    var r = rows[i];
+                    int minX = int.MaxValue, maxX = -1, minY = int.MaxValue, maxY = -1;
+                    for (int y = r.Top; y < r.Bottom; y++)
+                        for (int x = r.Left; x < r.Right; x++)
+                        {
+                            uint c = At(x, y);
+                            if (c == bg || (i == 0 && c == hot)) continue;
+                            minX = Math.Min(minX, x); maxX = Math.Max(maxX, x); minY = Math.Min(minY, y); maxY = Math.Max(maxY, y);
+                        }
+                    if (maxX < 0) wrongs.Add($"{name}: '{items[i]}' draws nothing");
+                    else if (minX < r.Left + Px(TrayMenu.Pad) - 1 || maxX > r.Right - Px(TrayMenu.Pad) || minY <= r.Top || maxY >= r.Bottom - 1)
+                        wrongs.Add($"{name}: '{items[i]}' ink {minX}..{maxX} x {minY}..{maxY} outside its row {r.Left}..{r.Right} x {r.Top}..{r.Bottom} less the padding");
+                }
+                var h = rows[0];
+                int inset = Px(TrayMenu.Inset), rad = Px(TrayMenu.Radius), mid = (h.Top + h.Bottom) / 2;
+                if (At(h.Left + inset - 1, mid) != bg || At(h.Right - inset, mid) != bg)
+                    wrongs.Add($"{name}: the highlight is not inset by {inset} px");
+                if (At(h.Left + inset, mid) != hot || At(h.Left + inset + rad, h.Top + 1 + rad) != hot)
+                    wrongs.Add($"{name}: the highlight is missing");
+                if (At(h.Left + inset, h.Top + 1) != bg || At(h.Right - inset - 1, h.Bottom - 2) != bg)
+                    wrongs.Add($"{name}: the highlight's corners are square");
+
+                if (tag is "en-US" or "ar-SA" || scale > 1 && !dark)
+                {
+                    int w = rows[0].Right, hh = rows[^1].Bottom;
+                    var px = new byte[w * hh * 4];
+                    for (int y = 0; y < hh; y++)
+                        for (int x = 0; x < w; x++)
+                        {
+                            uint c = At(x, y);
+                            int o = (y * w + x) * 4;
+                            px[o] = (byte)c; px[o + 1] = (byte)(c >> 8); px[o + 2] = (byte)(c >> 16); px[o + 3] = 255;
+                        }
+                    string file = Path.Combine(s_dir, $"tray-{tag}-{scale * 100:0}-{(dark ? "dark" : "light")}.png");
+                    using var fs = File.Open(file, FileMode.Create, FileAccess.ReadWrite);
+                    var enc = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, fs.AsRandomAccessStream());
+                    enc.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, (uint)w, (uint)hh, 96, 96, px);
+                    await enc.FlushAsync();
+                }
+            }
+        }
+        Loc.SetLanguage("");
+        foreach (var w in wrongs) Log("  WRONG " + w);
+        Log($"tray menu drawn in {variants} variants (7 languages, 100 and 150 %, light and dark) -> {(wrongs.Count == 0 ? "ok" : "WRONG")}");
+    }
+
+    private static async Task TestBack()
+    {
+        App.Session.SignedIn = true;
+        var nav = new Navigator();
+        var box = new SearchBox(DispatcherQueue.GetForCurrentThread(), nav);
+        var search = typeof(SearchBox).GetMethod("Search", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        await Host(nav.Host, 800, 400);
+        nav.Root<HomeView>();
+        box.Root.Text = "daft";
+        search.Invoke(box, [true]);
+        box.Root.Text = "daft punk";
+        search.Invoke(box, [true]);
+        nav.Push<TrackView>(new Track { Id = "1", Name = "Song" });
+        await Settle(200);
+        nav.Back();
+        await Settle(200);
+        string shown = (nav.Current as SearchView)?.Query ?? "(not search)";
+        nav.Back();
+        bool home = nav.Current is HomeView;
+        App.Session.SignedIn = false;
+        Log($"back from a page opened from a refined search: '{shown}', then {(home ? "Home" : nav.Current?.GetType().Name)} -> {(shown == "daft punk" && home ? "ok" : "WRONG")}");
+    }
+
+    // The app's font: whether its family name resolves in the bundled file ('a1' drawn in it and in
+    // the families it could be mistaken for), then the font of every text element on every page,
+    // the player bar, the navigation pane, a menu, a tooltip, a dialog, a toast, flyouts and an
+    // open list. Icon fonts are left out; anything else not in the app's font is listed.
+    private const string AppFont = "ms-appx:///Fonts/InterVariable.ttf#Inter PD";
+
+    private static async Task TestFonts()
+    {
+        var probes = new[] { AppFont, "Inter", "Segoe UI Variable Text" };
+        var drawn = new Dictionary<string, byte[]>();
+        foreach (var f in probes)
+        {
+            var probe = new TextBlock { Text = "a1", FontSize = 64, FontFamily = new FontFamily(f) };
+            await Host(probe, 200, 100);
+            await Settle(300);
+            drawn[f] = (await Shot(s_box, "font-probe-" + drawn.Count)).Px;
+            Log($"probe {f}: 'a1' {probe.ActualWidth:0.0} wide");
+        }
+        foreach (var f in probes.Skip(1))
+            Log($"  the app's font draws {(drawn[AppFont].SequenceEqual(drawn[f]) ? "THE SAME as" : "unlike")} {f}");
+
+        var names = new Dictionary<Style, string>();
+        foreach (var kv in Application.Current.Resources)
+            if (kv.Value is Style s && kv.Key is string k) names.TryAdd(s, k);
+        foreach (var k in new[] { "BodyTextBlockStyle", "CaptionTextBlockStyle", "TitleTextBlockStyle", "SubtitleTextBlockStyle", "BodyStrongTextBlockStyle", "BaseTextBlockStyle" })
+            if (Application.Current.Resources.TryGetValue(k, out var v) && v is Style s) names.TryAdd(s, k);
+
+        var wrong = new SortedDictionary<string, (int N, string Sample)>();
+        int seen = 0;
+        var seenAt = new SortedDictionary<string, int>();
+        string Owner(FrameworkElement e)
+        {
+            if (e.Style is { } st) return "style " + (names.TryGetValue(st, out var n) ? n : "(unnamed " + st.TargetType.Name + ")");
+            for (var d = VisualTreeHelper.GetParent(e); d != null; d = VisualTreeHelper.GetParent(d))
+                if (d is Control c) return "in " + c.GetType().Name;
+            return "no control above";
+        }
+        void Census(DependencyObject root, string where)
+        {
+            var all = Descendants<FrameworkElement>(root).ToList();
+            if (root is FrameworkElement r) all.Insert(0, r);
+            foreach (var e in all)
+            {
+                (FontFamily? font, string text) = e switch
+                {
+                    TextBlock t => (t.FontFamily, t.Text),
+                    RichTextBlock rt => (rt.FontFamily, "(rich text)"),
+                    TextBox tb => (tb.FontFamily, tb.Text.Length > 0 ? tb.Text : tb.PlaceholderText),
+                    PasswordBox pb => (pb.FontFamily, pb.PlaceholderText),
+                    _ => (null, ""),
+                };
+                if (font == null) continue;
+                string src = font.Source;
+                if (src.Contains("Fluent Icons") || src.Contains("MDL2") || src.Contains("Symbol")) continue;
+                seen++;
+                seenAt[where] = seenAt.GetValueOrDefault(where) + 1;
+                if (src == AppFont) continue;
+                string key = $"{where}: {e.GetType().Name}{(e.Name.Length > 0 ? " " + e.Name : "")} {Owner(e)} -> {src}";
+                wrong[key] = wrong.TryGetValue(key, out var w) ? (w.N + 1, w.Sample) : (1, text.Length > 40 ? text[..40] : text);
+            }
+        }
+        void Popups(string where)
+        {
+            foreach (var p in VisualTreeHelper.GetOpenPopupsForXamlRoot(s_canvas.XamlRoot))
+                if (p.Child != null) Census(p.Child, where);
+        }
+
+        // The pages, filled as in the layout test.
+        var tracks = Tracks(12, "f");
+        var albums = Enumerable.Range(0, 6).Select(i => new Album { Id = "a" + i, Name = "Album " + i }).ToList();
+        var artists = Enumerable.Range(0, 6).Select(i => new ArtistInfo { Id = "r" + i, Name = "Artist " + i }).ToList();
+        var playlists = Enumerable.Range(0, 6).Select(i => new Playlist { Id = "p" + i, Name = "Playlist " + i, TrackCount = i }).ToList();
+        Seed(Library.HomeKey, new HomeReply { TopTracks = tracks, Playlists = playlists });
+        Seed(Library.ChartsKey, new CatalogReply { Tracks = tracks, Albums = albums, Artists = artists, Playlists = playlists });
+        Seed(Library.PlaylistsKey, new PlaylistsReply { Playlists = playlists });
+        Seed(Library.Key("artist", "x"), new ArtistProfile { Artist = new ArtistInfo { Id = "x", Name = "Artist" }, Top = tracks, Albums = albums, Related = artists });
+        Seed(Library.Key("playlist", "p0"), new TracksReply { Tracks = tracks });
+        App.Session.SignedIn = true;
+        var pages = new (string Name, Func<View> Make, object? Arg, Action<View>? Fill)[]
+        {
+            ("Home", () => new HomeView(), null, null),
+            ("Charts", () => new ChartsView(), null, null),
+            ("Recent", () => new RecentView(), null, v => { var r = (RecentView)v; r._total.Text = "12 h 5 min"; r._recent.SetItems(tracks); r._state.ShowContent(); }),
+            ("Playlists", () => new PlaylistsView(), null, null),
+            ("Search", () => new SearchView(), null, v =>
+            {
+                var s = (SearchView)v;
+                s._title.Text = "Results for abc";
+                s._result = new CatalogReply { Tracks = tracks, Albums = albums, Artists = artists, Playlists = playlists };
+                s._query = "abc";
+                s.ApplyFilter();
+            }),
+            ("Settings", () => new SettingsView(), null, null),
+            ("Equalizer", () => new EqualizerView(), null, null),
+            ("Artist", () => new ArtistView(), "x", null),
+            ("Collection", () => new CollectionView(), Collection.Of(playlists[0]), null),
+            ("Offline", () => new OfflineView(), null, null),
+            ("Lyrics", () => new LyricsView(), null, null),
+            ("SignIn", () => new SignInView(), null, null),
+            ("Track", () => new TrackView(), null, v =>
+            {
+                var t = (TrackView)v;
+                t._track = new Track { Id = "1", Name = "Song" };
+                t.Fill(new TrackInfo { Id = "1", Title = "Song", Artists = new[] { new TrackArtist { Id = "27", Name = "Someone", Role = "main" } }, Album = new TrackAlbum { Id = "3", Title = "Album" }, DurationMs = 224000 });
+            }),
+        };
+        foreach (var (name, make, arg, fill) in pages)
+        {
+            try
+            {
+                var view = make();
+                await Host(view.Root, 1000);
+                view.Enter(arg, false, null);
+                fill?.Invoke(view);
+                await Settle(600);
+                Census(view.Root, name);
+                // Every list on the page opened: its items are drawn in a popup.
+                foreach (var combo in Descendants<ComboBox>(view.Root).Where(c => Shown(c) == "visible").Take(1))
+                {
+                    combo.IsDropDownOpen = true;
+                    await Settle(500);
+                    Popups(name + " list");
+                    combo.IsDropDownOpen = false;
+                    await Settle(200);
+                }
+                view.Leave();
+            }
+            catch (Exception ex) { Log($"{name}: not measured ({ex.GetType().Name}: {ex.Message})"); }
+        }
+
+        // The player bar with a track.
+        try
+        {
+            var bar = new PlayerBar(DispatcherQueue.GetForCurrentThread());
+            await Host(bar.Root, 1200, 90);
+            await Settle(500);
+            Census(bar.Root, "PlayerBar");
+        }
+        catch (Exception ex) { Log($"PlayerBar: not measured ({ex.GetType().Name}: {ex.Message})"); }
+
+        // The navigation pane, open, with a header and an item.
+        var nav = new NavigationView { PaneDisplayMode = NavigationViewPaneDisplayMode.Left, IsSettingsVisible = true, Content = new Grid() };
+        nav.MenuItems.Add(new NavigationViewItem { Content = "Home", Icon = Ui.Icon(Icons.Home) });
+        nav.MenuItems.Add(new NavigationViewItemHeader { Content = "Library" });
+        nav.MenuItems.Add(new NavigationViewItem { Content = "Liked", Icon = Ui.Icon(Icons.Heart) });
+        await Host(nav, 1000, 600);
+        await Settle(800);
+        Census(nav, "NavigationView");
+
+        // The title bar's search box and account flyout.
+        try
+        {
+            var search = new SearchBox(DispatcherQueue.GetForCurrentThread(), App.Navigator);
+            await Host(search.Root, 500, 40);
+            await Settle(300);
+            Census(search.Root, "SearchBox");
+            var account = AccountPanel.TitleBarButton();
+            await Host(account, 300, 40);
+            await Settle(200);
+            account.Flyout.ShowAt(account);
+            await Settle(600);
+            Popups("Account flyout");
+            account.Flyout.Hide();
+            await Settle(200);
+        }
+        catch (Exception ex) { Log($"title bar: not measured ({ex.GetType().Name}: {ex.Message})"); }
+
+        // A menu with an item, a submenu, a toggle and a separator; a tooltip; a flyout with a title.
+        var anchor = Ui.Button("Anchor", () => { });
+        await Host(anchor, 300, 100);
+        var menu = new MenuFlyout();
+        menu.Items.Add(new MenuFlyoutItem { Text = "Play next", Icon = Ui.Icon(Icons.Play) });
+        var sub = new MenuFlyoutSubItem { Text = "Add to playlist" };
+        sub.Items.Add(new MenuFlyoutItem { Text = "New playlist" });
+        menu.Items.Add(sub);
+        menu.Items.Add(new MenuFlyoutSeparator());
+        menu.Items.Add(new ToggleMenuFlyoutItem { Text = "Shuffle", IsChecked = true });
+        menu.ShowAt(anchor);
+        await Settle(600);
+        Popups("MenuFlyout");
+        menu.Hide();
+        await Settle(200);
+        var tip = new ToolTip { Content = "Tooltip text" };
+        ToolTipService.SetToolTip(anchor, tip);
+        tip.IsOpen = true;
+        await Settle(600);
+        Popups("ToolTip");
+        tip.IsOpen = false;
+        var flyout = Ui.Flyout("Nav_Settings", Ui.Text("Flyout body", TextKind.Body));
+        flyout.ShowAt(anchor);
+        await Settle(600);
+        Popups("Flyout");
+        flyout.Hide();
+        await Settle(200);
+
+        // A dialog with a text box.
+        Dialogs.Root = s_canvas.XamlRoot;
+        _ = Dialogs.Prompt("Rename playlist", "Name", "My playlist");
+        await Settle(900);
+        Popups("ContentDialog");
+        foreach (var p in VisualTreeHelper.GetOpenPopupsForXamlRoot(s_canvas.XamlRoot))
+            if (p.Child is ContentDialog d) d.Hide();
+            else foreach (var d2 in Descendants<ContentDialog>(p.Child)) d2.Hide();
+        await Settle(400);
+
+        // A toast with a title, text and an action.
+        await Host(Toast.Root, 800, 200);
+        Toast.Show(InfoBarSeverity.Informational, "Toast title", "Toast text", Ui.Button("Undo", () => { }));
+        await Settle(600);
+        Census(Toast.Root, "Toast");
+
+        App.Session.SignedIn = false;
+        Log($"text elements seen: {seen}, not in the app's font: {wrong.Values.Sum(w => w.N)}");
+        Log("  seen per place: " + string.Join(", ", seenAt.Select(kv => $"{kv.Key} {kv.Value}")));
+        foreach (var (key, w) in wrong) Log($"  WRONG x{w.N} {key}  e.g. '{w.Sample}'");
     }
 
     // Every page with data: where its title sits and the gap under it (the gaps must all be equal),
@@ -1811,7 +2408,7 @@ internal static partial class Harness
         Log($"a podcast's hero counts \"{episodes}\": {counted} -> {(counted ? "ok" : "WRONG")}");
         view.Leave();
 
-        App.Library.Store(Library.Key(Library.LibraryKind, "album"), new LibraryReply { Albums = [new Album { Id = "fa", Name = "Kept" }] }, DateTime.UtcNow);
+        Favorites("album:fa");
         var heart = new FavoriteButton();
         await Host(heart.Root, 100, 100);
         heart.Bind("album", "fa");
@@ -1861,6 +2458,8 @@ internal static partial class Harness
         view.Leave();
         Log($"own playlist opened before the account was known, then the account: own {ownLate} -> {(ownLate ? "ok" : "WRONG")}");
 
+        // The engine's set not read yet: the page asks Deezer.
+        typeof(Library).GetField("_favorites", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(App.Library, null);
         var unknownHeart = new FavoriteButton();
         await Host(unknownHeart.Root, 100, 100);
         unknownHeart.Bind("podcast", "unknown-podcast");

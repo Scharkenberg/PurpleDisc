@@ -100,8 +100,11 @@ final class NowPlayingController {
         var d: [String: Any] = [:]
         d[MPMediaItemPropertyTitle] = track.name
         d[MPMediaItemPropertyArtist] = track.artistLine
-        d[MPMediaItemPropertyAlbumTitle] = track.albumName
+        d[MPMediaItemPropertyAlbumTitle] = track.isLive ? (track.station ?? track.name) : track.albumName
         d[MPMediaItemPropertyPlaybackDuration] = Double(max(0, durationMs)) / 1000.0
+        // A station is a live stream; an item the engine refuses a seek offers no position change.
+        d[MPNowPlayingInfoPropertyIsLiveStream] = track.isLive
+        MPRemoteCommandCenter.shared().changePlaybackPositionCommand.isEnabled = Core.allows(track.kind, "seek")
         d[MPNowPlayingInfoPropertyElapsedPlaybackTime] = Double(max(0, positionMs)) / 1000.0
         d[MPNowPlayingInfoPropertyPlaybackRate] = (state == .playing) ? 1.0 : 0.0
         info.nowPlayingInfo = d

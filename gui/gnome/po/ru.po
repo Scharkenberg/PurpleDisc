@@ -239,7 +239,7 @@ msgid "Look for a newer Purple Disc release on GitHub"
 msgstr "Искать новую версию Purple Disc на GitHub"
 
 #: src/main.c:1759
-msgid "Check Now"
+msgid "Check now"
 msgstr "Проверить сейчас"
 
 #: src/main.c:1775 src/main.c:5749
@@ -330,10 +330,6 @@ msgstr ""
 "При закрытии окна продолжает воспроизведение и остаётся в системных "
 "медиаэлементах, а не завершает работу"
 
-#: src/main.c:1866
-msgid "15 minutes"
-msgstr "15 минут"
-
 msgid "5 minutes"
 msgstr "5 минут"
 
@@ -368,11 +364,11 @@ msgid "Pause playback after a delay or when the track ends"
 msgstr "Приостанавливает воспроизведение по таймеру или в конце трека"
 
 #: src/main.c:2018 src/main.c:2099
-msgid "Phone Remote"
+msgid "Phone remote"
 msgstr "Пульт на телефоне"
 
 #: src/main.c:2038
-msgid "Enable Phone Remote"
+msgid "Enable phone remote"
 msgstr "Включить пульт на телефоне"
 
 #: src/main.c:2040
@@ -411,17 +407,9 @@ msgstr "Сначала включите трек"
 msgid "No artist for this track"
 msgstr "Для этого трека нет исполнителя"
 
-#: src/main.c:2281
-msgid "Add to Liked Songs"
-msgstr "Добавить в Любимые треки"
-
 #: src/main.c:2282
-msgid "Add to Playlist…"
+msgid "Add to playlist…"
 msgstr "Добавить в плейлист…"
-
-#: src/main.c:2283
-msgid "Go to Artist"
-msgstr "Перейти к исполнителю"
 
 #: src/main.c:2318
 #, c-format
@@ -462,15 +450,11 @@ msgid "Couldn't delete the playlist"
 msgstr "Не удалось удалить плейлист"
 
 #: src/main.c:2430 src/main.c:2498
-msgid "New Playlist"
-msgstr "Новый плейлист"
-
-#: src/main.c:2430 src/main.c:2498
 msgid "Create"
 msgstr "Создать"
 
 #: src/main.c:2440
-msgid "Rename Playlist"
+msgid "Rename playlist"
 msgstr "Переименовать плейлист"
 
 #: src/main.c:2440
@@ -483,7 +467,7 @@ msgid "“%s” will be permanently deleted."
 msgstr "«%s» будет удалён навсегда."
 
 #: src/main.c:2449
-msgid "Delete Playlist?"
+msgid "Delete playlist?"
 msgstr "Удалить плейлист?"
 
 #: src/main.c:2449
@@ -503,11 +487,11 @@ msgid "No track to add"
 msgstr "Нет трека для добавления"
 
 #: src/main.c:2552 src/main.c:2581
-msgid "Add to Playlist"
+msgid "Add to playlist"
 msgstr "Добавить в плейлист"
 
 #: src/main.c:2571
-msgid "New Playlist…"
+msgid "New playlist…"
 msgstr "Новый плейлист…"
 
 #: src/main.c:2904
@@ -559,7 +543,7 @@ msgstr[1] "%lld поклонника"
 msgstr[2] "%lld поклонников"
 
 #: src/main.c:3458 src/main.c:4173
-msgid "Top Tracks"
+msgid "Top tracks"
 msgstr "Популярные треки"
 
 #: src/main.c:3488 src/main.c:3859
@@ -567,7 +551,7 @@ msgid "Albums"
 msgstr "Альбомы"
 
 #: src/main.c:3528
-msgid "Related Artists"
+msgid "Related artists"
 msgstr "Похожие исполнители"
 
 #: src/main.c:3601 src/main.c:3618 src/main.c:5662
@@ -623,7 +607,7 @@ msgid "Good evening"
 msgstr "Добрый вечер"
 
 #: src/main.c:4146
-msgid "Quick Picks"
+msgid "Quick picks"
 msgstr "Быстрый выбор"
 
 #: src/main.c:4151 src/main.c:5634
@@ -639,7 +623,7 @@ msgid "Podcasts"
 msgstr "Подкасты"
 
 #: src/main.c:4197
-msgid "Your Playlists"
+msgid "Your playlists"
 msgstr "Ваши плейлисты"
 
 #: src/main.c:4278
@@ -717,31 +701,6 @@ msgstr "Применить"
 #: src/main.c:4895
 msgid "Back"
 msgstr "Назад"
-
-#: src/main.c:4941
-msgid "Sorry — your account isn't supported"
-msgstr "К сожалению, ваш аккаунт не поддерживается"
-
-#: src/main.c:4944
-#, c-format
-msgid ""
-"Purple Disc needs a Deezer Premium subscription to stream. Your account: %s. "
-"Subscribe at deezer.com, then restart Purple Disc."
-msgstr ""
-"Для потоковой передачи Purple Disc требуется подписка Deezer Premium. Ваш "
-"аккаунт: %s. Оформите подписку на deezer.com и перезапустите Purple Disc."
-
-#: src/main.c:4946
-msgid "Deezer Free"
-msgstr "Deezer Free"
-
-#: src/main.c:4953
-msgid "Sign in with a different account"
-msgstr "Войти в другой аккаунт"
-
-#: src/main.c:4958
-msgid "Quit Purple Disc"
-msgstr "Выйти из Purple Disc"
 
 #: src/main.c:4986
 msgid "No Internet Connection"
@@ -835,10 +794,6 @@ msgstr "Устройства не найдены"
 msgid "Searching for devices…"
 msgstr "Поиск устройств…"
 
-#: src/main.c:5533
-msgid "Like / unlike"
-msgstr "Нравится / убрать"
-
 #: src/main.c:5547
 msgid "Go to artist"
 msgstr "Перейти к исполнителю"
@@ -876,7 +831,7 @@ msgid "Log in / Switch account…"
 msgstr "Войти / Сменить аккаунт…"
 
 #: src/main.c:5750
-msgid "Phone Remote…"
+msgid "Phone remote…"
 msgstr "Пульт на телефоне…"
 
 #: src/main.c:5751
@@ -964,8 +919,8 @@ msgid "%s · Free · standard quality (128 kbps)"
 msgstr "%s · Free · стандартное качество (128 kbps)"
 
 #: src/main.c:5662
-msgid "PREVIEW"
-msgstr "ФРАГМЕНТ"
+msgid "Preview"
+msgstr "Фрагмент"
 
 #: src/main.c:5665
 msgid "Preview only — a 30-second clip"
@@ -1054,7 +1009,7 @@ msgid "Total listening time"
 msgstr "Общее время прослушивания"
 
 #: src/main.c
-msgid "Top Artists"
+msgid "Top artists"
 msgstr "Топ исполнителей"
 
 #: src/main.c
@@ -1084,7 +1039,7 @@ msgstr[1] "%lld воспроизведения"
 msgstr[2] "%lld воспроизведений"
 
 #: src/main.c
-msgid "Up Next"
+msgid "Up next"
 msgstr "Далее"
 
 #: src/main.c
@@ -1124,8 +1079,8 @@ msgid "Remove from queue"
 msgstr "Удалить из очереди"
 
 #: src/main.c
-msgid "Download for offline"
-msgstr "Скачать для офлайна"
+msgid "Keep offline"
+msgstr "Сохранить офлайн"
 
 #: src/main.c
 msgid "Available offline"
@@ -1152,3 +1107,60 @@ msgstr "Не удалось скачать для офлайна: %s"
 #: src/main.c
 msgid "Couldn't save that track offline"
 msgstr "Не удалось сохранить трек офлайн"
+
+msgid "Like"
+msgstr "Нравится"
+
+msgid "Unlike"
+msgstr "Убрать из любимых"
+
+msgid "Add to favorites"
+msgstr "Добавить в избранное"
+
+msgid "Remove from favorites"
+msgstr "Удалить из избранного"
+
+msgid "Top result"
+msgstr "Лучший результат"
+
+msgid "After a track from search"
+msgstr "После трека из поиска"
+
+msgid "What plays once a track you picked in search results ends"
+msgstr "Что играет, когда заканчивается трек, выбранный в результатах поиска"
+
+msgid "The next results"
+msgstr "Следующие результаты"
+
+msgid "Nothing"
+msgstr "Ничего"
+
+msgid "Radio from that track"
+msgstr "Радио по этому треку"
+
+msgid "Copy link"
+msgstr "Копировать ссылку"
+
+msgid "Link copied"
+msgstr "Ссылка скопирована"
+
+msgid "No playable tracks"
+msgstr "Нет доступных треков"
+
+msgid "Live radio"
+msgstr "Радио в эфире"
+
+msgid "LIVE"
+msgstr "ЭФИР"
+
+msgid "Reconnecting…"
+msgstr "Переподключение…"
+
+msgid "Favorite stations"
+msgstr "Избранные станции"
+
+msgid "Stations"
+msgstr "Станции"
+
+msgid "This station can't be played."
+msgstr "Эту станцию нельзя воспроизвести."

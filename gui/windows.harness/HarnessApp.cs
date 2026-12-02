@@ -15,6 +15,7 @@ public partial class App : Application
     internal static Library Library { get; } = new();
     internal static Player Player { get; } = new(s_dq, Settings, Library);
     internal static Offline Offline { get; } = new(s_dq, Library);
+    internal static Downloads Downloads { get; } = new(s_dq);
     internal static Session Session { get; } = new(s_dq, Settings, Library, Player, Offline);
     internal static Navigator Navigator { get; } = new();
     internal static IntPtr WindowHandle => IntPtr.Zero;

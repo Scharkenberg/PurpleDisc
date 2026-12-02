@@ -3,12 +3,14 @@ package dev.scharkenberg.purpledisc.ui.screens
 import dev.scharkenberg.purpledisc.ui.components.listEnd
 import dev.scharkenberg.purpledisc.ui.components.FramedButton
 import dev.scharkenberg.purpledisc.ui.components.SectionHeader
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.text.format.Formatter
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import dev.scharkenberg.purpledisc.ui.components.AppChip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -88,6 +90,7 @@ fun SettingsScreen(
     var quality by remember { mutableIntStateOf(Engine.quality()) }
     var replayGain by remember { mutableStateOf(Engine.replayGain()) }
     var gapless by remember { mutableStateOf(Engine.gapless()) }
+    var afterSearch by remember { mutableStateOf(Engine.afterSearch()) }
     val crossfade = remember { SliderState(Engine.crossfadeMs() / 1000f, 11, 0f..12f) }
     var mediaCacheMb by remember { mutableIntStateOf(Engine.mediaCacheMB()) }
     var singleDevice by remember { mutableStateOf(Engine.singleDevice()) }
@@ -153,6 +156,13 @@ fun SettingsScreen(
                 },
                 modifier = Modifier.padding(horizontal = Space.l),
             )
+            Setting(stringResource(R.string.setting_after_search_title), stringResource(R.string.setting_after_search_sub))
+            listOf("results" to R.string.after_search_results, "none" to R.string.after_search_nothing, "radio" to R.string.after_search_radio).forEach { (mode, label) ->
+                Setting(stringResource(label), onClick = {
+                    afterSearch = mode
+                    Engine.setAfterSearch(mode)
+                }) { RadioButton(selected = afterSearch == mode, onClick = null) }
+            }
             Setting(stringResource(R.string.equalizer_title), stringResource(R.string.settings_eq_sub), onClick = onEqualizer) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
             }
@@ -200,9 +210,26 @@ fun SettingsScreen(
             Setting(stringResource(R.string.download_folder_title), downloadDir.ifBlank { stringResource(R.string.download_folder_default) })
 
             Group(R.string.settings_group_app)
-            if (materialYouSupported) {
+            // The TV app has neither: its theme is fixed, and it shows no launch mark.
+            val tv = BuildConfig.FLAVOR == "tv"
+            if (materialYouSupported && !tv) {
                 val materialYou = LocalMaterialYou.current
                 SwitchRow(stringResource(R.string.settings_material_you), stringResource(R.string.settings_material_you_hint), materialYou.enabled) { materialYou.set(it) }
+            }
+            if (!tv) {
+                val look = LocalMaterialYou.current
+                Setting(stringResource(R.string.settings_theme), null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                        listOf(R.string.theme_system, R.string.theme_light, R.string.theme_dark).forEachIndexed { i, label ->
+                            AppChip(selected = look.theme == i, onClick = { look.setTheme(i) }, label = { Text(stringResource(label)) })
+                        }
+                    }
+                }
+            }
+            var launchMark by remember { mutableStateOf(prefs.launchMark) }
+            if (!tv) SwitchRow(stringResource(R.string.settings_launch_mark), stringResource(R.string.settings_launch_mark_hint), launchMark) {
+                launchMark = it
+                prefs.launchMark = it
             }
             SwitchRow(stringResource(R.string.connect_reachable_title), stringResource(R.string.connect_reachable_sub), connectHostEnabled) {
                 connectHostEnabled = it
@@ -249,13 +276,13 @@ fun SettingsScreen(
             }
 
             Group(R.string.settings_about)
-            Setting(stringResource(R.string.app_full_name) + " " + BuildConfig.VERSION_NAME, stringResource(R.string.about_credits))
+            Setting(stringResource(R.string.app_full_name) + " " + BuildConfig.VERSION_NAME, stringResource(R.string.about_credits) + "\n" + stringResource(R.string.faad2_notice))
             Setting(SOURCE_URL.removePrefix("https://"), onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SOURCE_URL))) })
         }
     }
 
     if (BuildConfig.ENABLE_UPSTREAM_UPDATES) UpdateDialog(updateResult, onDismiss = { updateResult = null }) { url ->
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+        try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: ActivityNotFoundException) { /* no browser on this device */ }
     }
 }
 
@@ -312,7 +339,7 @@ private fun RemotePairing(info: WebRemoteInfo?, qr: ByteArray?) {
         Text(stringResource(R.string.phone_remote_scan), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         val image = remember(qr) { qr?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } }
         if (image != null) Image(bitmap = image, contentDescription = stringResource(R.string.cd_qr_code), modifier = Modifier.size(Size.hero))
-        Text(info.code, style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"), textAlign = TextAlign.Center)
+        Text(info.code, style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
         Text(info.url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }

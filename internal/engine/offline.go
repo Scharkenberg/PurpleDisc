@@ -263,6 +263,7 @@ func SetOfflineMode(on bool) {
 		return
 	}
 	resumeJobs()
+	retryFavorites()
 	if c := Client(); c != nil {
 		watchElsewhere(c)
 		go learnRelease(c) // a login made in offline mode kept the stored web build
@@ -368,6 +369,9 @@ func fetchCollection(c *deezer.Client, kind, id string) (ts []deezer.Track, titl
 // the background. A collection's list is fetched first (in offline mode it must be
 // pinned already). Episodes are refused.
 func PinOffline(kind, id string) error {
+	if kind == "track" && refusedStation(id) {
+		return errLive
+	}
 	if kind != "track" && kind != "album" && kind != "playlist" {
 		return fmt.Errorf("a %q cannot be kept offline", kind)
 	}
@@ -740,7 +744,7 @@ func fetchTrack(ctx context.Context, c *deezer.Client, mc *mediacache.Cache, col
 	if m, ok := mc.GetMetaForTrack(id); ok && (mediacache.FormatRank(m.Format) >= want || mediacache.FormatRank(m.AskedFormat) >= want) {
 		var dto deezer.Track
 		if t.Track.Name == "" && c != nil {
-			dto, _ = c.Track(id)
+			dto, _ = c.TrackCtx(ctx, id)
 		}
 		if _, named := setTrackFetched(id, dto, m); named {
 			if err := saveOffline(); err != nil {
@@ -754,7 +758,7 @@ func fetchTrack(ctx context.Context, c *deezer.Client, mc *mediacache.Cache, col
 	if c == nil {
 		return fmt.Errorf("%w: track %s is not stored", ErrOfflineMode, id)
 	}
-	plan, err := c.PrepareStreamAt(id, coll.Quality)
+	plan, err := c.PrepareStreamAtCtx(ctx, id, coll.Quality)
 	if err != nil {
 		return err
 	}

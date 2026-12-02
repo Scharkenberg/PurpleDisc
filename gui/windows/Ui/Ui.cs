@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Threading.Tasks;
 using CommunityToolkit.WinUI.Controls;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -11,6 +12,7 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.Storage.Streams;
 
 namespace PurpleDisc;
 
@@ -71,12 +73,7 @@ internal static class Ui
         return wrap ? tb : tb.Scrolls();
     }
 
-    public static TextBlock Time(long ms, TextKind kind = TextKind.SecondaryCaption)
-    {
-        var tb = Text(Fmt.Time(ms), kind);
-        Typography.SetNumeralAlignment(tb, FontNumeralAlignment.Tabular);
-        return tb;
-    }
+    public static TextBlock Time(long ms, TextKind kind = TextKind.SecondaryCaption) => Text(Fmt.Time(ms), kind);
 
     public static void SetText(TextBlock tb, string text)
     {
@@ -93,6 +90,14 @@ internal static class Ui
     {
         ToolTipService.SetToolTip(e, name);
         AutomationProperties.SetName(e, name);
+    }
+
+    // The same, with the keys that do what the control does: in its tooltip and for screen readers.
+    public static void Name(UIElement e, string name, string keys)
+    {
+        ToolTipService.SetToolTip(e, $"{name} ({keys})");
+        AutomationProperties.SetName(e, name);
+        AutomationProperties.SetAcceleratorKey(e, keys);
     }
 
     // Button and row sizes come from Size here, not from the styles, so each is written once.
@@ -129,12 +134,14 @@ internal static class Ui
         return like;
     }
 
-    public static void ShowLiked(Button like, bool liked)
+    public static void ShowLiked(Button like, bool liked, string? keys = null)
     {
         var icon = (FontIcon)like.Content;
         icon.Glyph = liked ? Icons.HeartFill : Icons.Heart;
         icon.Style = Styles.Get(liked ? "AccentIcon16" : "Icon16");
-        Name(like, Loc.S(liked ? "Menu_Unlike" : "Menu_Like"));
+        string name = Loc.S(liked ? "Menu_Unlike" : "Menu_Like");
+        if (keys == null) Name(like, name);
+        else Name(like, name, keys);
     }
 
     // The round accent play button.
@@ -531,7 +538,8 @@ internal static class Ui
             return node.Value.Image;
         }
         if (!Uri.TryCreate(sized, UriKind.Absolute, out var uri)) return null;
-        var image = new BitmapImage { DecodePixelType = DecodePixelType.Physical, DecodePixelWidth = pixels, UriSource = uri };
+        var image = new BitmapImage { DecodePixelType = DecodePixelType.Physical, DecodePixelWidth = pixels };
+        _ = Load(image, uri);
         if (!reuse) return image;
         image.ImageFailed += (_, _) =>
         {
@@ -546,6 +554,32 @@ internal static class Ui
             s_bitmapOrder.RemoveLast();
         }
         return image;
+    }
+
+    // Through the engine, as the other apps load covers, so a picture shown once comes from the
+    // shared pictures cache (offline too). When the engine has none, the picture loads from its URL,
+    // which reports a failure through ImageFailed.
+    private static async Task Load(BitmapImage image, Uri uri)
+    {
+        byte[] data = await Task.Run(() => PageReads.Picture(uri.AbsoluteUri));
+        if (data.Length > 0)
+        {
+            try
+            {
+                using var stream = new InMemoryRandomAccessStream();
+                using (var writer = new DataWriter(stream))
+                {
+                    writer.WriteBytes(data);
+                    await writer.StoreAsync();
+                    writer.DetachStream();
+                }
+                stream.Seek(0);
+                await image.SetSourceAsync(stream);
+                return;
+            }
+            catch (System.Runtime.InteropServices.COMException) { } // bytes the decoder refuses: the URL instead
+        }
+        image.UriSource = uri;
     }
 
     internal static readonly Dictionary<string, LinkedListNode<(string Key, BitmapImage Image)>> s_bitmaps = new();

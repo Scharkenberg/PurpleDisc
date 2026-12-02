@@ -7,6 +7,47 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [4.0.0]
 
 ### Added
+- **Live radio** in every app and the web remote: Deezer's stations for your country by row, stations in search, favorite stations (kept on the device, as Deezer keeps none) listed first. A station plays from the live edge with a LIVE label and what it plays now; Previous and Next step through its row; pause disconnects, Play reconnects, and a dropped stream reconnects by itself (1 s to 30 s apart). No seek, shuffle or repeat on a station; the system media controls (SMTC, MPRIS, Now Playing, Android's session) show it as live. The control API gains `/play/station` and `kind`, `live`, `canSeek` and `reconnecting` in `/status`.
+- **AAC radio stations**: AAC-LC, HE-AAC and HE-AAC v2 (the 21 stations that send only AAC now play, and a station's AAC stream is chosen where it sounds better than its MP3), decoded by FAAD2 in the engine; AAC podcast episodes in M4A files play too.
+- **HLS radio stations**, in every form: packed audio, MPEG-TS and fragmented MP4, clear or AES-128 encrypted, with titles from timed ID3; a protected stream (SAMPLE-AES, DRM) says so.
+- **A whole album or playlist** to a playlist, next in the queue or at its end, from its menu in every app, in one request each (the engine's `DZAddCollectionToPlaylist`, `DZQueueCollection`).
+- **Share and Copy link everywhere**, the links made by the engine (`DZShareURL`): the Win32 app's menus, the terminal app's `y`, the web remote's link button, episodes and podcasts included.
+- **Menus on album, artist and playlist results** in search on macOS, iOS, GNOME and KDE; hearts on podcasts on macOS, GNOME, KDE and the Win32 app.
+- **The web remote says why a like did not go through.**
+- **Artist pages list every album,** read 100 at a time past the first 500.
+- **After a track from search**, a playback setting in every app: a track played from search results is followed by the next results (as before), by nothing, or by that track's radio. Kept by the engine in `playback.json`; the engine also shapes the play (`DZSearchPick`) and, on Windows, Win32 and Android, appends the radio behind the track, which starts at once.
+- **Colors from the cover** behind headers and the player in every app, never so strong
+  that the text on them gets hard to read.
+- **Android:** deeper brand surfaces with a purple undertone; covers with a soft
+  shadow; the page title moving into the top bar as the page scrolls; Material's
+  expressive motion, a wavy seek bar while playing and a play button that changes
+  shape as it is pressed; the cover moving from the mini player into Now Playing and
+  crossfading between tracks; haptics on like, drag and the seek bar's ends; launcher
+  shortcuts (Flow, Liked songs, Search); a home-screen player widget; the system's
+  output switcher on Now Playing (Android 14 and later).
+- **Windows:** a taskbar thumbnail toolbar (Previous, Play/Pause, Next) and download
+  progress on the taskbar button; a notification when a download ends while the window
+  is in the background; *Share…* on tracks, albums and playlists; Settings › *Accent
+  color* to use Windows' accent color; tile covers lifting under the pointer; an album's
+  or playlist's cover flying from its tile into its page.
+- **Win32:** the taskbar thumbnail toolbar and download progress.
+- **macOS:** a Dock menu (Play/Pause, Next, Previous, Flow); *Share…* on tracks,
+  albums and playlists; symbol animations on like, play/pause and shuffle.
+- **iOS:** Play Flow, Play or Pause and Next as App Shortcuts; playlists in Spotlight;
+  *Share*; haptics; Now Playing zooming from the mini player (iOS 18 and later).
+- **GNOME:** drag a queue row to reorder it; the system's accent color with
+  libadwaita 1.6 and later; the cover and the heart fade in.
+- **KDE:** drag a queue row to reorder it; download progress on the task manager
+  entry; an optional notification on a track change while the window is in the
+  background.
+- **A heart on every track, album, artist, playlist and podcast** in every app and the web remote.
+- **Ctrl+L (Cmd+L on macOS) likes the playing track and Ctrl+Shift+L (Cmd+Shift+L) shows its lyrics** in every app with a keyboard (on Windows, Ctrl+L showed the lyrics before).
+- **Search starts with Deezer's top result** in every app, drawn and acting like the other results.
+- **Menus list their actions in the same order** in every app.
+- **Previous restarts the playing track;** pressed in a track's first 3 seconds (so a quick second press) it goes back a track, in every app.
+- **Android: Don't recommend and the heart** beside the controls of the media notification.
+- **Android: headphones that connect mid-track get the sound** without switching the output by hand.
+- **Small animations:** bouncing bars on the playing row, hearts that pop, covers that lift or settle in; all off with the system's reduced-motion setting.
 - **Win32 app.** `PurpleDisc-win32-x86.exe` is a small 32-bit app built with
   standard Windows controls on the shared engine, for Windows 10 or later
   without .NET or the Windows App SDK: search, library, Flow and its moods,
@@ -53,6 +94,41 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the tracks a person starts; when it moves on by itself, the bar keeps the
   speaker with *Playing in another player*, without a title, for as long as
   the account's listening history keeps getting tracks.
+- **Downloads with progress and Cancel.** Downloads to the folder run as engine
+  jobs, one at a time and in order (`DZDownloadStart`, `DZDownloadJobsJSON`,
+  `DZDownloadJobsVersion`, `DZDownloadCancel`; the blocking `DZDownload*`
+  calls stay). The Windows app lists them on the Offline page, Android on
+  Library › Downloaded and the Win32 app in its status bar, with *Cancel
+  download* in the App menu. In the terminal app `D` on an album or playlist
+  row downloads it all, with its progress; `D` again cancels.
+- **Recent searches you typed.** The engine keeps each account's last 20
+  queries on the device (`internal/searchq`, `DZSearchQueriesJSON`,
+  `DZAddSearchQuery`, `DZRemoveSearchQuery`), also offline; clearing the
+  recent searches clears them too. Every app offers them: the Windows search
+  box, Android's empty search (with Remove), the Win32 app's Search with an
+  empty box, and Up/Down in the terminal app's search.
+- **Android TV catches up with the phone.** The rail's pages stay drawn for
+  the TV; every page they open is the phone's own: albums, playlists and
+  artist pages with their error and Retry states, podcasts and episodes,
+  charts by genre, the full player with synced lyrics, the library lists,
+  downloads and all settings (*More settings*). Home adds Flow's moods, Search
+  the top result, podcasts and recent searches, the bar opens the player and
+  offers *Play here* for another player's track, and holding OK on a track
+  opens its actions. Pages keep clear of the screen's edges. Building the TV
+  app had failed since a Flow call changed; it builds again.
+- **Android Auto.** The playback service is a media library: a car browses
+  Flow, liked songs, playlists and recent plays, searches, and plays by voice.
+- **Android: more of the Windows app's library.** Liked songs and playlists
+  can be searched and sorted (title, artist, album), an own playlist's title,
+  description and privacy can be edited, albums and playlists can be pinned to
+  Home (shown first under Flow), the queue can be saved as a playlist, and
+  Settings › App › *Theme* picks system, light or dark.
+- **Android: the launch mark is seen whole, or not at all.** Its draw-in lasts
+  900 ms and starts once the app draws steadily, instead of passing during a
+  cold start's first slow frames, and it fades out after the first page has
+  drawn. Settings › App › *Startup animation* switches it off from the next
+  start; on Android 13 and later the system splash then drops the mark's circle
+  too.
 
 - **Endless Flow and mixes.** Flow, a Flow mood and the track and artist
   mixes keep adding new tracks as the queue runs low, as Deezer's players
@@ -106,6 +182,19 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the desktop app is signed out too), deletes the saved ARL and quits.
 
 ### Changed
+- **The AAC decoder is FAAD2 2.12.0**, FAAD2's API over FAAC 3.0.1's decoder and resampler (LGPL-2.1-or-later, its license shipped beside FAAD2's in every app and printed by the terminal app's `-licenses`). AAC decodes about a seventh faster (24.5 against 28.5 ms per 2,000 frames, the same allocations).
+- **Every dependency at its newest release:** the Go modules, the Android Gradle plugin 9.5.3 and Gradle 9.9.3, xUnit v3 for the Windows tests, the GitHub Actions, JDK 27 and Python 3.15 in CI.
+- **The terminal app runs on the engine** like every other app: one queue, one favorites set, the same radio fill, history, play reporting, control API and Connect (a station played to a terminal Connect target plays; a station's song change reaches the web remote). `b` opens the album and nothing else; on a station, lyrics, download, shuffle, repeat, seek and radio say in one line why not. About 1,400 lines of its own player wiring went.
+- **What a station can do comes from the engine** in every app (`DZRefusal`; Android's `CapabilitiesJSON`): no lyrics, download, keep offline, add to playlist, like as a track, shuffle, repeat, seek or radio on a station, in menus, keys and the queue alike; every list row carries its kind from the engine, and a row plays, shares and takes its heart by it (`DZPlayItem`, `DZItemKey`, `DZItemShareURL`), with the engine's one line for what it refuses (`DZRefusalText`). The TV's search lists stations.
+- **The format chip's text comes from the engine** (`DZFormatChip`) in every app, the TV's bar and the web remote included, with one tooltip ("Audio quality: …"); `/status` carries the chip as `codec` and the label as `format`.
+- **GNOME, KDE, iOS and macOS poll on the schedule of Windows and Android:** a quarter second while playing in view, a second while loading, in the background or driving a Connect device, five seconds otherwise; a command polls at once, and only what changed is redrawn.
+- **One wording in every app:** *Keep offline* and *Remove from offline* as commands, *Available offline* as the state, *Like* and *Unlike*, sentence case throughout. Windows and GNOME show Ctrl+L and Ctrl+Shift+L in the tooltips and menus they act from; iOS's Home has Live radio beside Podcasts; KDE has one track menu for its lists, queue and player.
+- **Favorite stations and typed searches** are one file per account (`accounts/<id>.json`), written whole through a temporary file; the two older lists are read once and replaced.
+- **Live radio is sturdier:** a server that stalls after its headers reconnects after three target durations; a playlist that ends ends the play; a station that changes codec, rate or channels keeps its buffered audio and plays at the right pitch; 5.1 AAC is folded to stereo by channel position; a progressive MP4 behind a station plays through the episodes' M4A path and ends at its end; oversized or malformed playlists, keys and segments are refused instead of crashing or hanging.- **Decoding allocates nothing per frame** (MP3 and AAC: about 2,000 allocations per 2,000 frames before, 3 and 9 after), and decoded audio is copied once on its way to the device instead of twice.
+- **The format chip opens its details** in every app: the chip shows the codec alone ("MP3", "FLAC"), so it never takes the title's or artist's room; a click (on Win32, on the time line) shows the stream as it plays ("MP3 · 320 kbps"), what the decoder found ("44.1 kHz · 16-bit"), LIVE or a preview, and the quality setting. The engine reads it once for all (`DZFormatDetailsJSON`, `pdmobile.FormatDetailsJSON`).
+- **New playlist** in the Win32 app is the first row of the Playlists page (and still in the Go menu), not a button.
+- **One output folder:** every build script writes its packages to `dist/` at the repository root (APKs, the Windows installer and terminal app, the Win32 exe, the snap, `dist/linux/`).
+- **Inter with its alternates built in** (single-storey a, simplified u, round quotes, tabular figures) in every app, with every character set Inter has.
 - **OpenDeezer is now Purple Disc for Deezer** ("Purple Disc" for short,
   `PurpleDisc` where a name cannot hold a space), by Scharkenberg, based on
   OpenDeezer by Cycl0o0. The source lives at
@@ -146,6 +235,18 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   About screen, enter checks for updates. Flow moods, charts by genre and
   Go to album (`b`) came to the terminal app, and its sleep timer cycles
   5, 10, 20, 30, 45 and 60 min, then end of track.
+- **Android TV redrawn after the phone and Windows apps.** The app's dark
+  scheme instead of a purple gradient; the navigation pane with the app's mark;
+  Home with the greeting, Flow, Charts and Liked songs as tiles, Flow's moods,
+  then playlists, albums and the top tracks. Shelves show six covers across
+  the screen, and track lists (top tracks, liked songs, search results, the
+  history) are two columns of rows with cover, artist and length. Settings are
+  cards with switches, as on Windows; the player bar is flat with a filled
+  play button. Text is larger throughout, the small sizes most.
+- **Smaller corners.** Artwork and tiles 6 dp (6 px on Windows), panels 8,
+  sheets and dialogs 12 on Android, where they were up to 28.
+- **Android text sizes.** The small styles are a step larger (captions 13,
+  labels 12 to 14, body 15), closer to the body text, as on Windows.
 
 ### Removed
 - **The unused free-tier ad schedule.** Purple Disc read Deezer's audio-ad
@@ -154,8 +255,32 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **The setting that said it disables ads** is now *Don't report my plays*,
   under *Play reporting*, in every app and language: Purple Disc plays no ads
   either way, and the text says what the switch really does.
+- **Engine code with no use:** the `noaac` and `faadfixed` build tags and the decoders for builds without cgo (every build has cgo); the mewkiz/flac fork (`third_party/flac`; FLAC plays through dr_flac, and the tests use the upstream encoder); exports no app called (`DZPlayStation`, `DZStationJSON`, and ten in `pdmobile`).
 
 ### Fixed
+- **Crashes and hangs on malformed radio streams:** an MP4 sample table pointing before its first chunk, a fixed sample size with an impossible count (3 GB from a 208-byte file), an AES IV that is not 16 bytes, an ID3 size read 10 bytes short, and junk with no ADTS frame read forever; each is refused now, with a fuzz test.
+- **A station's audio was cut** at a codec change (up to 256 KB still to play) and could reach the old decoder after a flush.
+- **FAAD2 decoders leaked** about 200 KB of C memory at every AAC format change and M4A seek; they are closed now.
+- **Back after refining a search** (Windows) returns to the refined results, not to the first query typed.
+- **A radio's next tracks** are no longer appended behind a list started while they were read.
+- **Album pages show their covers.** Deezer's album track listing carries no
+  album object, only the cover's hash; the tracks take their cover from it, in
+  every app.
+- **Android TV works with the remote alone.** A page that opens takes the
+  focus (at its top), the rail opens on the current tab and lies over the
+  page instead of squeezing it, choosing the current tab again goes back to
+  its first page, Down and Up leave the search field, a search hands the
+  focus to its top result, and the focused item shows clearly on every page.
+- **Android TV's history shows covers and lengths**, and has the phone's
+  choice of recent plays, top tracks and top artists (with their pictures).
+- **Android TV's sleep timer shows the running choice.** A running timer
+  marked the wrong choice when Settings opened, and *End of track* none.
+- **Windows: a failed engine send no longer drops the next value.** A search,
+  seek or equalizer change made while a failing one was in flight is still
+  sent, and the end of the burst is still reported.
+- **Android: the selected tab survives the app being closed by the system**,
+  and the screens stop reading the player while the app is in the
+  background.
 - **The Android app reports which list each play came from** (a playlist,
   an album, Flow, a mix, a search), as Deezer's players do, so Flow and mixes
   keep going there too.
@@ -224,7 +349,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   supported ABI alongside the universal phone and TV packages.
 
 ### Changed
-- Android and iOS bindings use the exact `golang.org/x/mobile` revision pinned in
+- **Live radio is sturdier:** a server that stalls after its headers reconnects after three target durations; a playlist that ends ends the play; a station that changes codec, rate or channels keeps its buffered audio and plays at the right pitch; 5.1 AAC is folded to stereo by channel position; a progressive MP4 behind a station plays through the episodes' M4A path and ends at its end; oversized or malformed playlists, keys and segments are refused instead of crashing or hanging.- Android and iOS bindings use the exact `golang.org/x/mobile` revision pinned in
   `go.mod`, eliminating mutable `@latest` tools from local and CI builds.
 - Tagged Android releases fail closed when signing credentials are missing and
   verify every APK's v2/v3 signature and certificate before publication.
@@ -265,7 +390,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   KDE and GNOME catalogs, which had drifted behind the code, are back in sync.
 
 ### Changed
-- **Android release APKs are signed for Google's sideload developer-verification
+- **Live radio is sturdier:** a server that stalls after its headers reconnects after three target durations; a playlist that ends ends the play; a station that changes codec, rate or channels keeps its buffered audio and plays at the right pitch; 5.1 AAC is folded to stereo by channel position; a progressive MP4 behind a station plays through the episodes' M4A path and ends at its end; oversized or malformed playlists, keys and segments are refused instead of crashing or hanging.- **Android release APKs are signed for Google's sideload developer-verification
   policy.** The release build signs with the registered developer key using APK
   Signature Scheme v2/v3, and the release pipeline verifies each APK's signing
   certificate before publishing. Note: this changes the Android signing key, so
@@ -317,7 +442,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   lock-screen artwork.
 
 ### Changed
-- **Playback trust.** Premium playback no longer silently downgrades to a
+- **Live radio is sturdier:** a server that stalls after its headers reconnects after three target durations; a playlist that ends ends the play; a station that changes codec, rate or channels keeps its buffered audio and plays at the right pitch; 5.1 AAC is folded to stereo by channel position; a progressive MP4 behind a station plays through the episodes' M4A path and ends at its end; oversized or malformed playlists, keys and segments are refused instead of crashing or hanging.- **Playback trust.** Premium playback no longer silently downgrades to a
   30-second preview on a transient CDN hiccup (only genuine entitlement errors
   fall back). A failed track is no longer counted as a full listen or silently
   skipped. Synced lyrics no longer lead the audio — the reported position is
@@ -447,7 +572,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   targeting, and the queue/album/mix/history tools.
 
 ### Changed
-- **Faster, more resilient streaming.** Playback starts as soon as enough audio is
+- **Live radio is sturdier:** a server that stalls after its headers reconnects after three target durations; a playlist that ends ends the play; a station that changes codec, rate or channels keeps its buffered audio and plays at the right pitch; 5.1 AAC is folded to stereo by channel position; a progressive MP4 behind a station plays through the episodes' M4A path and ends at its end; oversized or malformed playlists, keys and segments are refused instead of crashing or hanging.- **Faster, more resilient streaming.** Playback starts as soon as enough audio is
   buffered instead of waiting for the whole file, so lossless tracks and long
   podcasts begin quickly; interrupted downloads resume mid-stream over HTTP Range
   (with entity-continuity checks) and re-resolve expired media URLs; large FLAC
@@ -505,7 +630,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   browse endpoints stop returning the previous account's playlists/favorites.
 
 ### Changed
-- **Hardened control-API pairing.** Pairing codes are now single-use and expire
+- **Live radio is sturdier:** a server that stalls after its headers reconnects after three target durations; a playlist that ends ends the play; a station that changes codec, rate or channels keeps its buffered audio and plays at the right pitch; 5.1 AAC is folded to stereo by channel position; a progressive MP4 behind a station plays through the episodes' M4A path and ends at its end; oversized or malformed playlists, keys and segments are refused instead of crashing or hanging.- **Hardened control-API pairing.** Pairing codes are now single-use and expire
   after 5 minutes, repeated failed attempts are locked out, and sessions are
   per-device revocable and dropped on an account switch.
 - **Internal:** the FFI JSON DTOs are now shared between the desktop c-archive
@@ -522,7 +647,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   open and focus Search.
 
 ### Changed
-- **Mobile UI states and accessibility.** iOS and Android now keep playback
+- **Live radio is sturdier:** a server that stalls after its headers reconnects after three target durations; a playlist that ends ends the play; a station that changes codec, rate or channels keeps its buffered audio and plays at the right pitch; 5.1 AAC is folded to stereo by channel position; a progressive MP4 behind a station plays through the episodes' M4A path and ends at its end; oversized or malformed playlists, keys and segments are refused instead of crashing or hanging.- **Mobile UI states and accessibility.** iOS and Android now keep playback
   controls reachable on compact and landscape screens, provide clearer
   loading/empty/error/retry states, use larger labelled transport targets, and
   avoid redundant list spacing. New mobile copy remains localized across all
@@ -583,7 +708,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [1.8.3]
 
 ### Changed
-- **Android releases are now signed with a stable release key.** CI builds
+- **Live radio is sturdier:** a server that stalls after its headers reconnects after three target durations; a playlist that ends ends the play; a station that changes codec, rate or channels keeps its buffered audio and plays at the right pitch; 5.1 AAC is folded to stereo by channel position; a progressive MP4 behind a station plays through the episodes' M4A path and ends at its end; oversized or malformed playlists, keys and segments are refused instead of crashing or hanging.- **Android releases are now signed with a stable release key.** CI builds
   release-signed APKs (phone + TV) from a dedicated PKCS12 release keystore, so
   installs are proper release builds and upgrades across versions always match
   signatures. Falls back to the previous debug build when the keystore secret is
@@ -596,7 +721,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [1.8.2]
 
 ### Changed
-- **macOS releases are now Developer ID signed and notarized.** The release
+- **Live radio is sturdier:** a server that stalls after its headers reconnects after three target durations; a playlist that ends ends the play; a station that changes codec, rate or channels keeps its buffered audio and plays at the right pitch; 5.1 AAC is folded to stereo by channel position; a progressive MP4 behind a station plays through the episodes' M4A path and ends at its end; oversized or malformed playlists, keys and segments are refused instead of crashing or hanging.- **macOS releases are now Developer ID signed and notarized.** The release
   workflow signs the `.app` with a hardened runtime, submits it to Apple's notary
   service and staples the ticket, so Gatekeeper opens it with no "unidentified
   developer" / "damaged" prompt and no quarantine dance. Signing activates only
@@ -623,7 +748,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   seven languages.
 
 ### Changed
-- The shared Go engine now **distinguishes a network outage from an expired
+- **Live radio is sturdier:** a server that stalls after its headers reconnects after three target durations; a playlist that ends ends the play; a station that changes codec, rate or channels keeps its buffered audio and plays at the right pitch; 5.1 AAC is folded to stereo by channel position; a progressive MP4 behind a station plays through the episodes' M4A path and ends at its end; oversized or malformed playlists, keys and segments are refused instead of crashing or hanging.- The shared Go engine now **distinguishes a network outage from an expired
   ARL**. `internal/deezer` classifies transport-level failures as the new
   `ErrNoNetwork` (exported through the SDK) separately from `ErrARLExpired`, and
   the FFI bindings surface it to the native apps (`DZLoginErrorKind` in the
@@ -869,7 +994,7 @@ core and all eight clients:
   / config files. New engine API `DZControlConfigJSON` / `DZSetControlConfig`.
 
 ### Changed
-- Reworded UI copy across all clients to be terser and more native (fewer
+- **Live radio is sturdier:** a server that stalls after its headers reconnects after three target durations; a playlist that ends ends the play; a station that changes codec, rate or channels keeps its buffered audio and plays at the right pitch; 5.1 AAC is folded to stereo by channel position; a progressive MP4 behind a station plays through the episodes' M4A path and ends at its end; oversized or malformed playlists, keys and segments are refused instead of crashing or hanging.- Reworded UI copy across all clients to be terser and more native (fewer
   marketing-y strings), and removed the "HiFi falls back to MP3" note from the
   quality options.
 
@@ -895,7 +1020,7 @@ core and all eight clients:
 ## [1.2.0]
 
 ### Changed
-- **Native player bars**: the now-playing/transport bars now feel like real
+- **Live radio is sturdier:** a server that stalls after its headers reconnects after three target durations; a playlist that ends ends the play; a station that changes codec, rate or channels keeps its buffered audio and plays at the right pitch; 5.1 AAC is folded to stereo by channel position; a progressive MP4 behind a station plays through the episodes' M4A path and ends at its end; oversized or malformed playlists, keys and segments are refused instead of crashing or hanging.- **Native player bars**: the now-playing/transport bars now feel like real
   native audio players — native platform icons instead of text/emoji, with
   tooltips.
   - **KDE**: Breeze theme icons throughout (like → `emblem-favorite`, lyrics/
@@ -945,7 +1070,7 @@ core and all eight clients:
 - **Re-login / switch account** on demand in all four GUIs.
 
 ### Changed
-- **macOS GUI audio backend → oto**: malgo's CoreAudio callback was unreliable
+- **Live radio is sturdier:** a server that stalls after its headers reconnects after three target durations; a playlist that ends ends the play; a station that changes codec, rate or channels keeps its buffered audio and plays at the right pitch; 5.1 AAC is folded to stereo by channel position; a progressive MP4 behind a station plays through the episodes' M4A path and ends at its end; oversized or malformed playlists, keys and segments are refused instead of crashing or hanging.- **macOS GUI audio backend → oto**: malgo's CoreAudio callback was unreliable
   inside the c-archive GUI (choppy MP3/FLAC); the macOS GUI now uses oto (smooth).
   Output-device selection is malgo-only, so it's unavailable in the macOS GUI;
   the TUI and GNOME/KDE/Windows keep it.

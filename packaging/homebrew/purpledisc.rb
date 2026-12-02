@@ -9,7 +9,7 @@ class Purpledisc < Formula
   desc "Native terminal client for browsing and streaming a Deezer library"
   homepage "https://github.com/Scharkenberg/PurpleDisc"
   version "4.0.0"
-  license "AGPL-3.0-only"
+  license all_of: ["AGPL-3.0-only", "GPL-2.0-or-later", "LGPL-2.1-or-later"] # the app; the bundled FAAD2 and FAAC
 
   on_macos do
     on_arm do

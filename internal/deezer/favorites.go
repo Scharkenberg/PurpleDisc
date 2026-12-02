@@ -233,6 +233,61 @@ func (c *Client) SetFavorite(kind, id string, on bool) error {
 	return c.pipe(opName(q), q, map[string]any{m[2]: id}, nil)
 }
 
+// FavoriteSet reads the account's favorites as the one set every client shows: "track:<id>"
+// (liked songs), "album:", "artist:", "playlist:" (another's), "podcast:", and "own:<id>" for
+// the account's own playlists. Two reads (FavoriteIDs, FavoriteKeys); an error only when the
+// liked songs fail. Stations are kept on the device and added by the caller (internal/accountdata).
+func (c *Client) FavoriteSet() (map[string]bool, error) {
+	ids, err := c.FavoriteIDs()
+	if err != nil {
+		return nil, err
+	}
+	keys, own := c.FavoriteKeys()
+	if keys == nil {
+		keys = map[string]bool{}
+	}
+	for _, id := range ids {
+		keys["track:"+id] = true
+	}
+	for id := range own {
+		keys["own:"+id] = true
+	}
+	return keys, nil
+}
+
+// FavoriteKeys reads the account's favorite albums, artists, podcasts and other people's
+// playlists as "kind:id" (FavAlbum, ...), and the ids of its own playlists, which are not
+// favorites. A list that fails to read is left out.
+func (c *Client) FavoriteKeys() (favs, own map[string]bool) {
+	favs, own = map[string]bool{}, map[string]bool{}
+	if al, err := c.FavoriteAlbums(); err == nil {
+		for _, x := range al {
+			favs[FavAlbum+":"+x.ID] = true
+		}
+	}
+	if ar, err := c.FavoriteArtists(); err == nil {
+		for _, x := range ar {
+			favs[FavArtist+":"+x.ID] = true
+		}
+	}
+	if ps, err := c.FavoritePodcasts(); err == nil {
+		for _, x := range ps {
+			favs[FavPodcast+":"+x.ID] = true
+		}
+	}
+	if pl, err := c.Playlists(); err == nil {
+		me := c.UserID()
+		for _, x := range pl {
+			if x.OwnerID != "" && x.OwnerID == me {
+				own[x.ID] = true
+			} else {
+				favs[FavPlaylist+":"+x.ID] = true
+			}
+		}
+	}
+	return favs, own
+}
+
 // SetRecommendationBan stops (on) or allows again a track ("track") or an
 // artist ("artist") in the account's recommendations, as "Don't recommend"
 // does.

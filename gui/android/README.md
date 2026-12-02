@@ -64,7 +64,7 @@ gui\android\build.ps1 [-Tv]
 # -> gui\android\app\build\outputs\apk\mobile\debug\app-mobile-debug.apk  (phone/tablet)
 # -> gui\android\app\build\outputs\apk\tv\debug\app-tv-debug.apk          (Android TV, with -Tv)
 gui\android\release.ps1 [-Abi arm64-v8a[,x86_64]] [-Tv] [-Keystore <file>]
-# -> gui\android\dist\PurpleDisc-<version>-<abi>.apk per CPU type, signed and verified; the build folders deleted
+# -> dist\PurpleDisc-<version>-<abi>.apk per CPU type, signed and verified; the build folders deleted
 ```
 
 Linux and macOS:

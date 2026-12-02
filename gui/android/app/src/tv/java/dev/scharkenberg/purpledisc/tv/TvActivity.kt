@@ -31,7 +31,7 @@ class TvActivity : ComponentActivity() {
                 .launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
         }
         setContent {
-            PurpleDiscTheme(dynamicColor = false, dark = true) {
+            PurpleDiscTheme(dynamicColor = false, dark = true, tv = true) {
                 val vm: AppViewModel = viewModel()
                 TvApp(vm)
             }

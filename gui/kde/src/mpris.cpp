@@ -103,6 +103,15 @@ void MprisController::updateMetadata(const QString &title, const QString &artist
     notifySeeked(0); // new track -> position discontinuity back to 0
 }
 
+void MprisController::setLive(bool live) {
+    if (live == m_live)
+        return;
+    m_live = live;
+    emitPlayerProps({{QStringLiteral("CanSeek"), !m_live}});
+}
+
+bool MprisPlayer::canSeek() const { return !m_c->live(); }
+
 void MprisController::updateStatus(const QString &status) {
     if (status == m_status)
         return;

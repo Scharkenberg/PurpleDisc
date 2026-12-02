@@ -9,13 +9,29 @@ next to the code they exercise:
 | `FuzzDecryptTrack` | `internal/deezer` | BF_CBC_STRIPE whole-buffer decrypt; asserts length is preserved |
 | `FuzzStripeChunking` | `internal/deezer` | the stripe decryptor is independent of how input is split across `Feed()` calls |
 | `FuzzFLACDecode` | `internal/audio` | the FLAC decode path on a malformed stream (must not panic) |
+| `FuzzADTS` | `internal/audio` | the ADTS station path end to end (no panic, no endless loop) |
+| `FuzzPlaylist`, `FuzzTS`, `FuzzMP4` | `internal/audio` | HLS playlists, MPEG-TS and MP4 segments |
+| `FuzzAURecords` | `internal/audio` | access-unit records of a progressive MP4 |
+| `FuzzDecoderADTS` | `internal/audio/aac` | the AAC decoder itself on any bytes as ADTS frames |
+| `FuzzDecoderRaw` | `internal/audio/aac` | the AAC decoder on any AudioSpecificConfig and access unit |
+
+The AAC decoder is C: a crash there ends the process. A finding is reported upstream (FAAD2 and
+FAAC) by the maintainer, and the input is refused before it reaches the decoder where a bound can
+express it. Seeds for the decoder fuzzers come from recorded stations (`PD_AAC_DIR`) and any
+`.aac` files in `PD_AAC_SEEDS` (FAAD2's `tests/data`, for example) when those are set.
 
 ## Run locally
 
+The usual set, 30 seconds each:
+
 ```sh
-go test -run=^$ -fuzz=FuzzDecryptTrack   -fuzztime=60s ./internal/deezer
-go test -run=^$ -fuzz=FuzzStripeChunking -fuzztime=60s ./internal/deezer
-go test -run=^$ -fuzz=FuzzFLACDecode     -fuzztime=60s ./internal/audio
+go test -run=^$ -fuzz=^FuzzDecryptTrack$   -fuzztime=30s ./internal/deezer
+go test -run=^$ -fuzz=^FuzzStripeChunking$ -fuzztime=30s ./internal/deezer
+go test -run=^$ -fuzz=^FuzzFLACDecode$     -fuzztime=30s ./internal/audio
+go test -run=^$ -fuzz=^FuzzADTS$           -fuzztime=30s ./internal/audio
+go test -run=^$ -fuzz=^FuzzMP4$            -fuzztime=30s ./internal/audio
+go test -run=^$ -fuzz=^FuzzDecoderADTS$    -fuzztime=30s ./internal/audio/aac
+go test -run=^$ -fuzz=^FuzzDecoderRaw$     -fuzztime=30s ./internal/audio/aac
 ```
 
 Without `-fuzz`, the `Fuzz*` functions still run their seed corpus as ordinary

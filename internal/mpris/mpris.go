@@ -13,6 +13,8 @@ type State struct {
 	ArtURL     string
 	LengthUS   int64 // track length in microseconds
 	PositionUS int64 // playback position in microseconds
+	// Live is a radio station: no length and no seek.
+	Live bool
 }
 
 // Commands are invoked by the desktop (media keys / overlay) and must drive the

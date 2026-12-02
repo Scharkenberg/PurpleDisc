@@ -41,7 +41,7 @@ func (m *Model) handleWheel(up bool) (tea.Model, tea.Cmd) {
 		if up {
 			m.queueSel = max(0, m.queueSel-1)
 		} else {
-			m.queueSel = min(max(0, m.q.Len()-1), m.queueSel+1)
+			m.queueSel = min(max(0, m.queueLen()-1), m.queueSel+1)
 		}
 	case screenLyrics:
 		if up {
@@ -70,8 +70,8 @@ func (m *Model) handleClick(x, y int) (tea.Model, tea.Cmd) {
 	case y == 0:
 		return m.clickView(l, x)
 	case y == l.bar:
-		if ms, ok := l.seekAt(x, m.player.DurationMS()); ok {
-			return m, m.seekCmd(ms)
+		if ms, ok := l.seekAt(x, m.ev.durMS); ok {
+			return m, m.seekTo(ms)
 		}
 		return m, nil
 	case y < l.top || y >= l.top+l.rows:
@@ -130,7 +130,7 @@ func (m *Model) clickList(r int) (tea.Model, tea.Cmd) {
 // clickQueue selects the queue entry on row r of the rows entries shown; a click on
 // the selected entry jumps playback to it (same as enter on the queue screen).
 func (m *Model) clickQueue(r, rows int) (tea.Model, tea.Cmd) {
-	n := m.q.Len()
+	n := m.queueLen()
 	start, _ := m.queueWindow(rows, n)
 	idx := start + r
 	if idx >= n {

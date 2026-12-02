@@ -32,11 +32,21 @@ targets:
       - path: Resources/Assets.xcassets
       - path: Resources/Localizable.xcstrings
       - path: Resources/InfoPlist.xcstrings
+      - path: Resources/AppShortcuts.xcstrings
       # Inter, kept once in the repository: the variable font and its license (the static files there are Android's).
       - path: ../../assets/fonts/InterVariable.ttf
         buildPhase: resources
       - path: ../../assets/fonts/Inter-OFL.txt
         buildPhase: resources
+
+    # The AAC decoder's licenses (FAAD2's API over FAAC), under names that do not collide.
+    postCompileScripts:
+      - name: Decoder licenses
+        basedOnDependencyAnalysis: false
+        script: |
+          dest="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
+          cp "$SRCROOT/../../internal/audio/cdec/faad2/COPYING" "$dest/FAAD2-COPYING.txt"
+          cp "$SRCROOT/../../internal/audio/cdec/faac/COPYING" "$dest/FAAC-COPYING.txt"
     dependencies:
       - framework: Pdmobile.xcframework
         embed: false

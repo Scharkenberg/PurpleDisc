@@ -14,13 +14,12 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/Scharkenberg/PurpleDisc/v4/internal/audio"
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/audio/cdec"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/config"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/deezer"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/i18n"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/impex"
 	pdlog "github.com/Scharkenberg/PurpleDisc/v4/internal/log"
-	"github.com/Scharkenberg/PurpleDisc/v4/internal/mediacache"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/ui"
 	version_ "github.com/Scharkenberg/PurpleDisc/v4/internal/version"
 
@@ -56,11 +55,17 @@ func main() {
 	importPl := flag.String("import-playlist", "", "import this playlist file (CSV/M3U/plain text) into your Deezer account and exit")
 	plTitle := flag.String("playlist-title", "", "title for the playlist created by -import-playlist (default: the file name)")
 	screenReader := flag.Bool("screen-reader", false, "screen-reader mode for this run: a short plain-text view, no full-screen redraws")
+	licenses := flag.Bool("licenses", false, "print the licenses of the code built into this program and exit")
 	flag.Parse()
 	version = releaseVersion(version)
 
 	if *showVer {
 		fmt.Println("purpledisc", version)
+		return
+	}
+	if *licenses {
+		fmt.Print("Code from FAAD2 is copyright (c) Nero AG, www.nero.com. FAAD2's license:\n\n", cdec.FAAD2License,
+			"\n\nFAAC's license (its AAC decoder and resampler):\n\n", cdec.FAACLicense)
 		return
 	}
 
@@ -129,14 +134,6 @@ func main() {
 		}
 	}
 
-	audio.RemoveTempFiles() // stream files a crash left behind
-	mediacache.RemoveOldCaches()
-	player, err := audio.NewPlayer()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "audio:", err)
-		os.Exit(1)
-	}
-
 	// Set the UI language before building the model (some strings, e.g. the
 	// search placeholder, are captured at construction). The persisted language
 	// wins; an empty setting means auto-detect from the locale environment.
@@ -147,8 +144,7 @@ func main() {
 	}
 
 	ui.Version = version
-	client := deezer.New(arl) // ui.New applies the saved playback settings
-	model := ui.New(client, player)
+	model := ui.New(arl) // signs in through the engine, which plays and serves for it
 
 	// Screen-reader mode draws inline without mouse reporting. Otherwise the
 	// full-screen view with mouse cell-motion: wheel scrolling, click-to-select/activate
@@ -162,10 +158,7 @@ func main() {
 	p := tea.NewProgram(model, opts...)
 	program.Store(p)
 	model.StartMedia(p.Send) // OS media controls (MPRIS on Linux)
-	if err := model.StartControl(p.Send); err != nil {
-		pdlog.Warn("control api: %v", err) // non-fatal: TUI still runs
-	}
-	_, err = p.Run()
+	_, err := p.Run()
 	// Save the resume point and history and close services however the program
 	// ended: a quit key, SIGTERM or a recovered panic.
 	model.Shutdown()

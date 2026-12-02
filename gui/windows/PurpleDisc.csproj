@@ -76,6 +76,13 @@
     <Content Include="..\..\assets\fonts\Inter-OFL.txt" Link="Fonts\Inter-OFL.txt">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <!-- The AAC decoder's licenses (FAAD2's API over FAAC), for the engine DLL. -->
+    <Content Include="..\..\internal\audio\cdec\faad2\COPYING" Link="Fonts\FAAD2-COPYING.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\internal\audio\cdec\faac\COPYING" Link="Fonts\FAAC-COPYING.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
   <!-- Localization: MRT Core resources. The .NET SDK's EnableDefaultPriItems globs
        Strings\**\*.resw automatically, so we do NOT list them explicitly (doing so

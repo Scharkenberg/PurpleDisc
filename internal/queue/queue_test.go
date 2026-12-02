@@ -382,3 +382,19 @@ func TestSetCopiesTracks(t *testing.T) {
 		t.Fatalf("Remove rewrote the caller's slice: %v", ts)
 	}
 }
+
+// The one after-search rule every client uses.
+func TestSearchPick(t *testing.T) {
+	for _, c := range []struct {
+		mode     string
+		from, to int
+		radio    bool
+	}{
+		{"", 0, 10, false}, {"results", 0, 10, false}, {"none", 4, 5, false}, {"radio", 4, 5, true},
+	} {
+		from, to, radio := SearchPick(c.mode, 4, 10)
+		if from != c.from || to != c.to || radio != c.radio {
+			t.Errorf("%q: %d..%d radio %v", c.mode, from, to, radio)
+		}
+	}
+}

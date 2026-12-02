@@ -3,12 +3,13 @@ import SwiftUI
 struct SearchView: View {
     @State private var query = ""
     @State private var results: SearchResponse?
+    @State private var best: SearchItem?
     @State private var isLoading = false
     @State private var errorText: String?
     @State private var segment: Segment = .tracks
 
     private enum Segment: String, CaseIterable, Identifiable {
-        case tracks = "Songs", artists = "Artists", albums = "Albums", playlists = "Playlists"
+        case tracks = "Songs", artists = "Artists", albums = "Albums", playlists = "Playlists", stations = "Stations"
         var id: String { rawValue }
         var titleKey: LocalizedStringKey {
             switch self {
@@ -16,9 +17,13 @@ struct SearchView: View {
             case .artists: return "Artists"
             case .albums: return "Albums"
             case .playlists: return "Playlists"
+            case .stations: return "Stations"
             }
         }
     }
+    // Stations a search found (live radio).
+    @State private var stations: [Station] = []
+    @EnvironmentObject private var stationPlayer: PlayerController
 
     var body: some View {
         VStack(spacing: 0) {
@@ -55,47 +60,23 @@ struct SearchView: View {
                 )
             } else {
                 List {
+                    if let best, hasRow(best, in: results) {
+                        Section("Top result") { topRow(best, in: results) }
+                    }
                     switch segment {
                     case .tracks:
                         ForEach(results.tracks) { track in
-                            TrackRow(track: track, tracks: results.tracks)
+                            TrackRow(track: track, tracks: results.tracks, fromSearch: true)
                         }
                     case .artists:
-                        ForEach(results.artists ?? []) { artist in
-                            NavigationLink { ArtistView(artistID: artist.id, artistName: artist.name) } label: {
-                                HStack {
-                                    RemoteArtwork(url: artist.artworkUrl, cornerRadius: 22)
-                                        .frame(width: 44, height: 44)
-                                        .clipShape(Circle())
-                                    Text(artist.name)
-                                }
-                            }
-                        }
+                        ForEach(results.artists ?? []) { artistRow($0) }
                     case .albums:
-                        ForEach(results.albums) { album in
-                            NavigationLink { AlbumDetailView(album: album) } label: {
-                                HStack {
-                                    RemoteArtwork(url: album.artworkUrl, cornerRadius: 6)
-                                        .frame(width: 44, height: 44)
-                                    VStack(alignment: .leading) {
-                                        Text(album.name)
-                                        Text(album.artistLine).font(.inter(.caption)).foregroundStyle(.secondary)
-                                    }
-                                }
-                            }
-                        }
+                        ForEach(results.albums) { albumRow($0) }
                     case .playlists:
-                        ForEach(results.playlists) { playlist in
-                            NavigationLink { PlaylistDetailView(playlist: playlist) } label: {
-                                HStack {
-                                    RemoteArtwork(url: playlist.artworkUrl, cornerRadius: 6)
-                                        .frame(width: 44, height: 44)
-                                    VStack(alignment: .leading) {
-                                        Text(playlist.name)
-                                        Text("\(playlist.trackCount) songs").font(.inter(.caption)).foregroundStyle(.secondary)
-                                    }
-                                }
-                            }
+                        ForEach(results.playlists) { playlistRow($0) }
+                    case .stations:
+                        ForEach(stations) { s in
+                            StationRow(station: s) { stationPlayer.playStation(s, in: stations) }
                         }
                     }
                 }
@@ -103,6 +84,70 @@ struct SearchView: View {
                 .scrollDismissesKeyboard(.interactively)
             }
         }
+    }
+
+    /// Whether the results hold the top result (its row is drawn from their copy).
+    private func hasRow(_ b: SearchItem, in r: SearchResponse) -> Bool {
+        switch b.type {
+        case "Track": return r.tracks.contains { $0.id == b.id }
+        case "Album": return r.albums.contains { $0.id == b.id }
+        case "Artist": return r.artists?.contains { $0.id == b.id } ?? false
+        case "Playlist": return r.playlists.contains { $0.id == b.id }
+        default: return false
+        }
+    }
+
+    /// The top result as the row of its kind, with that row's actions.
+    @ViewBuilder private func topRow(_ b: SearchItem, in r: SearchResponse) -> some View {
+        if let t = r.tracks.first(where: { $0.id == b.id }), b.type == "Track" {
+            TrackRow(track: t, tracks: r.tracks, fromSearch: true)
+        } else if let a = r.albums.first(where: { $0.id == b.id }), b.type == "Album" {
+            albumRow(a)
+        } else if let a = r.artists?.first(where: { $0.id == b.id }), b.type == "Artist" {
+            artistRow(a)
+        } else if let p = r.playlists.first(where: { $0.id == b.id }), b.type == "Playlist" {
+            playlistRow(p)
+        }
+    }
+
+    private func artistRow(_ artist: ArtistInfo) -> some View {
+        NavigationLink { ArtistView(artistID: artist.id, artistName: artist.name) } label: {
+            HStack {
+                RemoteArtwork(url: artist.artworkUrl, cornerRadius: 22)
+                    .frame(width: 44, height: 44)
+                    .clipShape(Circle())
+                Text(artist.name)
+            }
+        }
+        .itemMenu("artist", artist.id, artist.name)
+    }
+
+    private func albumRow(_ album: Album) -> some View {
+        NavigationLink { AlbumDetailView(album: album) } label: {
+            HStack {
+                RemoteArtwork(url: album.artworkUrl, cornerRadius: 6)
+                    .frame(width: 44, height: 44)
+                VStack(alignment: .leading) {
+                    Text(album.name)
+                    Text(album.artistLine).font(.inter(.caption)).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .itemMenu("album", album.id, album.name)
+    }
+
+    private func playlistRow(_ playlist: Playlist) -> some View {
+        NavigationLink { PlaylistDetailView(playlist: playlist) } label: {
+            HStack {
+                RemoteArtwork(url: playlist.artworkUrl, cornerRadius: 6)
+                    .frame(width: 44, height: 44)
+                VStack(alignment: .leading) {
+                    Text(playlist.name)
+                    Text("\(playlist.trackCount) songs").font(.inter(.caption)).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .itemMenu("playlist", playlist.id, playlist.name)
     }
 
     private func search(_ text: String) async {
@@ -123,10 +168,15 @@ struct SearchView: View {
         guard !Task.isCancelled,
               trimmed == query.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
         do {
+            async let top = Engine.bestResult(trimmed)
+            async let found = Engine.searchStations(trimmed)
             let response = try await Engine.search(trimmed)
+            let topResult = await top
+            stations = await found
             guard !Task.isCancelled,
                   trimmed == query.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
             results = response
+            best = topResult
             errorText = nil
         } catch {
             guard !Task.isCancelled,
@@ -143,6 +193,7 @@ struct SearchView: View {
         case .artists: return results.artists?.count ?? 0
         case .albums: return results.albums.count
         case .playlists: return results.playlists.count
+        case .stations: return stations.count
         }
     }
 }

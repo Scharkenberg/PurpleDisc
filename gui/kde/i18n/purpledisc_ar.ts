@@ -85,6 +85,14 @@
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Like</source>
+        <translation>إعجاب</translation>
+    </message>
+    <message>
+        <source>Top result</source>
+        <translation>أفضل نتيجة</translation>
+    </message>
+    <message>
         <location filename="../src/mainwindow.cpp" line="424"/>
         <source>Terminal</source>
         <translation>طرفية</translation>
@@ -106,12 +114,12 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="708"/>
-        <source>Phone Remote</source>
+        <source>Phone remote</source>
         <translation>التحكم عبر الهاتف</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="713"/>
-        <source>Enable Phone Remote</source>
+        <source>Enable phone remote</source>
         <translation>تفعيل التحكم عبر الهاتف</translation>
     </message>
     <message>
@@ -154,19 +162,13 @@
         <translation>HiFi (FLAC)</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="892"/>
         <source>Quality: %1</source>
         <translation>الجودة: %1</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="897"/>
-        <source> — your plan has no HiFi; the engine will fall back</source>
-        <translation> — لا تتضمّن باقتك HiFi؛ سيتراجع المحرّك إلى جودة أقل</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="899"/>
-        <source> — your plan has no High quality; the engine will fall back</source>
-        <translation> — لا تتضمّن باقتك الجودة العالية؛ سيتراجع المحرّك إلى جودة أقل</translation>
+        <location filename="../src/mainwindow.cpp" line="892"/>
+        <source>Audio quality: %1</source>
+        <translation>جودة الصوت: %1</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="907"/>
@@ -250,7 +252,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="1005"/>
-        <source>&amp;Up Next queue</source>
+        <source>&amp;Up next queue</source>
         <translation>&amp;قائمة التالي</translation>
     </message>
     <message>
@@ -358,13 +360,13 @@
         <location filename="../src/mainwindow.cpp" line="2781"/>
         <location filename="../src/mainwindow.cpp" line="2834"/>
         <location filename="../src/mainwindow.cpp" line="2984"/>
-        <source>Top Tracks</source>
+        <source>Top tracks</source>
         <translation>أفضل الأغاني</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="1194"/>
         <location filename="../src/mainwindow.cpp" line="1356"/>
-        <source>Your Playlists</source>
+        <source>Your playlists</source>
         <translation>قوائم التشغيل الخاصة بك</translation>
     </message>
     <message>
@@ -430,7 +432,7 @@
         <location filename="../src/mainwindow.cpp" line="1363"/>
         <location filename="../src/mainwindow.cpp" line="2494"/>
         <location filename="../src/mainwindow.cpp" line="2569"/>
-        <source>New Playlist</source>
+        <source>New playlist</source>
         <translation>قائمة تشغيل جديدة</translation>
     </message>
     <message>
@@ -478,8 +480,8 @@
         <location filename="../src/mainwindow.cpp" line="2335"/>
         <location filename="../src/mainwindow.cpp" line="2661"/>
         <location filename="../src/mainwindow.cpp" line="3632"/>
-        <source>Download for offline</source>
-        <translation>تنزيل للاستماع دون اتصال</translation>
+        <source>Keep offline</source>
+        <translation>حفظ دون اتصال</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="1506"/>
@@ -510,7 +512,7 @@
         <location filename="../src/mainwindow.cpp" line="1660"/>
         <location filename="../src/mainwindow.cpp" line="3578"/>
         <location filename="../src/mainwindow.cpp" line="3588"/>
-        <source>Up Next</source>
+        <source>Up next</source>
         <translation>التالي</translation>
     </message>
     <message>
@@ -641,14 +643,8 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2216"/>
-        <source>Remove from Liked Songs</source>
-        <translation>إزالة من الأغاني المفضلة</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2217"/>
-        <location filename="../src/mainwindow.cpp" line="2655"/>
-        <source>Add to Liked Songs</source>
-        <translation>إضافة إلى الأغاني المفضلة</translation>
+        <source>Unlike</source>
+        <translation>إلغاء الإعجاب</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2230"/>
@@ -731,7 +727,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2464"/>
-        <source>Add to Playlist</source>
+        <source>Add to playlist</source>
         <translation>إضافة إلى قائمة تشغيل</translation>
     </message>
     <message>
@@ -793,7 +789,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2593"/>
-        <source>Rename Playlist</source>
+        <source>Rename playlist</source>
         <translation>إعادة تسمية قائمة التشغيل</translation>
     </message>
     <message>
@@ -813,7 +809,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2614"/>
-        <source>Delete Playlist</source>
+        <source>Delete playlist</source>
         <translation>حذف قائمة التشغيل</translation>
     </message>
     <message>
@@ -833,12 +829,12 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2646"/>
-        <source>Go to Artist</source>
+        <source>Go to artist</source>
         <translation>الانتقال إلى الفنان</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2648"/>
-        <source>Show Lyrics</source>
+        <source>Show lyrics</source>
         <translation>عرض كلمات الأغنية</translation>
     </message>
     <message>
@@ -859,7 +855,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2656"/>
-        <source>Add to Playlist…</source>
+        <source>Add to playlist…</source>
         <translation>إضافة إلى قائمة تشغيل…</translation>
     </message>
     <message>
@@ -881,7 +877,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2804"/>
-        <source>Related Artists</source>
+        <source>Related artists</source>
         <translation>فنانون ذوو صلة</translation>
     </message>
     <message>
@@ -906,7 +902,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2996"/>
-        <source>Top Artists</source>
+        <source>Top artists</source>
         <translation>أبرز الفنانين</translation>
     </message>
     <message>
@@ -1194,6 +1190,66 @@
         <source>Requires a paid Deezer plan</source>
         <translation>يتطلب اشتراك Deezer مدفوعًا</translation>
     </message>
+    <message>
+        <source>Copy link</source>
+        <translation>نسخ الرابط</translation>
+    </message>
+    <message>
+        <source>Link copied</source>
+        <translation>تم نسخ الرابط</translation>
+    </message>
+    <message>
+        <source>No playable tracks</source>
+        <translation>لا توجد مقاطع قابلة للتشغيل</translation>
+    </message>
+    <message>
+        <source>Add to favorites</source>
+        <translation>إضافة إلى المفضلة</translation>
+    </message>
+    <message>
+        <source>Remove from favorites</source>
+        <translation>إزالة من المفضلة</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t add to favorites</source>
+        <translation>تعذّرت الإضافة إلى المفضلة</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t remove from favorites</source>
+        <translation>تعذّرت الإزالة من المفضلة</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t load results</source>
+        <translation>تعذّر تحميل النتائج</translation>
+    </message>
+    <message>
+        <source>Live radio</source>
+        <translation>الراديو المباشر</translation>
+    </message>
+    <message>
+        <source>LIVE</source>
+        <translation>مباشر</translation>
+    </message>
+    <message>
+        <source>Reconnecting…</source>
+        <translation>جارٍ إعادة الاتصال…</translation>
+    </message>
+    <message>
+        <source>Favorite stations</source>
+        <translation>المحطات المفضلة</translation>
+    </message>
+    <message>
+        <source>Stations</source>
+        <translation>المحطات</translation>
+    </message>
+    <message>
+        <source>This station can&apos;t be played.</source>
+        <translation>لا يمكن تشغيل هذه المحطة.</translation>
+    </message>
+    <message>
+        <source>No stations here right now.</source>
+        <translation>لا توجد محطات حاليًا.</translation>
+    </message>
 </context>
 <context>
     <name>SettingsDialog</name>
@@ -1286,6 +1342,26 @@
         <translation>التلاشي المتقاطع</translation>
     </message>
     <message>
+        <source>After a track from search</source>
+        <translation>بعد مقطع من البحث</translation>
+    </message>
+    <message>
+        <source>What plays once a track you picked in search results ends</source>
+        <translation>ما يُشغَّل عند انتهاء مقطع اخترته من نتائج البحث</translation>
+    </message>
+    <message>
+        <source>The next results</source>
+        <translation>النتائج التالية</translation>
+    </message>
+    <message>
+        <source>Nothing</source>
+        <translation>لا شيء</translation>
+    </message>
+    <message>
+        <source>Radio from that track</source>
+        <translation>راديو من هذا المقطع</translation>
+    </message>
+    <message>
         <source>5 minutes</source>
         <translation>5 دقائق</translation>
     </message>
@@ -1296,11 +1372,6 @@
     <message>
         <source>20 minutes</source>
         <translation>20 دقيقة</translation>
-    </message>
-    <message>
-        <location filename="../src/settingsdialog.cpp" line="234"/>
-        <source>15 minutes</source>
-        <translation>15 دقيقة</translation>
     </message>
     <message>
         <location filename="../src/settingsdialog.cpp" line="235"/>
@@ -1374,6 +1445,10 @@
         <translation>متابعة التشغيل في الخلفية (الإغلاق إلى شريط النظام)</translation>
     </message>
     <message>
+        <source>Show a notification when the track changes while the window is in the background</source>
+        <translation>إظهار إشعار عند تغيّر المقطع والنافذة في الخلفية</translation>
+    </message>
+    <message>
         <location filename="../src/settingsdialog.cpp" line="440"/>
         <source>When enabled, closing the window hides it to the system tray and the music keeps playing. Use the tray icon to restore or quit.</source>
         <translation>عند التفعيل، يؤدي إغلاق النافذة إلى إخفائها في شريط النظام مع استمرار تشغيل الموسيقى. استخدم أيقونة الشريط لاستعادتها أو للإنهاء.</translation>
@@ -1405,7 +1480,7 @@
     </message>
     <message>
         <location filename="../src/settingsdialog.cpp" line="467"/>
-        <source>Enable Phone Remote</source>
+        <source>Enable phone remote</source>
         <translation>تفعيل التحكم عبر الهاتف</translation>
     </message>
     <message>
@@ -1420,7 +1495,7 @@
     </message>
     <message>
         <location filename="../src/settingsdialog.cpp" line="517"/>
-        <source>Check for Updates</source>
+        <source>Check for updates</source>
         <translation>التحقق من التحديثات</translation>
     </message>
     <message>

@@ -1,6 +1,7 @@
 package dev.scharkenberg.purpledisc
 
 import android.app.Application
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.webkit.CookieManager
@@ -41,6 +42,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var busy by mutableStateOf(false)
         private set
+
+    /** A launcher shortcut's action (FLOW, LIKED, SEARCH) waiting for the signed-in pages. */
+    var shortcut by mutableStateOf<String?>(null)
     var updateInfo by mutableStateOf<UpdateInfo?>(null)
         private set
 
@@ -282,21 +286,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // A non-null CookieManager callback is delivered through the calling
         // thread's Looper. Pin the bridge to Main so future call-site changes
         // cannot accidentally suspend forever on a dispatcher without one.
+        // A device without a WebView (some TVs) has no web sign-in data, and CookieManager
+        // throws there.
+        if (!getApplication<Application>().packageManager.hasSystemFeature(PackageManager.FEATURE_WEBVIEW)) return
         withContext(Dispatchers.Main.immediate) {
-            val cookies = runCatching { CookieManager.getInstance() }.getOrNull()
-            if (cookies != null) {
-                suspendCancellableCoroutine { continuation ->
-                    runCatching {
-                        cookies.removeAllCookies {
-                            runCatching { cookies.flush() }
-                            if (continuation.isActive) continuation.resume(Unit)
-                        }
-                    }.onFailure {
-                        if (continuation.isActive) continuation.resume(Unit)
-                    }
+            val cookies = CookieManager.getInstance()
+            suspendCancellableCoroutine { continuation ->
+                cookies.removeAllCookies {
+                    cookies.flush()
+                    if (continuation.isActive) continuation.resume(Unit)
                 }
             }
-            runCatching { WebStorage.getInstance().deleteAllData() }
+            WebStorage.getInstance().deleteAllData()
         }
     }
 }

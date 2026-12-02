@@ -2,6 +2,7 @@
 // replaces the opening (search records the pick first); `map` the tile's text.
 
 using System;
+using System.Collections.Generic;
 
 namespace PurpleDisc;
 
@@ -17,6 +18,10 @@ internal static class TileGrids
 
     public static TileGrid<ArtistInfo> Artists(Action<ArtistInfo>? open = null) =>
         new(Tiles.Artist, open ?? (a => ArtistView.Open(a.Id)), null, (items, a) => Menus.Artist(items, a));
+
+    // Stations play when opened, Next and Previous stepping through `list` (the grid's row).
+    public static TileGrid<Station> Stations(Func<IReadOnlyList<Station>> list) =>
+        new(Tiles.Station, s => Menus.PlayStation(s, list()), s => Menus.PlayStation(s, list()), (items, s) => Menus.Station(items, s, list()));
 
     public static TileGrid<Podcast> Podcasts(Action<Podcast>? open = null) =>
         new(Tiles.Podcast, open ?? (p => CollectionView.Open(Collection.Of(p))), null, (items, p) => Menus.Collection(items, Collection.Of(p)));

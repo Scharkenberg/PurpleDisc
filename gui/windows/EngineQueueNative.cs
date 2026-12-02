@@ -29,5 +29,5 @@ internal sealed class NativeEngineQueue : IEngineQueue
 internal sealed partial class EngineQueueMirror
 {
     /// <summary>The app's mirror: the native engine, failures logged to AppLog.</summary>
-    public EngineQueueMirror() : this(NativeEngineQueue.Instance, AppLog.Write) { }
+    public EngineQueueMirror() : this(NativeEngineQueue.Instance) { }
 }

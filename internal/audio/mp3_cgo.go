@@ -1,5 +1,3 @@
-//go:build cgo
-
 package audio
 
 /*
@@ -27,7 +25,7 @@ var errMP3NoFrame = errors.New("mp3: no frame found")
 // miniMP3 decodes MP3 with minimp3 (public domain, CC0): several times faster than the
 // pure-Go decoder, with SIMD where the CPU has it. It emits one frame of samples per
 // frame of the stream, a silent frame for one it cannot decode (its bit reservoir lost),
-// so the output stays sample-aligned with the stream's frames like go-mp3's.
+// so the output stays sample-aligned with the stream's frames.
 type miniMP3 struct {
 	dec  C.mp3dec_t
 	pcm  [C.MINIMP3_MAX_SAMPLES_PER_FRAME]int16
@@ -39,12 +37,21 @@ type miniMP3 struct {
 	rerr error // the reader's error, returned after the bytes read before it
 
 	out    []byte // the current frame's PCM still to read
-	stereo []byte // mono duplicated, reused
+	stereo []byte // mono made stereo, reused
 	rate   int
-	spf    int     // samples per frame
-	frame  int64   // the index of the next frame to decode
-	drop   int64   // stereo samples to drop from the output (a seek inside a frame)
-	index  []int64 // each frame's byte offset (seekable only)
+	// live is a station's decoder: a change of rate (minimp3 decodes it as it comes) is
+	// reported once (formatWatch), so the resampler takes the new rate; a track keeps the rate
+	// of its first frame. A change of channels needs nothing: each frame is made stereo by its
+	// own count.
+	live  bool
+	watch formatWatch
+	spf   int     // samples per frame
+	frame int64   // the index of the next frame to decode
+	drop  int64   // stereo samples to drop from the output (a seek inside a frame)
+	index []int64 // each frame's byte offset (seekable only)
+	// info is the frame information C writes: a field, so a frame costs no allocation (a
+	// local passed to C escapes to the heap on every call).
+	info C.mp3dec_frame_info_t
 }
 
 func newMiniMP3(r io.Reader) (*miniMP3, error) {
@@ -60,9 +67,19 @@ func newMiniMP3(r io.Reader) (*miniMP3, error) {
 	return m, nil
 }
 
+// newLiveMP3 is a station's MP3 decoder: it re-opens on a change of rate (formatWatch).
+func newLiveMP3(r io.Reader) (*miniMP3, error) {
+	m, err := newMiniMP3(r)
+	if err != nil {
+		return nil, err
+	}
+	m.live = true
+	return m, nil
+}
+
 // newSeekableMiniMP3 indexes the frames of a whole stream (headers only), then decodes
 // from its start.
-func newSeekableMiniMP3(rs io.ReadSeeker) (mp3Decoder, error) {
+func newSeekableMiniMP3(rs io.ReadSeeker) (streamDecoder, error) {
 	if _, err := rs.Seek(0, io.SeekStart); err != nil {
 		return nil, err
 	}
@@ -152,8 +169,9 @@ func (m *miniMP3) next() error {
 		if m.a >= m.b {
 			return m.end()
 		}
-		var info C.mp3dec_frame_info_t
-		n := int(C.mp3dec_decode_frame(&m.dec, (*C.uint8_t)(unsafe.Pointer(&m.in[m.a])), C.int(m.b-m.a), (*C.mp3d_sample_t)(unsafe.Pointer(&m.pcm[0])), &info))
+		info := &m.info
+		*info = C.mp3dec_frame_info_t{}
+		n := int(C.mp3dec_decode_frame(&m.dec, (*C.uint8_t)(unsafe.Pointer(&m.in[m.a])), C.int(m.b-m.a), (*C.mp3d_sample_t)(unsafe.Pointer(&m.pcm[0])), info))
 		fb := int(info.frame_bytes)
 		if fb == 0 {
 			// Only at the end (fill keeps more than a frame buffered): a partial last frame.
@@ -164,7 +182,8 @@ func (m *miniMP3) next() error {
 		if info.hz == 0 {
 			continue // skipped data (a tag), no frame
 		}
-		if m.rate == 0 {
+		if m.rate == 0 || m.live && int(info.hz) != m.rate {
+			m.watch.saw(int(info.hz))
 			m.rate = int(info.hz)
 			switch {
 			case info.layer == 1:
@@ -183,20 +202,10 @@ func (m *miniMP3) next() error {
 			clear(m.pcm[:samples*2])
 			info.channels = 2
 		}
-		if info.channels == 1 {
-			if cap(m.stereo) < samples*4 {
-				m.stereo = make([]byte, samples*4)
-			}
-			m.stereo = m.stereo[:samples*4]
-			for i, s := range m.pcm[:samples] {
-				o := i * 4
-				m.stereo[o], m.stereo[o+1] = byte(s), byte(s>>8)
-				m.stereo[o+2], m.stereo[o+3] = byte(s), byte(s>>8)
-			}
-			m.out = m.stereo
-		} else {
-			// Little-endian on every target: the samples are the bytes.
-			m.out = unsafe.Slice((*byte)(unsafe.Pointer(&m.pcm[0])), samples*4)
+		ch := int(info.channels)
+		m.out = toStereo(m.stereo, m.pcm[:samples*ch], ch, nil)
+		if !stereoAsIs(ch, nil) {
+			m.stereo = m.out
 		}
 		if m.drop > 0 {
 			d := min(m.drop, int64(len(m.out)/4))
@@ -215,6 +224,9 @@ func (m *miniMP3) Read(p []byte) (int, error) {
 		if err := m.next(); err != nil {
 			return 0, err
 		}
+	}
+	if err := m.watch.take(); err != nil {
+		return 0, err // the new rate's samples wait for the caller's new resampler
 	}
 	n := copy(p, m.out)
 	m.out = m.out[n:]

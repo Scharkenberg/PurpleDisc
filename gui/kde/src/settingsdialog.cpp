@@ -33,61 +33,12 @@ extern "C" {
 #include "libdeezercore.h"
 }
 
-// Remote-control settings (control API + phone remote). Redeclared here (like
-// mainwindow.cpp does for its own additions) so the dialog still builds
-// against an older generated header; identical redeclarations are harmless.
-extern "C" char *DZControlConfigJSON(void); // {"enabled","addr","token","lan","running"}
-extern "C" void  DZSetControlConfig(int enabled, char *addr, char *token);
-extern "C" void  DZWebRemoteSetEnabled(int on);   // 1=enable, 0=disable
-extern "C" char *DZWebRemoteInfoJSON(void);       // {"enabled":bool,...}
-
-// v1.5.1 addition. Checks GitHub for a newer release; never downloads or
-// installs anything. Result is a malloc'd JSON string — free with DZFree.
-extern "C" char *DZCheckUpdateJSON(void); // {"current","latest","hasUpdate","url","notes"}
-
-// Sleep timer. Pause after `minutes` (auto fade-out), or when the current track
-// ends if endOfTrack != 0; minutes<=0 & endOfTrack==0 cancels. Applied live on
-// change (like the remote-control group) — it's a transient engine action, not
-// a persisted playback setting.
-extern "C" void      DZSetSleepTimer(int minutes, int endOfTrack);
-extern "C" void      DZCancelSleepTimer(void);
-extern "C" int       DZSleepTimerActive(void);        // 1/0
-extern "C" int       DZSleepTimerEndOfTrack(void);    // 1/0
-extern "C" long long DZSleepTimerRemainingMS(void);
-
-// Equalizer + mono downmix (v1.7). DSP, persistence (the engine's eq.json)
-// and the band/preset tables all live in the core; the dialog only mirrors
-// the state and applies edits live, like the remote-control group.
-extern "C" char *DZEQJSON(void);        // {"enabled","mono","preampDb","gainsDb":[10],"preset","bands":[10],"presets":[...]}
-extern "C" int   DZSetEQJSON(char *js); // partial update, every key optional; 1 = ok
-
-// Download folder — engine-owned (like the remote-control group), seeded from
-// DZDownloadDir and applied via DZSetDownloadDir. Redeclared here so the dialog
-// still builds against an older generated header; identical redeclarations are
-// harmless. DZDownloadDir's result is malloc'd — free with DZFree.
-extern "C" char *DZDownloadDir(void);       // current default download folder
-extern "C" int   DZSetDownloadDir(char *path); // 1 = ok, 0 = fail; "" = reset to default
-
-// Ad control (Free accounts only). Persisted engine-side. Redeclared here so
-// the dialog still builds against an older generated header; identical
-// redeclarations are harmless. DZAdsDisabled reports the current state (1/0);
-// DZSetAdsDisabled sets + persists it (1/0).
-extern "C" int DZAdsDisabled(void);
-extern "C" int DZSetAdsDisabled(int disabled);
-
-// Raw-stream disk cache budget (v2.2.0), engine-owned + persisted in media.json.
-// Redeclared here so the dialog still builds against an older generated header;
-// identical redeclarations are harmless. DZMediaCacheMB reports the current
-// budget in megabytes (0 = cache off); DZSetMediaCacheMB persists a new budget
-// (0 or negative disables it). The cache is attached once at startup, so a
-// change only takes effect at the next launch. Both return the value / 1|0 ok.
-extern "C" int DZMediaCacheMB(void);
-extern "C" int DZSetMediaCacheMB(int mb);
 
 namespace {
 const char *kKeyQuality    = "audio/qualityLevel"; // int: 0=128, 1=320, 2=FLAC
 const char *kKeyReplayGain = "audio/replayGain";   // bool: loudness normalization
 const char *kKeyTray       = "behavior/closeToTray";
+const char *kKeyTrackNotify = "behavior/trackNotifications";
 const char *kKeyDevice     = "audio/outputDevice"; // string: device id ("" = default)
 const char *kKeyGapless    = "audio/gapless";      // bool: gapless playback
 const char *kKeyCrossfade  = "audio/crossfadeMs";  // int: 0/3000/6000/12000
@@ -136,6 +87,11 @@ bool SettingsDialog::loadReplayGain(const QString &iniPath) {
 bool SettingsDialog::loadCloseToTray(const QString &iniPath) {
     QSettings s = openIni(iniPath);
     return s.value(kKeyTray, true).toBool();      // default: keep playing in tray
+}
+
+bool SettingsDialog::loadTrackNotify(const QString &iniPath) {
+    QSettings s = openIni(iniPath);
+    return s.value(kKeyTrackNotify, false).toBool(); // default: off
 }
 
 QString SettingsDialog::loadOutputDevice(const QString &iniPath) {
@@ -225,6 +181,33 @@ SettingsDialog::SettingsDialog(const QString &iniPath,
         m_crossfade->setCurrentIndex(sel < 0 ? 0 : sel);
     }
     audioForm->addRow(tr("Crossfade"), m_crossfade);
+
+    // What follows a track played from search results. Engine-owned (like the
+    // sleep timer): seeded from DZAfterSearch and applied live on change.
+    m_afterSearch = new QComboBox;
+    m_afterSearch->addItem(tr("The next results"), QStringLiteral("results"));
+    m_afterSearch->addItem(tr("Nothing"), QStringLiteral("none"));
+    m_afterSearch->addItem(tr("Radio from that track"), QStringLiteral("radio"));
+    {
+        char *mode = DZAfterSearch();
+        const int sel = m_afterSearch->findData(QString::fromUtf8(mode));
+        DZFree(mode);
+        m_afterSearch->setCurrentIndex(sel < 0 ? 0 : sel);
+    }
+    connect(m_afterSearch, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int) {
+        QByteArray mode = m_afterSearch->currentData().toString().toUtf8();
+        DZSetAfterSearch(mode.data());
+    });
+    audioForm->addRow(tr("After a track from search"), m_afterSearch);
+    {
+        auto *afterHint = new QLabel(tr("What plays once a track you picked in search "
+                                        "results ends"));
+        afterHint->setWordWrap(true);
+        QFont ahf = afterHint->font();
+        ahf.setPointSize(qMax(1, ahf.pointSize() - 1));
+        afterHint->setFont(ahf);
+        audioForm->addRow(QString(), afterHint);
+    }
 
     // Sleep timer — pause after N minutes (auto fade-out) or at the end of the
     // current track. Not persisted: it's a live, transient engine action, so it
@@ -447,6 +430,9 @@ SettingsDialog::SettingsDialog(const QString &iniPath,
     hint->setFont(hf);
     behLay->addWidget(m_tray);
     behLay->addWidget(hint);
+    m_trackNotify = new QCheckBox(tr("Show a notification when the track changes while the window is in the background"));
+    m_trackNotify->setChecked(loadTrackNotify(m_iniPath));
+    behLay->addWidget(m_trackNotify);
     root->addWidget(behBox);
 
     // ---- Remote control ----
@@ -465,7 +451,7 @@ SettingsDialog::SettingsDialog(const QString &iniPath,
     m_ctrlToken->setPlaceholderText(tr("None"));
     remoteForm->addRow(tr("Access token"), m_ctrlToken);
 
-    m_phoneRemote = new QCheckBox(tr("Enable Phone Remote"));
+    m_phoneRemote = new QCheckBox(tr("Enable phone remote"));
     remoteForm->addRow(QString(), m_phoneRemote);
 
     auto *remoteHint = new QLabel(tr(
@@ -515,7 +501,7 @@ SettingsDialog::SettingsDialog(const QString &iniPath,
     auto *aboutBox = new QGroupBox(tr("About"));
     auto *aboutLay = new QVBoxLayout(aboutBox);
     auto *updRow   = new QHBoxLayout;
-    m_checkUpdatesBtn = new QPushButton(tr("Check for Updates"));
+    m_checkUpdatesBtn = new QPushButton(tr("Check for updates"));
     updRow->addWidget(m_checkUpdatesBtn);
     m_updateResult = new QLabel;
     m_updateResult->setWordWrap(true);
@@ -536,7 +522,7 @@ SettingsDialog::SettingsDialog(const QString &iniPath,
     // Deezer-purple accent on the default action.
     buttons->button(QDialogButtonBox::Ok)->setStyleSheet(
         QStringLiteral("QPushButton{background:#A238FF;color:white;"
-                       "padding:5px 16px;border-radius:4px;}"));
+                       "padding:5px 16px;border-radius:6px;}"));
     root->addWidget(buttons);
 
     connect(buttons, &QDialogButtonBox::accepted, this, [this] { save(); accept(); });
@@ -547,6 +533,7 @@ void SettingsDialog::save() {
     const int     level = m_quality->currentData().toInt();
     const bool    rg    = m_replayGain->isChecked();
     const bool    tray  = m_tray->isChecked();
+    const bool    notify = m_trackNotify->isChecked();
     const QString dev   = m_device->currentData().toString();
     const bool    gap   = m_gapless->isChecked();
     const int     xf    = m_crossfade->currentData().toInt();
@@ -555,6 +542,7 @@ void SettingsDialog::save() {
     s.setValue(kKeyQuality, level);
     s.setValue(kKeyReplayGain, rg);
     s.setValue(kKeyTray, tray);
+    s.setValue(kKeyTrackNotify, notify);
     s.setValue(kKeyDevice, dev);
     s.setValue(kKeyGapless, gap);
     s.setValue(kKeyCrossfade, xf);
@@ -563,6 +551,7 @@ void SettingsDialog::save() {
     emit qualityChanged(level);
     emit replayGainChanged(rg);
     emit closeToTrayChanged(tray);
+    emit trackNotifyChanged(notify);
     // Re-applying the same output device restarts audio with an audible glitch,
     // so only emit when it actually changed.
     if (dev != m_initialDevice)

@@ -17,7 +17,7 @@ private enum SleepOption: Int, CaseIterable, Identifiable {
     var label: String {
         switch self {
         case .off: return String(localized: "Off")
-        case .endOfTrack: return String(localized: "End of Track")
+        case .endOfTrack: return String(localized: "End of track")
         default: return String(localized: "\(rawValue) min")
         }
     }
@@ -34,6 +34,8 @@ struct SettingsView: View {
     @State private var replayGain = AudioPrefs.replayGain
     @State private var crossfadeMs = Double(AudioPrefs.crossfadeMs)
     @State private var sleepOption: SleepOption = .off
+    // Engine-owned (playback.json): what follows a track played from search.
+    @State private var afterSearch = "results"
     // Engine-owned (media.json); loaded on appear, applied at the next launch.
     @State private var mediaCacheMB = 0
 
@@ -79,7 +81,7 @@ struct SettingsView: View {
                     }
                 }
 
-                Section("Audio Quality") {
+                Section("Audio quality") {
                     ForEach(qualities, id: \.0) { level, name, detail in
                         Button {
                             guard canUseQuality(level) else { return }
@@ -112,7 +114,7 @@ struct SettingsView: View {
                 }
 
                 Section("Playback") {
-                    Toggle("Gapless Playback", isOn: $gapless)
+                    Toggle("Gapless playback", isOn: $gapless)
                         .onChange(of: gapless) { _, value in AudioPrefs.gapless = value; Engine.setGapless(value) }
                     Toggle("ReplayGain", isOn: $replayGain)
                         .onChange(of: replayGain) { _, value in AudioPrefs.replayGain = value; Engine.setReplayGain(value) }
@@ -132,6 +134,17 @@ struct SettingsView: View {
                             .onChange(of: crossfadeMs) { _, value in AudioPrefs.crossfadeMs = Int(value); Engine.setCrossfadeMS(Int(value)) }
                     }
                     NavigationLink("Equalizer") { EqualizerView() }
+                }
+
+                Section {
+                    Picker("After a track from search", selection: $afterSearch) {
+                        Text("The next results").tag("results")
+                        Text("Nothing").tag("none")
+                        Text("Radio from that track").tag("radio")
+                    }
+                    .onChange(of: afterSearch) { _, value in Engine.setAfterSearch(value) }
+                } footer: {
+                    Text("What plays once a track you picked in search results ends")
                 }
 
                 Section {
@@ -183,14 +196,14 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Picker("Sleep Timer", selection: $sleepOption) {
+                    Picker("Sleep timer", selection: $sleepOption) {
                         ForEach(SleepOption.allCases) { option in
                             Text(option.label).tag(option)
                         }
                     }
                     .onChange(of: sleepOption) { _, value in applySleep(value) }
                 } header: {
-                    Text("Sleep Timer")
+                    Text("Sleep timer")
                 } footer: {
                     Text("Pause playback after a set time (with a gentle fade-out) or when the current track ends.")
                 }
@@ -222,7 +235,7 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Toggle("Phone Remote", isOn: $hosts.phoneRemoteEnabled)
+                    Toggle("Phone remote", isOn: $hosts.phoneRemoteEnabled)
                         .onChange(of: hosts.phoneRemoteEnabled) { _, _ in
                             Task { await refreshRemote() }
                         }
@@ -246,7 +259,7 @@ struct SettingsView: View {
                         .padding(.vertical, 8)
                     }
                 } header: {
-                    Text("Phone Remote")
+                    Text("Phone remote")
                 } footer: {
                     Text("Control playback from a browser on the same network — scan the QR or open the URL.")
                 }
@@ -256,7 +269,7 @@ struct SettingsView: View {
                         Task { await updates.checkNow() }
                     } label: {
                         HStack {
-                            Text("Check for Updates")
+                            Text("Check for updates")
                             Spacer()
                             if updates.isChecking {
                                 ProgressView()
@@ -274,7 +287,7 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Button("Log Out", role: .destructive) {
+                    Button("Log out", role: .destructive) {
                         session.logout()
                         dismiss()
                     }
@@ -284,6 +297,8 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(verbatim: "Purple Disc for Deezer \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
                         Text("By Scharkenberg, based on OpenDeezer by Cycl0o0. Licensed under AGPL-3.0.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                        Text(verbatim: "Code from FAAD2 is copyright (c) Nero AG, www.nero.com (GPL-2.0-or-later)")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                     Link(destination: URL(string: "https://github.com/Scharkenberg/PurpleDisc")!) {
@@ -300,6 +315,7 @@ struct SettingsView: View {
             }
             .task {
                 syncSleep()
+                afterSearch = Engine.afterSearch()
                 mediaCacheMB = await Engine.mediaCacheMB()
                 if isPremium {
                     downloadFolder = await Engine.downloadDir()

@@ -31,9 +31,7 @@
 "Sign in" = "Sign in";
 
 /* Free-account gate */
-"Premium required" = "Premium required";
 "Purple Disc needs a Deezer Premium subscription to stream. Your account: %@. Subscribe at deezer.com, then restart Purple Disc." = "Purple Disc needs a Deezer Premium subscription to stream. Your account: %@. Subscribe at deezer.com, then restart Purple Disc.";
-"Log in with a different account" = "Log in with a different account";
 "Quit Purple Disc" = "Quit Purple Disc";
 
 /* Explicit badge */
@@ -50,7 +48,7 @@
 "Audio is decrypted and decoded on this device. Your ARL goes only to Deezer." = "Audio is decrypted and decoded on this device. Your ARL goes only to Deezer.";
 "AGPL-3.0 · Not affiliated with Deezer." = "AGPL-3.0 · Not affiliated with Deezer.";
 "Checking…" = "Checking…";
-"Check for Updates" = "Check for Updates";
+"Check for updates" = "Check for updates";
 "Download v%@" = "Download v%@";
 "Done" = "Done";
 
@@ -62,11 +60,11 @@
 "Time" = "Time";
 "Unlike" = "Unlike";
 "Like" = "Like";
-"Add to Playlist…" = "Add to Playlist…";
-"Go to Artist" = "Go to Artist";
+"Add to playlist…" = "Add to playlist…";
+"Go to artist" = "Go to artist";
 
 /* Playlist grid + create/rename/delete */
-"New Playlist" = "New Playlist";
+"New playlist" = "New playlist";
 "Open" = "Open";
 "Rename…" = "Rename…";
 "Delete…" = "Delete…";
@@ -74,7 +72,7 @@
 "Create" = "Create";
 "Cancel" = "Cancel";
 "Name your new playlist." = "Name your new playlist.";
-"Rename Playlist" = "Rename Playlist";
+"Rename playlist" = "Rename playlist";
 "Save" = "Save";
 "Enter a new name." = "Enter a new name.";
 "Delete “%@”?" = "Delete “%@”?";
@@ -89,13 +87,13 @@
 "Albums" = "Albums";
 
 /* Settings — audio */
-"Audio Quality" = "Audio Quality";
+"Audio quality" = "Audio quality";
 "Normal · MP3 128" = "Normal · MP3 128";
 "High · MP3 320" = "High · MP3 320";
 "HiFi · FLAC lossless" = "HiFi · FLAC lossless";
 "Applied immediately and on next launch." = "Applied immediately and on next launch.";
-"Output Device" = "Output Device";
-"System Default" = "System Default";
+"Output device" = "Output device";
+"System default" = "System default";
 "%@ (System Default)" = "%@ (System Default)";
 "Choose where audio plays. Switching takes effect on the next track or seek." = "Choose where audio plays. Switching takes effect on the next track or seek.";
 "Gapless playback" = "Gapless playback";
@@ -103,6 +101,11 @@
 "Crossfade" = "Crossfade";
 "Off" = "Off";
 "Fades the end of one track into the start of the next." = "Fades the end of one track into the start of the next.";
+"After a track from search" = "After a track from search";
+"What plays once a track you picked in search results ends" = "What plays once a track you picked in search results ends";
+"The next results" = "The next results";
+"Nothing" = "Nothing";
+"Radio from that track" = "Radio from that track";
 "Sleep timer" = "Sleep timer";
 "%d min" = "%d min";
 "End of track" = "End of track";
@@ -123,7 +126,7 @@
 "Allow on local network (LAN)" = "Allow on local network (LAN)";
 "Access token" = "Access token";
 "None" = "None";
-"Phone Remote" = "Phone Remote";
+"Phone remote" = "Phone remote";
 "Scan with your phone (same Wi-Fi), then enter the code." = "Scan with your phone (same Wi-Fi), then enter the code.";
 "Stored in %@" = "Stored in %@";
 
@@ -149,8 +152,8 @@
 /* Lyrics / artist */
 "No lyrics available" = "No lyrics available";
 "Couldn't load this artist." = "Couldn't load this artist.";
-"Top Tracks" = "Top Tracks";
-"Related Artists" = "Related Artists";
+"Top tracks" = "Top tracks";
+"Related artists" = "Related artists";
 
 /* Podcasts */
 "Search podcasts" = "Search podcasts";
@@ -158,9 +161,9 @@
 "Podcast" = "Podcast";
 
 /* Charts */
-"Top Albums" = "Top Albums";
-"Top Artists" = "Top Artists";
-"Top Playlists" = "Top Playlists";
+"Top albums" = "Top albums";
+"Top artists" = "Top artists";
+"Top playlists" = "Top playlists";
 
 /* Device picker */
 "Connect to a Device" = "Connect to a Device";
@@ -174,9 +177,9 @@
 "Device" = "Device";
 
 /* Add to playlist */
-"Add to Playlist" = "Add to Playlist";
+"Add to playlist" = "Add to playlist";
 "New playlist…" = "New playlist…";
-"Your Playlists" = "Your Playlists";
+"Your playlists" = "Your playlists";
 
 /* Home greeting */
 "Good morning" = "Good morning";
@@ -225,11 +228,11 @@
 "Don't report my plays" = "Don't report my plays";
 "Purple Disc plays no ads. It reports your plays to Deezer as Deezer's own player does, which credits the artists. Turning this on stops that: artists get no credit for those plays, and it breaks Deezer's terms of use. Use at your own risk." = "Purple Disc plays no ads. It reports your plays to Deezer as Deezer's own player does, which credits the artists. Turning this on stops that: artists get no credit for those plays, and it breaks Deezer's terms of use. Use at your own risk.";
 
-/* Radio / mixes (v2.2) */
+/* Radio / mixes */
 "Start radio" = "Start radio";
 "%@ Radio" = "%@ Radio";
 
-/* Recently played + stats (v2.2) */
+/* Recently played + stats */
 "Recently played" = "Recently played";
 "History" = "History";
 "Last 30 days" = "Last 30 days";
@@ -237,30 +240,53 @@
 "No listening history yet" = "No listening history yet";
 "Play something and it'll show up here." = "Play something and it'll show up here.";
 
-/* Album / playlist download (v2.2) */
+/* Album / playlist download */
 "Download album" = "Download album";
 "Download playlist" = "Download playlist";
 "Saved %1$d, %2$d failed" = "Saved %1$d, %2$d failed";
 
-/* Stream cache setting (v2.2) */
+/* Stream cache setting */
 "Stream cache" = "Stream cache";
 "%d MB" = "%d MB";
 "On-disk cache for streamed audio (0 = off). Applies at next launch." = "On-disk cache for streamed audio (0 = off). Applies at next launch.";
 
-/* Up-Next editor + queue edits (3.0) */
-"Up Next" = "Up Next";
+/* Up-Next editor + queue edits */
+"Up next" = "Up next";
 "Clear" = "Clear";
 "%d in queue" = "%d in queue";
 "Nothing in the queue" = "Nothing in the queue";
 "Play a track and it'll show up here." = "Play a track and it'll show up here.";
 "Play next" = "Play next";
 "Add to queue" = "Add to queue";
+"Added to queue" = "Added to queue";
 "Remove from queue" = "Remove from queue";
 
-/* Download for offline (3.0) */
-"Download for offline" = "Download for offline";
+/* Download for offline */
+"Keep offline" = "Keep offline";
 "Available offline" = "Available offline";
 "Saving “%@” for offline…" = "Saving “%@” for offline…";
 "“%@” available offline" = "“%@” available offline";
 "“%@” is available offline" = "“%@” is available offline";
 "Offline download failed." = "Offline download failed.";
+"Flow" = "Flow";
+"Share…" = "Share…";
+"Add to favorites" = "Add to favorites";
+"Remove from favorites" = "Remove from favorites";
+"Top result" = "Top result";
+"Couldn't update Like — check your connection." = "Couldn't update Like — check your connection.";
+
+/* Queue and item menus */
+"No playable tracks" = "No playable tracks";
+"Couldn't load results" = "Couldn't load results";
+"Playing next" = "Playing next";
+"More" = "More";
+
+/* Live radio */
+"Live radio" = "Live radio";
+"LIVE" = "LIVE";
+"Reconnecting…" = "Reconnecting…";
+"Favorite stations" = "Favorite stations";
+"Stations" = "Stations";
+"This station can't be played." = "This station can't be played.";
+"No stations here right now." = "No stations here right now.";
+"Play station" = "Play station";

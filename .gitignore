@@ -21,11 +21,11 @@ TestResults/
 /gui/android/app/src/main/res/font/inter_regular.ttf
 /gui/android/app/src/main/res/font/inter_semibold.ttf
 /gui/android/app/src/main/assets/fonts/Inter-OFL.txt
+/gui/android/app/src/main/assets/fonts/FAAD2-COPYING.txt
+/gui/android/app/src/main/assets/fonts/FAAC-COPYING.txt
 /gui/macos/Sources/PurpleDisc/Resources/Fonts/
 
 # Build output of the scripts that write outside a folder of their own.
-/gui/linux/dist/
 /gui/kde/purpledisc-login
-/gui/android/dist/
 /packaging/flatpak/flathub/build/
 /packaging/flatpak/flathub/.flatpak-builder/

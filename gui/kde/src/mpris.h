@@ -90,7 +90,7 @@ public:
     bool        canGoPrevious() const { return true; }
     bool        canPlay() const { return true; }
     bool        canPause() const { return true; }
-    bool        canSeek() const { return true; }
+    bool        canSeek() const;   // false while a radio station plays
     bool        canControl() const { return true; }
 
 public slots:
@@ -129,6 +129,8 @@ public:
     void updatePosition(qint64 ms);             // no signal (per spec)
     void updateVolume(double v);                // 0..1
     void notifySeeked(qint64 ms);               // discontinuous jump -> Seeked
+    void setLive(bool live);                    // an item the engine refuses a seek (a station): no seek
+    bool live() const { return m_live; }
 
     // ---- reads used by the adaptors --------------------------------------
     QString     status() const { return m_status; }
@@ -161,4 +163,5 @@ private:
     qint64  m_lengthMs = 0;
     qint64  m_positionMs = 0;
     double  m_volume = 1.0;
+    bool    m_live = false;
 };

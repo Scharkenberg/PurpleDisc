@@ -655,8 +655,8 @@ func TestEpisodeListenRecordsKind(t *testing.T) {
 	if byID["ep1"].Kind != history.KindEpisode {
 		t.Fatalf("recent JSON episode kind = %q, want episode (raw=%s)", byID["ep1"].Kind, raw)
 	}
-	if byID["s1"].Kind != "" {
-		t.Fatalf("recent JSON song kind = %q, want empty", byID["s1"].Kind)
+	if byID["s1"].Kind != history.KindTrack {
+		t.Fatalf("recent JSON song kind = %q, want track: every row says what it is", byID["s1"].Kind)
 	}
 }
 

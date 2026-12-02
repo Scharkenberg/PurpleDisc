@@ -113,12 +113,62 @@ internal static partial class NativeMethods
         int x, int y, int w, int h, IntPtr parent, IntPtr menu, IntPtr hInstance, IntPtr param);
     [LibraryImport("user32.dll")] internal static partial IntPtr DefWindowProcW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] internal static partial bool SetForegroundWindow(IntPtr hWnd);
+    [LibraryImport("user32.dll")] internal static partial IntPtr GetForegroundWindow();
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] internal static partial bool GetCursorPos(out POINT pt);
     [LibraryImport("user32.dll")] internal static partial IntPtr CreatePopupMenu();
     [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)] [return: MarshalAs(UnmanagedType.Bool)] internal static partial bool AppendMenuW(IntPtr hMenu, uint flags, IntPtr id, string? item);
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] internal static partial bool TrackPopupMenu(IntPtr hMenu, uint flags, int x, int y, int reserved, IntPtr hWnd, IntPtr rect);
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] internal static partial bool DestroyMenu(IntPtr hMenu);
     [LibraryImport("user32.dll")] internal static partial IntPtr LoadIconW(IntPtr hInstance, IntPtr lpIconName);
+
+    // The tray menu's items, drawn by the app.
+    internal const uint MF_OWNERDRAW = 0x00000100;
+    internal const uint WM_DRAWITEM = 0x002B, WM_MEASUREITEM = 0x002C, ODT_MENU = 1;
+    internal const uint ODS_SELECTED = 0x1, ODS_GRAYED = 0x2, ODS_DISABLED = 0x4;
+    internal const uint MIM_STYLE = 0x10, MIM_BACKGROUND = 0x2, MNS_NOCHECK = 0x80000000, MIIM_STRING = 0x40;
+    internal const uint DT_SINGLELINE = 0x20, DT_VCENTER = 0x4, DT_NOPREFIX = 0x800, DT_CALCRECT = 0x400, DT_RIGHT = 0x2, DT_RTLREADING = 0x20000;
+    internal const uint TPM_LAYOUTRTL = 0x8000;
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct MEASUREITEMSTRUCT { public uint CtlType, CtlID, itemID, itemWidth, itemHeight; public nuint itemData; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct DRAWITEMSTRUCT { public uint CtlType, CtlID, itemID, itemAction, itemState; public IntPtr hwndItem, hDC; public RECT rcItem; public nuint itemData; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct MENUINFO { public uint cbSize, fMask, dwStyle, cyMax; public IntPtr hbrBack; public uint dwContextHelpID; public nuint dwMenuData; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct MENUITEMINFOW
+    {
+        public uint cbSize, fMask, fType, fState, wID;
+        public IntPtr hSubMenu, hbmpChecked, hbmpUnchecked;
+        public nuint dwItemData;
+        public IntPtr dwTypeData;
+        public uint cch;
+        public IntPtr hbmpItem;
+    }
+
+    [LibraryImport("user32.dll", EntryPoint = "AppendMenuW")] [return: MarshalAs(UnmanagedType.Bool)] internal static partial bool AppendMenuData(IntPtr hMenu, uint flags, IntPtr id, nint data);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] internal static partial bool SetMenuInfo(IntPtr hMenu, ref MENUINFO info);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] internal static partial bool SetMenuItemInfoW(IntPtr hMenu, uint item, [MarshalAs(UnmanagedType.Bool)] bool byPosition, ref MENUITEMINFOW info);
+    [LibraryImport("user32.dll")] internal static partial IntPtr MonitorFromPoint(POINT pt, uint flags);
+    [LibraryImport("shcore.dll")] internal static partial int GetDpiForMonitor(IntPtr monitor, int type, out uint dpiX, out uint dpiY);
+    [LibraryImport("user32.dll")] internal static partial int FillRect(IntPtr hdc, ref RECT rect, IntPtr brush);
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)] internal static partial int DrawTextW(IntPtr hdc, string text, int count, ref RECT rect, uint format);
+    [LibraryImport("gdi32.dll", StringMarshalling = StringMarshalling.Utf16)] internal static partial int AddFontResourceExW(string path, uint flags, IntPtr reserved);
+    [LibraryImport("gdi32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    internal static partial IntPtr CreateFontW(int height, int width, int escapement, int orientation, int weight, uint italic, uint underline, uint strikeOut,
+        uint charSet, uint outPrecision, uint clipPrecision, uint quality, uint pitchAndFamily, string face);
+    [LibraryImport("gdi32.dll")] internal static partial IntPtr CreateSolidBrush(uint color);
+    [LibraryImport("gdi32.dll")] internal static partial IntPtr CreateCompatibleDC(IntPtr hdc);
+    [LibraryImport("gdi32.dll")] [return: MarshalAs(UnmanagedType.Bool)] internal static partial bool DeleteDC(IntPtr hdc);
+    [LibraryImport("gdi32.dll")] internal static partial IntPtr SelectObject(IntPtr hdc, IntPtr obj);
+    [LibraryImport("gdi32.dll")] [return: MarshalAs(UnmanagedType.Bool)] internal static partial bool DeleteObject(IntPtr obj);
+    [LibraryImport("gdi32.dll")] internal static partial IntPtr GetStockObject(int index);
+    [LibraryImport("gdi32.dll")] internal static partial int SetBkMode(IntPtr hdc, int mode);
+    [LibraryImport("gdi32.dll")] internal static partial uint SetTextColor(IntPtr hdc, uint color);
+    [LibraryImport("gdi32.dll")] [return: MarshalAs(UnmanagedType.Bool)] internal static partial bool RoundRect(IntPtr hdc, int left, int top, int right, int bottom, int w, int h);
 
     // uxtheme exports these by ordinal only (Windows 10 1903 and later).
     [LibraryImport("uxtheme.dll", EntryPoint = "#135")] internal static partial int SetPreferredAppMode(int mode);

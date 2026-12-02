@@ -1,5 +1,3 @@
-//go:build cgo
-
 package audio
 
 import (
@@ -79,7 +77,7 @@ func TestDrFLACMatchesGoDecoder(t *testing.T) {
 func TestMiniMP3FrameAligned(t *testing.T) {
 	const frames = 300
 	data := makeMP3(frames)
-	d, err := newMP3Decoder(bytes.NewReader(data))
+	d, err := newMiniMP3(bytes.NewReader(data))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +87,7 @@ func TestMiniMP3FrameAligned(t *testing.T) {
 	if got := len(readAllPCM(t, d)); got != frames*1152*frameBytes {
 		t.Fatalf("stream decode: %d PCM bytes, want %d", got, frames*1152*frameBytes)
 	}
-	s, err := newSeekableMP3Decoder(bytes.NewReader(data))
+	s, err := newSeekableMiniMP3(bytes.NewReader(data))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +121,7 @@ func (f failAfter) Read(p []byte) (int, error) {
 func TestMiniMP3PlaysUpToAReadError(t *testing.T) {
 	const frames = 40
 	cut := errors.New("connection reset")
-	d, err := newMP3Decoder(failAfter{bytes.NewReader(makeMP3(frames)), cut})
+	d, err := newMiniMP3(failAfter{bytes.NewReader(makeMP3(frames)), cut})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,11 +145,11 @@ func TestMiniMP3PlaysUpToAReadError(t *testing.T) {
 // A stream that arrives a byte at a time decodes to as many samples as a whole one.
 func TestMiniMP3ByteAtATime(t *testing.T) {
 	data := makeMP3(120)
-	whole, err := newMP3Decoder(bytes.NewReader(data))
+	whole, err := newMiniMP3(bytes.NewReader(data))
 	if err != nil {
 		t.Fatal(err)
 	}
-	slow, err := newMP3Decoder(iotest.OneByteReader(bytes.NewReader(data)))
+	slow, err := newMiniMP3(iotest.OneByteReader(bytes.NewReader(data)))
 	if err != nil {
 		t.Fatal(err)
 	}

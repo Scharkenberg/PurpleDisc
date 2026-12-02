@@ -18,8 +18,9 @@ private struct GlassSurface<S: Shape>: ViewModifier {
 }
 
 extension View {
-    /// Rounded-rectangle glass surface — cards, sheets, settings rows.
-    func glassCard(cornerRadius: CGFloat = 20, interactive: Bool = false) -> some View {
+    /// Rounded-rectangle glass surface for a panel (8: Home's card, Now Playing's bars); a sheet
+    /// would pass 12.
+    func glassCard(cornerRadius: CGFloat = 8, interactive: Bool = false) -> some View {
         modifier(GlassSurface(shape: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous), interactive: interactive))
     }
 

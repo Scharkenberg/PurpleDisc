@@ -71,18 +71,48 @@ func watchElsewhere(c *deezer.Client) {
 	elseAnnounce = c.AnnouncePlay
 	elseMu.Unlock()
 	go c.WatchStreams(ctx, func(s deezer.StreamStart) { noteElsewhere(ctx, c, s) })
-	go func() {
-		tick := time.NewTicker(elsePoll)
-		defer tick.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-tick.C:
-				followElsewhere(ctx, c, time.Now().UnixMilli())
-			}
+	go followLoop(ctx, c)
+}
+
+// elseWake wakes followLoop when what another session plays changes.
+var elseWake = make(chan struct{}, 1)
+
+func wakeElsewhere() {
+	select {
+	case elseWake <- struct{}{}:
+	default:
+	}
+}
+
+// followLoop reads the listening history only while another session's track is due to end:
+// it sleeps until the due time, reads every elsePoll until the track's end, and waits for the
+// next start when nothing is due.
+func followLoop(ctx context.Context, c *deezer.Client) {
+	timer := time.NewTimer(time.Hour)
+	timer.Stop()
+	for {
+		elseMu.Lock()
+		cur := elseCur
+		elseMu.Unlock()
+		now := time.Now().UnixMilli()
+		switch {
+		case cur == (elsewhere{}) || now >= cur.UntilMS:
+			// nothing to follow until the next start
+		case now < cur.dueMS:
+			timer.Reset(time.Duration(cur.dueMS-now) * time.Millisecond)
+		default:
+			followElsewhere(ctx, c, now)
+			timer.Reset(elsePoll)
 		}
-	}()
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return
+		case <-elseWake:
+			timer.Stop()
+		case <-timer.C:
+		}
+	}
 }
 
 // stopElsewhere ends the watch and forgets the last start. The watch ends
@@ -132,6 +162,7 @@ func noteElsewhere(ctx context.Context, c *deezer.Client, s deezer.StreamStart) 
 		session: s.Session, dueMS: now + t.DurationMS - elsePoll.Milliseconds()}
 	elseMu.Unlock()
 	elseVersion.Add(1)
+	wakeElsewhere()
 }
 
 // followElsewhere reads the listening history while another session plays and
@@ -165,6 +196,7 @@ func followElsewhere(ctx context.Context, c *deezer.Client, now int64) {
 		elseCur = elsewhere{SinceMS: now, UntilMS: now + elseUnknownFor.Milliseconds(), session: cur.session, dueMS: now, lastMS: p.StartMS}
 		elseMu.Unlock()
 		elseVersion.Add(1)
+		wakeElsewhere()
 		pdlog.Info("live: another player went on past track %s", p.TrackID)
 		return
 	}

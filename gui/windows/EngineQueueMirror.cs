@@ -34,7 +34,6 @@ internal interface IEngineQueue
 internal sealed partial class EngineQueueMirror
 {
     private readonly IEngineQueue _engine;
-    private readonly Action<string> _log;
     private Task _chain = Task.CompletedTask;
     private Task _settled = Task.CompletedTask;
     private int _pending;
@@ -46,10 +45,9 @@ internal sealed partial class EngineQueueMirror
     private long _known = -1;     // engine queue version after our own last op
     private string[]? _ids;       // ids of the last full set (null = unknown / edited since)
 
-    internal EngineQueueMirror(IEngineQueue engine, Action<string>? log = null)
+    internal EngineQueueMirror(IEngineQueue engine)
     {
         _engine = engine;
-        _log = log ?? (_ => { });
         _writer = new Utf8JsonWriter(_json, new JsonWriterOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
     }
 
@@ -83,7 +81,6 @@ internal sealed partial class EngineQueueMirror
         }, TaskScheduler.Default);
         _chain = t;
         try { await t; } // resumes on the caller's context (the UI thread in the app)
-        catch (Exception ex) { _log("engine queue op failed: " + ex.Message); }
         finally
         {
             Interlocked.Decrement(ref _pending);
@@ -119,12 +116,12 @@ internal sealed partial class EngineQueueMirror
     }
 
     /// <summary>Adds `t` at the end; the cursor stays. `then` runs on the chain right after.</summary>
-    public void Append(Track t, Action? then = null)
+    public void Append(IReadOnlyList<Track> ts, Action? then = null)
     {
         _ids = null; // content changed outside a full set
         Run(e =>
         {
-            e.Append(QueueJson([t]));
+            e.Append(QueueJson(ts));
             then?.Invoke();
         });
     }
@@ -159,11 +156,11 @@ internal sealed partial class EngineQueueMirror
     }
 
     /// <summary>`t` after the cursor, as an edit (see Edit).</summary>
-    public void InsertNext(Track t, List<Track> queueAfter, int index, int indexBefore) =>
-        Edit(e => e.InsertNext(Json(w => WriteTrack(w, t))), queueAfter, index, indexBefore);
+    public void InsertNext(IReadOnlyList<Track> ts, List<Track> queueAfter, int index, int indexBefore) =>
+        Edit(e => e.InsertNext(QueueJson(ts)), queueAfter, index, indexBefore);
 
     // The tracks as a JSON array for DZQueueSet and DZQueueAppend.
-    private ReadOnlySpan<byte> QueueJson(List<Track> q) => Json(w =>
+    private ReadOnlySpan<byte> QueueJson(IReadOnlyList<Track> q) => Json(w =>
     {
         w.WriteStartArray();
         foreach (var t in q) WriteTrack(w, t);

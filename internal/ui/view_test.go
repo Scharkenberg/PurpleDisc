@@ -10,7 +10,6 @@ import (
 
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/deezer"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/i18n"
-	"github.com/Scharkenberg/PurpleDisc/v4/internal/queue"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 )
@@ -134,7 +133,6 @@ func TestStatusExpires(t *testing.T) {
 // playing adds a queue, shuffle and repeat, synced lyrics and a cover.
 func frameModel(w, h int, playing bool) *Model {
 	m := interactionModel(screenList)
-	m.client = deezer.New("arl")
 	m.ready = true
 	m.width, m.height = w, h
 	m.acct = deezer.Account{Name: "listener", Offer: "Deezer Free"}
@@ -147,15 +145,14 @@ func frameModel(w, h int, playing bool) *Model {
 	m.list.Title = "Liked Songs"
 	setTrackList(m, ts)
 	m.list.Select(3)
-	m.likedIDs = map[string]bool{"a": true, "c": true, "e": true}
+	m.ev.favs = map[string]bool{"track:a": true, "track:c": true, "track:e": true}
 	m.searchReturn, m.plReturn = screenList, screenList
 	if !playing {
 		return m
 	}
-	m.q.Set(ts, 2)
-	m.playing = true
-	m.q.SetShuffle(true)
-	m.q.SetRepeat(queue.RepeatAll)
+	playingAs(m, ts, 2)
+	m.ev.durMS = ts[2].DurationMS
+	m.ev.shuffle, m.ev.repeat = true, "all"
 	m.lyrics = &deezer.Lyrics{Synced: []deezer.LyricLine{
 		{TimeMS: 0, Text: "First line of the song"}, {TimeMS: 4000, Text: "Second line"},
 		{TimeMS: 8000, Text: "Third line, a little longer than the others"}, {TimeMS: 12000, Text: "Fourth"},
@@ -244,5 +241,49 @@ func TestMarkAndCoverAveraging(t *testing.T) {
 	img.Set(1, 1, color.RGBA{0xFF, 0xFF, 0xFF, 0xFF})
 	if c := boxMean(img, 0, 0, 1, 1); c.R != 0x7F || c.A != 0xFF {
 		t.Fatalf("mean of black and white = %+v", c)
+	}
+}
+
+// A favorite album, artist, podcast or others' playlist shows a heart; the account's own
+// playlists have none, and a track's heart is its like.
+func TestFavoriteRowsShowHeart(t *testing.T) {
+	m := &Model{}
+	m.ev.favs = map[string]bool{"album:1": true, "artist:2": true, "playlist:3": true, "playlist:4": true, "own:4": true}
+	cases := []struct {
+		r    row
+		want bool
+	}{
+		{albumRow(deezer.Album{ID: "1", Name: "A"}), true},
+		{artistRow(deezer.ArtistInfo{ID: "2", Name: "B"}), true},
+		{playlistRow(deezer.Playlist{ID: "3", Name: "C"}), true},
+		{playlistRow(deezer.Playlist{ID: "4", Name: "Own"}), false},
+		{podcastRow(deezer.Podcast{ID: "5", Name: "D"}), false},
+	}
+	for _, c := range cases {
+		if got := strings.Contains(m.rowLine(c.r, 0, false, false, 60, 0), "♥"); got != c.want {
+			t.Errorf("%s: heart %v, want %v", c.r.title, got, c.want)
+		}
+	}
+	if m.favoriteKey(playlistRow(deezer.Playlist{ID: "4"})) != "" {
+		t.Error("own playlist has a favorite key")
+	}
+}
+
+// The top result is the row of its kind, the results' own copy when they hold it; an unknown
+// kind or none gives no row.
+func TestBestRow(t *testing.T) {
+	r := &deezer.SearchResults{Tracks: []deezer.Track{{ID: "1", Name: "Song", AlbumName: "LP"}}}
+	got, ok := bestRow(&deezer.SearchHistoryItem{Type: "Track", ID: "1", Title: "Song"}, r)
+	if !ok || got.kind != rowTrack || got.track.AlbumName != "LP" {
+		t.Fatalf("track: %+v %v", got, ok)
+	}
+	if got, ok := bestRow(&deezer.SearchHistoryItem{Type: "Album", ID: "9", Title: "Other"}, r); !ok || got.kind != rowAlbum || got.album.ID != "9" {
+		t.Fatalf("album not in the results: %+v %v", got, ok)
+	}
+	if _, ok := bestRow(&deezer.SearchHistoryItem{Type: "Profile", ID: "3"}, r); ok {
+		t.Fatal("an unknown kind made a row")
+	}
+	if _, ok := bestRow(nil, r); ok {
+		t.Fatal("no top result made a row")
 	}
 }

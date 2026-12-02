@@ -13,6 +13,7 @@ struct MainTabView: View {
     private enum Tab { case home, search, library }
     @State private var selectedTab: Tab = .home
     @State private var showNowPlaying = false
+    @Namespace private var nowPlayingZoom
 
     var body: some View {
         content
@@ -22,6 +23,7 @@ struct MainTabView: View {
             .animation(.spring(response: 0.4, dampingFraction: 0.85), value: downloads.status)
             .sheet(isPresented: $showNowPlaying) {
                 NowPlayingView()
+                    .zoomTarget(nowPlayingZoom)
                     .presentationDragIndicator(.visible)
             }
             .task { updates.checkOnce() }
@@ -51,14 +53,14 @@ struct MainTabView: View {
             tabs
                 .tabViewBottomAccessory {
                     if player.hasNowPlaying {
-                        MiniPlayerView(accessory: true) { showNowPlaying = true }
+                        MiniPlayerView(accessory: true, zoom: nowPlayingZoom) { showNowPlaying = true }
                     }
                 }
         } else {
             tabs
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     if player.hasNowPlaying {
-                        MiniPlayerView { showNowPlaying = true }
+                        MiniPlayerView(zoom: nowPlayingZoom) { showNowPlaying = true }
                             .padding(.horizontal, 8)
                             .padding(.bottom, 6)
                             .transition(.move(edge: .bottom).combined(with: .opacity))

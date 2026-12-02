@@ -20,7 +20,6 @@
     <string name="action_play">Play</string>
     <string name="action_next">Next</string>
     <string name="action_previous">Previous</string>
-    <string name="action_play_all">Play all</string>
     <string name="action_login">Log in</string>
     <string name="common_enable">Enable</string>
     <string name="common_off">Off</string>
@@ -86,6 +85,11 @@
     <string name="setting_replaygain_sub">Normalize loudness across tracks</string>
     <string name="setting_gapless_title">Gapless playback</string>
     <string name="setting_gapless_sub">No silence between tracks</string>
+    <string name="setting_after_search_title">After a track from search</string>
+    <string name="setting_after_search_sub">What plays once a track you picked in search results ends</string>
+    <string name="after_search_results">The next results</string>
+    <string name="after_search_nothing">Nothing</string>
+    <string name="after_search_radio">Radio from that track</string>
     <string name="settings_crossfade">Crossfade</string>
     <string name="crossfade_seconds">%1$d s</string>
     <string name="settings_eq_sub">10-band EQ, presets and mono audio</string>
@@ -102,6 +106,8 @@
     <string name="settings_about">About</string>
     <string name="about_credits">By Scharkenberg, based on OpenDeezer by Cycl0o0. Licensed under AGPL-3.0.</string>
     <string name="app_full_name" translatable="false">Purple Disc for Deezer</string>
+    <!-- FAAD2, the AAC decoder: its copyright line as its license asks it (GPLv2 2c). -->
+    <string name="faad2_notice" translatable="false">Code from FAAD2 is copyright (c) Nero AG, www.nero.com (GPL-2.0-or-later)</string>
     <string name="update_check_title">Check for updates</string>
     <string name="update_checking">Checking…</string>
     <string name="update_check_sub">Checks GitHub for a newer release</string>
@@ -181,6 +187,9 @@
     <string name="download_saved_generic">Downloaded %1$s</string>
     <string name="download_failed">Download failed: %1$s</string>
     <string name="download_failed_generic">Download failed</string>
+    <string name="download_canceled">Download canceled: %1$s</string>
+    <string name="downloads_title">Downloads</string>
+    <string name="download_waiting">Waiting…</string>
     <string name="favorite_update_failed">Couldn\'t update Like — check your connection.</string>
     <string name="preview_chip">Preview</string>
     <string name="account_free_hint">Free account · standard quality (128 kbps)</string>
@@ -202,14 +211,11 @@
 
     <!-- TV: browse / library -->
     <string name="tv_load_error">Couldn\'t load — check your connection.</string>
-    <string name="tv_flow_mix">Flow · your mix</string>
-    <string name="tv_made_for_you">Made for you</string>
-    <string name="tv_your_library">Your Library</string>
+    <string name="tv_your_library">Your library</string>
     <string name="tv_liked_songs">Liked songs</string>
     <string name="tv_your_playlists">Your playlists</string>
     <string name="tv_nothing_saved">Nothing saved yet.</string>
     <string name="tv_search_hint">Search tracks, albums, playlists</string>
-    <string name="tv_featured">FEATURED</string>
 
     <!-- TV: login -->
     <string name="tv_login_manual_prompt">Paste your Deezer ARL</string>
@@ -241,8 +247,32 @@
     <string name="tv_update_failed">Couldn\'t check — try again</string>
     <string name="tv_update_available">Update available: %1$s</string>
     <string name="tv_up_to_date">Up to date (v%1$s)</string>
-    <string name="tv_toggle_on">ON</string>
-    <string name="tv_toggle_off">OFF</string>
+    <string name="playlist_edit">Edit details</string>
+    <string name="playlist_description">Description</string>
+    <string name="playlist_private">Private</string>
+    <string name="playlist_private_sub">Only you can see it</string>
+    <string name="playlist_collaborative">Collaborative</string>
+    <string name="playlist_collaborative_sub">Others can add tracks</string>
+    <string name="sort_default">Default order</string>
+    <string name="sort_artist_az">Artist A–Z</string>
+    <string name="sort_album_az">Album A–Z</string>
+    <string name="action_sort">Sort</string>
+    <string name="queue_save_playlist">Save as playlist</string>
+    <string name="queue_saved_playlist">Saved as %1$s</string>
+    <string name="settings_theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="pin_home">Pin to Home</string>
+    <string name="unpin_home">Unpin from Home</string>
+    <string name="pin_home_full">Home holds no more pins</string>
+    <string name="home_pinned">Pinned</string>
+    <string name="tv_more_settings">More settings</string>
+    <string name="tv_more_settings_sub">Crossfade, explicit content, offline mode, downloads and more</string>
+    <string name="tv_flow_moods">Flow moods</string>
+    <string name="search_recent_queries">Recent searches</string>
+    <string name="search_recent_picks">Recently opened</string>
+    <string name="tv_open_player">Open the player</string>
 
     <!-- v2.2 features: radio, batch download, history, stream cache -->
     <string name="action_start_radio">Start radio</string>
@@ -293,6 +323,8 @@
     <string name="cd_reorder">Reorder</string>
     <string name="settings_material_you">Material You</string>
     <string name="settings_material_you_hint">Match your system colors</string>
+    <string name="settings_launch_mark">Startup animation</string>
+    <string name="settings_launch_mark_hint">Draw the logo in as the app starts</string>
     <string name="load_failed">Couldn\'t load this page.</string>
     <string name="lyrics_translation">Translation</string>
     <string name="playback_failed">This track couldn\'t be played.</string>
@@ -311,7 +343,7 @@
     <string name="ban_track">Don\'t recommend this track</string>
     <string name="ban_artist">Don\'t recommend this artist</string>
     <string name="ban_done">Got it. We won\'t recommend this track again</string>
-    <string name="offline_keep">Available offline</string>
+    <string name="offline_keep">Keep offline</string>
     <string name="offline_remove">Remove from offline</string>
     <string name="queue_remove">Remove from queue</string>
     <string name="queue_move_up">Move up</string>
@@ -367,4 +399,19 @@
     <string name="list_no_match">Nothing matches your search.</string>
     <string name="menu_go_to_album">Go to album</string>
     <string name="charts_all_genres">All genres</string>
+    <string name="shortcut_flow" translatable="false">Flow</string>
+    <string name="widget_description">The playing track with Previous, Play/Pause and Next</string>
+    <string name="cd_output_switcher">Audio output</string>
+    <string name="no_playable_tracks">No playable tracks.</string>
+    <string name="radio_title">Live radio</string>
+    <string name="radio_live">LIVE</string>
+    <string name="radio_reconnecting">Reconnecting…</string>
+    <string name="radio_favorites">Favorite stations</string>
+    <string name="radio_stations">Stations</string>
+    <string name="radio_empty">No stations here right now.</string>
+    <string name="radio_unplayable">This station can\'t be played.</string>
+    <string name="radio_add_fav">Add to favorites</string>
+    <string name="radio_remove_fav">Remove from favorites</string>
+    <string name="radio_play">Play station</string>
+    <string name="format_setting">Quality setting: %1$s</string>
 </resources>

@@ -4,13 +4,13 @@ extension Font {
     /// Inter at a text style's size, growing with Dynamic Type as the style does; the headline
     /// keeps its semibold.
     static func inter(_ style: Font.TextStyle) -> Font {
-        let f = Font.custom("Inter Variable", size: interSize(style), relativeTo: style)
+        let f = Font.custom("Inter PD", size: interSize(style), relativeTo: style)
         return style == .headline ? f.weight(.semibold) : f
     }
 
     /// Inter at a fixed size.
     static func inter(size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        .custom("Inter Variable", size: size).weight(weight)
+        .custom("Inter PD", size: size).weight(weight)
     }
 
     // The text styles' sizes at the default Dynamic Type setting (Large).

@@ -2,8 +2,11 @@ package deezer
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -51,8 +54,47 @@ func TestArtistAlbumsFollowNext(t *testing.T) {
 	c := New("dummy_arl")
 	c.restURLOverride = ts.URL
 	page, err := c.ArtistProfile("5")
-	if err != nil || len(page.Albums) != 3 || page.Albums[2].Name != "Three" {
-		t.Fatalf("albums %+v, %v", page.Albums, err)
+	if err != nil || len(page.Albums) != 3 || page.Albums[2].Name != "Three" || page.AlbumsNext != 0 {
+		t.Fatalf("albums %+v, next %d, %v", page.Albums, page.AlbumsNext, err)
+	}
+}
+
+// Past the 500 albums the profile reads, AlbumsNext names where the page goes on, and
+// ArtistAlbums reads from there.
+func TestArtistAlbumsPagePastProfile(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/artist/5" {
+			_, _ = w.Write([]byte(`{"id":5,"name":"Five"}`))
+			return
+		}
+		if r.URL.Path != "/artist/5/albums" {
+			_, _ = w.Write([]byte(`{"data":[]}`))
+			return
+		}
+		index, _ := strconv.Atoi(r.URL.Query().Get("index"))
+		var items []string
+		for i := index; i < index+100; i++ {
+			items = append(items, fmt.Sprintf(`{"id":%d,"title":"A%d"}`, i+1, i+1))
+		}
+		next := ""
+		if index < 600 {
+			next = fmt.Sprintf(`,"next":"https://api.deezer.com/artist/5/albums?index=%d"`, index+100)
+		}
+		_, _ = w.Write([]byte(`{"data":[` + strings.Join(items, ",") + `]` + next + `}`))
+	}))
+	defer ts.Close()
+	c := New("dummy_arl")
+	c.restURLOverride = ts.URL
+	page, err := c.ArtistProfile("5")
+	if err != nil || len(page.Albums) != 500 || page.AlbumsNext != 500 {
+		t.Fatalf("profile: %d albums, next %d, %v", len(page.Albums), page.AlbumsNext, err)
+	}
+	as, more, err := c.ArtistAlbums("5", page.AlbumsNext)
+	if err != nil || len(as) != 100 || as[0].ID != "501" || !more {
+		t.Fatalf("next page: %d albums from %v, more %v, %v", len(as), as, more, err)
+	}
+	if _, more, _ := c.ArtistAlbums("5", 600); more {
+		t.Fatal("the last page names a next one")
 	}
 }
 

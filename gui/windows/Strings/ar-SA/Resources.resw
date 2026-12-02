@@ -1037,6 +1037,21 @@
   <data name="Settings_SingleDeviceOff" xml:space="preserve">
     <value>يعمل بالتزامن مع المشغّلات الأخرى على حسابك</value>
   </data>
+  <data name="Settings_AfterSearch" xml:space="preserve">
+    <value>بعد مقطع من البحث</value>
+  </data>
+  <data name="Settings_AfterSearchDesc" xml:space="preserve">
+    <value>ما يُشغَّل عند انتهاء مقطع اخترته من نتائج البحث</value>
+  </data>
+  <data name="Settings_AfterSearchResults" xml:space="preserve">
+    <value>النتائج التالية</value>
+  </data>
+  <data name="Settings_AfterSearchNone" xml:space="preserve">
+    <value>لا شيء</value>
+  </data>
+  <data name="Settings_AfterSearchRadio" xml:space="preserve">
+    <value>راديو من هذا المقطع</value>
+  </data>
   <data name="Login_ExpiredTitle" xml:space="preserve">
     <value>انتهت الجلسة</value>
   </data>
@@ -1363,5 +1378,56 @@
   </data>
   <data name="Menu_Off" xml:space="preserve">
     <value>معطّل</value>
+  </data>
+  <data name="Downloads_Header" xml:space="preserve">
+    <value>التنزيلات إلى المجلد</value>
+  </data>
+  <data name="Download_Waiting" xml:space="preserve">
+    <value>في الانتظار…</value>
+  </data>
+  <data name="Download_Running" xml:space="preserve">
+    <value>جارٍ التنزيل…</value>
+  </data>
+  <data name="Download_CanceledFormat" xml:space="preserve">
+    <value>أُلغي تنزيل {0}</value>
+  </data>
+  <data name="Menu_Share" xml:space="preserve">
+    <value>مشاركة…</value>
+  </data>
+  <data name="Settings_SystemAccent" xml:space="preserve">
+    <value>لون التمييز</value>
+  </data>
+  <data name="Settings_SystemAccentOn" xml:space="preserve">
+    <value>لون التمييز في Windows (من التشغيل التالي)</value>
+  </data>
+  <data name="Settings_SystemAccentOff" xml:space="preserve">
+    <value>بنفسجي Purple Disc</value>
+  </data>
+  <data name="Nav_Radio" xml:space="preserve">
+    <value>الراديو المباشر</value>
+  </data>
+  <data name="Radio_Live" xml:space="preserve">
+    <value>مباشر</value>
+  </data>
+  <data name="Radio_Reconnecting" xml:space="preserve">
+    <value>جارٍ إعادة الاتصال…</value>
+  </data>
+  <data name="Radio_Favorites" xml:space="preserve">
+    <value>المحطات المفضلة</value>
+  </data>
+  <data name="Section_Stations" xml:space="preserve">
+    <value>المحطات</value>
+  </data>
+  <data name="Empty_Radio" xml:space="preserve">
+    <value>لا توجد محطات حاليًا.</value>
+  </data>
+  <data name="Radio_Unplayable" xml:space="preserve">
+    <value>لا يمكن تشغيل هذه المحطة.</value>
+  </data>
+  <data name="Link_Copied_livestream" xml:space="preserve">
+    <value>تم نسخ رابط المحطة.</value>
+  </data>
+  <data name="Radio_Play" xml:space="preserve">
+    <value>تشغيل المحطة</value>
   </data>
 </root>

@@ -20,6 +20,8 @@ internal sealed class Settings
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? Gapless { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? CrossfadeMs { get; set; }
     public bool CloseToTray { get; set; } = true;
+    // Windows' accent color instead of the brand purple; read at start.
+    public bool SystemAccent { get; set; }
     public string AudioDevice { get; set; } = "";
     public string Language { get; set; } = "";
     public double Volume { get; set; } = 1.0;

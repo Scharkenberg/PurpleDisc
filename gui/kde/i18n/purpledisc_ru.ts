@@ -85,6 +85,14 @@
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Like</source>
+        <translation>Нравится</translation>
+    </message>
+    <message>
+        <source>Top result</source>
+        <translation>Лучший результат</translation>
+    </message>
+    <message>
         <location filename="../src/mainwindow.cpp" line="424"/>
         <source>Terminal</source>
         <translation>Терминал</translation>
@@ -106,12 +114,12 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="708"/>
-        <source>Phone Remote</source>
+        <source>Phone remote</source>
         <translation>Пульт на телефоне</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="713"/>
-        <source>Enable Phone Remote</source>
+        <source>Enable phone remote</source>
         <translation>Включить пульт на телефоне</translation>
     </message>
     <message>
@@ -154,19 +162,13 @@
         <translation>HiFi (FLAC)</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="892"/>
         <source>Quality: %1</source>
         <translation>Качество: %1</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="897"/>
-        <source> — your plan has no HiFi; the engine will fall back</source>
-        <translation> — в вашем тарифе нет HiFi; движок понизит качество</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="899"/>
-        <source> — your plan has no High quality; the engine will fall back</source>
-        <translation> — в вашем тарифе нет высокого качества; движок понизит качество</translation>
+        <location filename="../src/mainwindow.cpp" line="892"/>
+        <source>Audio quality: %1</source>
+        <translation>Качество звука: %1</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="907"/>
@@ -250,7 +252,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="1005"/>
-        <source>&amp;Up Next queue</source>
+        <source>&amp;Up next queue</source>
         <translation>&amp;Очередь «Далее»</translation>
     </message>
     <message>
@@ -358,13 +360,13 @@
         <location filename="../src/mainwindow.cpp" line="2781"/>
         <location filename="../src/mainwindow.cpp" line="2834"/>
         <location filename="../src/mainwindow.cpp" line="2984"/>
-        <source>Top Tracks</source>
+        <source>Top tracks</source>
         <translation>Топ треков</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="1194"/>
         <location filename="../src/mainwindow.cpp" line="1356"/>
-        <source>Your Playlists</source>
+        <source>Your playlists</source>
         <translation>Ваши плейлисты</translation>
     </message>
     <message>
@@ -430,7 +432,7 @@
         <location filename="../src/mainwindow.cpp" line="1363"/>
         <location filename="../src/mainwindow.cpp" line="2494"/>
         <location filename="../src/mainwindow.cpp" line="2569"/>
-        <source>New Playlist</source>
+        <source>New playlist</source>
         <translation>Новый плейлист</translation>
     </message>
     <message>
@@ -478,8 +480,8 @@
         <location filename="../src/mainwindow.cpp" line="2335"/>
         <location filename="../src/mainwindow.cpp" line="2661"/>
         <location filename="../src/mainwindow.cpp" line="3632"/>
-        <source>Download for offline</source>
-        <translation>Скачать для офлайна</translation>
+        <source>Keep offline</source>
+        <translation>Сохранить офлайн</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="1506"/>
@@ -510,7 +512,7 @@
         <location filename="../src/mainwindow.cpp" line="1660"/>
         <location filename="../src/mainwindow.cpp" line="3578"/>
         <location filename="../src/mainwindow.cpp" line="3588"/>
-        <source>Up Next</source>
+        <source>Up next</source>
         <translation>Далее</translation>
     </message>
     <message>
@@ -626,14 +628,8 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2216"/>
-        <source>Remove from Liked Songs</source>
-        <translation>Убрать из Любимых треков</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2217"/>
-        <location filename="../src/mainwindow.cpp" line="2655"/>
-        <source>Add to Liked Songs</source>
-        <translation>Добавить в Любимые треки</translation>
+        <source>Unlike</source>
+        <translation>Убрать из любимых</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2230"/>
@@ -713,7 +709,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2464"/>
-        <source>Add to Playlist</source>
+        <source>Add to playlist</source>
         <translation>Добавить в плейлист</translation>
     </message>
     <message>
@@ -775,7 +771,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2593"/>
-        <source>Rename Playlist</source>
+        <source>Rename playlist</source>
         <translation>Переименовать плейлист</translation>
     </message>
     <message>
@@ -795,7 +791,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2614"/>
-        <source>Delete Playlist</source>
+        <source>Delete playlist</source>
         <translation>Удалить плейлист</translation>
     </message>
     <message>
@@ -815,12 +811,12 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2646"/>
-        <source>Go to Artist</source>
+        <source>Go to artist</source>
         <translation>Перейти к исполнителю</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2648"/>
-        <source>Show Lyrics</source>
+        <source>Show lyrics</source>
         <translation>Показать текст песни</translation>
     </message>
     <message>
@@ -841,7 +837,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2656"/>
-        <source>Add to Playlist…</source>
+        <source>Add to playlist…</source>
         <translation>Добавить в плейлист…</translation>
     </message>
     <message>
@@ -863,7 +859,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2804"/>
-        <source>Related Artists</source>
+        <source>Related artists</source>
         <translation>Похожие исполнители</translation>
     </message>
     <message>
@@ -888,7 +884,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2996"/>
-        <source>Top Artists</source>
+        <source>Top artists</source>
         <translation>Топ исполнителей</translation>
     </message>
     <message>
@@ -1161,6 +1157,66 @@
         <source>Requires a paid Deezer plan</source>
         <translation>Требуется платная подписка Deezer</translation>
     </message>
+    <message>
+        <source>Copy link</source>
+        <translation>Копировать ссылку</translation>
+    </message>
+    <message>
+        <source>Link copied</source>
+        <translation>Ссылка скопирована</translation>
+    </message>
+    <message>
+        <source>No playable tracks</source>
+        <translation>Нет доступных треков</translation>
+    </message>
+    <message>
+        <source>Add to favorites</source>
+        <translation>Добавить в избранное</translation>
+    </message>
+    <message>
+        <source>Remove from favorites</source>
+        <translation>Удалить из избранного</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t add to favorites</source>
+        <translation>Не удалось добавить в избранное</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t remove from favorites</source>
+        <translation>Не удалось удалить из избранного</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t load results</source>
+        <translation>Не удалось загрузить результаты</translation>
+    </message>
+    <message>
+        <source>Live radio</source>
+        <translation>Радио в эфире</translation>
+    </message>
+    <message>
+        <source>LIVE</source>
+        <translation>ЭФИР</translation>
+    </message>
+    <message>
+        <source>Reconnecting…</source>
+        <translation>Переподключение…</translation>
+    </message>
+    <message>
+        <source>Favorite stations</source>
+        <translation>Избранные станции</translation>
+    </message>
+    <message>
+        <source>Stations</source>
+        <translation>Станции</translation>
+    </message>
+    <message>
+        <source>This station can&apos;t be played.</source>
+        <translation>Эту станцию нельзя воспроизвести.</translation>
+    </message>
+    <message>
+        <source>No stations here right now.</source>
+        <translation>Сейчас здесь нет станций.</translation>
+    </message>
 </context>
 <context>
     <name>SettingsDialog</name>
@@ -1253,6 +1309,26 @@
         <translation>Кроссфейд</translation>
     </message>
     <message>
+        <source>After a track from search</source>
+        <translation>После трека из поиска</translation>
+    </message>
+    <message>
+        <source>What plays once a track you picked in search results ends</source>
+        <translation>Что играет, когда заканчивается трек, выбранный в результатах поиска</translation>
+    </message>
+    <message>
+        <source>The next results</source>
+        <translation>Следующие результаты</translation>
+    </message>
+    <message>
+        <source>Nothing</source>
+        <translation>Ничего</translation>
+    </message>
+    <message>
+        <source>Radio from that track</source>
+        <translation>Радио по этому треку</translation>
+    </message>
+    <message>
         <source>5 minutes</source>
         <translation>5 минут</translation>
     </message>
@@ -1263,11 +1339,6 @@
     <message>
         <source>20 minutes</source>
         <translation>20 минут</translation>
-    </message>
-    <message>
-        <location filename="../src/settingsdialog.cpp" line="234"/>
-        <source>15 minutes</source>
-        <translation>15 минут</translation>
     </message>
     <message>
         <location filename="../src/settingsdialog.cpp" line="235"/>
@@ -1341,6 +1412,10 @@
         <translation>Продолжать воспроизведение в фоне (сворачивать в трей)</translation>
     </message>
     <message>
+        <source>Show a notification when the track changes while the window is in the background</source>
+        <translation>Показывать уведомление о смене трека, когда окно в фоне</translation>
+    </message>
+    <message>
         <location filename="../src/settingsdialog.cpp" line="440"/>
         <source>When enabled, closing the window hides it to the system tray and the music keeps playing. Use the tray icon to restore or quit.</source>
         <translation>Если включено, закрытие окна сворачивает его в системный трей, а музыка продолжает играть. Используйте значок в трее, чтобы вернуть окно или выйти.</translation>
@@ -1372,7 +1447,7 @@
     </message>
     <message>
         <location filename="../src/settingsdialog.cpp" line="467"/>
-        <source>Enable Phone Remote</source>
+        <source>Enable phone remote</source>
         <translation>Включить пульт на телефоне</translation>
     </message>
     <message>
@@ -1387,7 +1462,7 @@
     </message>
     <message>
         <location filename="../src/settingsdialog.cpp" line="517"/>
-        <source>Check for Updates</source>
+        <source>Check for updates</source>
         <translation>Проверить обновления</translation>
     </message>
     <message>

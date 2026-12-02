@@ -21,6 +21,9 @@ type Track struct {
 	// Unavailable is a listed track Deezer streams nowhere and offers no other version
 	// of (gw RIGHTS empty, no FALLBACK): clients show it greyed out and skip it.
 	Unavailable bool
+	// Live marks a radio station as a queue row: ID is the station's, Name its name,
+	// ArtworkURL its logo.
+	Live bool
 
 	// TrackNumber is the 1-based position in the album (track_position), 0 when unknown;
 	// the tagger then skips TRCK / TRACKNUMBER.
@@ -63,6 +66,9 @@ type ArtistPage struct {
 	Top     []Track
 	Albums  []Album
 	Related []ArtistInfo
+	// AlbumsNext is the REST position of the albums after Albums (ArtistAlbums), 0 when
+	// Albums holds them all.
+	AlbumsNext int
 }
 
 // LyricLine is one synced lyric line (TimeMS is the line's start offset).
@@ -155,7 +161,11 @@ func FormatLabel(raw string) string {
 		return "MP3 · 128 kbps"
 	case "MP3_64":
 		return "MP3 · 64 kbps"
-	default:
-		return raw
 	}
+	// A station's stream: its codec at any bitrate ("AAC_64" is "AAC · 64 kbps").
+	if codec, kbps, ok := strings.Cut(strings.ToUpper(raw), "_"); ok && kbps != "" && strings.Trim(kbps, "0123456789") == "" &&
+		(codec == "MP3" || codec == "AAC" || codec == "HLS") {
+		return codec + " · " + kbps + " kbps"
+	}
+	return raw
 }

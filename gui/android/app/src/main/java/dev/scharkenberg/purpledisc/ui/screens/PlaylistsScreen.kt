@@ -1,5 +1,7 @@
 package dev.scharkenberg.purpledisc.ui.screens
 
+import dev.scharkenberg.purpledisc.ui.components.LocalCollectionSheet
+import dev.scharkenberg.purpledisc.ui.components.CollectionSheetRequest
 import dev.scharkenberg.purpledisc.ui.components.AppChip
 import dev.scharkenberg.purpledisc.ui.components.listEnd
 import android.graphics.Rect
@@ -74,6 +76,7 @@ import dev.scharkenberg.purpledisc.player.PlayerController
 import dev.scharkenberg.purpledisc.ui.HingeSplit
 import dev.scharkenberg.purpledisc.ui.components.ActionSheet
 import dev.scharkenberg.purpledisc.ui.components.Artwork
+import dev.scharkenberg.purpledisc.ui.components.FavoriteHeart
 import dev.scharkenberg.purpledisc.ui.components.LoadView
 import dev.scharkenberg.purpledisc.ui.components.LocalOfflineMode
 import dev.scharkenberg.purpledisc.ui.components.MoreButton
@@ -84,6 +87,7 @@ import dev.scharkenberg.purpledisc.ui.theme.Size
 import dev.scharkenberg.purpledisc.ui.theme.Space
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import dev.scharkenberg.purpledisc.data.Favorites
 
 /** A top bar with a back arrow, the frame of every Library page. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -110,7 +114,10 @@ fun PageBar(title: String, onBack: () -> Unit, badge: Int? = null, actions: @Com
     )
 }
 
-/** A list row with a cover: Library lists, the book layout's left page. */
+/**
+ * A list row with a cover: Library lists, the book layout's left page. [favorite] ("album" to
+ * its id, ...) puts its heart before [trailing].
+ */
 @Composable
 fun CoverRow(
     title: String,
@@ -119,8 +126,18 @@ fun CoverRow(
     onClick: () -> Unit,
     selected: Boolean = false,
     round: Boolean = false,
+    favorite: Pair<String, String>? = null,
+    menu: CollectionSheetRequest? = null,
     trailing: @Composable () -> Unit = {},
 ) {
+    val openMenu = LocalCollectionSheet.current
+    val end: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            favorite?.let { FavoriteHeart(it.first, it.second) }
+            trailing()
+            menu?.let { m -> MoreButton { openMenu(m) } }
+        }
+    }
     ListItem(
         selected = selected,
         onClick = onClick,
@@ -128,7 +145,7 @@ fun CoverRow(
         leadingContent = {
             Artwork(artworkUrl, Modifier.size(Size.rowArt), shape = if (round) CircleShape else MaterialTheme.shapes.small, shown = Size.rowArt)
         },
-        trailingContent = trailing,
+        trailingContent = end,
     ) { Text(title.ifBlank { stringResource(R.string.unknown_title) }, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
@@ -240,6 +257,7 @@ fun PlaylistsScreen(onBack: () -> Unit, onNavigate: (String) -> Unit, onMessage:
                         p.artworkUrl,
                         onClick = { onNavigate(Routes.playlist(p.id, p.name)) },
                         onLongClick = if (!offlineMode && own(p)) { { actionsFor = p } } else null,
+                        favorite = ("playlist" to p.id).takeUnless { own(p) },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -308,7 +326,7 @@ fun PlaylistsBookScreen(player: PlayerController, hingeBounds: Rect, onBack: () 
                             ) { Text(stringResource(R.string.home_liked)) }
                         }
                         items(list, key = { it.id }) { p ->
-                            CoverRow(p.name, playlistLine(p), p.artworkUrl, onClick = { selected = p }, selected = selected?.id == p.id)
+                            CoverRow(p.name, playlistLine(p), p.artworkUrl, onClick = { selected = p }, selected = selected?.id == p.id, favorite = ("playlist" to p.id).takeUnless { Favorites.isOwn(p.ownerId) }, menu = CollectionSheetRequest("playlist", p.id, p.name))
                         }
                     }
                 }

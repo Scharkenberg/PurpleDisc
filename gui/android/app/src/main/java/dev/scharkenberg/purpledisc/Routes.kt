@@ -12,6 +12,7 @@ object Routes {
     const val ALBUMS = "albums"
     const val ARTISTS = "artists"
     const val PODCASTS = "podcasts"
+    const val RADIO = "radio"
     const val DOWNLOADED = "downloaded"
     const val HISTORY = "history"
     const val CHARTS = "charts"

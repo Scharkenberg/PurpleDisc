@@ -86,13 +86,6 @@ enum Engine {
     static func favorites() async throws -> [Track] {
         try decode(await run { PdmobileFavorites() }, as: TracksResponse.self).tracks
     }
-    /// Just the account's liked-track ids (a lightweight `FavoriteIDsJSON` fetch,
-    /// no full track objects) so hearts stay truthful cheaply. Empty on an
-    /// error or logged out, so callers guard against wiping a good cache.
-    static func favoriteIDs() async -> [String] {
-        let json = await run { PdmobileFavoriteIDsJSON() }
-        return (try? decoder.decode([String].self, from: Data(json.utf8))) ?? []
-    }
     static func playlists() async throws -> [Playlist] {
         try decode(await run { PdmobilePlaylists() }, as: PlaylistsResponse.self).playlists
     }
@@ -151,24 +144,27 @@ enum Engine {
 
     // MARK: - Playback
 
-    /// False only on a failure: the engine answers 1 started, 0 failed, 2 when
-    /// a newer play (another tap, a remote) took over first, which is not one.
-    static func play(id: String, durationMs: Int64) async -> Bool {
-        await run { PdmobilePlay(id, durationMs) != 0 }
+    /// Plays an item as its kind says ("track", "episode", "live" a station from the live edge),
+    /// leaving the queue the app holds as it is. False only on a failure: the engine answers 1
+    /// started, 0 failed, 2 when a newer play (another tap, a remote) took over first.
+    static func playItem(_ kind: String, _ id: String, durationMs: Int64) async -> Bool {
+        await run { PdmobilePlayItem(kind, id, durationMs) != 0 }
     }
-    static func playEpisode(id: String, durationMs: Int64) async -> Bool {
-        await run { PdmobilePlayEpisodeMS(id, durationMs) != 0 }
+
+    // MARK: - Live radio
+
+    /// The Radio page: favorite stations first, then Deezer's rows.
+    static func radio() async throws -> RadioPage { try decode(await run { PdmobileRadioJSON() }, as: RadioPage.self) }
+    /// Stations whose name matches `query`; empty on failure.
+    static func searchStations(_ query: String) async -> [Station] {
+        (try? decode(await run { PdmobileSearchStationsJSON(query, 20) }, as: [Station].self)) ?? []
     }
+    /// Moves exactly when the now-playing payload does (a station's title included).
+    static func nowPlayingVersion() -> Int64 { PdmobileNowPlayingVersion() }
     /// Resolves and buffers the next queue track so the engine swaps into it
     /// seamlessly at the track boundary (mirrors the desktop GUIs' DZPreload).
-    /// False on failure — the caller then falls back to a plain re-resolve at
-    /// the boundary. `PdmobilePreload` is the gomobile binding of
-    /// `Preload(id string) error` (BOOL + NSError out-param).
-    static func preload(id: String) async -> Bool {
-        await run {
-            var err: NSError?
-            return PdmobilePreload(id, &err) && err == nil
-        }
+    static func preload(id: String) async {
+        await run { PdmobilePreload(id) }
     }
     /// Discards a previously armed preload. Call whenever the upcoming track
     /// stops being deterministic (shuffle/repeat toggles, queue edits, stop).
@@ -190,6 +186,14 @@ enum Engine {
     static func durationMS() -> Int64 { PdmobileDurationMS() }
     static func finishedCount() -> Int { PdmobileFinishedCount() }
     static func format() -> String { PdmobileFormat() }
+    /// The chip for the playing stream ("MP3", "FLAC"): the engine's, no app splits the label.
+    static func formatChip() -> String { PdmobileFormatChip() }
+
+    /// The format chip's panel: the stream as it plays, what its decoder found, the setting.
+    static func formatDetails() async -> FormatDetails? {
+        let json = await run { PdmobileFormatDetailsJSON() }
+        return try! JSONDecoder().decode(FormatDetails.self, from: Data(json.utf8)) // the engine's own JSON
+    }
 
     static func nowPlaying() async -> Track? {
         let json = await run { PdmobileNowPlaying() }
@@ -201,6 +205,21 @@ enum Engine {
 
     static func addFavorite(_ id: String) async -> Bool { await run { PdmobileAddFavorite(id) } }
     static func removeFavorite(_ id: String) async -> Bool { await run { PdmobileRemoveFavorite(id) } }
+    /// An album, artist, playlist or podcast among the favorites (kind "album", ...).
+    /// A search's top result; nil when there is none.
+    static func bestResult(_ query: String) async -> SearchItem? {
+        let item = try? decoder.decode(SearchItem.self, from: Data(await run { PdmobileBestResultJSON(query) }.utf8))
+        return item?.id.isEmpty == false ? item : nil
+    }
+    static func setFavorite(_ kind: String, _ id: String, _ on: Bool) async -> Bool {
+        await run { PdmobileSetFavorite(kind, id, on) }
+    }
+    /// The engine's favorites set ("track:<id>", "album:<id>", ..., "own:<id>"); nil while it is
+    /// not read. Its version moves on every change; both are memory reads.
+    static func favoriteKeys() -> [String]? {
+        try! decoder.decode([String]?.self, from: Data(PdmobileFavoriteKeysJSON().utf8)) // the engine's own JSON
+    }
+    static func favoritesVersion() -> Int64 { PdmobileFavoritesVersion() }
     static func addToPlaylist(_ playlistID: String, trackID: String) async -> Bool {
         await run { PdmobileAddToPlaylist(playlistID, trackID) }
     }
@@ -225,6 +244,10 @@ enum Engine {
     static func gapless() -> Bool { PdmobileGapless() }
     static func setCrossfadeMS(_ ms: Int) { PdmobileSetCrossfadeMS(ms) }
     static func crossfadeMS() -> Int { PdmobileCrossfadeMS() }
+    /// What follows a track played from search results: 0 the next results, 1 nothing,
+    /// 2 the track's song radio.
+    static func setAfterSearch(_ mode: String) { PdmobileSetAfterSearch(mode) }
+    static func afterSearch() -> String { PdmobileAfterSearch() }
 
     /// On-disk raw-stream cache budget in MB (0 = disabled). Both read and write
     /// touch `media.json`, so they run off the main thread. The cache attaches to
@@ -253,8 +276,7 @@ enum Engine {
 
     /// Serializes a partial EQ update for `PdmobileSetEQJSON` (every key optional).
     private static func applyEQ(_ fields: [String: Any]) {
-        guard let data = try? JSONSerialization.data(withJSONObject: fields),
-              let json = String(data: data, encoding: .utf8) else { return }
+        let json = String(decoding: try! JSONSerialization.data(withJSONObject: fields), as: UTF8.self) // numbers, strings, bools
         _ = PdmobileSetEQJSON(json)
     }
 
@@ -307,6 +329,37 @@ enum Engine {
     /// Aligns the engine queue's cursor to `i` (clamped; no-op when empty).
     static func setQueueIndex(_ i: Int) async { await run { PdmobileSetQueueIndex(i) } }
 
+    /// The engine queue's content version (not cursor moves) and its tracks and cursor, so the
+    /// app adopts what the engine added (a song radio's mix, a queued album, a remote's edit).
+    static func queueVersion() -> Int64 { PdmobileQueueVersion() }
+    struct QueueSnapshot: Decodable { let version: Int64; let index: Int; let tracks: [Track] }
+    static func queueSnapshot() -> QueueSnapshot? { try! decode(PdmobileQueueJSON(), as: QueueSnapshot.self) } // the engine's own JSON
+
+    /// The list the next plays come from, for the listen log and the engine's radio top-up.
+    static func setListenContext(_ type: String, _ id: String) { PdmobileSetListenContext(type, id) }
+
+    /// An item's deezer.com link by its kind ("track", "live", "album", "artist", "playlist",
+    /// "podcast", "episode"); empty when it has none.
+    static func shareURL(_ kind: String, _ id: String) -> String { PdmobileItemShareURL(kind, id) }
+
+
+    /// An item's key in the favorites set: "track:<id>", "livestream:<id>" for a station, ...
+    static func itemKey(_ kind: String, _ id: String) -> String { PdmobileItemKey(kind, id) }
+
+    /// Whether an item of kind ("live" a station, "track", "episode") may take action: the engine's
+    /// rule for every app.
+    static func allows(_ kind: String, _ action: String) -> Bool { PdmobileRefusal(kind, action).isEmpty }
+
+    /// A whole album or playlist queued after the playing track (next) or at the end of the
+    /// engine queue (played when nothing is queued): the count, -1 on failure.
+    static func queueCollection(_ kind: String, _ id: String, next: Bool) async -> Int {
+        await run { PdmobileQueueCollection(kind, id, next) }
+    }
+    /// A whole album or playlist into a playlist in one request: the count, -1 on failure.
+    static func addCollectionToPlaylist(_ kind: String, _ id: String, _ playlistID: String) async -> Int {
+        await run { PdmobileAddCollectionToPlaylist(kind, id, playlistID) }
+    }
+
     // MARK: - Engine queue edits (Up-Next screen)
 
     /// Removes the engine-queue row at `index` (the engine ignores the currently
@@ -316,8 +369,16 @@ enum Engine {
     /// Reorders the engine queue (`from` -> final index `to`); the cursor follows
     /// the tracks it referenced. Out-of-range / `from == to` are engine no-ops.
     static func queueMove(from: Int, to: Int) async { await run { PdmobileQueueMove(from, to) } }
+    /// Appends `track` to the engine queue ("Add to queue").
+    static func queueAppend(_ track: Track) async {
+        let json = queueJSON([track])
+        await run {
+            var err: NSError?
+            _ = PdmobileAppendQueueJSON(json, &err)
+        }
+    }
     /// Inserts `track` immediately after the engine queue's current row
-    /// ("Play Next"). The wire JSON is the same shape `setQueueJSON` accepts; the
+    /// ("Play next"). The wire JSON is the same shape `setQueueJSON` accepts; the
     /// engine takes the first element of the 1-item array.
     static func queueInsertNext(_ track: Track) async {
         let json = queueJSON([track])
@@ -339,11 +400,11 @@ enum Engine {
                 "albumName": t.albumName,
                 "artworkUrl": t.artworkUrl,
                 "explicit": t.explicit,
+                "live": t.isLive,
+                "station": t.station,
             ]
         }
-        guard let data = try? JSONSerialization.data(withJSONObject: arr),
-              let json = String(data: data, encoding: .utf8) else { return "[]" }
-        return json
+        return String(decoding: try! JSONSerialization.data(withJSONObject: arr), as: UTF8.self) // plain values
     }
 
     // MARK: - Web remote
@@ -442,4 +503,16 @@ enum Engine {
     // MARK: - Misc
 
     static func fetch(_ url: String) async -> Data? { await runFetch { PdmobileFetch(url) } }
+
+    private struct WashReply: Decodable { let color: String; let alpha: Double }
+
+    /// A cover's dominant color as 0xRRGGBB and how much of it may lie over the background
+    /// behind text (black under white text in dark mode, white under black) while the text
+    /// keeps 4.5:1 (CoverWash); nil when its picture could not be read.
+    static func coverWash(_ url: String, dark: Bool) async -> (rgb: UInt32, alpha: Double)? {
+        let json = await runFetch { PdmobileCoverWash(url, dark ? "#000000" : "#ffffff", dark ? "#ffffff" : "#000000") }
+        guard let w = try? decode(json, as: WashReply.self), w.color.count == 7,
+              let rgb = UInt32(w.color.dropFirst(), radix: 16) else { return nil }
+        return (rgb, w.alpha)
+    }
 }

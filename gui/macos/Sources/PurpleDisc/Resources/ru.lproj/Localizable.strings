@@ -31,9 +31,7 @@
 "Sign in" = "Войти";
 
 /* Free-account gate */
-"Premium required" = "Требуется Premium";
 "Purple Disc needs a Deezer Premium subscription to stream. Your account: %@. Subscribe at deezer.com, then restart Purple Disc." = "Для потоковой передачи Purple Disc нужна подписка Deezer Premium. Ваш аккаунт: %@. Оформите подписку на deezer.com и перезапустите Purple Disc.";
-"Log in with a different account" = "Войти с другим аккаунтом";
 "Quit Purple Disc" = "Выйти из Purple Disc";
 
 /* Explicit badge */
@@ -50,7 +48,7 @@
 "Audio is decrypted and decoded on this device. Your ARL goes only to Deezer." = "Аудио расшифровывается и декодируется на этом устройстве. Ваш ARL передаётся только Deezer.";
 "AGPL-3.0 · Not affiliated with Deezer." = "AGPL-3.0 · Не связано с Deezer.";
 "Checking…" = "Проверка…";
-"Check for Updates" = "Проверить обновления";
+"Check for updates" = "Проверить обновления";
 "Download v%@" = "Скачать v%@";
 "Done" = "Готово";
 
@@ -62,11 +60,11 @@
 "Time" = "Время";
 "Unlike" = "Убрать из любимых";
 "Like" = "В любимые";
-"Add to Playlist…" = "Добавить в плейлист…";
-"Go to Artist" = "Перейти к исполнителю";
+"Add to playlist…" = "Добавить в плейлист…";
+"Go to artist" = "Перейти к исполнителю";
 
 /* Playlist grid + create/rename/delete */
-"New Playlist" = "Новый плейлист";
+"New playlist" = "Новый плейлист";
 "Open" = "Открыть";
 "Rename…" = "Переименовать…";
 "Delete…" = "Удалить…";
@@ -74,7 +72,7 @@
 "Create" = "Создать";
 "Cancel" = "Отмена";
 "Name your new playlist." = "Дайте название новому плейлисту.";
-"Rename Playlist" = "Переименовать плейлист";
+"Rename playlist" = "Переименовать плейлист";
 "Save" = "Сохранить";
 "Enter a new name." = "Введите новое название.";
 "Delete “%@”?" = "Удалить «%@»?";
@@ -89,13 +87,13 @@
 "Albums" = "Альбомы";
 
 /* Settings — audio */
-"Audio Quality" = "Качество звука";
+"Audio quality" = "Качество звука";
 "Normal · MP3 128" = "Обычное · MP3 128";
 "High · MP3 320" = "Высокое · MP3 320";
 "HiFi · FLAC lossless" = "HiFi · FLAC без потерь";
 "Applied immediately and on next launch." = "Применяется сразу и при следующем запуске.";
-"Output Device" = "Устройство вывода";
-"System Default" = "Как в системе";
+"Output device" = "Устройство вывода";
+"System default" = "Как в системе";
 "%@ (System Default)" = "%@ (как в системе)";
 "Choose where audio plays. Switching takes effect on the next track or seek." = "Выберите, где воспроизводить звук. Смена вступит в силу со следующего трека или перемотки.";
 "Gapless playback" = "Воспроизведение без пауз";
@@ -103,6 +101,11 @@
 "Crossfade" = "Кроссфейд";
 "Off" = "Выкл.";
 "Fades the end of one track into the start of the next." = "Плавно сводит конец одного трека с началом следующего.";
+"After a track from search" = "После трека из поиска";
+"What plays once a track you picked in search results ends" = "Что играет, когда заканчивается трек, выбранный в результатах поиска";
+"The next results" = "Следующие результаты";
+"Nothing" = "Ничего";
+"Radio from that track" = "Радио по этому треку";
 "Sleep timer" = "Таймер сна";
 "%d min" = "%d мин";
 "End of track" = "В конце трека";
@@ -123,7 +126,7 @@
 "Allow on local network (LAN)" = "Разрешить в локальной сети (LAN)";
 "Access token" = "Токен доступа";
 "None" = "Нет";
-"Phone Remote" = "Пульт на телефоне";
+"Phone remote" = "Пульт на телефоне";
 "Scan with your phone (same Wi-Fi), then enter the code." = "Отсканируйте телефоном (та же Wi-Fi), затем введите код.";
 "Stored in %@" = "Хранится в %@";
 
@@ -141,8 +144,8 @@
 /* Lyrics / artist */
 "No lyrics available" = "Текст недоступен";
 "Couldn't load this artist." = "Не удалось загрузить исполнителя.";
-"Top Tracks" = "Популярные треки";
-"Related Artists" = "Похожие исполнители";
+"Top tracks" = "Популярные треки";
+"Related artists" = "Похожие исполнители";
 
 /* Podcasts */
 "Search podcasts" = "Поиск подкастов";
@@ -150,9 +153,9 @@
 "Podcast" = "Подкаст";
 
 /* Charts */
-"Top Albums" = "Топ альбомов";
-"Top Artists" = "Топ исполнителей";
-"Top Playlists" = "Топ плейлистов";
+"Top albums" = "Топ альбомов";
+"Top artists" = "Топ исполнителей";
+"Top playlists" = "Топ плейлистов";
 
 /* Device picker */
 "Connect to a Device" = "Подключиться к устройству";
@@ -166,9 +169,9 @@
 "Device" = "Устройство";
 
 /* Add to playlist */
-"Add to Playlist" = "Добавить в плейлист";
+"Add to playlist" = "Добавить в плейлист";
 "New playlist…" = "Новый плейлист…";
-"Your Playlists" = "Ваши плейлисты";
+"Your playlists" = "Ваши плейлисты";
 
 /* Home greeting */
 "Good morning" = "Доброе утро";
@@ -222,11 +225,12 @@
 "%d MB" = "%d МБ";
 "%d in queue" = "%d в очереди";
 "Add to queue" = "Добавить в очередь";
+"Added to queue" = "Добавлено в очередь";
 "All" = "Все";
 "Available offline" = "Доступно офлайн";
 "Clear" = "Очистить";
 "Download album" = "Скачать альбом";
-"Download for offline" = "Скачать для офлайна";
+"Keep offline" = "Сохранить офлайн";
 "Download playlist" = "Скачать плейлист";
 "History" = "История";
 "Last 30 days" = "Последние 30 дней";
@@ -248,6 +252,28 @@
 "Start radio" = "Запустить радио";
 "Stream cache" = "Кэш потока";
 "Total listening time" = "Общее время прослушивания";
-"Up Next" = "Далее";
+"Up next" = "Далее";
 "“%@” available offline" = "«%@» доступно офлайн";
 "“%@” is available offline" = "«%@» доступно офлайн";
+"Flow" = "Flow";
+"Share…" = "Поделиться…";
+"Add to favorites" = "Добавить в избранное";
+"Remove from favorites" = "Удалить из избранного";
+"Top result" = "Лучший результат";
+"Couldn't update Like — check your connection." = "Не удалось обновить «Нравится» — проверьте подключение.";
+
+/* Queue and item menus */
+"No playable tracks" = "Нет доступных треков";
+"Couldn't load results" = "Не удалось загрузить результаты";
+"Playing next" = "Будет следующим";
+"More" = "Ещё";
+
+/* Live radio */
+"Live radio" = "Радио в эфире";
+"LIVE" = "ЭФИР";
+"Reconnecting…" = "Переподключение…";
+"Favorite stations" = "Избранные станции";
+"Stations" = "Станции";
+"This station can't be played." = "Эту станцию нельзя воспроизвести.";
+"No stations here right now." = "Сейчас здесь нет станций.";
+"Play station" = "Слушать станцию";

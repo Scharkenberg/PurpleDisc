@@ -18,8 +18,8 @@ enum RepeatMode: Int, CaseIterable {
     var accessibilityValue: String {
         switch self {
         case .off: return String(localized: "Off")
-        case .all: return String(localized: "Repeat All")
-        case .one: return String(localized: "Repeat One")
+        case .all: return String(localized: "Repeat all")
+        case .one: return String(localized: "Repeat one")
         }
     }
 
@@ -52,7 +52,7 @@ enum RepeatMode: Int, CaseIterable {
 }
 
 /// Owns the play queue and mirrors the Go engine's transport state for the UI.
-/// Polls `PdmobileFinishedCount()` every 0.4s to notice track completion (the
+/// Polls `PdmobileFinishedCount()` on the schedule of `pollDelay` to notice track completion (the
 /// engine has no completion callback across the gomobile boundary) and drives
 /// auto-advance client-side, honoring shuffle/repeat — the same pattern the
 /// desktop/Android GUIs use.
@@ -68,7 +68,7 @@ final class PlayerController: ObservableObject {
     @Published private(set) var durationMs: Int64 = 0
     @Published var isShuffle = false {
         didSet {
-            // Reconciling from engine truth (B1): don't echo the value straight
+            // Reconciling from engine truth: don't echo the value straight
             // back to the engine or re-arm — just reflect it.
             guard !applyingEngineState else { return }
             // Hold off reconciling for a beat so the optimistic value isn't
@@ -76,13 +76,14 @@ final class PlayerController: ObservableObject {
             // confirms the change.
             suppressModeReconcileUntil = Date().addingTimeInterval(Self.modeReconcileGrace)
             let on = isShuffle
-            Task { await Engine.setShuffle(on) }
+            Task { await Engine.setShuffle(on); pollSoon() }
             // Shuffle changes what "next" means: re-arm (or discard) the preload.
             armPreload()
         }
     }
     @Published private(set) var repeatMode: RepeatMode = .off
     @Published private(set) var formatLabel: String = ""
+    @Published private(set) var formatChip: String = ""
     /// Set while `tick()` reconciles isShuffle/repeatMode from the engine so the
     /// isShuffle didSet doesn't loop the reconciled value back to the engine.
     private var applyingEngineState = false
@@ -115,6 +116,8 @@ final class PlayerController: ObservableObject {
 
     private var timer: Timer?
     private var lastFinished = 0
+    private var radioSeed: String?           // a search pick whose song radio the engine appends
+    private var lastQueueVersion: Int64 = -1 // the engine queue's version as last adopted (tick)
     // Gapless: id of the queue track armed engine-side via Engine.preload, or
     // nil when nothing is armed. When the armed track matches the deterministic
     // next entry at a track boundary, tick() advances the UI pointer without
@@ -141,34 +144,76 @@ final class PlayerController: ObservableObject {
         observeAudioSessionNotifications()
     }
 
-    /// Starts the 0.4s poll loop; call once the engine is logged in.
+    /// Starts the poll; call once the engine is logged in.
     func start() {
         guard timer == nil else { return }
         lastFinished = Engine.finishedCount()
-        let t = Timer(timeInterval: 0.4, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.tick() }
+        pollSoon()
+    }
+
+    /// The poll's schedule: 250 ms while playing in the foreground, a second while loading,
+    /// playing in the background or driving a Connect device, 5 s otherwise.
+    private var pollDelay: TimeInterval {
+        let routed = !connectedDeviceAddr.isEmpty
+        if state == .playing && !routed {
+            return UIApplication.shared.applicationState == .active ? 0.25 : 1
+        }
+        return state == .loading || state == .playing || routed ? 1 : 5
+    }
+
+    /// Polls at once (a command was sent), then on the schedule.
+    func pollSoon() { schedulePoll(after: 0.03) }
+
+    private func schedulePoll(after delay: TimeInterval) {
+        timer?.invalidate()
+        let t = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                self.tick()
+                self.schedulePoll(after: self.pollDelay)
+            }
         }
         RunLoop.main.add(t, forMode: .common)
         timer = t
     }
 
+    /// Assigns a published value only when it changed, so an unchanged poll redraws nothing.
+    private func assign<T: Equatable>(_ path: ReferenceWritableKeyPath<PlayerController, T>, _ value: T) {
+        if self[keyPath: path] != value { self[keyPath: path] = value }
+    }
+
+    private var lastFormatVersion: Int64 = -1
+
     private func tick() {
+        LibraryStore.shared.followFavorites()
+        // One read of the now-playing version a tick: the format and a station's title follow it.
+        let npVersion = Engine.nowPlayingVersion()
+        // The play queue follows what the engine added to its queue (a song radio's mix, a
+        // remote's edit) when the queue's version moves.
+        if !queue.isEmpty, Engine.queueVersion() != lastQueueVersion, let snap = Engine.queueSnapshot() {
+            adoptEngineQueue(snap)
+        }
         if !playbackRequestPending {
-            state = PlayerState(rawValue: Engine.state()) ?? .stopped
-            if !seeking { positionMs = Engine.positionMS() }
+            assign(\.state, PlayerState(rawValue: Engine.state()) ?? .stopped)
+            if !seeking { assign(\.positionMs, Engine.positionMS()) }
             // The engine reports 0 for podcast episodes; fall back to the
             // client-known duration so the scrubber / lock screen stay usable.
             let engineDuration = Engine.durationMS()
-            durationMs = engineDuration > 0 ? engineDuration : (current?.durationMs ?? 0)
-            formatLabel = Engine.format()
-            isPreview = current != nil && Engine.isPreview()
+            assign(\.durationMs, engineDuration > 0 ? engineDuration : (current?.durationMs ?? 0))
+            // the format moves only with the now-playing version
+            if npVersion != lastFormatVersion {
+                lastFormatVersion = npVersion
+                assign(\.formatLabel, Engine.format())
+                assign(\.formatChip, Engine.formatChip())
+            }
+            assign(\.isPreview, current != nil && Engine.isPreview())
         }
         let addr = Engine.connectedDevice()
-        connectedDeviceAddr = addr
+        assign(\.connectedDeviceAddr, addr)
         // Routing dropped back to local (e.g. the engine disconnected): forget
         // the captured device name so the casting banner disappears cleanly.
-        if addr.isEmpty { connectedDeviceName = "" }
-        // B1: reflect the engine's shuffle/repeat truth — its own queue locally,
+        if addr.isEmpty { assign(\.connectedDeviceName, "") }
+        // Reflect the engine's shuffle/repeat truth — its own queue locally,
         // or the routed remote host's snapshot while casting / driven externally.
         reconcileTransportModes()
 
@@ -191,6 +236,18 @@ final class PlayerController: ObservableObject {
                 advance(auto: true)
             }
         }
+        // A station's title follows what it plays now, under the same id.
+        if let cur = current, cur.isLive {
+            if npVersion != lastNowPlayingVersion {
+                lastNowPlayingVersion = npVersion
+                Task {
+                    if let np = await Engine.nowPlaying(), np.isLive, np.id == self.current?.id, np != self.current {
+                        self.current = np
+                        if !np.artworkUrl.isEmpty { self.loadArtwork(url: np.artworkUrl) }
+                    }
+                }
+            }
+        }
         updateOutputSuspension()
         updateNowPlayingInfo()
     }
@@ -202,16 +259,70 @@ final class PlayerController: ObservableObject {
         let idx = list.firstIndex(of: track) ?? 0
         queue = list
         currentIndex = idx
+        newList()
         playCurrent()
         syncEngineQueue()
+    }
+
+    /// Play a track picked in search results. What follows it is the after-search
+    /// setting: the results after it, nothing, or the track's song radio, which plays the
+    /// track at once under its mix's listen context: the engine appends the mix behind it
+    /// and tick() follows the engine queue.
+    func playFromSearch(_ track: Track, in results: [Track]) {
+        switch Engine.afterSearch() {
+        case "none": play(track)
+        case "radio":
+            radioSeed = track.id
+            play(track)
+        default: play(track, in: results)
+        }
     }
 
     func playQueue(_ tracks: [Track], startAt index: Int = 0) {
         guard !tracks.isEmpty else { return }
         queue = tracks
         currentIndex = min(max(index, 0), tracks.count - 1)
+        newList()
         playCurrent()
         syncEngineQueue()
+    }
+
+    /// A new list: a search pick's song radio under its mix's context (the engine tops it up),
+    /// any other list under none, so the engine appends nothing behind it. A store, not a request.
+    private func newList() {
+        if let first = currentIndex.flatMap({ queue.indices.contains($0) ? queue[$0] : nil }), first.isLive {
+            Engine.setListenContext("livestream", first.id)   // a station's own context
+        } else {
+            Engine.setListenContext(radioSeed == nil ? "" : "track_mix_contextual", radioSeed ?? "")
+        }
+        radioSeed = nil
+    }
+
+    /// Plays a station, the stations of `list` as the queue so Next and Previous step through them.
+    func playStation(_ s: Station, in list: [Station]) {
+        guard s.canPlay else { return }
+        let rows = list.map(\.asTrack)
+        playQueue(rows.isEmpty ? [s.asTrack] : rows, startAt: list.firstIndex { $0.id == s.id } ?? 0)
+    }
+
+    private var lastNowPlayingVersion: Int64 = -1
+
+    /// A whole album or playlist queued by the engine; the play queue then takes the engine's.
+    func queueCollection(_ kind: String, _ id: String, next: Bool) async -> Int {
+        let n = await Engine.queueCollection(kind, id, next: next)
+        if n > 0, let snap = Engine.queueSnapshot() { adoptEngineQueue(snap) }
+        return n
+    }
+
+    /// The engine queue as the play queue (a queued album, a song radio's top-up, a remote's
+    /// edit), keeping the playing row.
+    private func adoptEngineQueue(_ snap: Engine.QueueSnapshot) {
+        lastQueueVersion = snap.version
+        guard !snap.tracks.isEmpty else { return }
+        queue = snap.tracks
+        if snap.index >= 0, snap.index < snap.tracks.count { currentIndex = snap.index }
+        preloadedId = nil
+        armPreload()
     }
 
     func playEpisode(_ episode: Episode) {
@@ -229,6 +340,7 @@ final class PlayerController: ObservableObject {
         durationMs = episode.durationMs
         state = .loading
         formatLabel = ""
+        formatChip = ""
         isPreview = false
         loadArtwork(url: episode.artworkUrl)
         // Re-baseline so a finish from the previous track landing in the same
@@ -239,11 +351,12 @@ final class PlayerController: ObservableObject {
         let token = playbackToken
         playbackRequestPending = true
         Task {
-            let started = await Engine.playEpisode(id: episode.id, durationMs: episode.durationMs)
+            let started = await Engine.playItem("episode", episode.id, durationMs: episode.durationMs)
             guard token == playbackToken else { return }
             lastFinished = Engine.finishedCount()
             playbackRequestPending = false
             state = started ? (PlayerState(rawValue: Engine.state()) ?? .loading) : .errored
+            pollSoon()
         }
     }
 
@@ -258,6 +371,7 @@ final class PlayerController: ObservableObject {
         durationMs = track.durationMs
         state = .loading
         formatLabel = ""
+        formatChip = ""
         isPreview = false
         // A full play discards any armed preload engine-side; forget ours too
         // so armPreload() re-arms (or clears) from scratch once the start lands.
@@ -270,11 +384,13 @@ final class PlayerController: ObservableObject {
         let token = playbackToken
         playbackRequestPending = true
         Task {
-            let started = await Engine.play(id: track.id, durationMs: track.durationMs)
+            // Played as its kind (a station from the live edge), from the queue the app holds.
+            let started = await Engine.playItem(track.kind, track.id, durationMs: track.durationMs)
             guard token == playbackToken else { return }
             lastFinished = Engine.finishedCount()
             playbackRequestPending = false
             state = started ? (PlayerState(rawValue: Engine.state()) ?? .loading) : .errored
+            pollSoon()
             // Gapless: arm the deterministic next track once this one is live.
             if started { armPreload() }
         }
@@ -300,23 +416,20 @@ final class PlayerController: ObservableObject {
     /// Connect remote: the remote streams its own audio, so a local preload
     /// would download a duplicate stream for nothing.
     private func nextTrackForPreload() -> Track? {
-        guard seamless, connectedDeviceAddr.isEmpty, let n = deterministicNextIndex() else { return nil }
+        // Nothing follows a station seamlessly, nor does one follow: the engine refuses to queue one.
+        guard seamless, connectedDeviceAddr.isEmpty, current.map({ Engine.allows($0.kind, "queue") }) ?? true,
+              let n = deterministicNextIndex(), Engine.allows(queue[n].kind, "queue") else { return nil }
         return queue[n]
     }
 
     /// Arms the deterministic next track engine-side (or discards a stale
-    /// preload when the upcoming track is no longer knowable). A failed
-    /// preload just leaves `preloadedId` nil, so tick() falls back to the
-    /// plain full-resolve advance at the boundary.
+    /// preload when the upcoming track is no longer knowable).
     private func armPreload() {
         let next = nextTrackForPreload()
         if let next {
             guard next.id != preloadedId else { return }
             preloadedId = next.id
-            Task {
-                let ok = await Engine.preload(id: next.id)
-                if !ok, preloadedId == next.id { preloadedId = nil }
-            }
+            Task { await Engine.preload(id: next.id) }
         } else if preloadedId != nil {
             preloadedId = nil
             Task { await Engine.clearPreload() }
@@ -337,6 +450,7 @@ final class PlayerController: ObservableObject {
         durationMs = engineDuration > 0 ? engineDuration : track.durationMs
         state = .playing
         formatLabel = Engine.format()
+        formatChip = Engine.formatChip()
         isPreview = Engine.isPreview()
         loadArtwork(url: track.artworkUrl)
         preloadedId = nil
@@ -349,15 +463,16 @@ final class PlayerController: ObservableObject {
     func togglePlayPause() {
         guard hasNowPlaying else { return }
         if !isPlaying { beginAudioPlayback() }
-        Task { await Engine.togglePause() }
+        Task { await Engine.togglePause(); pollSoon() }
     }
-    func pause() { Task { await Engine.pause() } }
+    func pause() { Task { await Engine.pause(); pollSoon() } }
     func resume() {
         beginAudioPlayback()
-        Task { await Engine.resume() }
+        Task { await Engine.resume(); pollSoon() }
     }
 
     func seek(to ms: Int64) {
+        if let c = current, !Engine.allows(c.kind, "seek") { return }   // a station has no position
         seekToken += 1
         let token = seekToken
         seeking = true
@@ -365,13 +480,14 @@ final class PlayerController: ObservableObject {
         Task {
             await Engine.seek(ms: ms)
             if token == seekToken { seeking = false }
+            pollSoon()
         }
     }
 
     func next() { advance(auto: false) }
 
     func previous() {
-        if positionMs >= 5000 || currentIndex == nil { // from 5 s in, restart the track
+        if (positionMs >= 3000 && current.map({ Engine.allows($0.kind, "seek") }) ?? true) || currentIndex == nil { // from 3 s in, restart the track
             seek(to: 0)
             return
         }
@@ -397,7 +513,7 @@ final class PlayerController: ObservableObject {
             return
         }
         var newIndex: Int
-        if isShuffle && queue.count > 1 {
+        if isShuffle && queue.count > 1 && Engine.allows(queue[idx].kind, "shuffle") {
             repeat { newIndex = Int.random(in: 0..<queue.count) } while newIndex == idx
         } else {
             newIndex = idx + 1
@@ -423,6 +539,7 @@ final class PlayerController: ObservableObject {
         Task {
             await Engine.stop()
             await Engine.clearPreload()
+            pollSoon()
         }
         current = nil
         currentIndex = nil
@@ -496,7 +613,7 @@ final class PlayerController: ObservableObject {
         armPreload()
     }
 
-    /// Insert `track` to play right after the current one ("Play Next"). Starts
+    /// Insert `track` to play right after the current one ("Play next"). Starts
     /// it directly when nothing is queued yet.
     func playNext(_ track: Track) {
         guard current != nil, let ci = currentIndex, queue.indices.contains(ci) else {
@@ -509,16 +626,15 @@ final class PlayerController: ObservableObject {
         armPreload()
     }
 
-    /// Append `track` to the end of the queue ("Add to Queue"). Starts it
-    /// directly when nothing is queued yet. There's no granular engine "append",
-    /// so the whole (small) queue is re-pushed — the existing sync pattern.
+    /// Append `track` to the end of the queue ("Add to queue"), the engine's row with it.
+    /// Starts it directly when nothing is queued yet.
     func addToQueue(_ track: Track) {
         guard current != nil, !queue.isEmpty else {
             play(track)
             return
         }
         queue.append(track)
-        syncEngineQueue()
+        Task { await Engine.queueAppend(track) }
         preloadedId = nil
         armPreload()
     }
@@ -600,7 +716,7 @@ final class PlayerController: ObservableObject {
         repeatMode = mode
         suppressModeReconcileUntil = Date().addingTimeInterval(Self.modeReconcileGrace)
         let m = mode.rawValue
-        Task { await Engine.setRepeat(m) }
+        Task { await Engine.setRepeat(m); pollSoon() }
         armPreload()
     }
 
@@ -782,19 +898,52 @@ final class PlayerController: ObservableObject {
         cc.previousTrackCommand.isEnabled = hasNowPlaying
 
         guard let track = current else { return }
+        // Published only when what it shows changed: the system runs the elapsed time on from
+        // the rate, so a tick that only moved the position as expected publishes nothing.
+        let shown = NowPlayingShown(track: track, durationMs: durationMs, playing: isPlaying,
+                                    shuffle: isShuffle, repeatMode: repeatMode, artwork: artwork.map(ObjectIdentifier.init))
+        let now = Date()
+        let expected = lastPublishedPositionMs + (lastShown?.playing == true ? Int64(now.timeIntervalSince(lastPublishedAt) * 1000) : 0)
+        if shown == lastShown && abs(positionMs - expected) < 1500 { return }
+        lastShown = shown
+        lastPublishedPositionMs = positionMs
+        lastPublishedAt = now
+        // What the engine refuses for the item (a station: seek, shuffle, repeat) is not offered.
+        cc.changePlaybackPositionCommand.isEnabled = Engine.allows(track.kind, "seek")
+        cc.changeShuffleModeCommand.isEnabled = Engine.allows(track.kind, "shuffle")
+        cc.changeRepeatModeCommand.isEnabled = Engine.allows(track.kind, "repeat")
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: track.name,
             MPMediaItemPropertyArtist: track.artistLine,
-            MPMediaItemPropertyAlbumTitle: track.albumName,
-            MPMediaItemPropertyPlaybackDuration: Double(durationMs) / 1000,
+            MPMediaItemPropertyAlbumTitle: track.isLive ? track.station : track.albumName,
+            MPMediaItemPropertyPlaybackDuration: track.isLive ? 0 : Double(durationMs) / 1000,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: Double(positionMs) / 1000,
             MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0,
+            MPNowPlayingInfoPropertyIsLiveStream: track.isLive,
         ]
         if let artwork {
-            info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: artwork.size) { _ in artwork }
+            // One artwork object a picture, made when the picture changes.
+            if publishedArtwork?.image !== artwork {
+                publishedArtwork = (artwork, MPMediaItemArtwork(boundsSize: artwork.size) { _ in artwork })
+            }
+            info[MPMediaItemPropertyArtwork] = publishedArtwork?.item
         }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
     }
+
+    /// What the lock screen last showed, to publish only a change.
+    private struct NowPlayingShown: Equatable {
+        let track: Track
+        let durationMs: Int64
+        let playing: Bool
+        let shuffle: Bool
+        let repeatMode: RepeatMode
+        let artwork: ObjectIdentifier?
+    }
+    private var lastShown: NowPlayingShown?
+    private var lastPublishedPositionMs: Int64 = 0
+    private var lastPublishedAt = Date.distantPast
+    private var publishedArtwork: (image: UIImage, item: MPMediaItemArtwork)?
 
     private func configureRemoteCommandCenter() {
         let cc = MPRemoteCommandCenter.shared()

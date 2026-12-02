@@ -24,7 +24,7 @@ final class UpdateStore: ObservableObject {
         Task { await check(manual: false) }
     }
 
-    /// Settings "Check for Updates" row.
+    /// Settings "Check for updates" row.
     func checkNow() async {
         await check(manual: true)
     }

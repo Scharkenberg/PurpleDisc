@@ -32,6 +32,8 @@ internal sealed class OfflineView : View
     private readonly Button _retry, _signInAgain, _shuffle;
     private readonly TextBlock _storage = Ui.Text("", TextKind.SecondaryBody);
     private readonly StackPanel _failed = Ui.Stack(Space.S);
+    // The downloads to the folder this session started, with their progress and a Cancel.
+    private readonly StackPanel _downloads = Ui.Stack(Space.S);
     // What the failure bars show, so a progress tick that changes none of them keeps them.
     private string _failedShown = "";
     private readonly ScrollViewer _scroller;
@@ -49,16 +51,18 @@ internal sealed class OfflineView : View
         _shuffle = Ui.Button(Loc.S("Offline_Shuffle"), Shuffle, Icons.Shuffle);
         _storage.VerticalAlignment = VerticalAlignment.Center;
         _scroller = Ui.Page(Ui.PageTitle(Loc.S("Nav_Offline"), Ui.LabeledSwitch(_mode, "Offline_Mode")),
-            Ui.Stack(Space.L, _offline, Ui.Row(Space.M, _shuffle, _storage), _failed, _state.Root));
+            Ui.Stack(Space.L, _offline, _downloads, Ui.Row(Space.M, _shuffle, _storage), _failed, _state.Root));
         _scroller.Loaded += (_, _) =>
         {
             Offline.Changed += Render;
             Offline.Progress += RenderFailed;
+            App.Downloads.Changed += RenderDownloads;
         };
         _scroller.Unloaded += (_, _) =>
         {
             Offline.Changed -= Render;
             Offline.Progress -= RenderFailed;
+            App.Downloads.Changed -= RenderDownloads;
         };
     }
 
@@ -87,7 +91,37 @@ internal sealed class OfflineView : View
         _shuffle.IsEnabled = Offline.Collections.Count > 0;
         RenderFailed();
         RenderStorage();
+        RenderDownloads();
     }
+
+    // One row per job: title, what it is at, a bar while a batch runs, Cancel while it may.
+    private void RenderDownloads()
+    {
+        var jobs = App.Downloads.Jobs;
+        _downloads.Children.Clear();
+        if (jobs.Count == 0) return;
+        _downloads.Children.Add(Ui.Text(Loc.S("Downloads_Header"), TextKind.SectionTitle));
+        foreach (var j in jobs)
+        {
+            var line = Ui.Text(DownloadLine(j), TextKind.SecondaryBody);
+            var text = Ui.Stack(0, Ui.Text(j.Title.Length > 0 ? j.Title : Loc.S("Downloads_Header"), TextKind.Strong), line);
+            if (j.State == "running" && j.Total > 1)
+                text.Children.Add(new ProgressBar { Maximum = j.Total, Value = j.Done, Margin = new Thickness(0, Space.XS, 0, 0) });
+            var cancel = j.Active ? Ui.IconButton(Icons.Remove, "Btn_Cancel", () => App.Downloads.Cancel(j.Id)) : null;
+            var row = Ui.Grid("auto * auto", Space.M, Ui.Icon(Icons.Download), text, cancel);
+            row.VerticalAlignment = VerticalAlignment.Center;
+            _downloads.Children.Add(row);
+        }
+    }
+
+    private static string DownloadLine(DownloadJobInfo j) => j.State switch
+    {
+        "queued" => Loc.S("Download_Waiting"),
+        "running" => j.Total > 1 ? Loc.Format("Offline_ProgressFormat", j.Done, j.Total) : Loc.S("Download_Running"),
+        "canceled" => Loc.Format("Download_CanceledFormat", j.Title),
+        "failed" => j.Error.Length > 0 ? j.Error : Loc.S("Dialog_DownloadFailBody"),
+        _ => j.Kind == "track" ? j.Path : Loc.Format("Dialog_DownloadBatchDoneFormat", j.Saved, j.Failed, j.Dir),
+    };
 
     // "1.2 GB on this PC", "… MB" until it is known.
     private async void RenderStorage()

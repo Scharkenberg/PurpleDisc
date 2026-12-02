@@ -17,6 +17,7 @@ struct PlaylistDetailView: View {
     @State private var showDeleteConfirm = false
     @State private var showDeleteError = false
     @State private var showRemoveError = false
+    @State private var addingWhole = false
     @Environment(\.dismiss) private var dismiss
 
     init(playlist: Playlist) {
@@ -53,7 +54,21 @@ struct PlaylistDetailView: View {
         }
         .listStyle(.plain)
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $addingWhole) {
+            AddToPlaylistSheet(track: Track(id: playlist.id, name: displayName, durationMs: 0), collectionKind: "playlist")
+        }
         .toolbar {
+            if !canEdit {
+                ToolbarItem(placement: .topBarTrailing) { FavoriteToolbarHeart(kind: "playlist", id: playlist.id) }
+            }
+            // The playlist's menu: play next, add to queue, add to a playlist, favorite, share.
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    ItemMenu(kind: "playlist", id: playlist.id, name: displayName, addingToPlaylist: $addingWhole)
+                } label: {
+                    Label("More", systemImage: "ellipsis.circle")
+                }
+            }
             // The menu carries owner-only edit actions (rename/delete) and, for a
             // paid plan, a whole-playlist download — so it shows when either applies.
             if canEdit || isPremium {
@@ -71,7 +86,7 @@ struct PlaylistDetailView: View {
                                 Label("Rename", systemImage: "pencil")
                             }
                             Button(role: .destructive) { showDeleteConfirm = true } label: {
-                                Label("Delete Playlist", systemImage: "trash")
+                                Label("Delete playlist", systemImage: "trash")
                             }
                         }
                     } label: {
@@ -81,7 +96,7 @@ struct PlaylistDetailView: View {
                 }
             }
         }
-        .alert("Rename Playlist", isPresented: $showRename) {
+        .alert("Rename playlist", isPresented: $showRename) {
             TextField("Name", text: $renameText)
             Button("Cancel", role: .cancel) {}
             Button("Save") {
@@ -98,7 +113,7 @@ struct PlaylistDetailView: View {
             }
             .disabled(renameText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
-        .alert("Rename Playlist", isPresented: $showRenameError) {
+        .alert("Rename playlist", isPresented: $showRenameError) {
             Button("Done", role: .cancel) {}
         } message: {
             Text("Try again later.")
@@ -109,7 +124,7 @@ struct PlaylistDetailView: View {
             Text("Try again later.")
         }
         .confirmationDialog("Delete this playlist?", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
-            Button("Delete Playlist", role: .destructive) {
+            Button("Delete playlist", role: .destructive) {
                 Task {
                     if await library.deletePlaylist(playlist.id) {
                         dismiss()
@@ -119,7 +134,7 @@ struct PlaylistDetailView: View {
                 }
             }
         }
-        .alert("Delete Playlist", isPresented: $showDeleteError) {
+        .alert("Delete playlist", isPresented: $showDeleteError) {
             Button("Done", role: .cancel) {}
         } message: {
             Text("Try again later.")

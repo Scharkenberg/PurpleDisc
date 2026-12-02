@@ -39,6 +39,11 @@ type Track struct {
 	Explicit   bool   `json:"explicit"`
 	DurationMS int64  `json:"durationMs"`
 	ArtworkURL string `json:"artworkUrl,omitempty"`
+	// Link is the item's deezer.com link (deezer.ShareURL), for a controller's Copy link.
+	Link string `json:"link,omitempty"`
+	// Kind is "live" for a radio station: Title and Artist are what it plays now, Album
+	// the station's name.
+	Kind string `json:"kind,omitempty"`
 }
 
 // State is the playback snapshot returned by GET /status.
@@ -50,8 +55,11 @@ type State struct {
 	Volume     float64 `json:"volume"` // 0..1
 	Repeat     string  `json:"repeat"` // off | all | one
 	Shuffle    bool    `json:"shuffle"`
-	Format     string  `json:"format,omitempty"`
-	Queue      []Track `json:"queue,omitempty"`
+	// Liked is whether the account likes the current track; nil when the host does not say.
+	Liked  *bool   `json:"liked,omitempty"`
+	Format string  `json:"format,omitempty"` // the stream's format: "MP3 · 320 kbps"
+	Codec  string  `json:"codec,omitempty"`  // its chip: "MP3"
+	Queue  []Track `json:"queue,omitempty"`
 	// QueueIndex is the queue's current row; nil when the host does not say.
 	QueueIndex *int `json:"queueIndex,omitempty"`
 	// QueueVersion changes with Queue's content (0: the host does not version it). GET
@@ -63,6 +71,18 @@ type State struct {
 	SleepActive      bool  `json:"sleepActive,omitempty"`
 	SleepEndOfTrack  bool  `json:"sleepEndOfTrack,omitempty"`
 	SleepRemainingMS int64 `json:"sleepRemainingMs,omitempty"`
+
+	// Kind is what plays: "track", "episode" or "live" (a radio station; "" nothing or a
+	// host that does not say). Capabilities is what the engine allows it (its actions:
+	// "seek", "shuffle", "repeat", ...; nil when the host does not say), CanSeek whether
+	// "seek" is among them, and Refusal the engine's one line for what it refuses ("" none).
+	// Reconnecting says a station lost its stream and connects again.
+	Kind         string   `json:"kind,omitempty"`
+	Live         bool     `json:"live,omitempty"`
+	Capabilities []string `json:"capabilities,omitempty"`
+	CanSeek      bool     `json:"canSeek"`
+	Refusal      string   `json:"refusal,omitempty"`
+	Reconnecting bool     `json:"reconnecting,omitempty"`
 }
 
 // FinishedEvent is the payload of an SSE "finished" event. Hosts emit it for
@@ -87,6 +107,8 @@ type Commands struct {
 	SetVolume     func(v float64)
 	PlayTrack     func(id string)
 	PlayPlaylist  func(id string)
+	// SetLiked likes (on) or unlikes the current track.
+	SetLiked func(on bool) error
 
 	// Optional extended-control callbacks return an error for a well-formed
 	// request that cannot be applied to the current queue/player state. The HTTP
@@ -97,6 +119,7 @@ type Commands struct {
 	QueueRemove   func(index int) error
 	QueueMove     func(from, to int) error
 	PlayAlbum     func(id string) error
+	PlayStation   func(id string) // play a radio station (its queue is the station alone)
 	PlayMixTrack  func(id string) error
 	PlayMixArtist func(id string) error
 	HistoryRecent func(n int) (json.RawMessage, error)
@@ -585,6 +608,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("/restart", s.post(s.act(func() { call(s.cmds.Restart) })))
 	mux.HandleFunc("/repeat", s.post(s.handleRepeat))
 	mux.HandleFunc("/shuffle", s.post(s.handleShuffle))
+	mux.HandleFunc("/like", s.post(s.handleLike))
 	mux.HandleFunc("/seek", s.post(s.handleSeek))
 	mux.HandleFunc("/volume", s.post(s.handleVolume))
 	mux.HandleFunc("/queue/add", s.post(s.handleQueueAdd))
@@ -595,6 +619,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("/play/track", s.post(s.handlePlayTrack))
 	mux.HandleFunc("/play/playlist", s.post(s.handlePlayPlaylist))
 	mux.HandleFunc("/play/album", s.post(s.handlePlayAlbum))
+	mux.HandleFunc("/play/station", s.post(s.handlePlayStation))
 	mux.HandleFunc("/play/mix/track", s.post(s.handlePlayMixTrack))
 	mux.HandleFunc("/play/mix/artist", s.post(s.handlePlayMixArtist))
 	mux.HandleFunc("/sleep", s.post(s.handleSleep))
@@ -1192,6 +1217,9 @@ func (s *Server) commandCapabilities() []string {
 	if s.cmds.Seek != nil {
 		commands = append(commands, "seek")
 	}
+	if s.cmds.SetLiked != nil {
+		commands = append(commands, "like")
+	}
 	if s.cmds.SetVolume != nil {
 		commands = append(commands, "volume")
 	}
@@ -1218,6 +1246,9 @@ func (s *Server) commandCapabilities() []string {
 	}
 	if s.cmds.PlayAlbum != nil {
 		commands = append(commands, "playAlbum")
+	}
+	if s.cmds.PlayStation != nil {
+		commands = append(commands, "playStation")
 	}
 	if s.cmds.PlayMixTrack != nil || s.cmds.PlayMixArtist != nil {
 		commands = append(commands, "playMix")
@@ -1677,9 +1708,11 @@ func (s *Server) handlePlayTrack(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"id required"}`, http.StatusBadRequest)
 		return
 	}
-	if s.cmds.PlayTrack != nil {
-		s.cmds.PlayTrack(id)
+	if s.cmds.PlayTrack == nil {
+		writeJSONError(w, http.StatusNotImplemented, "this device cannot do that")
+		return
 	}
+	s.cmds.PlayTrack(id)
 	writeJSON(w, s.status())
 }
 
@@ -1689,9 +1722,25 @@ func (s *Server) handlePlayPlaylist(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"id required"}`, http.StatusBadRequest)
 		return
 	}
-	if s.cmds.PlayPlaylist != nil {
-		s.cmds.PlayPlaylist(id)
+	if s.cmds.PlayPlaylist == nil {
+		writeJSONError(w, http.StatusNotImplemented, "this device cannot do that")
+		return
 	}
+	s.cmds.PlayPlaylist(id)
+	writeJSON(w, s.status())
+}
+
+func (s *Server) handlePlayStation(w http.ResponseWriter, r *http.Request) {
+	id := r.URL.Query().Get("id")
+	if id == "" {
+		http.Error(w, `{"error":"id required"}`, http.StatusBadRequest)
+		return
+	}
+	if s.cmds.PlayStation == nil {
+		writeJSONError(w, http.StatusNotImplemented, "this device cannot do that")
+		return
+	}
+	s.cmds.PlayStation(id)
 	writeJSON(w, s.status())
 }
 
@@ -1878,6 +1927,25 @@ func (s *Server) handleShuffle(w http.ResponseWriter, r *http.Request) {
 		s.cmds.SetShuffle(!s.status().Shuffle)
 	} else {
 		writeJSONError(w, http.StatusNotImplemented, "shuffle not supported")
+		return
+	}
+	writeJSON(w, s.status())
+}
+
+// handleLike likes (on=true) or unlikes (on=false) the current track.
+func (s *Server) handleLike(w http.ResponseWriter, r *http.Request) {
+	if s.cmds.SetLiked == nil {
+		writeJSONError(w, http.StatusNotImplemented, "like not supported")
+		return
+	}
+	raw, _, valid := singleQueryValue(r.URL.Query(), "on")
+	on, ok := strictBool(raw)
+	if !valid || !ok {
+		writeJSONError(w, http.StatusBadRequest, "on must be one of true, false, 1, 0")
+		return
+	}
+	if err := s.cmds.SetLiked(on); err != nil {
+		writeJSONError(w, http.StatusConflict, err.Error())
 		return
 	}
 	writeJSON(w, s.status())

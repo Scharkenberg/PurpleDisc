@@ -18,15 +18,23 @@ import androidx.core.content.ContextCompat
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.common.MediaItem
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
+import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
 import dev.scharkenberg.purpledisc.R
+import dev.scharkenberg.purpledisc.data.Favorites
 import dev.scharkenberg.purpledisc.engine.Engine
+import dev.scharkenberg.purpledisc.engine.heartKey
+import dev.scharkenberg.purpledisc.engine.kind
+import dev.scharkenberg.purpledisc.engine.Track
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,21 +43,52 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 
 /**
  * The media session service (Media3): notification, lock screen, media buttons, Bluetooth
  * and the system's media controls, over [EnginePlayer]. The notification carries a heart for
  * the playing track, as Deezer's and Spotify's do. It keeps the in-process engine out of the
  * cached-app freezer while playing, and while Purple Disc Connect is on so a peer can start a
- * play; headphones unplugged pause playback.
+ * play; headphones unplugged pause playback. Cars and other media browsers browse it through
+ * [AutoLibrary].
  */
 @OptIn(UnstableApi::class)
-class PlaybackService : MediaSessionService() {
+class PlaybackService : MediaLibraryService() {
 
-    private var session: MediaSession? = null
+    private var session: MediaLibrarySession? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var noisyRegistered = false
+
+    // An output connected or gone: once the route has settled the engine opens its output afresh.
+    // Android moves a running stream to the new route itself, and a stream moved before a
+    // Bluetooth link is ready can play silent with nothing to retry on. The callback reports the
+    // outputs present when it is registered: those are skipped.
+    private var routesKnown = false
+    private var reopen: Job? = null
+    private val routes = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) {
+            if (routesKnown && added.any { it.isSink }) reopenOutput()
+            routesKnown = true
+        }
+
+        override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) {
+            if (removed.any { it.isSink }) reopenOutput()
+        }
+    }
+
+    private fun reopenOutput() {
+        reopen?.cancel()
+        reopen = scope.launch {
+            delay(ROUTE_SETTLE_MS)
+            Engine.reopenOutput()
+        }
+    }
 
     // Headphones unplugged (or a Bluetooth output gone): pause rather than play aloud.
     private val noisy = object : BroadcastReceiver() {
@@ -66,22 +105,23 @@ class PlaybackService : MediaSessionService() {
             DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_notification) },
         )
         val launch = packageManager.getLaunchIntentForPackage(packageName) ?: packageManager.getLeanbackLaunchIntentForPackage(packageName)
-        val s = MediaSession.Builder(this, EnginePlayer(c))
-            .setCallback(Callback(c))
+        val s = MediaLibrarySession.Builder(this, EnginePlayer(c), Callback(c, AutoLibrary(this, c)))
             .apply {
                 launch?.let { setSessionActivity(PendingIntent.getActivity(this@PlaybackService, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)) }
             }
             .build()
         session = s
+        getSystemService(AudioManager::class.java).registerAudioDeviceCallback(routes, null)
         // No controller of the app's own connects, so the service is told of the session
         // itself: that is what brings up the notification.
         addSession(s)
         // The heart follows the playing track and the account's likes; episodes have none.
         scope.launch {
-            c.state.combine(c.likedIds) { st, liked -> st.current?.takeUnless { it.isEpisode }?.let { it.id in liked } }
+            c.state.combine(Favorites.ids) { st, ids -> st.current to ids }
+                .map { (t, ids) -> marks(t, ids) }
                 .distinctUntilChanged()
-                .collect { liked ->
-                    val buttons = heart(liked)
+                .collect { m ->
+                    val buttons = heart(m)
                     s.connectedControllers.filter(::trusted).forEach { s.setMediaButtonPreferences(it, buttons) }
                 }
         }
@@ -90,9 +130,14 @@ class PlaybackService : MediaSessionService() {
                 .distinctUntilChanged()
                 .collect(::setNoisy)
         }
+        // The home-screen widget follows the track and play/pause.
+        scope.launch {
+            c.state.distinctUntilChanged { a, b -> a.current == b.current && a.isPlaying == b.isPlaying }
+                .collect { PlayerWidget.update(this@PlaybackService, it) }
+        }
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
     // Media3 answers START_STICKY: a killed process would come back as an empty service.
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -115,6 +160,7 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         running = false
         setNoisy(false)
+        getSystemService(AudioManager::class.java).unregisterAudioDeviceCallback(routes)
         scope.cancel()
         session?.run {
             player.release()
@@ -128,15 +174,30 @@ class PlaybackService : MediaSessionService() {
     private fun trusted(controller: MediaSession.ControllerInfo) =
         controller.isTrusted || controller.packageName == packageName
 
-    private fun heart(liked: Boolean?): List<CommandButton> = if (liked == null) {
-        emptyList()
-    } else {
-        listOf(
-            CommandButton.Builder(if (liked) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
-                .setDisplayName(getString(if (liked) R.string.menu_unlike else R.string.menu_like))
-                .setSessionCommand(LIKE)
-                .setSlots(CommandButton.SLOT_OVERFLOW)
+    // What the buttons show for the playing item: liked or not, and whether it is a station;
+    // null for an episode or nothing.
+    private fun marks(t: Track?, ids: Set<String>): Pair<Boolean, Boolean>? = t?.takeUnless { it.isEpisode }?.let {
+        it.heartKey?.let { key -> (key in ids) to it.isLive }
+    }
+
+    // Don't recommend to the left of the transport, the heart to its right, as in Deezer's own
+    // notification; episodes have neither, and a station has only its heart.
+    private fun heart(m: Pair<Boolean, Boolean>?): List<CommandButton> {
+        if (m == null) return emptyList()
+        val (liked, live) = m
+        val like = CommandButton.Builder(if (liked) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
+            .setDisplayName(getString(if (liked) R.string.menu_unlike else R.string.menu_like))
+            .setSessionCommand(LIKE)
+            .setSlots(CommandButton.SLOT_FORWARD_SECONDARY, CommandButton.SLOT_OVERFLOW)
+            .build()
+        if (live) return listOf(like)
+        return listOf(
+            CommandButton.Builder(CommandButton.ICON_BLOCK)
+                .setDisplayName(getString(R.string.ban_track))
+                .setSessionCommand(BAN)
+                .setSlots(CommandButton.SLOT_BACK_SECONDARY, CommandButton.SLOT_OVERFLOW)
                 .build(),
+            like,
         )
     }
 
@@ -163,19 +224,18 @@ class PlaybackService : MediaSessionService() {
         stopSelf()
     }
 
-    private inner class Callback(private val c: PlayerController) : MediaSession.Callback {
+    private inner class Callback(private val c: PlayerController, private val library: AutoLibrary) : MediaLibrarySession.Callback {
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
             if (!trusted(controller)) return MediaSession.ConnectionResult.AcceptedResultBuilder(session).build()
-            val liked = c.state.value.current?.takeUnless { it.isEpisode }?.let { it.id in c.likedIds.value }
+            val m = marks(c.state.value.current, Favorites.ids.value)
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
-                .setAvailableSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(LIKE).build())
-                .setMediaButtonPreferences(heart(liked))
+                .setAvailableSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(LIKE).add(BAN).build())
+                .setMediaButtonPreferences(heart(m))
                 .build()
         }
 
         // A play key while nothing is loaded (the app was not running): the last queue,
-        // where it stopped. Only for playback: the system's resumption card needs a library
-        // service, which this is not.
+        // where it stopped. Only for playback: the system's resumption card is not offered.
         override fun onPlaybackResumption(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
@@ -199,6 +259,68 @@ class PlaybackService : MediaSessionService() {
             return result
         }
 
+        override fun onGetLibraryRoot(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<MediaItem>> = Futures.immediateFuture(LibraryResult.ofItem(library.root(), params))
+
+        override fun onGetChildren(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            parentId: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = future {
+            val all = library.children(parentId) ?: return@future LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
+            val from = (page * pageSize).coerceAtMost(all.size)
+            LibraryResult.ofItemList(all.subList(from, (from + pageSize).coerceAtMost(all.size)), params)
+        }
+
+        override fun onSearch(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<Void>> = future {
+            session.notifySearchResultChanged(browser, query, library.search(query).size, params)
+            LibraryResult.ofVoid()
+        }
+
+        override fun onGetSearchResult(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = future {
+            val all = library.search(query)
+            val from = (page * pageSize).coerceAtMost(all.size)
+            LibraryResult.ofItemList(all.subList(from, (from + pageSize).coerceAtMost(all.size)), params)
+        }
+
+        // A browser's play of a listed track or a voice request: the controller plays it, and
+        // the session's player (which keeps no list of its own) is handed the item to show.
+        override fun onSetMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+            startIndex: Int,
+            startPositionMs: Long,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = future {
+            val played = library.play(mediaItems)
+            if (played.isEmpty()) throw IllegalArgumentException("nothing to play")
+            MediaSession.MediaItemsWithStartPosition(played, 0, 0L)
+        }
+
+        override fun onAddMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+        ): ListenableFuture<MutableList<MediaItem>> = future { library.play(mediaItems).toMutableList() }
+
         override fun onCustomCommand(
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
@@ -206,8 +328,22 @@ class PlaybackService : MediaSessionService() {
             args: Bundle,
         ): ListenableFuture<SessionResult> {
             if (customCommand.customAction == LIKE_ACTION && trusted(controller)) c.state.value.current?.let(c::toggleFavorite)
+            if (customCommand.customAction == BAN_ACTION && trusted(controller)) c.state.value.current?.let(c::dontRecommend)
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
+    }
+
+    // A suspending answer as the future Media3 takes; a failure fails the future.
+    private fun <T> future(block: suspend () -> T): ListenableFuture<T> {
+        val f = SettableFuture.create<T>()
+        scope.launch {
+            try {
+                f.set(block())
+            } catch (e: Exception) {
+                f.setException(e)
+            }
+        }
+        return f
     }
 
     private fun setNoisy(on: Boolean) {
@@ -230,6 +366,11 @@ class PlaybackService : MediaSessionService() {
 
         private const val LIKE_ACTION = "dev.scharkenberg.purpledisc.LIKE"
         private val LIKE = SessionCommand(LIKE_ACTION, Bundle.EMPTY)
+        private const val BAN_ACTION = "dev.scharkenberg.purpledisc.BAN"
+        private val BAN = SessionCommand(BAN_ACTION, Bundle.EMPTY)
+        // How long a new route takes to settle (a Bluetooth link's first second) before the
+        // output is opened on it.
+        private const val ROUTE_SETTLE_MS = 1_500L
         private const val UNSTARTED_ID = 1002
         private const val RESUME_LIMIT_MS = 4000L
         private const val TAG = "PurpleDisc"

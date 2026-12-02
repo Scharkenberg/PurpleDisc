@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import pdmobile.Pdmobile
+import pdmobile.SearchPicked
 import org.json.JSONObject
 
 /**
@@ -86,15 +87,12 @@ object Engine {
     // ---- browse (all network; return parsed models) ----
 
 
-    // The account's liked track ids in a single call (reuses the same favorites
-    // fetch the library view uses), so hearts render truthfully across lists
-    // without a per-track lookup. Null on error / not logged in / offline.
-    suspend fun favoriteIds(): Set<String>? =
-        io { Json.favoriteIds(Pdmobile.favoriteIDsJSON()) }
-    // The TV app's lists; an error reads as an empty list there.
-    suspend fun playlistTracks(id: String): List<Track> = io { Json.tracks(Pdmobile.playlistTracks(id)) }
-    suspend fun albumTracks(id: String): List<Track> = io { Json.tracks(Pdmobile.albumTracks(id)) }
-    suspend fun artistTop(id: String): List<Track> = io { Json.tracks(Pdmobile.artistTop(id)) }
+    // The engine's favorites set ("track:<id>", "album:<id>", ..., "own:<id>"); null while it
+    // is not read. Its version moves on every change.
+    suspend fun favoriteKeys(): Set<String>? = io { Json.stringSet(Pdmobile.favoriteKeysJSON()) }
+    // Opens the audio output afresh once a new route has settled.
+    suspend fun reopenOutput(): Boolean = io { Pdmobile.reopenOutput() }
+    fun favoritesVersion(): Long = Pdmobile.favoritesVersion()
 
     // Full artist profile (top tracks + albums + related artists) in one call.
     // Null when the engine returned an error payload so the screen can offer a retry.
@@ -154,13 +152,19 @@ object Engine {
 
     // ---- playback ----
 
-    // The engine answers [PLAY_STARTED], [PLAY_FAILED], or [PLAY_SUPERSEDED] when a newer
-    // play (another tap, a remote) took over first.
-    suspend fun play(trackId: String, durationMs: Long): Int =
-        io { Pdmobile.play(trackId, durationMs).toInt() }
+    // ---- live radio ----
 
-    suspend fun playEpisode(id: String, durationMs: Long = 0L): Int =
-        io { Pdmobile.playEpisodeMS(id, durationMs).toInt() }
+    /** The Radio page: favorite stations first, then Deezer's rows; null when it fails. */
+    suspend fun radioOrNull(): RadioPage? = io { raw(Pdmobile.radioJSON())?.let(Json::radio) }
+
+    /** Stations whose name matches [q]; empty when none or on failure. */
+    suspend fun searchStations(q: String, n: Int = 20): List<Station> =
+        io { Json.stationsArray(raw(Pdmobile.searchStationsJSON(q, n.toLong()))) }
+
+    // Plays an item as what its kind says (a station from the live edge, an episode, a track),
+    // leaving the queue the host holds as it is. The engine answers [PLAY_STARTED], [PLAY_FAILED],
+    // or [PLAY_SUPERSEDED] when a newer play (another tap, a remote) took over first.
+    suspend fun playItem(kind: String, id: String, durationMs: Long): Int = io { Pdmobile.playItem(kind, id, durationMs).toInt() }
 
     // Why the last play failed, and whether the network was the reason.
     suspend fun lastError(): LastError = io { Json.lastError(Pdmobile.lastErrorJSON()) }
@@ -168,11 +172,8 @@ object Engine {
     // ---- gapless preload ----
     // Resolves and buffers the NEXT queue track so the engine swaps into it
     // seamlessly at the track boundary instead of the UI doing a full network
-    // re-resolve (mirrors the desktop GUIs' DZPreload). The bound Go func
-    // returns an error, which gomobile surfaces as a thrown exception — mapped
-    // to false here so callers can fall back to the plain-resolve advance.
-    suspend fun preload(id: String): Boolean =
-        io { runCatching { Pdmobile.preload(id); true }.getOrDefault(false) }
+    // re-resolve (mirrors the desktop GUIs' DZPreload).
+    suspend fun preload(id: String) = io { Pdmobile.preload(id) }
 
     // Discards a previously armed preload. Call whenever the upcoming track
     // stops being deterministic (shuffle/repeat toggles, queue edits, stop).
@@ -185,8 +186,7 @@ object Engine {
     // list wire shape ({id,name,durationMs,artistLine,artistId,artists,albumName,
     // artworkUrl,explicit}; see PlayerController.queueJson). setQueueJson resets
     // the engine cursor to 0, so always follow it with [setQueueIndex].
-    suspend fun setQueueJson(json: String): Boolean =
-        io { runCatching { Pdmobile.setQueueJSON(json); true }.getOrDefault(false) }
+    suspend fun setQueueJson(json: String) = io { Pdmobile.setQueueJSON(json) }
     suspend fun setQueueIndex(i: Int) = io { Pdmobile.setQueueIndex(i.toLong()) }
 
     // ---- engine queue adoption (engine -> app) ----
@@ -195,6 +195,10 @@ object Engine {
     // pulls the full [queueSnapshot] only when it moved, to adopt a remote's edits, and reads
     // the cursor, which a remote's next and previous move. All are synchronous engine reads.
     fun queueVersion(): Long = Pdmobile.queueVersion()
+    // Every playable track of an album or playlist, next or at the end, in one engine request;
+    // the count queued, -1 on failure. The play queue follows by the queue's version.
+    suspend fun queueCollection(kind: String, id: String, next: Boolean): Int =
+        io { Pdmobile.queueCollection(kind, id, next).toInt() }
     fun queueIndex(): Int = Pdmobile.queueIndex().toInt()
     fun queueSnapshot(): QueueSnapshot? =
         Json.queueSnapshot(Pdmobile.queueJSON())
@@ -215,22 +219,29 @@ object Engine {
     // immediately after the current row.
     suspend fun queueInsertNext(trackJson: String) =
         io { Pdmobile.queueInsertNext(trackJson) }
-    // Appends the wire-shaped tracks (a JSON array) at the end.
-    suspend fun queueAppend(json: String) = io { runCatching { Pdmobile.appendQueueJSON(json) }.let {} }
+    // Appends the wire-shaped tracks (a JSON array, which the app builds) at the end.
+    suspend fun queueAppend(json: String) = io { Pdmobile.appendQueueJSON(json) }
 
     // ---- downloads (premium-only; the engine rejects the request otherwise) ----
-    // Returns the engine's raw JSON: {"path":"..."} on success or {"error":"..."}.
-    // Pass "" for [dir] to save into the shared default download folder.
-    suspend fun download(id: String, dir: String): String =
-        io { Pdmobile.downloadTrack(id, dir) }
-
-    // Album/playlist batch download to the shared folder; returns the engine's
-    // batch summary {"saved":N,"failed":N,"dir":"...","error":""}. Premium-only,
-    // blocking — kept on Dispatchers.IO like [download].
-    suspend fun downloadAlbum(id: String): String =
-        io { Pdmobile.downloadAlbum(id) }
-    suspend fun downloadPlaylist(id: String): String =
-        io { Pdmobile.downloadPlaylist(id) }
+    // A download of [kind] ("track", "album", "playlist") into the download folder, as an
+    // engine job (one runs at a time): its id, 0 when it could not start.
+    suspend fun startDownload(kind: String, id: String, title: String): Long =
+        io { Pdmobile.downloadStart(kind, id, title) }
+    // The jobs, newest first.
+    suspend fun downloadJobs(): List<DownloadJob> = io {
+        val a = org.json.JSONArray(Pdmobile.downloadJobsJSON())
+        List(a.length()) { i ->
+            val o = a.getJSONObject(i)
+            DownloadJob(
+                o.getLong("id"), o.optString("kind"), o.optString("title"), o.optString("state"),
+                o.optInt("done"), o.optInt("total"), o.optInt("saved"), o.optInt("failed"),
+                o.optString("error"), o.optString("path"),
+            )
+        }
+    }
+    // Moves whenever a job starts, progresses or ends; a cheap read.
+    fun downloadJobsVersion(): Long = Pdmobile.downloadJobsVersion()
+    suspend fun cancelDownload(id: Long): Boolean = io { Pdmobile.downloadCancel(id) }
 
     // The shared default download folder (empty when the engine has none yet).
     suspend fun downloadDir(): String = io { Pdmobile.downloadDir() }
@@ -260,6 +271,16 @@ object Engine {
     fun positionMs(): Long = Pdmobile.positionMS()
     fun durationMs(): Long = Pdmobile.durationMS()
     fun format(): String = Pdmobile.format()
+    // The chip for the playing stream ("MP3", "FLAC"): the engine's, no app splits the label.
+    fun formatChip(): String = Pdmobile.formatChip()
+
+    /** The format panel's facts, read when it opens. */
+    suspend fun formatDetails(): FormatDetails? = io {
+        val o = JSONObject(Pdmobile.formatDetailsJSON())
+        FormatDetails(
+            o.optString("label"), o.optString("detail"), o.optString("setting"), o.optBoolean("preview"),
+        )
+    }
     fun finishedCount(): Int = Pdmobile.finishedCount().toInt()
     fun nowPlayingVersion(): Long = Pdmobile.nowPlayingVersion()
     fun nowPlaying(): Track? = Json.nowPlaying(Pdmobile.nowPlaying())
@@ -276,6 +297,11 @@ object Engine {
     fun gapless(): Boolean = Pdmobile.gapless()
     fun setCrossfadeMs(ms: Int) = Pdmobile.setCrossfadeMS(ms.toLong())
     fun crossfadeMs(): Int = Pdmobile.crossfadeMS().toInt()
+    // What follows a track played from search results: 0 the next results, 1 nothing,
+    // 2 the track's radio.
+    fun setAfterSearch(mode: String) = Pdmobile.setAfterSearch(mode)
+    fun afterSearch(): String = Pdmobile.afterSearch()
+    fun searchPick(index: Int, n: Int): SearchPicked = Pdmobile.searchPick(index.toLong(), n.toLong())
 
     // Raw-stream on-disk cache budget in MB (0 = off, the default); the engine applies a change
     // at once and keeps it.
@@ -312,9 +338,27 @@ object Engine {
     suspend fun removeFavorite(id: String): Boolean = io { Pdmobile.removeFavorite(id) }
     suspend fun addToPlaylist(playlistId: String, trackId: String): Boolean =
         io { Pdmobile.addToPlaylist(playlistId, trackId) }
+    // Every playable track of an album or playlist ([kind] "album" or "playlist") into [playlistId]
+    // in one request: the count added, -1 on failure.
+    suspend fun addCollectionToPlaylist(kind: String, id: String, playlistId: String): Int =
+        io { Pdmobile.addCollectionToPlaylist(kind, id, playlistId).toInt() }
     suspend fun removeFromPlaylist(playlistId: String, trackId: String): Boolean =
         io { Pdmobile.removeFromPlaylist(playlistId, trackId) }
     suspend fun createPlaylist(title: String): String? = io { Json.playlistId(Pdmobile.createPlaylist(title, "")) }
+    // A new playlist holding [ids] in their order: its id, null on failure.
+    suspend fun createPlaylistWith(title: String, ids: List<String>): String? =
+        io { Json.playlistId(Pdmobile.createPlaylist(title, org.json.JSONArray(ids).toString())) }
+    // An own playlist's details; null when the reply failed.
+    suspend fun playlistDetails(id: String): PlaylistInfo? = io {
+        raw(Pdmobile.playlistDetailsJSON(id))?.let { s ->
+            val o = JSONObject(s)
+            PlaylistInfo(o.optString("title"), o.optString("description"), o.optBoolean("isPrivate"), o.optBoolean("isCollaborative"))
+        }
+    }
+    suspend fun updatePlaylist(id: String, title: String, description: String, isPrivate: Boolean, isCollaborative: Boolean): Boolean = io {
+        val change = JSONObject().put("title", title).put("description", description).put("isPrivate", isPrivate).put("isCollaborative", isCollaborative)
+        Pdmobile.updatePlaylist(id, change.toString())
+    }
     suspend fun renamePlaylist(id: String, title: String): Boolean =
         io { Pdmobile.renamePlaylist(id, title) }
     suspend fun deletePlaylist(id: String): Boolean = io { Pdmobile.deletePlaylist(id) }
@@ -332,7 +376,7 @@ object Engine {
     // The queue another Purple Disc of the account on the network plays with trackId current;
     // null when none does. Blocking (discovery): call off the main thread.
     fun takeOverJson(trackId: String): JSONObject? =
-        Pdmobile.takeOverJSON(trackId)?.takeIf { it.isNotEmpty() }?.let { runCatching { JSONObject(it) }.getOrNull() }
+        Pdmobile.takeOverJSON(trackId)?.takeIf { it.isNotEmpty() }?.let { JSONObject(it) }
 
     // ---- repeat / shuffle (shuffle reaches a Connect device; repeat stays on this queue) ----
 
@@ -384,6 +428,25 @@ object Engine {
     fun connectHostInfo(): ConnectHostInfo? =
         Json.connectHostInfo(Pdmobile.connectHostInfo())
 
+    // ---- what an item can do: the engine decides it for every app ----
+
+    // The engine's actions an item of [kind] ("live" a station, "track", "episode") can take:
+    // "lyrics", "download", "offline", "playlist", "like", "shuffle", "repeat", "seek", "radio".
+    fun capabilities(kind: String): Set<String> = capabilityCache.getOrPut(kind) {
+        val a = org.json.JSONArray(Pdmobile.capabilitiesJSON(kind))
+        (0 until a.length()).map { a.getString(it) }.toSet()
+    }
+    private val capabilityCache = java.util.concurrent.ConcurrentHashMap<String, Set<String>>()
+
+    // The engine refuses [action] for an item of [kind] (a station: seek, shuffle, lyrics, ...).
+    fun refuses(kind: String, action: String): Boolean = action !in capabilities(kind)
+
+    // An item's key in the favorites set: "track:<id>", "livestream:<id>" for a station, ...
+    fun itemKey(kind: String, id: String): String = Pdmobile.itemKey(kind, id)
+
+    // An item's deezer.com link by its kind (a station's is its livestream page).
+    fun itemShareURL(kind: String, id: String): String = Pdmobile.itemShareURL(kind, id)
+
     // ---- library, favorites, recommendations ----
 
     suspend fun libraryAlbums(): List<Album>? = io { Json.libraryAlbums(Pdmobile.libraryJSON("album")) }
@@ -394,8 +457,12 @@ object Engine {
     suspend fun setFavorite(kind: String, id: String, on: Boolean): Boolean =
         io { Pdmobile.setFavorite(kind, id, on) }
 
-    // 1 yes, 0 no, -1 unknown.
-    suspend fun isFavorite(kind: String, id: String): Int = io { Pdmobile.isFavorite(kind, id).toInt() }
+    // What the account pinned to Home, in its order; null when the reply failed.
+    suspend fun pinned(): List<SearchItem>? = io {
+        raw(Pdmobile.pinnedJSON())?.let { org.json.JSONObject(it).optJSONArray("items")?.toString() }?.let(Json::searchItems)
+    }
+    // Pins an item to Home or unpins it ([type] "Album", "Playlist", ...): 1 done, 2 Home is full, 0 failed.
+    suspend fun setPinned(type: String, id: String, on: Boolean): Int = io { Pdmobile.setPinned(type, id, on).toInt() }
 
     // Keeps a track ("track") or an artist ("artist") out of the recommendations.
     suspend fun setRecommendationBan(kind: String, id: String, on: Boolean): Boolean =
@@ -408,7 +475,18 @@ object Engine {
     fun addSearchHistory(type: String, id: String) {
         background.launch { Pdmobile.addSearchHistory(type, id) }
     }
+    // Empties the account's search history and the queries kept on this device.
     suspend fun clearSearchHistory(): Boolean = io { Pdmobile.clearSearchHistory() }
+    // The queries searched on this device, newest first; also offline.
+    suspend fun searchQueries(n: Int): List<String> = io {
+        val a = org.json.JSONArray(Pdmobile.searchQueriesJSON(n.toLong()))
+        List(a.length()) { a.getJSONObject(it).getString("q") }
+    }
+    // Records a query searched for; like a pick, it outlives the screen.
+    fun addSearchQuery(q: String) {
+        if (q.isNotBlank()) background.launch { Pdmobile.addSearchQuery(q) }
+    }
+    suspend fun removeSearchQuery(q: String): Boolean = io { Pdmobile.removeSearchQuery(q) }
     suspend fun bestResult(q: String): SearchItem? = io { Json.bestResult(Pdmobile.bestResultJSON(q)) }
 
     // ---- podcasts ----
@@ -423,9 +501,9 @@ object Engine {
 
     // {"error":""} or {"error":"reason"}: the reason, empty when the pin was taken.
     suspend fun pinOffline(kind: String, id: String): String =
-        io { runCatching { JSONObject(Pdmobile.pinOffline(kind, id)).optString("error") }.getOrDefault("failed") }
+        io { JSONObject(Pdmobile.pinOffline(kind, id)).optString("error") }
     suspend fun unpinOffline(kind: String, id: String): String =
-        io { runCatching { JSONObject(Pdmobile.unpinOffline(kind, id)).optString("error") }.getOrDefault("failed") }
+        io { JSONObject(Pdmobile.unpinOffline(kind, id)).optString("error") }
     suspend fun offlineTracksOrNull(kind: String, id: String): List<Track>? =
         io { raw(Pdmobile.offlineTracksJSON(kind, id))?.let(Json::tracks) }
     fun offlineMode(): Boolean = Pdmobile.offlineMode()
@@ -442,6 +520,21 @@ object Engine {
 
     // The bytes at url (a cover); null on any failure and in offline mode.
     suspend fun fetch(url: String): ByteArray? = io { Pdmobile.fetch(url) }
+    // A cover's dominant color (ARGB), from the engine's picture cache; null when the picture
+    // could not be read.
+    suspend fun coverTint(url: String): Int? = io {
+        raw(Pdmobile.coverTint(url))?.let { android.graphics.Color.parseColor(JSONObject(it).getString("color")) }
+    }
+
+    // A cover's dominant color (ARGB) and how much of it may lie over surface while text keeps
+    // 4.5:1 on the mix; null when the picture could not be read.
+    suspend fun coverWash(url: String, surface: Int, text: Int): Pair<Int, Float>? = io {
+        fun hex(c: Int) = "#%06x".format(c and 0xffffff)
+        raw(Pdmobile.coverWash(url, hex(surface), hex(text)))?.let { s ->
+            val o = JSONObject(s)
+            android.graphics.Color.parseColor(o.getString("color")) to o.getDouble("alpha").toFloat()
+        }
+    }
 
     private suspend inline fun <T> io(crossinline block: () -> T): T =
         withContext(Dispatchers.IO) { block() }

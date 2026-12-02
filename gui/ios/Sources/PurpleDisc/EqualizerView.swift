@@ -81,7 +81,7 @@ struct EqualizerView: View {
             }
 
             Section {
-                Toggle("Mono Audio", isOn: $mono)
+                Toggle("Mono audio", isOn: $mono)
                     .onChange(of: mono) { _, value in
                         guard !syncing else { return }
                         Engine.setEQMono(value)
@@ -105,7 +105,7 @@ struct EqualizerView: View {
     private func bandColumn(_ index: Int) -> some View {
         VStack(spacing: 8) {
             Text(gainText(gains[index]))
-                .font(.inter(size: 9).monospacedDigit())
+                .font(.inter(size: 9))
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
             Slider(value: bandBinding(index), in: -12...12, step: 0.5) { editing in
@@ -178,7 +178,7 @@ struct EqualizerView: View {
         return presets.contains("custom") ? presets : presets + ["custom"]
     }
 
-    /// "bass-boost" → "Bass Boost".
+    /// "bass-boost" → "Bass boost".
     private func presetLabel(_ name: String) -> String {
         let titled = name.split(separator: "-")
             .map { $0.prefix(1).uppercased() + $0.dropFirst() }

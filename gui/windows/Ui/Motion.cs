@@ -19,6 +19,8 @@ internal static class Motion
     private static readonly bool s_on = new Windows.UI.ViewManagement.UISettings().AnimationsEnabled;
     private static readonly HashSet<ButtonBase> s_pressed = new();
 
+    public static bool On => s_on;
+
     // The content's visual, turning and scaling about its center.
     private static Visual Centered(UIElement e)
     {
@@ -82,7 +84,7 @@ internal static class Motion
 
     // A like: the heart pops, and one accent ring spreads from the button and fades; the ring is
     // made for this and removed when it ends.
-    public static void Like(Button like)
+    public static void Like(ButtonBase like)
     {
         if (!s_on || like.Content is not UIElement heart) return;
         // The pop runs to its end: the release that follows a click does not spring over it.
@@ -94,7 +96,15 @@ internal static class Motion
         pop.InsertKeyFrame(0.5f, new Vector3(Moves.LikePeak, Moves.LikePeak, 1));
         pop.InsertKeyFrame(1f, Vector3.One);
         pop.Duration = Ms(Timing.LikeMs);
+        v.StartAnimation("Scale", pop);
+        Ring(like);
+    }
 
+    // One accent ring spreads from the button and fades (a like, a start of playback).
+    public static void Ring(UIElement like)
+    {
+        if (!s_on) return;
+        var c = ElementCompositionPreview.GetElementVisual(like).Compositor;
         var size = like.ActualSize;
         var circle = c.CreateEllipseGeometry();
         circle.Center = size / 2;
@@ -117,7 +127,6 @@ internal static class Motion
 
         ElementCompositionPreview.SetElementChildVisual(like, ring);
         var batch = c.CreateScopedBatch(CompositionBatchTypes.Animation);
-        v.StartAnimation("Scale", pop);
         ring.StartAnimation("Scale", spread);
         ring.StartAnimation("Opacity", fade);
         batch.End();
@@ -195,6 +204,34 @@ internal static class Motion
             a.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
         }
         return a;
+    }
+
+    // The now-playing bars bounce, each at its own pace, for a few beats when `running` starts
+    // (bouncing for the whole track cost 1.4 % of a core, measured), then rest at their
+    // heights; not running, they rest at once. They grow from their bottom edge.
+    public static void Bars(IReadOnlyList<FrameworkElement> bars, bool running)
+    {
+        for (int i = 0; i < bars.Count; i++)
+        {
+            var v = ElementCompositionPreview.GetElementVisual(bars[i]);
+            v.CenterPoint = new Vector3((float)bars[i].Width / 2, (float)bars[i].Height, 0);
+            if (!s_on || !running)
+            {
+                v.StopAnimation("Scale.Y");
+                v.Scale = new Vector3(1, Moves.BarsRest + 0.25f * (i % 2), 1);
+                continue;
+            }
+            var bounce = v.Compositor.CreateScalarKeyFrameAnimation();
+            bounce.InsertKeyFrame(0f, 0.3f);
+            bounce.InsertKeyFrame(0.35f, 1f);
+            bounce.InsertKeyFrame(0.6f, 0.5f);
+            bounce.InsertKeyFrame(0.8f, 0.85f);
+            bounce.InsertKeyFrame(1f, 0.3f);
+            bounce.Duration = Ms(Timing.BarsMs + i * Timing.BarsStepMs);
+            bounce.IterationBehavior = AnimationIterationBehavior.Count;
+            bounce.IterationCount = Moves.BarsBeats;
+            v.StartAnimation("Scale.Y", bounce);
+        }
     }
 
     // The mark's dot goes once around it.

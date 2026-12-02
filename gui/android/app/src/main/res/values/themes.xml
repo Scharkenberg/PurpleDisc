@@ -7,4 +7,7 @@
         <item name="android:windowBackground">@drawable/launch_background</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
     </style>
+    <!-- The system splash for the launch mark switched off (Android 13+); the mobile
+         values-v31 drops the mark's circle from it. -->
+    <style name="Theme.PurpleDisc.NoSplash" />
 </resources>

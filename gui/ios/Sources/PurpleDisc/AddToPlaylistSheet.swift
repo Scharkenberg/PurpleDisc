@@ -2,6 +2,8 @@ import SwiftUI
 
 struct AddToPlaylistSheet: View {
     let track: Track
+    /// "album" or "playlist" when track carries a whole list's id: added in one request.
+    var collectionKind: String? = nil
     @EnvironmentObject private var library: LibraryStore
     @Environment(\.dismiss) private var dismiss
 
@@ -17,14 +19,14 @@ struct AddToPlaylistSheet: View {
                 Button {
                     showCreate = true
                 } label: {
-                    Label("New Playlist", systemImage: "plus.circle.fill")
+                    Label("New playlist", systemImage: "plus.circle.fill")
                 }
-                ForEach(library.playlists) { playlist in
+                ForEach(library.playlists.filter { $0.id != track.id }) { playlist in
                     Button {
                         Task {
                             guard !addingTo.contains(playlist.id) else { return }
                             addingTo.insert(playlist.id)
-                            let ok = await library.addToPlaylist(playlist.id, track: track)
+                            let ok = await add(to: playlist.id)
                             if ok {
                                 addedTo.insert(playlist.id)
                             } else {
@@ -46,14 +48,14 @@ struct AddToPlaylistSheet: View {
                     .disabled(addingTo.contains(playlist.id) || addedTo.contains(playlist.id))
                 }
             }
-            .navigationTitle("Add to Playlist")
+            .navigationTitle("Add to playlist")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
                 }
             }
-            .alert("New Playlist", isPresented: $showCreate) {
+            .alert("New playlist", isPresented: $showCreate) {
                 TextField("Playlist name", text: $newTitle)
                 Button("Cancel", role: .cancel) { newTitle = "" }
                 Button("Create") {
@@ -63,7 +65,7 @@ struct AddToPlaylistSheet: View {
                     guard !trimmed.isEmpty else { return }
                     Task {
                         if let id = await library.createPlaylist(title: trimmed) {
-                            if await library.addToPlaylist(id, track: track) {
+                            if await add(to: id) {
                                 addedTo.insert(id)
                             } else {
                                 showAddError = true
@@ -77,10 +79,75 @@ struct AddToPlaylistSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
-        .alert("Add to Playlist", isPresented: $showAddError) {
+        .alert("Add to playlist", isPresented: $showAddError) {
             Button("Done", role: .cancel) {}
         } message: {
             Text("Try again later.")
         }
+    }
+
+    private func add(to playlistID: String) async -> Bool {
+        if let kind = collectionKind { return await Engine.addCollectionToPlaylist(kind, track.id, playlistID) >= 0 }
+        return await library.addToPlaylist(playlistID, track: track)
+    }
+}
+
+/// The menu of an album, playlist or artist, in the shared order: queue, playlist and favorite,
+/// share. An album or playlist is queued and added whole by the engine.
+struct ItemMenu: View {
+    let kind: String
+    let id: String
+    let name: String
+    @Binding var addingToPlaylist: Bool
+    @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var player: PlayerController
+
+    var body: some View {
+        if kind == "album" || kind == "playlist" {
+            Button { Task { _ = await player.queueCollection(kind, id, next: true) } } label: {
+                Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward")
+            }
+            Button { Task { _ = await player.queueCollection(kind, id, next: false) } } label: {
+                Label("Add to queue", systemImage: "text.append")
+            }
+            Button { addingToPlaylist = true } label: {
+                Label("Add to playlist", systemImage: "text.badge.plus")
+            }
+        }
+        if !library.isFavorite("own", id) {
+            Button { library.toggleFavorite(kind, id) } label: {
+                Label(library.isFavorite(kind, id) ? "Remove from favorites" : "Add to favorites",
+                      systemImage: library.isFavorite(kind, id) ? "heart.slash" : "heart")
+            }
+        }
+        if let link = Palette.deezerLink(kind, id) {
+            ShareLink(item: link, subject: Text(name)) {
+                Label("Share", systemImage: "square.and.arrow.up")
+            }
+        }
+    }
+}
+
+/// An album's, playlist's or artist's row label with its menu and, for a list, the sheet that adds
+/// it whole to a playlist.
+struct ItemMenuModifier: ViewModifier {
+    let kind: String
+    let id: String
+    let name: String
+    @State private var adding = false
+    func body(content: Content) -> some View {
+        content
+            .contextMenu { ItemMenu(kind: kind, id: id, name: name, addingToPlaylist: $adding) }
+            .sheet(isPresented: $adding) {
+                AddToPlaylistSheet(track: Track(id: id, name: name, durationMs: 0, artists: [], artistLine: "",
+                                                albumName: "", artworkUrl: "", explicit: false),
+                                   collectionKind: kind)
+            }
+    }
+}
+
+extension View {
+    func itemMenu(_ kind: String, _ id: String, _ name: String) -> some View {
+        modifier(ItemMenuModifier(kind: kind, id: id, name: name))
     }
 }

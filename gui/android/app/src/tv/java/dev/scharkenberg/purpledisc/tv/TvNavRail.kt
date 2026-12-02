@@ -15,11 +15,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.History
@@ -39,58 +39,80 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.annotation.StringRes
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.scharkenberg.purpledisc.R
+import dev.scharkenberg.purpledisc.Routes
+import dev.scharkenberg.purpledisc.ui.components.LogoMark
 import dev.scharkenberg.purpledisc.ui.theme.DeezerPurple
 
-/** The destinations shown in the left rail. */
-enum class TvNav(@StringRes val labelRes: Int, val icon: ImageVector) {
-    Home(R.string.nav_home, Icons.Filled.Home),
-    Search(R.string.search_title, Icons.Filled.Search),
-    Library(R.string.nav_library, Icons.Filled.LibraryMusic),
-    History(R.string.history_title, Icons.Filled.History),
-    Queue(R.string.queue_title, Icons.AutoMirrored.Filled.QueueMusic),
-    Settings(R.string.settings_title, Icons.Filled.Settings),
+/** The destinations shown in the left rail, each a navigation route of its own. */
+enum class TvNav(@StringRes val labelRes: Int, val icon: ImageVector, val route: String) {
+    Home(R.string.nav_home, Icons.Filled.Home, Routes.HOME),
+    Search(R.string.search_title, Icons.Filled.Search, Routes.SEARCH),
+    Library(R.string.nav_library, Icons.Filled.LibraryMusic, Routes.LIBRARY),
+    History(R.string.history_title, Icons.Filled.History, Routes.HISTORY),
+    Queue(R.string.queue_title, Icons.AutoMirrored.Filled.QueueMusic, Routes.QUEUE),
+    // The phone's Settings page stays reachable at Routes.SETTINGS, as "More settings".
+    Settings(R.string.settings_title, Icons.Filled.Settings, "tv_settings"),
 }
 
 /**
- * A YouTube-TV / Netflix-style left navigation rail: a slim icon strip that
- * expands to reveal labels while any of its items holds D-pad focus, then
- * collapses when focus moves back into the content. A persistent purple accent
- * bar marks the selected tab even while collapsed.
+ * The navigation pane at the left, as on Windows: the app's mark over the tabs' icons, opening to
+ * show their names while it holds the focus, over the page. A bar marks the page's own tab.
  */
 @Composable
 fun TvNavRail(
     selected: TvNav,
     onSelect: (TvNav) -> Unit,
+    playingId: String?,
     modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val width by animateDpAsState(if (expanded) 220.dp else 88.dp, label = "railWidth")
+    // Stepping into the rail lands on the page's own tab, not on the item nearest the focus.
+    val requesters = remember { TvNav.entries.associateWith { FocusRequester() } }
+    // Expanded, it lies over the page (which keeps its width) wide enough for every label.
+    val width by animateDpAsState(if (expanded) TvSpace.railOpen else TvSpace.rail, label = "railWidth")
 
     Column(
         modifier
             .fillMaxHeight()
             .width(width)
-            .background(Color.Black.copy(alpha = 0.35f))
+            .background(TvPalette.Surface)
             // hasFocus is true while any child holds focus, so the rail expands
             // on entry and collapses the moment focus returns to the content.
             .onFocusChanged { expanded = it.hasFocus }
+            .focusProperties { onEnter = { requesters.getValue(selected).requestFocus() } }
             .focusGroup()
-            .padding(vertical = 28.dp, horizontal = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(top = TvSpace.safeV, bottom = TvSpace.safeV, start = 16.dp, end = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        Row(Modifier.height(48.dp).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            LogoMark(playingId, Modifier.size(28.dp))
+            AnimatedVisibility(visible = expanded, enter = fadeIn(), exit = fadeOut()) {
+                Text(
+                    stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TvPalette.Text,
+                    maxLines = 1,
+                    modifier = Modifier.padding(start = 14.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
         TvNav.entries.forEach { item ->
             TvNavItem(
                 item = item,
                 selected = item == selected,
                 expanded = expanded,
                 onClick = { onSelect(item) },
+                focusRequester = requesters.getValue(item),
             )
         }
     }
@@ -102,48 +124,47 @@ private fun TvNavItem(
     selected: Boolean,
     expanded: Boolean,
     onClick: () -> Unit,
+    focusRequester: FocusRequester,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val bg = when {
-        focused -> DeezerPurple
-        selected -> DeezerPurple.copy(alpha = 0.20f)
-        else -> Color.Transparent
+    val fg = when {
+        focused -> Color.White
+        selected -> DeezerPurple
+        else -> TvPalette.TextDim
     }
-    val fg = if (focused) Color.White else if (selected) DeezerPurple else TvPalette.TextDim
 
     Row(
         Modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(bg)
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(TvShape.card)
+            .background(if (focused) TvPalette.Highest else Color.Transparent)
+            .focusRequester(focusRequester)
             .onFocusChanged { focused = it.isFocused }
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 12.dp),
+            .clickable(interactionSource = null, indication = null, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Selected accent bar — readable even when the rail is collapsed.
+        // The page's tab, marked even while the rail is closed.
         Box(
             Modifier
-                .width(4.dp).height(26.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(if (selected && !focused) DeezerPurple else Color.Transparent),
+                .width(3.dp).height(20.dp)
+                .clip(TvShape.small)
+                .background(if (selected) DeezerPurple else Color.Transparent),
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(11.dp))
         Icon(item.icon, contentDescription = stringResource(item.labelRes), tint = fg, modifier = Modifier.size(28.dp))
         AnimatedVisibility(
             visible = expanded,
             enter = fadeIn() + expandHorizontally(),
             exit = fadeOut() + shrinkHorizontally(),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.width(14.dp))
-                Text(
-                    stringResource(item.labelRes),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Normal,
-                    color = fg,
-                    maxLines = 1,
-                )
-            }
+            Text(
+                stringResource(item.labelRes),
+                style = MaterialTheme.typography.titleMedium,
+                color = if (focused) Color.White else if (selected) TvPalette.Text else TvPalette.TextDim,
+                maxLines = 1,
+                modifier = Modifier.padding(start = 16.dp, end = 12.dp),
+            )
         }
     }
 }

@@ -5,6 +5,10 @@
 1 ICON "..\\windows\\purpledisc.ico"
 1 24 "win32.manifest"
 2 RCDATA "..\\..\\assets\\fonts\\Inter-Regular.ttf"
+// The licenses of the font and of the AAC decoder (FAAD2's API over FAAC), shipped inside the exe.
+3 RCDATA "..\\..\\assets\\fonts\\Inter-OFL.txt"
+4 RCDATA "..\\..\\internal\\audio\\cdec\\faad2\\COPYING"
+5 RCDATA "..\\..\\internal\\audio\\cdec\\faac\\COPYING"
 
 1 VERSIONINFO
 FILEVERSION PD_VERSION
@@ -20,6 +24,7 @@ BEGIN
       VALUE "FileDescription", "Purple Disc for Deezer"
       VALUE "FileVersion", TEXT(PD_VERSION_TEXT)
       VALUE "InternalName", "PurpleDisc-win32"
+      VALUE "LegalCopyright", "Scharkenberg; based on OpenDeezer by Cycl0o0. AGPL-3.0. Code from FAAD2 is copyright (c) Nero AG, www.nero.com (GPL-2.0-or-later)."
       VALUE "OriginalFilename", "PurpleDisc-win32-x86.exe"
       VALUE "ProductName", "Purple Disc for Deezer"
       VALUE "ProductVersion", TEXT(PD_VERSION_TEXT)

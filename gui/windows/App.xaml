@@ -49,8 +49,39 @@
             <Color x:Key="SystemAccentColorDark2">#FF7016C2</Color>
             <Color x:Key="SystemAccentColorDark3">#FF560F99</Color>
 
-            <!-- Inter for all text: the themed text styles and controls read this key. -->
-            <FontFamily x:Key="ContentControlThemeFontFamily">ms-appx:///Fonts/InterVariable.ttf#Inter Variable</FontFamily>
+            <!-- Inter for all text. Controls read this key; WinUI's own text styles do not (BaseTextBlockStyle
+                 sets the system font by name), so the ones the app's styles and WinUI's templates use are
+                 redefined here on top of WinUI's, before anything is based on them (the harness's fonts test
+                 finds text off Inter without each of these). -->
+            <FontFamily x:Key="ContentControlThemeFontFamily">ms-appx:///Fonts/InterVariable.ttf#Inter PD</FontFamily>
+            <Style x:Key="BodyTextBlockStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+                <Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}" />
+            </Style>
+            <Style x:Key="CaptionTextBlockStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}" />
+            </Style>
+            <Style x:Key="SubtitleTextBlockStyle" TargetType="TextBlock" BasedOn="{StaticResource SubtitleTextBlockStyle}">
+                <Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}" />
+            </Style>
+            <Style x:Key="TitleTextBlockStyle" TargetType="TextBlock" BasedOn="{StaticResource TitleTextBlockStyle}">
+                <Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}" />
+            </Style>
+            <Style x:Key="NavigationViewItemHeaderTextStyle" TargetType="TextBlock" BasedOn="{StaticResource NavigationViewItemHeaderTextStyle}">
+                <Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}" />
+            </Style>
+            <!-- Controls whose templates' text takes the control's own font, which their styles leave unset. -->
+            <Style TargetType="MenuFlyoutItem" BasedOn="{StaticResource DefaultMenuFlyoutItemStyle}">
+                <Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}" />
+            </Style>
+            <Style TargetType="MenuFlyoutSubItem" BasedOn="{StaticResource DefaultMenuFlyoutSubItemStyle}">
+                <Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}" />
+            </Style>
+            <Style TargetType="ToggleMenuFlyoutItem" BasedOn="{StaticResource DefaultToggleMenuFlyoutItemStyle}">
+                <Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}" />
+            </Style>
+            <Style TargetType="InfoBar">
+                <Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}" />
+            </Style>
 
             <!-- Text: body 15 and caption 13 (one step above the Fluent defaults, for a media app read at a distance). -->
             <Style x:Key="BaseBody" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
@@ -94,10 +125,10 @@
                 <Setter Property="LineHeight" Value="28" />
             </Style>
             <Style x:Key="PairingCodeText" TargetType="TextBlock">
+                <Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}" />
                 <Setter Property="FontSize" Value="40" />
                 <Setter Property="FontWeight" Value="SemiBold" />
                 <Setter Property="CharacterSpacing" Value="300" />
-                <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
             </Style>
             <Style x:Key="ChipText" TargetType="TextBlock" BasedOn="{StaticResource BaseCaption}">
                 <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -124,7 +155,8 @@
                 <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
             </Style>
 
-            <!-- Surfaces -->
+            <!-- Surfaces. Artwork keeps small corners, as on Android. -->
+            <CornerRadius x:Key="ArtCornerRadius">6</CornerRadius>
             <Style x:Key="ChipBorder" TargetType="Border">
                 <Setter Property="Background" Value="{ThemeResource ControlAltFillColorSecondaryBrush}" />
                 <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
@@ -135,7 +167,7 @@
             </Style>
             <Style x:Key="ArtBorder" TargetType="Border">
                 <Setter Property="Background" Value="{ThemeResource ControlAltFillColorSecondaryBrush}" />
-                <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}" />
+                <Setter Property="CornerRadius" Value="{StaticResource ArtCornerRadius}" />
             </Style>
             <Style x:Key="SmallArtBorder" TargetType="Border">
                 <Setter Property="Background" Value="{ThemeResource ControlAltFillColorSecondaryBrush}" />
@@ -143,7 +175,7 @@
             </Style>
             <Style x:Key="GeneratedArtBorder" TargetType="Border">
                 <Setter Property="Background" Value="{ThemeResource AccentFillColorDefaultBrush}" />
-                <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}" />
+                <Setter Property="CornerRadius" Value="{StaticResource ArtCornerRadius}" />
             </Style>
             <Style x:Key="GeneratedArtIcon" TargetType="FontIcon">
                 <Setter Property="FontSize" Value="64" />
@@ -167,6 +199,7 @@
                 <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}" />
             </Style>
             <Style x:Key="ToastInfoBar" TargetType="InfoBar">
+                <Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}" />
                 <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}" />
             </Style>
             <Style x:Key="DividerLine" TargetType="Border">
@@ -341,6 +374,13 @@
             </Style>
             <Style x:Key="ScrimButtonStyle" TargetType="Button" BasedOn="{StaticResource IconButtonStyle}">
                 <Setter Property="Foreground" Value="White" />
+            </Style>
+            <!-- A tile's heart over its cover: white on a smoke disc, on an accent disc while liked. -->
+            <Style x:Key="TileHeartButton" TargetType="Button" BasedOn="{StaticResource ScrimButtonStyle}">
+                <Setter Property="Background" Value="{ThemeResource SmokeFillColorDefaultBrush}" />
+            </Style>
+            <Style x:Key="TileHeartLikedButton" TargetType="Button" BasedOn="{StaticResource ScrimButtonStyle}">
+                <Setter Property="Background" Value="{ThemeResource AccentFillColorDefaultBrush}" />
             </Style>
             <!-- Track rows: a focusable row in sections, the item container in full lists. -->
             <Style x:Key="TrackRowStyle" TargetType="ContentControl">

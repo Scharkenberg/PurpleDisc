@@ -49,6 +49,10 @@ internal sealed class SettingsView : View
         var languages = new List<string>();
         foreach (var l in Loc.Languages) languages.Add(l.Tag.Length == 0 ? Loc.S("Settings_LanguageSystem") : l.Native);
         var language = Ui.Combo([.. languages], Math.Max(0, Array.FindIndex(Loc.Languages, l => l.Tag == S.Language)), SetLanguage);
+        string[] afterModes = ["results", "none", "radio"];
+        var afterSearch = Ui.Combo([Loc.S("Settings_AfterSearchResults"), Loc.S("Settings_AfterSearchNone"), Loc.S("Settings_AfterSearchRadio")],
+            Math.Max(0, Array.IndexOf(afterModes, PlaybackOptions.AfterSearch)), i => PlaybackOptions.SetAfterSearch(afterModes[i]));
+        QuickSettings.Follow(afterSearch, () => Ui.Quietly(afterSearch, () => afterSearch.SelectedIndex = Math.Max(0, Array.IndexOf(afterModes, PlaybackOptions.AfterSearch))));
         var singleDevice = Ui.Switch(PlaybackOptions.SingleDevice, "Settings_SingleDevice", PlaybackOptions.SetSingleDevice);
         QuickSettings.Follow(singleDevice, () => Ui.Quietly(singleDevice, () => singleDevice.IsOn = PlaybackOptions.SingleDevice));
         _ads = Ui.Switch(false, "Settings_DisableAds", off => Engine.Post(() => DeezerCore.SetAdsDisabled(off)));
@@ -71,6 +75,7 @@ internal sealed class SettingsView : View
             _device.Root,
             Following("Settings_GaplessPlayback", "Settings_GaplessOn", "Settings_GaplessOff", Icons.Play, QuickSettings.Gapless(), () => PlaybackOptions.Gapless),
             Ui.Setting("Settings_Crossfade", null, Icons.Crossfade, QuickSettings.Crossfade()),
+            Ui.Setting("Settings_AfterSearch", "Settings_AfterSearchDesc", Icons.Search, afterSearch),
             Following("Settings_VolumeNormalization", "Settings_ReplayGainOn", "Settings_ReplayGainOff", Icons.Volume, QuickSettings.ReplayGain(), () => PlaybackOptions.ReplayGain),
             Ui.Setting("Settings_Equalizer", "Settings_EqualizerDesc", Icons.Equalizer, eq),
             Following("Settings_SingleDevice", "Settings_SingleDeviceOn", "Settings_SingleDeviceOff", Icons.Speakers, singleDevice, () => PlaybackOptions.SingleDevice),
@@ -78,6 +83,11 @@ internal sealed class SettingsView : View
             Ui.SettingToggle("Settings_BackgroundPlayback", "Settings_TrayOn", "Settings_TrayOff", Icons.Tray, S.CloseToTray, on =>
             {
                 S.CloseToTray = on;
+                Session.SaveSettingsSoon();
+            }),
+            Ui.SettingToggle("Settings_SystemAccent", "Settings_SystemAccentOn", "Settings_SystemAccentOff", Icons.Accent, S.SystemAccent, on =>
+            {
+                S.SystemAccent = on;
                 Session.SaveSettingsSoon();
             }),
             Ui.Setting("Settings_Language", null, Icons.Globe, language),
@@ -106,25 +116,16 @@ internal sealed class SettingsView : View
         RenderAccount();
         _about.Show(Session.Update);
         var ct = Ct;
-        try
-        {
-            bool signedIn = Session.SignedIn;
-            var keptExplicit = Session.Explicit;
-            var st = await Task.Run(() => (Devices: DeezerCore.AudioDevices().Devices, Device: DeezerCore.CurrentAudioDevice(),
-                Control: DeezerCore.ControlConfig(), Ads: DeezerCore.AdsDisabled(), Explicit: !signedIn ? new ExplicitContent() : keptExplicit ?? DeezerCore.Explicit()));
-            if (ct.IsCancellationRequested) return;
-            _device.Set(st.Devices, st.Device);
-            _remote.Set(st.Control);
-            Ui.Quietly(_ads, () => _ads.IsOn = st.Ads);
-            if (signedIn && st.Explicit.Error.Length == 0) Session.Explicit = st.Explicit;
-            ShowExplicit(st.Explicit);
-            await ShowStorage();
-        }
-        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
-        {
-            AppLog.Write("settings read failed: " + ex.Message);
-            Toast.Error(Loc.S("Settings_Title"), Loc.S("Error_EngineMissing"));
-        }
+        bool signedIn = Session.SignedIn;
+        var keptExplicit = Session.Explicit;
+        var st = await Task.Run(() => PageReads.Settings(signedIn, keptExplicit));
+        if (ct.IsCancellationRequested) return;
+        _device.Set(st.Devices, st.Device);
+        _remote.Set(st.Control);
+        Ui.Quietly(_ads, () => _ads.IsOn = st.Ads);
+        if (signedIn && st.Explicit.Error.Length == 0) Session.Explicit = st.Explicit;
+        ShowExplicit(st.Explicit);
+        await ShowStorage();
     }
 
     public override void Hide() => Session.AccountChanged -= RenderAccount;
@@ -170,11 +171,10 @@ internal sealed class SettingsView : View
     // The Storage group as the engine has it: on each visit, and after a change failed.
     private async Task ShowStorage()
     {
-        var st = await Task.Run(() => (Dir: DeezerCore.DownloadDir(), CacheMb: DeezerCore.MediaCacheMB(),
-            CacheAge: DeezerCore.DZMediaCacheMaxAgeDays(), Cache: DeezerCore.MediaCacheStats()));
+        var st = await Task.Run(PageReads.Storage);
         _folder.Set(st.Dir);
         _cacheFolder.Set(st.Cache.Dir);
-        _cache.Set(st.CacheMb, st.CacheAge, st.Cache);
+        _cache.Set(st.CacheMb, st.CacheAgeDays, st.Cache);
     }
 
     private void SetLanguage(int i)

@@ -122,8 +122,33 @@ func (c *Client) Genres() ([]Genre, error) {
 	return out, nil
 }
 
-// artistAlbumsMax bounds an artist page's albums.
-const artistAlbumsMax = 500
+// artistAlbumsMax bounds the albums an artist page reads with its profile; artistAlbumsPage
+// is one REST page of them.
+const (
+	artistAlbumsMax  = 500
+	artistAlbumsPage = 100
+)
+
+// ArtistAlbums reads one page of an artist's albums from REST position index, and whether
+// REST names a page after it.
+func (c *Client) ArtistAlbums(id string, index int) ([]Album, bool, error) {
+	var r struct {
+		Data []restAlbumDTO `json:"data"`
+		Next string         `json:"next"`
+	}
+	ab, err := c.restGet(fmt.Sprintf("/artist/%s/albums?limit=%d&index=%d", id, artistAlbumsPage, index))
+	if err != nil {
+		return nil, false, err
+	}
+	if err := json.Unmarshal(ab, &r); err != nil {
+		return nil, false, err
+	}
+	out := make([]Album, 0, len(r.Data))
+	for _, a := range r.Data {
+		out = append(out, a.toAlbum())
+	}
+	return out, r.Next != "" && len(r.Data) > 0, nil
+}
 
 // ArtistTop lists an artist's most popular tracks (public REST).
 func (c *Client) ArtistTop(id string) ([]Track, error) {
@@ -173,27 +198,27 @@ func (c *Client) ArtistProfile(id string) (*ArtistPage, error) {
 		page.Artist, infoErr = info.toArtistInfo(), err
 	})
 	wg.Go(func() { page.Top, _ = c.ArtistTop(id) })
-	// Every album, page after page while REST names a next one, up to artistAlbumsMax; an
-	// album a later page repeats is listed once (clients key their rows by id).
+	// Every album, page after page while REST names a next one, up to artistAlbumsMax (the
+	// rest, ArtistAlbums from AlbumsNext on, as the page scrolls); an album a later page
+	// repeats is listed once (clients key their rows by id).
 	wg.Go(func() {
 		seen := map[string]bool{}
-		for index := 0; index < artistAlbumsMax; index += 100 {
-			var r struct {
-				Data []restAlbumDTO `json:"data"`
-				Next string         `json:"next"`
-			}
-			ab, err := c.restGet(fmt.Sprintf("/artist/%s/albums?limit=100&index=%d", id, index))
-			if err != nil || json.Unmarshal(ab, &r) != nil {
+		for index := 0; index < artistAlbumsMax; index += artistAlbumsPage {
+			as, more, err := c.ArtistAlbums(id, index)
+			if err != nil {
 				return
 			}
-			for _, a := range r.Data {
-				if id := a.ID.String(); !seen[id] {
-					seen[id] = true
-					page.Albums = append(page.Albums, a.toAlbum())
+			for _, a := range as {
+				if !seen[a.ID] {
+					seen[a.ID] = true
+					page.Albums = append(page.Albums, a)
 				}
 			}
-			if r.Next == "" || len(r.Data) == 0 {
+			if !more {
 				return
+			}
+			if index+artistAlbumsPage >= artistAlbumsMax {
+				page.AlbumsNext = artistAlbumsMax
 			}
 		}
 	})

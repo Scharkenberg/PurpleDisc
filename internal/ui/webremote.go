@@ -1,135 +1,51 @@
 package ui
 
+// The phone web remote and the control API, as the engine serves them: on and off, the
+// pairing code, the URL as a QR block, and the control API's switch and token, applied at once.
+
 import (
-	"fmt"
-	"net"
-	"strconv"
 	"strings"
 
-	"github.com/Scharkenberg/PurpleDisc/v4/internal/config"
-	"github.com/Scharkenberg/PurpleDisc/v4/internal/control"
-	"github.com/Scharkenberg/PurpleDisc/v4/internal/discovery"
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/engine"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/i18n"
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	qrcode "github.com/skip2/go-qrcode"
 )
 
-// webRemoteMsg is the result of enabling or disabling the phone web remote.
-type webRemoteMsg struct {
-	srv          *control.Server // new/active server; nil when disabling
-	replacedCtrl bool            // true when srv replaced the old m.ctrl (loopback rebind)
-	closed       bool            // the disable closed a server the enable had bound
-	enabled      bool
-	code         string // 6-digit pairing code
-	url          string // http://<lan-ip>:<port>/remote
-	qr           string // terminal QR block from qrcode.ToSmallString
-	errStr       string
+// webRemoteState is what the Web Remote screen shows, read from the engine.
+type webRemoteState struct {
+	on        bool
+	url, code string
+	qr        string // the URL as a terminal QR block
+	api       bool   // the control API runs
+	apiAddr   string
+	token     bool // a control token is set
 }
 
-// webRemoteEnableCmd starts the phone web remote, binding LAN-reachably if
-// needed and enabling pairing, as the engine's WebRemoteSetEnabled does.
-func (m *Model) webRemoteEnableCmd() tea.Cmd {
-	// Capture everything we need before the closure runs off the update loop.
-	existingCtrl := m.ctrl
-	existingWR := m.webRemoteSrv
-	build := m.controlServerFunc()
-	ctrlCfg := config.LoadControl() // carry the configured token/same-account to the new server
-
-	return func() tea.Msg {
-		// Case 1: dedicated web-remote server already LAN-reachable.
-		if existingWR != nil && !config.IsLoopbackAddr(existingWR.Addr()) {
-			existingWR.EnablePairing()
-			return buildWebRemoteMsg(existingWR, false)
+// readWebRemote reads the engine's web remote and control settings; the QR block is made
+// again only when the URL changes.
+func (m *Model) readWebRemote() {
+	w := &m.webRemote
+	info := engine.WebRemoteInfo()
+	w.on, _ = info["enabled"].(bool)
+	w.code, _ = info["code"].(string)
+	url, _ := info["url"].(string)
+	if url != w.url {
+		w.url, w.qr = url, ""
+		if q, err := qrcode.New(url, qrcode.Medium); url != "" && err == nil {
+			w.qr = q.ToSmallString(false)
 		}
-		// Case 2: existing control server is already on a LAN address.
-		if existingCtrl != nil && !config.IsLoopbackAddr(existingCtrl.Addr()) {
-			existingCtrl.EnablePairing()
-			return buildWebRemoteMsg(existingCtrl, false)
-		}
-
-		startNew := func(addr string) *control.Server {
-			// Carry the saved credentials so token and same-account clients keep working after the
-			// LAN rebind: auth() checks the token before the web-remote branch.
-			s := build(control.Config{
-				Addr: addr, Token: ctrlCfg.Token,
-				SameAccountOnly: ctrlCfg.SameAccount, WebRemote: true,
-			})
-			if err := s.Start(); err != nil {
-				return nil
-			}
-			return s
-		}
-
-		// Case 3: the control server is loopback: close it and rebind on the LAN.
-		if existingCtrl != nil {
-			_, portStr, _ := net.SplitHostPort(existingCtrl.Addr())
-			existingCtrl.Close()
-			newSrv := startNew("0.0.0.0:" + portStr)
-			if newSrv == nil {
-				newSrv = startNew("0.0.0.0:0")
-			}
-			if newSrv == nil {
-				return webRemoteMsg{errStr: i18n.T("failed to bind web remote server")}
-			}
-			newSrv.EnablePairing()
-			return buildWebRemoteMsg(newSrv, true) // replaced ctrl
-		}
-
-		// Case 4: no server yet: start one.
-		newSrv := startNew("0.0.0.0:7654")
-		if newSrv == nil {
-			newSrv = startNew("0.0.0.0:0")
-		}
-		if newSrv == nil {
-			return webRemoteMsg{errStr: i18n.T("failed to bind web remote server")}
-		}
-		newSrv.EnablePairing()
-		return buildWebRemoteMsg(newSrv, true)
 	}
+	cfg := engine.ControlConfig()
+	w.api, _ = cfg["running"].(bool)
+	w.apiAddr, _ = cfg["addr"].(string)
+	tok, _ := cfg["token"].(string)
+	w.token = tok != ""
 }
 
-// webRemoteDisableCmd ends the web remote: a server the enable bound on the LAN in place
-// of the loopback API is closed (the handler starts that API again); an existing LAN
-// server stops pairing and ends the paired sessions (DisablePairing).
-func (m *Model) webRemoteDisableCmd() tea.Cmd {
-	srv := m.webRemoteSrv
-	if srv == nil {
-		srv = m.ctrl
-	}
-	rebound := m.webRemoteRebound
-	return func() tea.Msg {
-		if srv != nil && rebound {
-			srv.Close()
-			return webRemoteMsg{enabled: false, closed: true}
-		}
-		if srv != nil {
-			srv.DisablePairing()
-		}
-		return webRemoteMsg{enabled: false}
-	}
-}
-
-// buildWebRemoteMsg constructs a webRemoteMsg from a running, pairing-active server.
-func buildWebRemoteMsg(srv *control.Server, replacedCtrl bool) webRemoteMsg {
-	if srv == nil || !srv.PairingActive() {
-		return webRemoteMsg{enabled: false, replacedCtrl: replacedCtrl}
-	}
-	_, portStr, _ := net.SplitHostPort(srv.Addr())
-	port, _ := strconv.Atoi(portStr)
-	url := fmt.Sprintf("http://%s:%d/remote", discovery.LANIPv4(), port)
-	code := srv.PairingCode()
-	qr := ""
-	if q, err := qrcode.New(url, qrcode.Medium); err == nil {
-		qr = q.ToSmallString(false)
-	}
-	return webRemoteMsg{
-		srv: srv, replacedCtrl: replacedCtrl,
-		enabled: true, code: code, url: url, qr: qr,
-	}
-}
-
-// handleWebRemoteKey drives the Web Remote screen.
+// handleWebRemoteKey drives the Web Remote screen: Enter turns the remote on or off (or makes
+// a fresh code once one was used), a the control API, t its token.
 func (m *Model) handleWebRemoteKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if m.ctrlEditToken {
 		switch msg.String() {
@@ -140,14 +56,15 @@ func (m *Model) handleWebRemoteKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		case "enter":
 			tok := strings.TrimSpace(m.search.Value())
 			m.endTokenEdit()
-			err := config.SaveControlToken(tok)
-			m.webCtrlCfg = config.LoadControl()
-			if err != nil {
-				m.status = i18n.Tf("Couldn't save token: %s", err.Error())
-			} else if tok == "" {
-				m.status = i18n.T("Token cleared — restart to apply")
+			cfg := engine.ControlConfig()
+			on, _ := cfg["enabled"].(bool)
+			addr, _ := cfg["addr"].(string)
+			engine.SetControlConfig(on, addr, tok)
+			m.readWebRemote()
+			if tok == "" {
+				m.status = i18n.T("Token cleared")
 			} else {
-				m.status = i18n.T("Token saved — restart to apply")
+				m.status = i18n.T("Token saved")
 			}
 			return m, nil
 		}
@@ -158,22 +75,22 @@ func (m *Model) handleWebRemoteKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 	switch msg.String() {
 	case "a":
-		cfg := config.LoadControl()
-		enable := !cfg.Enabled
-		err := config.SaveControlEnabled(enable, cfg.Addr)
-		m.webCtrlCfg = config.LoadControl()
-		if err != nil {
-			m.status = i18n.Tf("Couldn't save: %s", err.Error())
-		} else if enable {
-			m.status = i18n.Tf("Control API on (%s) — restart to apply", cfg.Addr)
+		cfg := engine.ControlConfig()
+		on, _ := cfg["enabled"].(bool)
+		addr, _ := cfg["addr"].(string)
+		tok, _ := cfg["token"].(string)
+		engine.SetControlConfig(!on, addr, tok)
+		m.readWebRemote()
+		if m.webRemote.api {
+			m.status = i18n.Tf("Control API on (%s)", m.webRemote.apiAddr)
 		} else {
-			m.status = i18n.T("Control API off — restart to apply")
+			m.status = i18n.T("Control API off")
 		}
 		return m, nil
 	case "t":
-		cfg := config.LoadControl()
+		tok, _ := engine.ControlConfig()["token"].(string)
 		m.search.CharLimit = 0 // tokens can be longer than a search
-		m.search.SetValue(cfg.Token)
+		m.search.SetValue(tok)
 		m.search.EchoMode = textinput.EchoPassword
 		m.search.Focus()
 		m.ctrlEditToken = true
@@ -186,27 +103,24 @@ func (m *Model) handleWebRemoteKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "q":
 		return m, tea.Quit
 	case "enter", " ":
-		if m.webRemoteActive && m.webRemoteSrv != nil && m.webRemoteSrv.PairingCode() == "" {
-			// The code was used or expired: a fresh one; paired phones keep their sessions.
-			srv := m.webRemoteSrv
-			return m, func() tea.Msg {
-				srv.EnablePairing()
-				return buildWebRemoteMsg(srv, false)
-			}
+		// On without a code (used or expired) makes a fresh one; paired phones keep their
+		// sessions. Otherwise it turns the remote on or off.
+		on := !m.webRemote.on || m.webRemote.code == ""
+		if on {
+			m.status = i18n.T("Starting web remote…")
+		} else {
+			m.status = i18n.T("Web remote disabled")
 		}
-		if m.webRemoteActive {
-			m.status = i18n.T("Disabling web remote…")
-			return m, m.webRemoteDisableCmd()
+		return m, func() tea.Msg {
+			engine.WebRemoteSetEnabled(on)
+			return webRemoteDoneMsg{}
 		}
-		if m.loading {
-			return m, nil // an enable is already in flight; don't leak a second server
-		}
-		m.loading = true
-		m.status = i18n.T("Starting web remote…")
-		return m, m.webRemoteEnableCmd()
 	}
 	return m, nil
 }
+
+// webRemoteDoneMsg follows a change of the web remote.
+type webRemoteDoneMsg struct{}
 
 // endTokenEdit returns the shared text input to its search settings.
 func (m *Model) endTokenEdit() {
@@ -216,41 +130,32 @@ func (m *Model) endTokenEdit() {
 	m.search.CharLimit = searchCharLimit
 }
 
-// webRemotePairingCode is the server's live code: "" once used or expired.
-func (m *Model) webRemotePairingCode() string {
-	if m.webRemoteSrv == nil {
-		return ""
-	}
-	return m.webRemoteSrv.PairingCode()
-}
-
 // webRemoteView renders the Web Remote screen.
 func (m *Model) webRemoteView(rows, width int) string {
+	w := m.webRemote
 	var lines []string
-	if !m.webRemoteActive {
+	if !w.on {
 		lines = append(lines, " "+i18n.T("Web remote is off."), "")
 	} else {
 		lines = append(lines, " "+i18n.T("Scan with your phone (same Wi-Fi), then enter the code."), "")
 		lines = append(lines, pairs([][2]string{
-			{i18n.T("Code"), accent.Render(m.webRemotePairingCode())},
-			{"URL", m.webRemoteURL},
+			{i18n.T("Code"), accent.Render(w.code)},
+			{"URL", w.url},
 		})...)
 		lines = append(lines, "")
-		if m.webRemoteQR != "" {
-			lines = append(lines, centered(width, strings.Split(strings.TrimRight(m.webRemoteQR, "\n"), "\n")...)...)
+		if w.qr != "" {
+			lines = append(lines, centered(width, strings.Split(strings.TrimRight(w.qr, "\n"), "\n")...)...)
 			lines = append(lines, "")
 		}
 	}
 
-	// Control API: the persisted setting used for the remote-control feature and
-	// MCP, separate from (but shareable with) the ad-hoc pairing above.
-	cfg := m.webCtrlCfg
+	// Control API: the remote-control feature and MCP, beside the pairing above.
 	apiStatus := i18n.T("off")
-	if cfg.Enabled {
-		apiStatus = i18n.T("on") + " · " + cfg.Addr
+	if w.api {
+		apiStatus = i18n.T("on") + " · " + w.apiAddr
 	}
 	tokenStatus := i18n.T("not set")
-	if cfg.Token != "" {
+	if w.token {
 		tokenStatus = i18n.T("set")
 	}
 	if m.ctrlEditToken {

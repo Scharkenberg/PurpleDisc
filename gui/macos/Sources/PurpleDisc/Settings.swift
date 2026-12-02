@@ -18,7 +18,7 @@ struct AppSettings: Codable {
 
     init() {}
 
-    // Tolerant decode so older settings.json files (without the v0.4 keys) load.
+    // Tolerant decode so older settings.json files (without the newer keys) load.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         quality = try c.decodeIfPresent(Int.self, forKey: .quality) ?? 1
@@ -46,9 +46,7 @@ struct AppSettings: Codable {
             at: Self.configDir, withIntermediateDirectories: true)
         let enc = JSONEncoder()
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]
-        if let data = try? enc.encode(self) {
-            try? data.write(to: Self.fileURL, options: .atomic)
-        }
+        try? enc.encode(self).write(to: Self.fileURL, options: .atomic) // the file may fail; the encode cannot
     }
 }
 
@@ -87,6 +85,10 @@ struct SettingsView: View {
     // attached to the player once at startup).
     @State private var mediaCacheMB = 0
     private let mediaCachePresets = [128, 256, 512, 1024, 2048]
+
+    // What follows a track played from search (engine-owned, playback.json):
+    // 0 the next results, 1 nothing, 2 the track's song radio. Loaded on appear.
+    @State private var afterSearch = "results"
 
     // Sleep timer remaining, refreshed once a second while the sheet is open.
     // The armed mode itself lives in AppState (app.sleepMode); the engine owns
@@ -128,7 +130,7 @@ struct SettingsView: View {
             // Audio quality
             settingsCard {
                 VStack(alignment: .leading, spacing: 10) {
-                    Label(L("Audio Quality"), systemImage: "waveform")
+                    Label(L("Audio quality"), systemImage: "waveform")
                         .font(.inter(size: 13, weight: .semibold)).foregroundStyle(DZ.textPri)
                     Picker("", selection: Binding(
                         get: { app.settings.quality },
@@ -151,14 +153,14 @@ struct SettingsView: View {
             // Output device
             settingsCard {
                 VStack(alignment: .leading, spacing: 10) {
-                    Label(L("Output Device"), systemImage: "hifispeaker.fill")
+                    Label(L("Output device"), systemImage: "hifispeaker.fill")
                         .font(.inter(size: 13, weight: .semibold)).foregroundStyle(DZ.textPri)
                     Picker("", selection: Binding(
                         get: { app.currentAudioDeviceID },
                         set: { app.setAudioDevice($0) })) {
                         // The engine reports "" as the system default device.
                         if !app.audioDevices.contains(where: { $0.id == app.currentAudioDeviceID }) {
-                            Text(L("System Default")).tag(app.currentAudioDeviceID)
+                            Text(L("System default")).tag(app.currentAudioDeviceID)
                         }
                         ForEach(app.audioDevices) { d in
                             Text(d.isDefault ? Lf("%@ (System Default)", d.name) : d.name).tag(d.id)
@@ -202,6 +204,28 @@ struct SettingsView: View {
                     .pickerStyle(.segmented)
                     .labelsHidden()
                     Text(L("Fades the end of one track into the start of the next."))
+                        .font(.inter(.caption)).foregroundStyle(DZ.textSec)
+                }
+            }
+
+            // After a track from search
+            settingsCard {
+                VStack(alignment: .leading, spacing: 10) {
+                    Label(L("After a track from search"), systemImage: "magnifyingglass")
+                        .font(.inter(size: 13, weight: .semibold)).foregroundStyle(DZ.textPri)
+                    Picker("", selection: Binding(
+                        get: { afterSearch },
+                        set: { v in
+                            afterSearch = v
+                            Task.detached { Core.setAfterSearch(v) }
+                        })) {
+                        Text(L("The next results")).tag("results")
+                        Text(L("Nothing")).tag("none")
+                        Text(L("Radio from that track")).tag("radio")
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    Text(L("What plays once a track you picked in search results ends"))
                         .font(.inter(.caption)).foregroundStyle(DZ.textSec)
                 }
             }
@@ -478,7 +502,7 @@ struct SettingsView: View {
                                 webRemoteQRImage = nil
                             }
                         })) {
-                        Label(L("Phone Remote"), systemImage: "iphone.radiowaves.left.and.right")
+                        Label(L("Phone remote"), systemImage: "iphone.radiowaves.left.and.right")
                             .font(.inter(size: 13, weight: .semibold)).foregroundStyle(DZ.textPri)
                     }
                     .toggleStyle(.switch)
@@ -494,7 +518,7 @@ struct SettingsView: View {
                                     .resizable()
                                     .interpolation(.none)
                                     .frame(width: 160, height: 160)
-                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                                    .clipShape(RoundedRectangle(cornerRadius: 6))
                             }
                             Text(webRemoteCode)
                                 .font(.system(size: 32, weight: .bold, design: .monospaced))
@@ -532,6 +556,7 @@ struct SettingsView: View {
             loadDownloadFolder()
             loadAdsDisabled()
             loadMediaCache()
+            afterSearch = Core.afterSearch
             updateSleepRemaining()
         }
         .onReceive(sleepTick) { _ in updateSleepRemaining() }
@@ -756,7 +781,7 @@ struct SettingsView: View {
         content()
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14))
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 8))
             .padding(.bottom, 14)
     }
 }

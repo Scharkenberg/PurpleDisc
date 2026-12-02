@@ -1,5 +1,5 @@
 // Window-wide keys: Ctrl+F/E search, Alt+Left and XButton1 back, Ctrl+arrows for
-// the transport and volume, Ctrl+L lyrics, Space play/pause.
+// the transport and volume, Ctrl+L like, Ctrl+Shift+L lyrics, Space play/pause.
 
 using System;
 using Microsoft.UI.Xaml;
@@ -12,6 +12,9 @@ namespace PurpleDisc;
 internal static class Shortcuts
 {
     private static Player Player => App.Player;
+
+    // The keys as the controls that do the same show them.
+    public const string LikeKeys = "Ctrl+L", LyricsKeys = "Ctrl+Shift+L";
 
     public static void Attach(Grid root, Navigator nav, Func<bool> focusSearch)
     {
@@ -38,9 +41,17 @@ internal static class Shortcuts
         Key(VirtualKey.Left, VirtualKeyModifiers.Control, () => Transport(Player.Prev));
         Key(VirtualKey.Up, VirtualKeyModifiers.Control, () => Transport(() => Player.SetVolume(Math.Min(1, Player.Volume + Steps.Volume / 100))));
         Key(VirtualKey.Down, VirtualKeyModifiers.Control, () => Transport(() => Player.SetVolume(Math.Max(0, Player.Volume - Steps.Volume / 100))));
+        // The keys every app with a keyboard uses: Ctrl+L likes the playing track, Ctrl+Shift+L its lyrics.
         Key(VirtualKey.L, VirtualKeyModifiers.Control, () => Transport(() =>
         {
-            if (!nav.IsCurrent<LyricsView>()) nav.Push<LyricsView>();
+            if (Player.Current is { IsEpisode: false } t) Player.Like(t, !Player.IsLiked(t.Id));
+        }));
+        Key(VirtualKey.L, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, () => Transport(() =>
+        {
+            // A station has no lyrics: the engine's refusal, in the engine's one line.
+            if (Player.RefusalText("lyrics") is { Length: > 0 } why)
+                Toast.Show(InfoBarSeverity.Informational, why, "");
+            else if (!nav.IsCurrent<LyricsView>()) nav.Push<LyricsView>();
         }));
         // Buttons and list items handle Space first; text inputs do not mark it handled.
         root.KeyDown += (_, e) =>

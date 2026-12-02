@@ -15,7 +15,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Matrix
+import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -32,10 +34,30 @@ import dev.scharkenberg.purpledisc.ui.theme.MarkPurple
 private const val BOX = 120f
 private const val FAINT = 0.65f
 
-// The draw-in: outer arc 0-450 ms, inner arc 100-500 ms, disc 0-400 ms
-// with overshoot, dot 300-600 ms.
-const val DRAW_IN_MS = 600
+// The draw-in, on a 600-unit timeline played over DRAW_IN_MS: outer arc 0-450,
+// inner arc 100-500, disc 0-400 with overshoot, dot 300-600.
+const val DRAW_IN_MS = 900
+private const val TIMELINE = 600f
 private const val SPIN_MS = 1100
+
+// A cold start's first frames can take hundreds of ms each, which an animation's
+// clock skips over: the draw-in waits for two frames in a row within STEADY_FRAME_NS,
+// for at most STEADY_WAIT_MS.
+private const val STEADY_FRAME_NS = 34_000_000L
+private const val STEADY_WAIT_MS = 1_000L
+
+/** Returns once frames come steadily, or after [STEADY_WAIT_MS]. */
+suspend fun awaitSteadyFrames() {
+    withTimeoutOrNull(STEADY_WAIT_MS) {
+        var last = withFrameNanos { it }
+        var steady = 0
+        while (steady < 2) {
+            val now = withFrameNanos { it }
+            steady = if (now - last < STEADY_FRAME_NS) steady + 1 else 0
+            last = now
+        }
+    }
+}
 
 // Played once per process; later marks are drawn whole.
 private var drawnIn = false
@@ -85,7 +107,7 @@ fun LogoMark(playingId: String?, modifier: Modifier = Modifier, drawIn: Animatab
     val discPx = remember { Path().apply { fillType = PathFillType.EvenOdd } }
     val toPx = remember { Matrix() }
     Canvas(modifier) {
-        val ms = drawIn.value * DRAW_IN_MS
+        val ms = drawIn.value * TIMELINE
         val outer = FastOutSlowInEasing.transform(part(ms, 0f, 450f))
         val inner = FastOutSlowInEasing.transform(part(ms, 100f, 400f))
         val discScale = overshoot(part(ms, 0f, 400f))

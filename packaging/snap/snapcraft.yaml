@@ -9,7 +9,7 @@ description: |
   directory.
 
   PurpleDisc is not affiliated with or endorsed by Deezer.
-license: AGPL-3.0-only
+license: AGPL-3.0-only AND GPL-2.0-or-later AND LGPL-2.1-or-later # the app; the bundled FAAD2 and FAAC
 website: https://github.com/Scharkenberg/PurpleDisc
 source-code: https://github.com/Scharkenberg/PurpleDisc
 issues: https://github.com/Scharkenberg/PurpleDisc/issues

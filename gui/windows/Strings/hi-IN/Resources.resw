@@ -953,6 +953,21 @@
   <data name="Settings_SingleDeviceOff" xml:space="preserve">
     <value>आपके खाते के अन्य प्लेयरों के साथ-साथ चलता है</value>
   </data>
+  <data name="Settings_AfterSearch" xml:space="preserve">
+    <value>खोज से चुने गाने के बाद</value>
+  </data>
+  <data name="Settings_AfterSearchDesc" xml:space="preserve">
+    <value>खोज परिणामों से चुना गाना खत्म होने पर क्या चले</value>
+  </data>
+  <data name="Settings_AfterSearchResults" xml:space="preserve">
+    <value>अगले परिणाम</value>
+  </data>
+  <data name="Settings_AfterSearchNone" xml:space="preserve">
+    <value>कुछ नहीं</value>
+  </data>
+  <data name="Settings_AfterSearchRadio" xml:space="preserve">
+    <value>उस गाने से रेडियो</value>
+  </data>
   <data name="Login_ExpiredTitle" xml:space="preserve">
     <value>सत्र समाप्त हो गया</value>
   </data>
@@ -1279,5 +1294,56 @@
   </data>
   <data name="Menu_Off" xml:space="preserve">
     <value>बंद</value>
+  </data>
+  <data name="Downloads_Header" xml:space="preserve">
+    <value>फ़ोल्डर में डाउनलोड</value>
+  </data>
+  <data name="Download_Waiting" xml:space="preserve">
+    <value>प्रतीक्षा में…</value>
+  </data>
+  <data name="Download_Running" xml:space="preserve">
+    <value>डाउनलोड हो रहा है…</value>
+  </data>
+  <data name="Download_CanceledFormat" xml:space="preserve">
+    <value>{0} का डाउनलोड रद्द किया गया</value>
+  </data>
+  <data name="Menu_Share" xml:space="preserve">
+    <value>शेयर करें…</value>
+  </data>
+  <data name="Settings_SystemAccent" xml:space="preserve">
+    <value>एक्सेंट रंग</value>
+  </data>
+  <data name="Settings_SystemAccentOn" xml:space="preserve">
+    <value>Windows का एक्सेंट रंग (अगली बार खोलने से)</value>
+  </data>
+  <data name="Settings_SystemAccentOff" xml:space="preserve">
+    <value>Purple Disc बैंगनी</value>
+  </data>
+  <data name="Nav_Radio" xml:space="preserve">
+    <value>लाइव रेडियो</value>
+  </data>
+  <data name="Radio_Live" xml:space="preserve">
+    <value>लाइव</value>
+  </data>
+  <data name="Radio_Reconnecting" xml:space="preserve">
+    <value>फिर से कनेक्ट हो रहा है…</value>
+  </data>
+  <data name="Radio_Favorites" xml:space="preserve">
+    <value>पसंदीदा स्टेशन</value>
+  </data>
+  <data name="Section_Stations" xml:space="preserve">
+    <value>स्टेशन</value>
+  </data>
+  <data name="Empty_Radio" xml:space="preserve">
+    <value>अभी यहाँ कोई स्टेशन नहीं है।</value>
+  </data>
+  <data name="Radio_Unplayable" xml:space="preserve">
+    <value>यह स्टेशन नहीं चलाया जा सकता।</value>
+  </data>
+  <data name="Link_Copied_livestream" xml:space="preserve">
+    <value>स्टेशन का लिंक कॉपी हो गया।</value>
+  </data>
+  <data name="Radio_Play" xml:space="preserve">
+    <value>स्टेशन चलाएँ</value>
   </data>
 </root>

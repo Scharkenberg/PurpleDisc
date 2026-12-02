@@ -1,8 +1,7 @@
 // The heart of an album, artist, playlist or podcast page: whether it is among the account's
-// favorites, from the kept favorites when they are loaded, else read when the page shows it;
-// toggled there. A refusal puts it back; a failed read leaves it off and disabled.
+// favorites, from the app's one favorites set (Library), toggled there. Until the set is read it
+// shows off and disabled, and follows the set when it arrives. A refusal puts it back.
 
-using System.Threading.Tasks;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 
@@ -14,11 +13,21 @@ internal sealed class FavoriteButton
 
     public ToggleButton Root { get; }
 
-    public FavoriteButton() => Root = Ui.IconToggle(Icons.Heart, "Menu_AddFavorite", Set);
+    public FavoriteButton()
+    {
+        Root = Ui.IconToggle(Icons.Heart, "Menu_AddFavorite", Set);
+        Root.Loaded += (_, _) => App.Library.Changed += OnLibraryChanged;
+        Root.Unloaded += (_, _) => App.Library.Changed -= OnLibraryChanged;
+    }
+
+    private void OnLibraryChanged(string _)
+    {
+        if (_kind.Length > 0) Bind(_kind, _id);
+    }
 
     // kind "album", "artist", "playlist" or "podcast"; "" hides it (nothing to keep). In offline mode
     // it shows the kept state, disabled, as the menus do.
-    public async void Bind(string kind, string id)
+    public void Bind(string kind, string id)
     {
         _kind = kind;
         _id = id;
@@ -31,18 +40,10 @@ internal sealed class FavoriteButton
             Root.IsEnabled = false;
             return;
         }
-        if (App.Library.IsFavorite(kind, id) is { } kept)
-        {
-            Show(kept);
-            return;
-        }
-        Show(false);
-        // Not clickable until the state is known: a click would race the read.
-        Root.IsEnabled = false;
-        int fav = await Task.Run(() => DeezerCore.DZIsFavorite(kind, id));
-        if (kind != _kind || id != _id) return;
-        Show(fav == 1);
-        Root.IsEnabled = fav >= 0;
+        bool? kept = App.Library.IsFavorite(kind, id);
+        Show(kept == true);
+        // Not clickable until the set says: a click would turn it the wrong way.
+        Root.IsEnabled = kept.HasValue;
     }
 
     private void Show(bool on)
@@ -55,6 +56,7 @@ internal sealed class FavoriteButton
     private async void Set(bool on)
     {
         string kind = _kind, id = _id;
+        if (on) Motion.Like(Root);
         Show(on);
         Root.IsEnabled = false;
         bool ok = await App.Library.SetFavoriteAsync(kind, id, on);

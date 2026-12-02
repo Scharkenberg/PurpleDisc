@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"net"
 	"net/http"
+	"reflect"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -19,6 +20,7 @@ import (
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/control"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/deezer"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/discovery"
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/history"
 	pdlog "github.com/Scharkenberg/PurpleDisc/v4/internal/log"
 )
 
@@ -65,51 +67,94 @@ func remoteSnapshot() control.State {
 // local one (control API starts included). ok is false when nothing plays.
 func NowPlaying() (t bridge.Track, ok bool) {
 	if routedRemote() != nil {
-		if rt := remoteSnapshot().Track; rt != nil {
-			return bridge.Track{
+		rs := remoteSnapshot()
+		if rt := rs.Track; rt != nil {
+			t := bridge.Track{
 				ID: rt.ID, Name: rt.Title, ArtistLine: rt.Artist, ArtistID: rt.ArtistID,
 				AlbumName: rt.Album, Explicit: rt.Explicit, DurationMS: rt.DurationMS, ArtworkURL: rt.ArtworkURL,
-			}, true
+			}
+			if rt.Kind == "live" || rs.Live {
+				t.Kind, t.Live, t.Station, t.Reconnecting = "live", true, rt.Album, rs.Reconnecting
+			}
+			return t, true
 		}
 		return bridge.Track{}, false
 	}
-	if cur := currentTrack(); cur.ID != "" {
-		return bridge.FromTrack(cur), true
+	curMu.Lock()
+	cur, kind, gen := curTrack, curKind, curGen
+	curMu.Unlock()
+	if cur.ID == "" {
+		return bridge.Track{}, false
 	}
-	return bridge.Track{}, false
+	t = bridge.FromTrack(cur)
+	if kind == history.KindLive {
+		// Line one is what the station plays now, line two its artist; the station's
+		// name stays in Station.
+		song, reconnecting := liveSong(gen)
+		t.Kind, t.Live, t.Station, t.Reconnecting = "live", true, cur.Name, reconnecting
+		t.AlbumName = cur.Name
+		if song.Name != "" {
+			t.Name = song.Name
+			t.Artists = bridge.FromArtists(song.Artists)
+			t.ArtistLine = song.ArtistLine()
+			t.SongID = song.ID
+			if song.ArtworkURL != "" {
+				t.ArtworkURL = song.ArtworkURL
+			}
+		}
+	}
+	return t, true
 }
 
-// NowPlayingJSON is NowPlaying as a wire track, "{}" when nothing plays.
+// NowPlayingJSON is NowPlaying as a wire track, "{}" when nothing plays: encoded once per
+// change, the same bytes until the next.
 func NowPlayingJSON() string {
-	t, ok := NowPlaying()
-	if !ok {
-		return "{}"
+	npUpdate()
+	np.Lock()
+	defer np.Unlock()
+	if np.js == "" {
+		np.js = "{}"
+		if np.ok {
+			b, _ := json.Marshal(np.t)
+			np.js = string(b)
+		}
 	}
-	b, _ := json.Marshal(t)
-	return string(b)
+	return np.js
 }
 
 var (
-	npMu      sync.Mutex
-	npLast    string // the payload npVersion stands for
+	// np is the now-playing NowPlayingVersion stands for, and its encoding once asked for.
+	np struct {
+		sync.Mutex
+		t        bridge.Track
+		ok, seen bool
+		js       string
+		format   string
+	}
 	npVersion atomic.Int64
+	npFormat  atomic.Int64 // the audio.FormatGen npUpdate last saw
 )
 
-// NowPlayingVersion returns a counter that moves exactly when NowPlayingJSON's
-// payload changes, so a host fetches it only then.
-func NowPlayingVersion() int64 { return npVersion.Load() }
+// NowPlayingVersion returns a counter that moves exactly when NowPlayingJSON's payload or
+// Format changes, so a host fetches them only then.
+func NowPlayingVersion() int64 {
+	if g := audio.FormatGen(); npFormat.Swap(g) != g {
+		npUpdate()
+	}
+	return npVersion.Load()
+}
 
-// nowPlayingChanged moves NowPlayingVersion when the payload differs from the
-// last one. Every change of the current track or of the routed device's state
-// calls it.
-func nowPlayingChanged() {
-	js := NowPlayingJSON()
-	npMu.Lock()
-	if js != npLast {
-		npLast = js
+// npUpdate compares now-playing and its format with the last ones and moves the version when
+// either differs.
+func npUpdate() {
+	t, ok := NowPlaying()
+	f := Format()
+	np.Lock()
+	if !np.seen || ok != np.ok || f != np.format || !reflect.DeepEqual(t, np.t) {
+		np.t, np.ok, np.seen, np.js, np.format = t, ok, true, "", f
 		npVersion.Add(1)
 	}
-	npMu.Unlock()
+	np.Unlock()
 }
 
 // DiscoverDevices returns the LAN devices and the configured peers
@@ -238,7 +283,7 @@ func ConnectDevice(addr string) bool {
 		go func() { _, _ = oldRc.Stop() }()
 	}
 
-	nowPlayingChanged()
+	npUpdate()
 	go remotePoller(rc, stop)
 	pdlog.Info("connected to device %s", hp)
 	return true
@@ -251,7 +296,7 @@ func DisconnectDevice() {
 	mu.Lock()
 	rc, stop := clearRemoteLocked() // rc.Stop is a network call: done outside the lock
 	mu.Unlock()
-	nowPlayingChanged()
+	npUpdate()
 	if stop != nil {
 		close(stop)
 	}
@@ -310,7 +355,7 @@ func remotePoller(rc *control.Client, stop chan struct{}) {
 			if active && st.Track != nil && st.Track.ID != cur.ID {
 				setCurrentTrack(remoteTrack(st.Track))
 			} else if active {
-				nowPlayingChanged()
+				npUpdate()
 			}
 		}
 	}
@@ -331,7 +376,7 @@ func setRemoteState(rc *control.Client, st control.State) {
 		remoteSt = st
 	}
 	mu.Unlock()
-	nowPlayingChanged()
+	npUpdate()
 }
 
 // remoteStateInt maps a control State string to the audio.State int the hosts use.

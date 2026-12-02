@@ -75,14 +75,16 @@ func TestSeekMath(t *testing.T) {
 func TestTimeLabel(t *testing.T) {
 	for _, c := range []struct {
 		pos, dur int64
+		chip     string
 		want     string
 	}{
-		{0, 0, "T    0:00 / 0:00"},
-		{61_000, 245_999, "T    1:01 / 4:05"},
-		{3_599_000, 3_600_000, "T    59:59 / 60:00"},
+		{0, 0, "", "0:00 / 0:00    T"},
+		{61_000, 245_999, "MP3", "1:01 / 4:05  ·  MP3    T"},
+		{3_599_000, 3_600_000, "FLAC", "59:59 / 60:00  ·  FLAC    T"},
+		{3_723_000, 6_123_000, "MP3", "62:03 / 102:03  ·  MP3    T"},
 	} {
-		if got := timeLabel("T", c.pos, c.dur); got != c.want {
-			t.Errorf("timeLabel(%d, %d) = %q, want %q", c.pos, c.dur, got, c.want)
+		if got := timeLabel("T", c.chip, c.pos, c.dur); got != c.want {
+			t.Errorf("timeLabel(%d, %d, %q) = %q, want %q", c.pos, c.dur, c.chip, got, c.want)
 		}
 	}
 }

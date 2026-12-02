@@ -19,7 +19,7 @@ public sealed partial class MainWindow : Window
     private readonly SearchBox _search;
     private readonly Button _account, _settingsButton;
     private readonly NavigationView _nav;
-    private readonly NavigationViewItem _home, _liked, _playlists, _recent, _offline, _flow, _charts;
+    private readonly NavigationViewItem _home, _liked, _playlists, _recent, _offline, _flow, _charts, _radio;
     private readonly Navigator _navigator = App.Navigator;
     private readonly PaneGrip _grip;
     private readonly QueuePane _queue;
@@ -27,6 +27,8 @@ public sealed partial class MainWindow : Window
     private readonly Tray _tray;
     private readonly WindowBounds _bounds;
     private readonly IntPtr _hwnd;
+    private readonly Taskbar _taskbar;
+    private Notify? _notify;
     private MediaControls? _media;
     // Setting SelectedItem inside ItemInvoked re-raises ItemInvoked under UI Automation.
     private bool _inNavInvoked;
@@ -42,6 +44,7 @@ public sealed partial class MainWindow : Window
         Ui.Scale = Ui.DpiScale(_hwnd);
         _tray = new Tray(RestoreWindow, Quit);
         _bounds = new WindowBounds(this, _hwnd, Session.Settings);
+        _taskbar = new Taskbar(_hwnd);
         Title = "Purple Disc";
         // Mica Alt: the stronger tint of the desktop wallpaper, as in the Windows 11 apps with tabs.
         SystemBackdrop = new MicaBackdrop { Kind = Microsoft.UI.Composition.SystemBackdrops.MicaKind.BaseAlt };
@@ -60,6 +63,7 @@ public sealed partial class MainWindow : Window
         _flow = NavItem("Nav_Flow", Icons.Flow, () => Menus.PlayFlow());
         _flow.SelectsOnInvoked = false;
         _charts = NavItem("Nav_Charts", Icons.Charts, () => _navigator.Go<ChartsView>());
+        _radio = NavItem("Nav_Radio", Icons.Radio, () => _navigator.Go<RadioView>());
         _nav = new NavigationView
         {
             PaneDisplayMode = NavigationViewPaneDisplayMode.Auto,
@@ -72,7 +76,7 @@ public sealed partial class MainWindow : Window
         };
         var library = new NavigationViewItemHeader { Content = Loc.S("Nav_GroupLibrary") };
         var discover = new NavigationViewItemHeader { Content = Loc.S("Nav_GroupDiscover") };
-        foreach (var item in new object[] { _home, library, _liked, _playlists, _recent, _offline, discover, _flow, _charts })
+        foreach (var item in new object[] { _home, library, _liked, _playlists, _recent, _offline, discover, _flow, _charts, _radio })
             _nav.MenuItems.Add(item);
         _nav.ItemInvoked += OnNavInvoked;
         _titleBar = new AppTitleBar(this, () => _navigator.Back(), () => _nav.IsPaneOpen = !_nav.IsPaneOpen, _account, _settingsButton);
@@ -117,13 +121,13 @@ public sealed partial class MainWindow : Window
         {
             if (_nav.SettingsItem is NavigationViewItem settings) settings.InfoBadge = new InfoBadge();
         };
-        App.Offline.Changed += () => _flow.IsEnabled = !App.Offline.Mode;
+        App.Offline.Changed += () => _flow.IsEnabled = _radio.IsEnabled = !App.Offline.Mode;
         Player.Failed += f => Toast.Show(f.Warning ? InfoBarSeverity.Warning : InfoBarSeverity.Error, f.Title, f.Message);
         Player.SessionExpired += () => Toast.Show(InfoBarSeverity.Warning, Loc.S("Login_ExpiredTitle"), Loc.S("Login_Expired"),
             Ui.Button(Loc.S("Login_SignInAgain"), WebSignInView.SignInAgain), sticky: true);
         Player.TrackChanged += () =>
         {
-            var t = Player.Current;
+            var t = Player.Current is { IsLive: true } && Player.LiveNow is { Name.Length: > 0 } now ? now : Player.Current;
             _tray.SetTip(t == null ? "" : t.ArtistLine.Length == 0 ? t.Name : t.Name + " · " + t.ArtistLine);
         };
         // Minimized or hidden: the position clock stops and the poll slows down.
@@ -156,6 +160,7 @@ public sealed partial class MainWindow : Window
     {
         Activated -= OnFirstActivated;
         _media = new MediaControls(_hwnd, DispatcherQueue);
+        _notify = new Notify(_hwnd, RestoreWindow);
         _tray.Add();
         AppWindow.Closing += OnClosing;
         System.Threading.ThreadPool.RegisterWaitForSingleObject(_quitSignal, (_, _) => DispatcherQueue.TryEnqueue(Quit), null, System.Threading.Timeout.Infinite, executeOnlyOnce: true);
@@ -221,6 +226,7 @@ public sealed partial class MainWindow : Window
                 RecentView => _recent,
                 OfflineView => _offline,
                 ChartsView => _charts,
+                RadioView => _radio,
                 SettingsView when Session.SignedIn => _nav.SettingsItem,
                 CollectionView when Equals(arg, Collection.Liked) => _liked,
                 _ => null,

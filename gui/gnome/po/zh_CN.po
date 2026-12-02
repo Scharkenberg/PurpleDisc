@@ -234,7 +234,7 @@ msgid "Look for a newer Purple Disc release on GitHub"
 msgstr "在 GitHub 上查找更新的 Purple Disc 版本"
 
 #: src/main.c:1759
-msgid "Check Now"
+msgid "Check now"
 msgstr "立即检查"
 
 #: src/main.c:1775 src/main.c:5749
@@ -323,10 +323,6 @@ msgid ""
 "controls instead of quitting"
 msgstr "关闭窗口时继续播放并保留在系统媒体控件中，而不是退出"
 
-#: src/main.c:1866
-msgid "15 minutes"
-msgstr "15 分钟"
-
 msgid "5 minutes"
 msgstr "5 分钟"
 
@@ -361,11 +357,11 @@ msgid "Pause playback after a delay or when the track ends"
 msgstr "延时后或歌曲结束时暂停播放"
 
 #: src/main.c:2018 src/main.c:2099
-msgid "Phone Remote"
+msgid "Phone remote"
 msgstr "手机遥控"
 
 #: src/main.c:2038
-msgid "Enable Phone Remote"
+msgid "Enable phone remote"
 msgstr "启用手机遥控"
 
 #: src/main.c:2040
@@ -404,17 +400,9 @@ msgstr "请先播放一首歌曲"
 msgid "No artist for this track"
 msgstr "此歌曲没有艺人信息"
 
-#: src/main.c:2281
-msgid "Add to Liked Songs"
-msgstr "添加到喜欢的歌曲"
-
 #: src/main.c:2282
-msgid "Add to Playlist…"
+msgid "Add to playlist…"
 msgstr "添加到歌单…"
-
-#: src/main.c:2283
-msgid "Go to Artist"
-msgstr "前往艺人"
 
 #: src/main.c:2318
 #, c-format
@@ -455,15 +443,11 @@ msgid "Couldn't delete the playlist"
 msgstr "无法删除歌单"
 
 #: src/main.c:2430 src/main.c:2498
-msgid "New Playlist"
-msgstr "新建歌单"
-
-#: src/main.c:2430 src/main.c:2498
 msgid "Create"
 msgstr "创建"
 
 #: src/main.c:2440
-msgid "Rename Playlist"
+msgid "Rename playlist"
 msgstr "重命名歌单"
 
 #: src/main.c:2440
@@ -476,7 +460,7 @@ msgid "“%s” will be permanently deleted."
 msgstr "“%s”将被永久删除。"
 
 #: src/main.c:2449
-msgid "Delete Playlist?"
+msgid "Delete playlist?"
 msgstr "删除歌单？"
 
 #: src/main.c:2449
@@ -496,11 +480,11 @@ msgid "No track to add"
 msgstr "没有可添加的歌曲"
 
 #: src/main.c:2552 src/main.c:2581
-msgid "Add to Playlist"
+msgid "Add to playlist"
 msgstr "添加到歌单"
 
 #: src/main.c:2571
-msgid "New Playlist…"
+msgid "New playlist…"
 msgstr "新建歌单…"
 
 #: src/main.c:2904
@@ -548,7 +532,7 @@ msgid_plural "%lld fans"
 msgstr[0] "%lld 位粉丝"
 
 #: src/main.c:3458 src/main.c:4173
-msgid "Top Tracks"
+msgid "Top tracks"
 msgstr "热门歌曲"
 
 #: src/main.c:3488 src/main.c:3859
@@ -556,7 +540,7 @@ msgid "Albums"
 msgstr "专辑"
 
 #: src/main.c:3528
-msgid "Related Artists"
+msgid "Related artists"
 msgstr "相关艺人"
 
 #: src/main.c:3601 src/main.c:3618 src/main.c:5662
@@ -612,7 +596,7 @@ msgid "Good evening"
 msgstr "晚上好"
 
 #: src/main.c:4146
-msgid "Quick Picks"
+msgid "Quick picks"
 msgstr "快速精选"
 
 #: src/main.c:4151 src/main.c:5634
@@ -628,7 +612,7 @@ msgid "Podcasts"
 msgstr "播客"
 
 #: src/main.c:4197
-msgid "Your Playlists"
+msgid "Your playlists"
 msgstr "你的歌单"
 
 #: src/main.c:4278
@@ -704,31 +688,6 @@ msgstr "使用"
 #: src/main.c:4895
 msgid "Back"
 msgstr "返回"
-
-#: src/main.c:4941
-msgid "Sorry — your account isn't supported"
-msgstr "抱歉 — 不支持你的账户"
-
-#: src/main.c:4944
-#, c-format
-msgid ""
-"Purple Disc needs a Deezer Premium subscription to stream. Your account: %s. "
-"Subscribe at deezer.com, then restart Purple Disc."
-msgstr ""
-"Purple Disc 需要 Deezer Premium 订阅才能播放。你的账户：%s。请在 deezer.com 订"
-"阅，然后重新启动 Purple Disc。"
-
-#: src/main.c:4946
-msgid "Deezer Free"
-msgstr "Deezer Free"
-
-#: src/main.c:4953
-msgid "Sign in with a different account"
-msgstr "使用其他账户登录"
-
-#: src/main.c:4958
-msgid "Quit Purple Disc"
-msgstr "退出 Purple Disc"
 
 #: src/main.c:4986
 msgid "No Internet Connection"
@@ -822,10 +781,6 @@ msgstr "未找到设备"
 msgid "Searching for devices…"
 msgstr "正在搜索设备…"
 
-#: src/main.c:5533
-msgid "Like / unlike"
-msgstr "喜欢 / 取消喜欢"
-
 #: src/main.c:5547
 msgid "Go to artist"
 msgstr "前往艺人"
@@ -863,7 +818,7 @@ msgid "Log in / Switch account…"
 msgstr "登录 / 切换账户…"
 
 #: src/main.c:5750
-msgid "Phone Remote…"
+msgid "Phone remote…"
 msgstr "手机遥控…"
 
 #: src/main.c:5751
@@ -951,7 +906,7 @@ msgid "%s · Free · standard quality (128 kbps)"
 msgstr "%s · Free · 标准音质（128 kbps）"
 
 #: src/main.c:5662
-msgid "PREVIEW"
+msgid "Preview"
 msgstr "试听"
 
 #: src/main.c:5665
@@ -1041,7 +996,7 @@ msgid "Total listening time"
 msgstr "总收听时长"
 
 #: src/main.c
-msgid "Top Artists"
+msgid "Top artists"
 msgstr "常听艺人"
 
 #: src/main.c
@@ -1067,7 +1022,7 @@ msgid_plural "%lld plays"
 msgstr[0] "%lld 次播放"
 
 #: src/main.c
-msgid "Up Next"
+msgid "Up next"
 msgstr "接下来播放"
 
 #: src/main.c
@@ -1107,8 +1062,8 @@ msgid "Remove from queue"
 msgstr "从队列中移除"
 
 #: src/main.c
-msgid "Download for offline"
-msgstr "下载以离线播放"
+msgid "Keep offline"
+msgstr "离线保存"
 
 #: src/main.c
 msgid "Available offline"
@@ -1135,3 +1090,60 @@ msgstr "离线下载失败：%s"
 #: src/main.c
 msgid "Couldn't save that track offline"
 msgstr "无法离线保存该曲目"
+
+msgid "Like"
+msgstr "喜欢"
+
+msgid "Unlike"
+msgstr "取消喜欢"
+
+msgid "Add to favorites"
+msgstr "添加到收藏"
+
+msgid "Remove from favorites"
+msgstr "从收藏中移除"
+
+msgid "Top result"
+msgstr "最佳结果"
+
+msgid "After a track from search"
+msgstr "搜索中的歌曲播完后"
+
+msgid "What plays once a track you picked in search results ends"
+msgstr "从搜索结果中选择的歌曲播完后播放什么"
+
+msgid "The next results"
+msgstr "后续搜索结果"
+
+msgid "Nothing"
+msgstr "停止播放"
+
+msgid "Radio from that track"
+msgstr "该歌曲的电台"
+
+msgid "Copy link"
+msgstr "复制链接"
+
+msgid "Link copied"
+msgstr "链接已复制"
+
+msgid "No playable tracks"
+msgstr "没有可播放的曲目"
+
+msgid "Live radio"
+msgstr "电台直播"
+
+msgid "LIVE"
+msgstr "直播"
+
+msgid "Reconnecting…"
+msgstr "正在重新连接…"
+
+msgid "Favorite stations"
+msgstr "收藏的电台"
+
+msgid "Stations"
+msgstr "电台"
+
+msgid "This station can't be played."
+msgstr "无法播放此电台。"

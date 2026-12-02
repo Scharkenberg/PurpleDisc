@@ -29,15 +29,15 @@ struct HomeView: View {
                         .padding(.top, 24)
                 } else {
                     if let tracks = home?.topTracks, !tracks.isEmpty {
-                        SectionHeader(title: "Top Tracks")
+                        SectionHeader(title: "Top tracks")
                         TrackRail(tracks: tracks)
                     }
                     if let playlists = library.playlists.isEmpty ? home?.playlists : library.playlists, !playlists.isEmpty {
-                        SectionHeader(title: "Your Playlists")
+                        SectionHeader(title: "Your playlists")
                         PlaylistRail(playlists: playlists)
                     }
                     if let albums = home?.topAlbums, !albums.isEmpty {
-                        SectionHeader(title: "Top Albums")
+                        SectionHeader(title: "Top albums")
                         AlbumRail(albums: albums)
                     }
                 }
@@ -74,8 +74,11 @@ struct HomeView: View {
                 NavigationLink { PodcastsView() } label: {
                     QuickPickCard(title: "Podcasts", systemImage: "mic.fill", tint: .teal)
                 }
+                NavigationLink { RadioView() } label: {
+                    QuickPickCard(title: "Live radio", systemImage: "antenna.radiowaves.left.and.right", tint: .orange)
+                }
                 NavigationLink { HistoryView() } label: {
-                    QuickPickCard(title: "Recently Played", systemImage: "clock.arrow.circlepath", tint: .indigo)
+                    QuickPickCard(title: "Recently played", systemImage: "clock.arrow.circlepath", tint: .indigo)
                 }
             }
             .padding(.horizontal, 20)
@@ -129,7 +132,7 @@ struct QuickPickCard: View {
         }
         .padding(.trailing, 16)
         .frame(width: 200, height: 44)
-        .glassCard(cornerRadius: 12)
+        .glassCard(cornerRadius: 8)
     }
 }
 
@@ -157,7 +160,7 @@ struct TrackTile: View {
             player.play(track, in: tracks)
         } label: {
             VStack(alignment: .leading, spacing: 6) {
-                RemoteArtwork(url: track.artworkUrl, cornerRadius: 10)
+                RemoteArtwork(url: track.artworkUrl, cornerRadius: 6)
                     .frame(width: 130, height: 130)
                 Text(track.name)
                     .font(.inter(.subheadline).weight(.semibold))
@@ -182,7 +185,7 @@ struct AlbumRail: View {
                 ForEach(albums) { album in
                     NavigationLink { AlbumDetailView(album: album) } label: {
                         VStack(alignment: .leading, spacing: 6) {
-                            RemoteArtwork(url: album.artworkUrl, cornerRadius: 10)
+                            RemoteArtwork(url: album.artworkUrl, cornerRadius: 6)
                                 .frame(width: 130, height: 130)
                             Text(album.name).font(.inter(.subheadline).weight(.semibold)).lineLimit(1).foregroundStyle(.primary)
                             Text(album.artistLine).font(.inter(.caption)).foregroundStyle(.secondary).lineLimit(1)
@@ -190,6 +193,7 @@ struct AlbumRail: View {
                         .frame(width: 130)
                     }
                     .buttonStyle(.plain)
+                    .itemMenu("album", album.id, album.name)
                 }
             }
             .padding(.horizontal, 20)
@@ -205,7 +209,7 @@ struct PlaylistRail: View {
                 ForEach(playlists) { playlist in
                     NavigationLink { PlaylistDetailView(playlist: playlist) } label: {
                         VStack(alignment: .leading, spacing: 6) {
-                            RemoteArtwork(url: playlist.artworkUrl, cornerRadius: 10)
+                            RemoteArtwork(url: playlist.artworkUrl, cornerRadius: 6)
                                 .frame(width: 130, height: 130)
                             Text(playlist.name).font(.inter(.subheadline).weight(.semibold)).lineLimit(1).foregroundStyle(.primary)
                             Text("\(playlist.trackCount) songs").font(.inter(.caption)).foregroundStyle(.secondary)
@@ -213,6 +217,7 @@ struct PlaylistRail: View {
                         .frame(width: 130)
                     }
                     .buttonStyle(.plain)
+                    .itemMenu("playlist", playlist.id, playlist.name)
                 }
             }
             .padding(.horizontal, 20)

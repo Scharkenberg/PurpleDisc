@@ -1,5 +1,24 @@
 package dev.scharkenberg.purpledisc.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import dev.scharkenberg.purpledisc.R
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
@@ -15,44 +34,47 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.platform.LocalContext
-import coil3.SingletonImageLoader
-import coil3.request.ImageRequest
-import coil3.request.SuccessResult
-import coil3.request.allowHardware
-import coil3.toBitmap
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.graphics.toArgb
+import dev.scharkenberg.purpledisc.engine.Engine
+import dev.scharkenberg.purpledisc.ui.theme.Motion
 import dev.scharkenberg.purpledisc.ui.theme.CoverFallback
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-
-private const val SAMPLE_PX = 16
 
 /** A cover's color fading into the next track's, behind Now Playing and in the mini player. */
-internal const val COVER_FADE_MS = 600
+internal const val COVER_FADE_MS = Motion.COVER
 
-// The cover's average color, from a 16 px copy of it; the fallback until it is read.
+// The cover's dominant color (the engine's), null until it is read; a new cover keeps the
+// last one until its own is read.
 @Composable
-internal fun rememberCoverColor(url: String?): Color {
-    val context = LocalContext.current
-    val color by produceState(CoverFallback, url) {
-        if (url.isNullOrBlank()) return@produceState
-        val request = ImageRequest.Builder(context).data(url).size(SAMPLE_PX).allowHardware(false).build()
-        val bitmap = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap() ?: return@produceState
-        value = withContext(Dispatchers.Default) {
-            var r = 0L
-            var g = 0L
-            var b = 0L
-            val n = bitmap.width * bitmap.height
-            for (y in 0 until bitmap.height) for (x in 0 until bitmap.width) {
-                val p = bitmap.getPixel(x, y)
-                r += (p shr 16) and 0xFF
-                g += (p shr 8) and 0xFF
-                b += p and 0xFF
-            }
-            Color((r / n).toInt(), (g / n).toInt(), (b / n).toInt())
-        }
+fun rememberCoverTint(url: String?): Color? {
+    val tint by produceState<Color?>(null, url) {
+        if (!url.isNullOrBlank()) Engine.coverTint(url)?.let { value = Color(it) }
     }
-    return color
+    return tint
+}
+
+// The cover's color, the fallback until it is read.
+@Composable
+internal fun rememberCoverColor(url: String?): Color = rememberCoverTint(url) ?: CoverFallback
+
+/**
+ * The cover's color over [surface] as far as [text] keeps a contrast of 4.5:1 on it (the
+ * engine's wash), following a new cover with a crossfade; [surface] until read.
+ */
+@Composable
+fun rememberWash(url: String?, surface: Color = MaterialTheme.colorScheme.surface, text: Color = MaterialTheme.colorScheme.onSurface): Color {
+    val target by produceState(surface, url, surface, text) {
+        value = if (url.isNullOrBlank()) surface
+        else Engine.coverWash(url, surface.toArgb(), text.toArgb())?.let { (tint, a) -> lerp(surface, Color(tint), a) } ?: surface
+    }
+    return animateColorAsState(target, tween(Motion.COVER), label = "wash").value
+}
+/** A page header on its cover's wash, fading into the surface below it. */
+@Composable
+fun WashedHeader(wash: Color, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val surface = MaterialTheme.colorScheme.surface
+    Box(modifier.fillMaxWidth().drawBehind { drawRect(Brush.verticalGradient(listOf(wash, surface))) }) { content() }
 }
 
 /**
@@ -67,13 +89,18 @@ fun CoverTheme(url: String?, content: @Composable () -> Unit) {
     val scheme = remember(target) {
         val top = lerp(target, Color.Black, TOP_SHADE)
         val bottom = lerp(target, Color.Black, BOTTOM_SHADE)
+        // A light cover (a white station logo, measured on the phone) makes a light container:
+        // its text then is the dark end of the gradient, not white on near white.
+        val primaryContainer = lerp(target, Color.White, 0.25f)
+        val secondaryContainer = lerp(top, Color.White, 0.18f)
+        fun onOf(c: Color) = if (c.luminance() > 0.4f) bottom else Color.White
         darkColorScheme(
             primary = Color.White,
             onPrimary = bottom,
-            primaryContainer = lerp(target, Color.White, 0.25f),
-            onPrimaryContainer = Color.White,
-            secondaryContainer = lerp(top, Color.White, 0.18f),
-            onSecondaryContainer = Color.White,
+            primaryContainer = primaryContainer,
+            onPrimaryContainer = onOf(primaryContainer),
+            secondaryContainer = secondaryContainer,
+            onSecondaryContainer = onOf(secondaryContainer),
             surface = bottom,
             onSurface = Color.White,
             onSurfaceVariant = Color.White.copy(alpha = 0.72f),
@@ -99,3 +126,34 @@ fun CoverTheme(url: String?, content: @Composable () -> Unit) {
 
 private const val TOP_SHADE = 0.35f
 private const val BOTTOM_SHADE = 0.8f
+
+/** A page's bar on its wash: the page's title shows in it once the header has scrolled away. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun WashedBar(title: String, list: LazyListState, wash: Color, onBack: () -> Unit) {
+    val collapsed by remember(list) { derivedStateOf { list.firstVisibleItemIndex > 0 } }
+    TopAppBar(
+        title = {
+            AnimatedVisibility(collapsed, enter = fadeIn(tween(Motion.SMALL)), exit = fadeOut(tween(Motion.SMALL))) {
+                Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        },
+        navigationIcon = {
+            AppIconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+            }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = wash, scrolledContainerColor = wash),
+    )
+}
+/** The phone's shared-transition layout and the scope a cover shows in; none on TV. */
+val LocalSharedTransition = staticCompositionLocalOf<SharedTransitionScope?> { null }
+val LocalCoverScope = compositionLocalOf<AnimatedVisibilityScope?> { null }
+
+/** The playing cover [url] as one element across the mini player and Now Playing. */
+@Composable
+fun Modifier.sharedCover(url: String?): Modifier {
+    val shared = LocalSharedTransition.current ?: return this
+    val scope = LocalCoverScope.current ?: return this
+    return with(shared) { this@sharedCover.sharedElement(rememberSharedContentState("cover:$url"), scope) }
+}

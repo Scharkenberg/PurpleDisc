@@ -2,21 +2,21 @@ package audio
 
 import "io"
 
-// mp3Decoder decodes MP3 to interleaved s16 stereo (mono duplicated) at the file's own
-// rate, every frame of the stream included: go-mp3 without cgo, minimp3 with it.
-type mp3Decoder interface {
-	io.Reader
-	Seek(offset int64, whence int) (int64, error)
+// streamDecoder is every decoder's contract: interleaved s16 stereo (mono doubled once, by
+// monoToStereo) at the stream's own rate, which the resampler takes to the output's; Seek
+// where the stream can (a live stream refuses it).
+type streamDecoder interface {
+	pcmStream
 	SampleRate() int
 }
 
-// mp3Stream adapts an mp3Decoder to pcmStream. It decodes the stream as it arrives so
+// mp3Stream adapts minimp3 (every frame of the stream included) to pcmStream. It decodes the stream as it arrives so
 // audio starts at once; a forward seek decodes and drops, and only a backward one waits
 // for the full download, builds a seekable decoder and seeks it (later seeks reuse it).
 type mp3Stream struct {
 	sb       *streamFile
 	r        io.ReadSeeker // sb's reader the decoder reads
-	dec      mp3Decoder
+	dec      streamDecoder
 	rate     int
 	upgraded bool // dec was rebuilt seekable (post full-download); Seek works
 	// lead and music trim the stream to its music (lameGapless): the PCM
@@ -29,7 +29,7 @@ func newMP3Stream(sb *streamFile) (*mp3Stream, error) {
 	head := make([]byte, 512)
 	n, _ := io.ReadFull(sb.reader(), head)
 	r := sb.reader()
-	d, err := newMP3Decoder(r)
+	d, err := newMiniMP3(r)
 	if err != nil {
 		return nil, err
 	}
@@ -126,8 +126,8 @@ func (m *mp3Stream) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// Seek may panic (go-mp3: index out of range) past the last frame; decode()
-// recovers that as a seek error.
+// Seek past the last frame fails (a decoder may panic there); decode() recovers that as
+// a seek error.
 func (m *mp3Stream) Seek(off int64, whence int) (int64, error) {
 	// Forward on the stream as it arrives: decode up to the target and drop it.
 	if !m.upgraded && whence == io.SeekStart && off >= m.pos {
@@ -141,7 +141,7 @@ func (m *mp3Stream) Seek(off int64, whence int) (int64, error) {
 		if _, err := m.r.Seek(0, io.SeekStart); err != nil {
 			return 0, err
 		}
-		nd, err := newSeekableMP3Decoder(m.r) // seekable: scans + indexes frames
+		nd, err := newSeekableMiniMP3(m.r) // seekable: scans + indexes frames
 		if err != nil {
 			return 0, err
 		}

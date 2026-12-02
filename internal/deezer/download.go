@@ -170,7 +170,8 @@ var (
 type Resume struct {
 	Plan      *StreamPlan
 	URL       string
-	Refreshes int // URL renewals already made
+	Refreshes int   // URL renewals already made
+	Start     int64 // bytes the sink already holds: the fetch asks from there
 	// Pump feeds one body into the sink through buf, dropping skip leading bytes and
 	// advancing *consumed; completed is true only at a clean end.
 	Pump func(body io.Reader, buf []byte, consumed *int64, skip int64) (completed bool, err error)
@@ -194,6 +195,7 @@ func (r Resume) Run(ctx context.Context) (consumed, total int64, err error) {
 		alt = r.Plan.AltURLs
 	}
 	buf := make([]byte, 64*1024)
+	consumed = r.Start
 	attempts, netTries, netFails, refreshes := 0, 0, 0, r.Refreshes
 	validator, validatorSet, lenSet := "", false, false
 	// nextSource moves to the next source from the same offset, with a fresh budget.

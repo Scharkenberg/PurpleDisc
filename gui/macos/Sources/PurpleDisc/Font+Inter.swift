@@ -3,13 +3,13 @@ import SwiftUI
 extension Font {
     /// Inter at a text style's size; the headline keeps its bold.
     static func inter(_ style: Font.TextStyle) -> Font {
-        let f = Font.custom("Inter Variable", size: interSize(style), relativeTo: style)
+        let f = Font.custom("Inter PD", size: interSize(style), relativeTo: style)
         return style == .headline ? f.weight(.bold) : f
     }
 
     /// Inter at a fixed size.
     static func inter(size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        .custom("Inter Variable", size: size).weight(weight)
+        .custom("Inter PD", size: size).weight(weight)
     }
 
     // The text styles' sizes on macOS.

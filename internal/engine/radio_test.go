@@ -53,6 +53,49 @@ func TestRadioTopsQueueUp(t *testing.T) {
 	}
 }
 
+// A track picked from search with the radio after it: its mix is appended behind it, and
+// dropped when another list was started while the mix was read.
+func TestSearchRadioAppendsUnlessReplaced(t *testing.T) {
+	t.Cleanup(resetEngineQueue)
+	prev := radioMore
+	t.Cleanup(func() { radioMore = prev; SetListenContext("", "") })
+	release := make(chan struct{})
+	returned := make(chan struct{}, 2)
+	radioMore = func(ctx listens.Context, left int, queued func() []deezer.Track) []deezer.Track {
+		<-release
+		defer func() { returned <- struct{}{} }()
+		return []deezer.Track{{ID: "m1"}, {ID: "m2"}}
+	}
+	wait := func(n int) []deezer.Track {
+		deadline := time.Now().Add(5 * time.Second)
+		ts, _, _ := QueueSnapshot()
+		for len(ts) != n && time.Now().Before(deadline) {
+			time.Sleep(time.Millisecond)
+			ts, _, _ = QueueSnapshot()
+		}
+		return ts
+	}
+
+	SetListenContext("track_mix_contextual", "s")
+	engineQueueSet([]deezer.Track{{ID: "s"}})
+	release <- struct{}{}
+	if ts := wait(3); len(ts) != 3 || ts[0].ID != "s" || ts[1].ID != "m1" {
+		t.Fatalf("radio after the pick: %v", ts)
+	}
+	<-returned
+
+	SetListenContext("track_mix_contextual", "s")
+	engineQueueSet([]deezer.Track{{ID: "s"}})
+	SetListenContext("search_page", "q")
+	engineQueueSet([]deezer.Track{{ID: "o"}})
+	close(release)
+	<-returned
+	time.Sleep(50 * time.Millisecond)
+	if ts, _, _ := QueueSnapshot(); len(ts) != 1 || ts[0].ID != "o" {
+		t.Fatalf("the mix went behind the list started meanwhile: %v", ts)
+	}
+}
+
 // A state change that is no track change (a pause, a seek, the volume) asks
 // the radio nothing.
 func TestStateChangeAsksNoRadio(t *testing.T) {

@@ -5,7 +5,6 @@ import (
 
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/audio"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/i18n"
-	"github.com/Scharkenberg/PurpleDisc/v4/internal/queue"
 
 	"github.com/charmbracelet/bubbles/list"
 	"github.com/charmbracelet/bubbles/textinput"
@@ -151,29 +150,27 @@ func (m *Model) srFocus() string {
 		}
 		return srInput(i18n.T("New playlist"), m.search)
 	case screenNowPlaying:
-		t, ok := m.q.Current()
+		t, ok := m.nowTrack()
 		if !ok {
 			return i18n.T("Nothing playing.")
 		}
 		return i18n.Tf("Now playing: %s", srJoin(t.Name, t.ArtistLine(), t.AlbumName))
 	case screenQueue:
-		ts := m.q.Tracks()
+		ts := m.queueTracks()
 		if len(ts) == 0 {
 			return i18n.T("Queue is empty.")
 		}
 		m.queueSel = min(max(0, m.queueSel), len(ts)-1)
 		t := ts[m.queueSel]
 		playing := ""
-		if m.queueSel == m.q.Index() && m.playing {
+		if m.queueSel == m.queueIndex() && m.isPlaying() {
 			playing = i18n.T("playing")
 		}
 		return srAt(i18n.T("Queue"), m.queueSel+1, len(ts), srJoin(t.Name, t.ArtistLine(), playing))
 	case screenLyrics:
 		return m.srLyric()
 	case screenRemoteInput:
-		return srInput(i18n.T("Remote control"), m.search)
-	case screenRemoteCtl:
-		return m.srRemote()
+		return srInput(i18n.T("Connect"), m.search)
 	case screenWebRemote:
 		return m.srWebRemote()
 	}
@@ -207,9 +204,9 @@ func (m *Model) srFocus() string {
 // srRow says a list row in a few words: its title, then what kind it is and the
 // facts that matter for it.
 func (m *Model) srRow(r row) string {
-	cur, ok := m.q.Current()
+	cur, ok := m.nowTrack()
 	playing := ""
-	if ok && m.playing && cur.ID != "" && (r.track.ID == cur.ID || r.episode.ID == cur.ID || r.histID == cur.ID) {
+	if ok && m.isPlaying() && cur.ID != "" && (r.track.ID == cur.ID || r.episode.ID == cur.ID || r.histID == cur.ID) {
 		playing = i18n.T("playing")
 	}
 	plain := func(s string) string { return strings.ReplaceAll(s, " · ", ", ") }
@@ -219,7 +216,7 @@ func (m *Model) srRow(r row) string {
 		if r.track.Explicit {
 			explicit = i18n.T("explicit")
 		}
-		if m.likedIDs[r.track.ID] {
+		if m.liked(r.track.ID) {
 			liked = i18n.T("liked")
 		}
 		return srJoin(r.title, r.track.ArtistLine(), r.right, explicit, liked, playing)
@@ -250,11 +247,8 @@ func (m *Model) srRow(r row) string {
 // srLyric is the lyrics line at the playback position, or the scrolled-to line
 // of plain lyrics.
 func (m *Model) srLyric() string {
-	_, ok := m.q.Current()
-	pos := m.player.PositionMS()
-	if m.peer() != nil && m.remoteState.Track != nil {
-		ok, pos = true, m.remoteState.PositionMS
-	}
+	_, ok := m.nowTrack()
+	pos := m.ev.posMS
 	switch {
 	case !ok:
 		return i18n.T("Nothing playing.")
@@ -282,24 +276,15 @@ func (m *Model) srLyric() string {
 	return i18n.T("Lyrics")
 }
 
-// srRemote is the connected peer and what it plays, without its position.
-func (m *Model) srRemote() string {
-	st := m.remoteState
-	if st.Track == nil {
-		return m.screenTitle()
-	}
-	return m.screenTitle() + ": " + srJoin(st.Track.Title, st.Track.Artist, i18n.T(st.State))
-}
-
 // srWebRemote is the pairing code and address, or that the web remote is off.
 func (m *Model) srWebRemote() string {
 	if m.ctrlEditToken {
 		return srInput(i18n.T("Token"), m.search)
 	}
-	if !m.webRemoteActive {
+	if !m.webRemote.on {
 		return i18n.T("Web remote is off.")
 	}
-	return srJoin(i18n.T("Web Remote"), i18n.T("Code")+" "+m.webRemotePairingCode(), m.webRemoteURL)
+	return srJoin(i18n.T("Web remote"), i18n.T("Code")+" "+m.webRemote.code, m.webRemote.url)
 }
 
 // srEvent is the event line: the status, the delete question, else the playback
@@ -319,16 +304,16 @@ func (m *Model) srEvent() string {
 // srPlayback says the playback state in a few words; it changes with the state
 // and the track only.
 func (m *Model) srPlayback() string {
-	cur, ok := m.q.Current()
+	cur, ok := m.nowTrack()
 	if !ok {
 		return i18n.T("Nothing playing.")
 	}
-	switch st := m.player.State(); {
+	switch st := m.ev.state; {
 	case st == audio.Paused:
 		return i18n.T("Paused")
 	case st == audio.Errored:
-		return i18n.Tf("stopped — %s", m.player.LastError())
-	case st == audio.Playing || m.playing:
+		return i18n.Tf("stopped — %s", m.ev.lastErr)
+	case st == audio.Playing || m.isPlaying():
 		return i18n.Tf("Playing: %s", srJoin(cur.Name, cur.ArtistLine()))
 	}
 	return i18n.T("Stopped")
@@ -338,42 +323,27 @@ func (m *Model) srPlayback() string {
 // are on, then the volume.
 func (m *Model) whereStatus() string {
 	var parts []string
-	if cur, ok := m.q.Current(); ok {
-		dur := m.player.DurationMS()
+	if m.ev.device != "" {
+		parts = append(parts, i18n.Tf("on %s", m.ev.device))
+	}
+	if cur, ok := m.nowTrack(); ok {
+		dur := m.ev.durMS
 		if dur <= 0 {
 			dur = cur.DurationMS
 		}
 		state := i18n.T("stopped")
-		switch st := m.player.State(); {
+		switch st := m.ev.state; {
 		case st == audio.Paused:
 			state = i18n.T("paused")
-		case st == audio.Playing || m.playing:
+		case st == audio.Playing || m.isPlaying():
 			state = i18n.T("playing")
 		}
-		parts = append(parts, i18n.Tf("%s of %s", fmtMS(m.player.PositionMS()), fmtMS(dur)), state, cur.Name, cur.ArtistLine())
+		parts = append(parts, i18n.Tf("%s of %s", fmtMS(m.ev.posMS), fmtMS(dur)), state, cur.Name, cur.ArtistLine())
 	} else {
 		parts = append(parts, i18n.T("Nothing playing."))
 	}
-	parts = append(parts, modeParts(m.q.Shuffle(), m.q.Repeat() == queue.RepeatAll, m.q.Repeat() == queue.RepeatOne,
-		m.player.SleepActive(), m.player.SleepEndOfTrack(), m.player.SleepRemainingMS(), m.player.Volume())...)
-	return srJoin(parts...)
-}
-
-// remoteWhereStatus is whereStatus for the peer the remote-control screen drives.
-func (m *Model) remoteWhereStatus() string {
-	st := m.remoteState
-	var parts []string
-	if st.Track != nil {
-		dur := st.DurationMS
-		if dur <= 0 {
-			dur = st.Track.DurationMS
-		}
-		parts = append(parts, i18n.Tf("%s of %s", fmtMS(st.PositionMS), fmtMS(dur)), i18n.T(st.State), st.Track.Title, st.Track.Artist)
-	} else {
-		parts = append(parts, i18n.T("Nothing playing."))
-	}
-	parts = append(parts, modeParts(st.Shuffle, st.Repeat == "all", st.Repeat == "one",
-		st.SleepActive, st.SleepEndOfTrack, st.SleepRemainingMS, st.Volume)...)
+	parts = append(parts, modeParts(m.ev.shuffle, m.ev.repeat == "all", m.ev.repeat == "one",
+		m.ev.sleepOn, m.ev.sleepEOT, m.ev.sleepLeftMS, m.ev.volume)...)
 	return srJoin(parts...)
 }
 

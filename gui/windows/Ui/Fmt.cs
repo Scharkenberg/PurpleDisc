@@ -44,9 +44,6 @@ internal static class Fmt
         return string.Join(" ", parts);
     }
 
-    // The chip keeps the codec alone (MP3, AAC, FLAC).
-    public static string FormatChip(string format) => format.Split(" · ")[0];
-
     // A discovery client id as a device type. OS names stay verbatim.
     public static string ConnectType(string client) => client.ToLowerInvariant() switch
     {

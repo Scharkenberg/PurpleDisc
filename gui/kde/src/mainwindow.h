@@ -20,11 +20,14 @@
 
 QT_BEGIN_NAMESPACE
 class QListWidget;
+class QListWidgetItem;
+class QJsonObject;
 class QStackedWidget;
 class QTableWidget;
 class QLabel;
 class QSlider;
 class QToolButton;
+class QMenu;
 class QLineEdit;
 class QTimer;
 class QImage;
@@ -46,6 +49,14 @@ struct Track {
     qint64  durationMs = 0;
     bool    isExplicit = false;  // jTrack.explicit — shows the "E" badge
     bool    isEpisode  = false;  // history rows only: replay via the episode path
+    // A radio station (kind "live"): what it may do is the engine's answer (allows). A playing
+    // station's name is what it plays now, `station` its name.
+    bool    isLive       = false;
+    bool    unavailable  = false;
+    bool    reconnecting = false;
+    QString station;
+    // The kind the engine's rules and calls take: "live" a station, "episode", "track".
+    const char *kind() const { return isLive ? "live" : isEpisode ? "episode" : "track"; }
 };
 struct Album {
     QString id, name, artistLine, artworkUrl;
@@ -111,20 +122,36 @@ private:
     QWidget      *buildHistoryPage();          // recently played + listening stats
     QWidget      *buildTransport();
     QTableWidget *makeTrackTable();
-    // Right-click track menu: "Go to Artist" / "Show Lyrics" / "Add to Liked
-    // Songs" / "Add to Playlist…" (and "Remove from this playlist" when the
+    // Right-click track menu: "Go to artist" / "Show lyrics" / "Add to Liked
+    // Songs" / "Add to playlist…" (and "Remove from this playlist" when the
     // shared table is showing a playlist); src points at the QVector backing
     // that table's rows.
     void          installTrackMenu(QTableWidget *table, QVector<Track> *src);
 
-    // ---- favorites / playlists mutations (v0.4) ----
+    // ---- favorites / playlists mutations ----
     void seedFavorites();                                 // liked-ids mirror at login
     void toggleLikeCurrent();                              // heart on the transport
+    void toggleStationFavorite(const QString &id);        // a station's heart
+    QString refusalText(const char *kind, const char *action);
+    bool allows(const char *kind, const char *action) { return refusalText(kind, action).isEmpty(); }
+    QString itemKey(const char *kind, const QString &id);     // the engine's favorites key
+    bool itemLiked(const Track &t);                           // a track's like, a station's favorite
     void likeTrack(const QString &trackId, bool like);    // one-shot like/unlike
     void setLikeButton(bool liked);                       // paint the heart
     void refreshLikeButton();                             // from m_likedIds + current
-    void addTrackToPlaylist(const Track &t);              // picker -> DZAddToPlaylist
-    void showAddToPlaylistPicker(const Track &t, const QVector<Playlist> &ps);
+    QString heartTrack();                                 // what the transport heart likes
+    void fillFormatMenu(QMenu *menu);                     // the format chip's details
+    void addTrackToPlaylist(const Track &t, const QString &kind = QString()); // picker -> DZAddToPlaylist; kind "album"/"playlist": t.id is that list, added whole
+    void showAddToPlaylistPicker(const Track &t, const QVector<Playlist> &ps, const QString &kind = QString());
+    // The menu of an album, playlist, artist or podcast item (kind as DZItemShareURL names it).
+    void itemMenu(const QString &kind, const QString &id, const QString &name, const QString &artistId, const QPoint &global,
+                  bool withOpen = false);
+    // The one track menu: where it opens adds its own rows (a queue row's moves, a playlist's
+    // "Remove from this playlist"); the rest is the order every app uses.
+    enum class TrackMenuAt { Bar, Table, Queue };
+    void trackMenu(const Track &t, TrackMenuAt at, const QPoint &global, int row = -1, bool inOwnPlaylist = false);
+    void copyLink(const QString &kind, const QString &id);   // DZItemShareURL on the clipboard
+    void queueCollection(const QString &kind, const QString &id, bool next); // DZQueueCollection
     void removeFromCurrentPlaylist(const Track &t, int row);
     void download(const QString &id);                     // DZDownloadTrack (premium-only)
     // Save a track for offline playback (premium-only): DZPinOffline on a
@@ -134,6 +161,10 @@ private:
     // now-playing badge.
     void downloadForOffline(const Track &t);
     void refreshOfflineIndicators();
+    // Repaints the heart column of every populated track table from m_likedIds.
+    void refreshLikeIndicators();
+    void setHeartCell(QTableWidget *table, int row, const Track &t);
+    void popHeart(); // the transport heart grows and settles on a like
     // Batch downloads (premium-only): a whole album / playlist to the shared
     // folder via DZDownloadAlbum / DZDownloadPlaylist, on the same worker shape
     // as download(); downloadBatch is the shared body.
@@ -182,7 +213,7 @@ private:
     void openAlbum(const Album &a);
     void runSearch();
 
-    // ---- podcasts (v0.4) ----
+    // ---- podcasts ----
     void runPodcastSearch();
     void openPodcast(const Podcast &p);
     // Play a podcast episode via the plain-stream path. showName supplies the
@@ -227,12 +258,17 @@ private:
 
     // ---- playback ----
     void playFrom(const QVector<Track> &list, int index);
+    void playFromSearch(int index);         // a search track row, per DZAfterSearch
     void playCurrent();
     void togglePause();
     void next();
     void prev();
     void setVolume(int percent);
     void setNowPlaying(const Track &t);
+    void tintTransport(const QString &artworkUrl);         // the cover's color behind the bar
+    void fadeIn(QWidget *w, double from);                  // opacity from -> 1 (cover, like)
+    void pollLauncherProgress();                           // a batch download's progress on the task manager entry
+    void notifyTrack(const Track &t, const QImage &cover); // track change while in the background
     // Paint the repeat/shuffle toggles for a given engine state. The click/toggle
     // handlers command the engine; tick() calls these to reconcile the buttons
     // with engine truth (phone remote / control API / routed device) — they emit
@@ -240,6 +276,14 @@ private:
     void applyRepeatButton(int mode);   // 0 off, 1 all, 2 one
     void applyShuffleButton(bool on);
     void tick();
+    // The poll's schedule: 250 ms while playing with the window shown, a second while
+    // loading, playing behind other windows or driving a Connect device, 5 s otherwise.
+    int pollDelay() const;
+    void pollSoon();
+    // Runs an engine command off the GUI thread (it blocks when routed to a Connect device),
+    // then polls at once so the UI follows it.
+    void command(std::function<void()> fn);
+    void loadRadio();                       // the Live radio page, in the track table
     // Gapless/crossfade: the deterministic (non-shuffle) next index, and a
     // preload of that track so the engine can swap to it seamlessly on finish.
     int  nextIndexDeterministic() const;
@@ -260,7 +304,7 @@ private:
     void openSettings();
     void openPhoneRemote();
 
-    // ---- update check (v1.5.1): once per launch, background, non-intrusive.
+    // ---- update check: once per launch, background, non-intrusive.
     // Never blocks startup and never downloads/installs anything — it only
     // offers a link to the GitHub release page.
     void checkForUpdates();
@@ -287,7 +331,7 @@ private:
     QListWidget   *m_sidebar       = nullptr;
     QStackedWidget*m_stack         = nullptr;
 
-    // "Up Next" queue editor dock (right dock area) + its list of queue rows.
+    // "Up next" queue editor dock (right dock area) + its list of queue rows.
     QDockWidget   *m_queueDock     = nullptr;
     QListWidget   *m_queueList     = nullptr;
 
@@ -349,8 +393,12 @@ private:
                 *m_posLabel = nullptr, *m_durLabel = nullptr;
     QLabel      *m_explicitBadge = nullptr;  // styled "E" tag shown for explicit tracks
     QLabel      *m_previewBadge  = nullptr;  // styled "Preview" tag while DZIsPreview()==1
+    QToolButton *m_formatChip = nullptr;    // the codec chip; its menu has the stream's details
     QLabel      *m_offlineBadge  = nullptr;  // styled "Offline" tag when the current track is saved offline
     QTimer      *m_poll = nullptr;
+    int          m_pollState = 0;      // DZState and the route as the last poll saw them
+    bool         m_pollRouted = false;
+    bool         m_formatDue = true;   // the now-playing version moved: read the format again
 
     // ---- data ----
     // home page data
@@ -383,6 +431,22 @@ private:
     // best-effort local mirror: seeded from the Liked Songs view and updated on
     // every like/unlike so the heart reflects state for known tracks.
     QSet<QString> m_likedIds;
+    QSet<QString> m_favKeys;   // the favorites set but liked tracks: "album:<id>", ..., "livestream:<id>"
+    // Search's top result: a one-row track table (a track the results hold) or a one-item
+    // list (an album, artist or playlist they hold), under "Top result"; hidden otherwise.
+    QLabel *m_bestLabel = nullptr;
+    QTableWidget *m_bestTable = nullptr;
+    QListWidget *m_bestList = nullptr;
+    QVector<Track> m_bestTracks;
+    QVector<Track> m_searchStations;   // stations a search found (kind 3 in the results grid)
+    int m_bestIndex = -1;
+    void openSearchItem(QListWidgetItem *it);
+    void showBest(const QJsonObject &best, int gen);
+    qint64 m_favVersion = -1; // DZFavoritesVersion m_likedIds was read at
+    QWidget *m_transport = nullptr;
+    int       m_tintGen = 0;
+    QTimer   *m_launcherPoll = nullptr;
+    bool      m_trackNotify = false;                 // Settings: notify on a track change (default off)
     // Track ids saved for offline playback: seeded from DZOfflineIDsJSON at login
     // (seedFavorites) and grown by each DZPinOffline; it drives the "downloaded"
     // indicator.
@@ -411,6 +475,9 @@ private:
     int m_returnPage = 0;           // stack index to restore from lyrics/artist
 
     QVector<Track> m_queue;             // the playing queue
+    QString m_radioSeed;                // a search pick whose song radio the engine appends (playFrom)
+    long long m_queueVersion = -1;      // DZQueueVersion as last followed by tick()
+    long long m_npVersion = -1;         // DZNowPlayingVersion as last read by tick()
     int            m_queueIndex = -1;
     Track          m_current;
     bool           m_hasCurrent = false;

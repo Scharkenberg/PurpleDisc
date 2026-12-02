@@ -170,12 +170,21 @@ func id3Size(r io.Reader) (int64, error) {
 	if string(h[:3]) != "ID3" {
 		return 0, nil
 	}
-	n := int64(h[6]&0x7f)<<21 | int64(h[7]&0x7f)<<14 | int64(h[8]&0x7f)<<7 | int64(h[9]&0x7f)
-	n += 10
+	return int64(ID3Size(h)), nil
+}
+
+// ID3Size is the length of the ID3v2 tag whose 10-byte header is h: the header, the
+// syncsafe size and a footer when its flag is set; 0 for a header cut short. Every reader of
+// a tag uses it.
+func ID3Size(h []byte) int {
+	if len(h) < 10 {
+		return 0
+	}
+	n := 10 + (int(h[6]&0x7f)<<21 | int(h[7]&0x7f)<<14 | int(h[8]&0x7f)<<7 | int(h[9]&0x7f))
 	if h[5]&0x10 != 0 {
 		n += 10
 	}
-	return n, nil
+	return n
 }
 
 // tagFLAC replaces the file's comment and picture blocks: it reads only the

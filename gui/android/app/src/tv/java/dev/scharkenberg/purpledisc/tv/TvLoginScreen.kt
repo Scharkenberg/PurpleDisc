@@ -5,6 +5,8 @@ import android.webkit.CookieManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,6 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.scharkenberg.purpledisc.R
+import dev.scharkenberg.purpledisc.ui.components.LogoMark
 import dev.scharkenberg.purpledisc.ui.theme.DeezerPurple
 
 private const val LOGIN_URL = "https://www.deezer.com/login"
@@ -62,9 +65,10 @@ private fun readArl(): String? {
 fun TvLoginScreen(busy: Boolean, error: String?, onArl: (arl: String, auto: Boolean) -> Unit) {
     var manual by rememberSaveable { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize().padding(40.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    Column(Modifier.fillMaxSize().background(TvPalette.Ink).padding(horizontal = TvSpace.safeH, vertical = TvSpace.safeV), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium, color = DeezerPurple)
+            LogoMark(null, Modifier.size(32.dp))
+            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall, color = TvPalette.Text)
             Text(
                 if (manual) stringResource(R.string.tv_login_manual_prompt) else stringResource(R.string.tv_login_web_prompt),
                 style = MaterialTheme.typography.titleMedium,
@@ -119,7 +123,7 @@ fun TvLoginScreen(busy: Boolean, error: String?, onArl: (arl: String, auto: Bool
                     },
                 )
             }
-            TvPill(
+            TvButton(
                 label = stringResource(R.string.tv_login_paste_instead),
                 onClick = { manual = true },
             )
@@ -145,11 +149,11 @@ private fun TvManualArl(busy: Boolean, onArl: (String) -> Unit, onBack: () -> Un
             modifier = Modifier.width(720.dp),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            TvPill(
+            TvButton(
                 label = if (busy) stringResource(R.string.tv_login_signing_in) else stringResource(R.string.action_login),
                 onClick = { if (arl.isNotBlank()) onArl(arl.trim()) },
             )
-            TvPill(
+            TvButton(
                 label = stringResource(R.string.tv_login_use_web),
                 onClick = onBack,
             )

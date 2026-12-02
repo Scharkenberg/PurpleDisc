@@ -4,14 +4,16 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/deezer"
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/engine"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/history"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/i18n"
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-// statsWindow is the look-back period for the top tracks/artists sections.
-const statsWindow = 30 * 24 * time.Hour
+// statsDays is the look-back period for the top tracks/artists sections.
+const statsDays = 30
 
 // statsMsg carries the local listening stats for the stats screen.
 type statsMsg struct {
@@ -21,36 +23,15 @@ type statsMsg struct {
 	totalSec int64
 }
 
-// statsCmd loads the listening history off the update loop. The store is
-// internally locked, so reading it from a tea.Cmd goroutine is safe alongside
-// the recording writes.
+// statsCmd reads the engine's listening history off the update loop: the last 30 plays, and
+// the top tracks and artists of the last 30 days.
 func (m *Model) statsCmd() tea.Cmd {
-	store := m.hist
 	return func() tea.Msg {
-		if store == nil {
-			var err error
-			store, err = history.Default()
-			if err != nil {
-				return errMsg{err}
-			}
-		}
-		since := time.Now().Add(-statsWindow)
-		recent, err := store.Recent(30)
+		recent, err := engine.HistoryRecent(30)
 		if err != nil {
 			return errMsg{err}
 		}
-		top, err := store.TopTracks(since, 10)
-		if err != nil {
-			return errMsg{err}
-		}
-		artists, err := store.TopArtists(since, 10)
-		if err != nil {
-			return errMsg{err}
-		}
-		total, err := store.TotalListenedSec(since)
-		if err != nil {
-			return errMsg{err}
-		}
+		top, artists, total := engine.HistorySummary(statsDays, 10)
 		return statsMsg{recent: recent, top: top, artists: artists, totalSec: total}
 	}
 }
@@ -74,6 +55,10 @@ func statsItems(s statsMsg) []list.Item {
 	if len(s.recent) > 0 {
 		items = withSection(items, i18n.T("Recently played"))
 		for _, e := range s.recent {
+			if e.Kind == history.KindLive { // a station, played again from here
+				items = append(items, stationRow(deezer.Station{ID: e.TrackID, Name: e.Title, Picture: e.ArtworkURL, Playable: true}))
+				continue
+			}
 			items = append(items, row{
 				kind: rowHistory, histID: e.TrackID, title: e.Title,
 				desc: e.Artist + " · " + time.Unix(e.StartedAt, 0).Format("2006-01-02 15:04"),

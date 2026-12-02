@@ -1,8 +1,11 @@
 package dev.scharkenberg.purpledisc.ui.screens
 
+import dev.scharkenberg.purpledisc.ui.components.menuOf
+import dev.scharkenberg.purpledisc.ui.components.CollectionSheetRequest
+import dev.scharkenberg.purpledisc.engine.Track
+import dev.scharkenberg.purpledisc.engine.SearchItem
 import dev.scharkenberg.purpledisc.ui.components.listEnd
 import androidx.compose.material.icons.filled.Pause
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -79,8 +82,16 @@ import dev.scharkenberg.purpledisc.ui.components.MediaCard
 import dev.scharkenberg.purpledisc.ui.components.SectionHeader
 import dev.scharkenberg.purpledisc.ui.components.TrackRow
 import dev.scharkenberg.purpledisc.ui.components.rememberLoad
+import dev.scharkenberg.purpledisc.ui.components.greeting
+import dev.scharkenberg.purpledisc.ui.components.openPinned
+import dev.scharkenberg.purpledisc.ui.components.rememberFlowMoods
+import dev.scharkenberg.purpledisc.ui.components.rememberPinned
+import dev.scharkenberg.purpledisc.ui.components.rememberPlayingFrom
 import dev.scharkenberg.purpledisc.ui.theme.Space
 import java.util.Calendar
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.scharkenberg.purpledisc.ui.components.favoriteOf
+import dev.scharkenberg.purpledisc.data.Favorites
 
 private const val TOP_ROWS = 5
 private const val HOME_WASH = 0.12f
@@ -90,23 +101,13 @@ private const val HOME_WASH_END = 0.35f
 @Composable
 fun HomeScreen(player: PlayerController, connected: Boolean, onNavigate: (String) -> Unit, onCast: () -> Unit) {
     val (load, retry) = rememberLoad("home") { Engine.homeOrNull() }
-    val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-    val greeting = stringResource(
-        when {
-            hour < 12 -> R.string.greeting_morning
-            hour < 17 -> R.string.greeting_afternoon
-            else -> R.string.greeting_evening
-        },
-    )
-    // What plays (Flow, a mood, anything else), while it plays: the tile and the moods follow it.
-    val from by remember(player) {
-        player.state.map { if (it.state == Engine.PLAYING) player.playingFrom() else null }.distinctUntilChanged()
-    }.collectAsState(null)
+    val greeting = greeting()
+    // The tile and the moods follow what plays.
+    val from by rememberPlayingFrom(player)
     val offline = LocalOfflineMode.current
-    @Suppress("UNCHECKED_CAST")
-    val moods by produceState(Library.peek("flowMoods") as List<Pair<String, String>>? ?: emptyList()) {
-        if (value.isEmpty()) value = Engine.flowMoods().also { if (it.isNotEmpty()) Library.store("flowMoods", it) }
-    }
+    val moods = rememberFlowMoods()
+    // What the account pinned to Home, first under Flow.
+    val pinned = rememberPinned(offline)
     // The title's slide, mirrored in a right-to-left layout.
     val slideSign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     // A faint wash of the primary color at the top, behind the bar and the greeting.
@@ -169,6 +170,14 @@ fun HomeScreen(player: PlayerController, connected: Boolean, onNavigate: (String
                     }
                 }
             }
+            if (pinned.isNotEmpty()) {
+                item { SectionHeader(stringResource(R.string.home_pinned)) }
+                item {
+                    CardRow(pinned, { "${it.type}:${it.id}" }) { p ->
+                        MediaCard(p.title, p.subtitle, p.picture, { openPinned(p, player, onNavigate) }, round = p.type == "Artist", favorite = favoriteOf(p), menu = menuOf(p.type, p.id, p.title))
+                    }
+                }
+            }
             when (load) {
                 is Load.Ready -> sections(load.value, player, onNavigate)
                 else -> item { LoadView(load, retry, Icons.Filled.Home, "", Modifier.fillParentMaxHeight(0.5f)) {} }
@@ -188,6 +197,7 @@ private fun LazyListScope.sections(data: HomeData, player: PlayerController, onN
                     subtitle = if (pl.trackCount > 0) pluralStringResource(R.plurals.n_tracks, pl.trackCount, pl.trackCount) else pl.owner,
                     artworkUrl = pl.artworkUrl,
                     onClick = { onNavigate(Routes.playlist(pl.id, pl.name)) },
+                    favorite = ("playlist" to pl.id).takeUnless { Favorites.isOwn(pl.ownerId) },
                 )
             }
         }
@@ -196,7 +206,7 @@ private fun LazyListScope.sections(data: HomeData, player: PlayerController, onN
         item { SectionHeader(stringResource(R.string.section_albums)) }
         item {
             CardRow(data.topAlbums, { it.id }) { a ->
-                MediaCard(a.name, a.artistLine, a.artworkUrl, onClick = { onNavigate(Routes.album(a.id, a.name)) })
+                MediaCard(a.name, a.artistLine, a.artworkUrl, onClick = { onNavigate(Routes.album(a.id, a.name)) }, favorite = "album" to a.id, menu = CollectionSheetRequest("album", a.id, a.name))
             }
         }
     }

@@ -83,7 +83,8 @@ var (
 	curTrack deezer.Track
 	curGen   uint64 // bumped by setCurrentTrack/setCurrentEpisode; lets an async metadata fetch detect a newer track
 	// curKind is curTrack's media kind for history: "" for a song (setCurrentTrack),
-	// history.KindEpisode for a podcast (setCurrentEpisode). Guarded by curMu with
+	// history.KindEpisode for a podcast (setCurrentEpisode), history.KindLive for a radio
+	// station (setCurrentStation). Guarded by curMu with
 	// curTrack.
 	curKind string
 
@@ -103,7 +104,7 @@ func setCurrentTrack(t deezer.Track) uint64 {
 	curKind = "" // a song; episodes go through setCurrentEpisode
 	gen := curGen
 	curMu.Unlock()
-	nowPlayingChanged()
+	npUpdate()
 	// Every track change (play, auto-advance, gapless promote, async metadata
 	// enrichment, remote sync) is a state change controllers care about.
 	notifyControlState()
@@ -121,7 +122,7 @@ func setCurrentEpisode(t deezer.Track) uint64 {
 	curKind = history.KindEpisode
 	gen := curGen
 	curMu.Unlock()
-	nowPlayingChanged()
+	npUpdate()
 	notifyControlState()
 	return gen
 }
@@ -137,7 +138,7 @@ func setCurrentTrackAt(gen uint64, t deezer.Track) {
 	}
 	curMu.Unlock()
 	if applied {
-		nowPlayingChanged()
+		npUpdate()
 		notifyControlState()
 	}
 }
@@ -177,6 +178,10 @@ func radioTopUp() {
 				ts, _, _ := QueueSnapshot()
 				return ts
 			})
+			// Not behind a list the user started while it was read.
+			if listenCtx.Load() != ctx {
+				return
+			}
 			engineQueueAppend(more)
 		}()
 	}
@@ -329,6 +334,13 @@ func fetchTrackMeta(c *deezer.Client, id string, gen uint64) {
 	}
 	if t, err := c.Track(id); err == nil && t.ID != "" {
 		setCurrentTrackAt(gen, t)
+	}
+}
+
+// seekHere seeks the local player, unless what plays has no position.
+func seekHere(ms int64) {
+	if !refusedNow(ActSeek) {
+		withPlayerNotify(func(p *audio.Player) { p.SeekMS(ms) })
 	}
 }
 
@@ -578,7 +590,8 @@ func engineStateSince(sent uint64) control.State {
 		return st
 	}
 	st.PositionMS, st.DurationMS = p.PositionMS(), p.DurationMS()
-	st.Volume, st.Format = p.Volume(), p.Format()
+	st.Volume, st.Format = p.Volume(), deezer.FormatLabel(p.Format())
+	st.Codec = chipOf(st.Format)
 	st.SleepActive, st.SleepEndOfTrack = p.SleepActive(), p.SleepEndOfTrack()
 	st.SleepRemainingMS = p.SleepRemainingMS()
 	switch p.State() {
@@ -593,8 +606,35 @@ func engineStateSince(sent uint64) control.State {
 	default:
 		st.State = "stopped"
 	}
-	if cur := currentTrack(); cur.ID != "" {
+	st.CanSeek = true
+	if cur, kind := currentTrackSnapshot(); cur.ID != "" {
 		ct := toControlTrack(cur)
+		switch kind {
+		case "": // a song; an episode has no heart
+			st.Kind = "track"
+			st.Liked = likedNow(cur.ID)
+		case history.KindLive:
+			st.Kind, st.Live = "live", true
+			if np, ok := NowPlaying(); ok {
+				ct.Title, ct.Artist, ct.ArtistID, ct.Album = np.Name, np.ArtistLine, "", np.Station
+				if np.ArtworkURL != "" {
+					ct.ArtworkURL = np.ArtworkURL
+				}
+				st.Reconnecting = np.Reconnecting
+			}
+			ct.Kind = "live"
+			on := stationFavorite(cur.ID)
+			st.Liked = &on
+			st.DurationMS = 0
+		default:
+			st.Kind = kind
+		}
+		// What the item may do, its link and the line for what it refuses are the engine's rules
+		// for its kind, as every host reads them.
+		ct.Link = ItemShareURL(st.Kind, cur.ID)
+		st.Capabilities = Capabilities(st.Kind)
+		st.CanSeek = slices.Contains(st.Capabilities, ActSeek)
+		st.Refusal = RefusalText(Refusal(st.Kind, ActSeek), "")
 		st.Track = &ct
 	}
 	return st
@@ -609,6 +649,9 @@ func toControlTrack(t deezer.Track) control.Track {
 	}
 	if len(t.Artists) > 0 {
 		ct.ArtistID = t.Artists[0].ID
+	}
+	if t.Live {
+		ct.Kind = "live"
 	}
 	return ct
 }
@@ -644,6 +687,13 @@ func trackFromWire(w bridge.Track) deezer.Track {
 		ID: w.ID, Name: w.Name, DurationMS: w.DurationMS,
 		AlbumName: w.AlbumName, AlbumID: w.AlbumID, ArtworkURL: w.ArtworkURL, Explicit: w.Explicit,
 		Unavailable: w.Unavailable,
+	}
+	if w.Live || w.Kind == "live" { // a station: its name, no artist
+		t.Live = true
+		if w.Station != "" {
+			t.Name = w.Station
+		}
+		return t
 	}
 	for _, a := range w.Artists {
 		t.Artists = append(t.Artists, deezer.Artist{ID: a.ID, Name: a.Name})
@@ -743,6 +793,9 @@ func QueueSnapshot() (ts []deezer.Track, index int, version uint64) {
 // engine queue so /status reports them and the engine queue honors them when
 // it advances.
 func engineSetRepeat(mode string) {
+	if refusedNow(ActRepeat) {
+		return // a station has no play order
+	}
 	r := queue.RepeatOff
 	switch mode {
 	case "all":
@@ -783,6 +836,9 @@ func Repeat() string {
 // SetShuffle records the shuffle flag on the engine queue (see
 // SetShuffleHostOwned) and forwards it to a routed Connect device.
 func SetShuffle(on bool) {
+	if refusedNow(ActShuffle) {
+		return
+	}
 	engineSetShuffle(on)
 	if rc := routedRemote(); rc != nil {
 		if st, err := rc.SetShuffle(on); err == nil {
@@ -909,11 +965,12 @@ func engineCommands() control.Commands {
 		// Record the in-progress listen before halting: the next Play sees the
 		// player Stopped and skips recording, so this is the only chance.
 		Stop:         func() { withPlayerNotify(func(p *audio.Player) { noteTrackTransition(p); p.Stop() }) },
-		Restart:      func() { withPlayerNotify(func(p *audio.Player) { p.SeekMS(0) }) },
-		Seek:         func(ms int64) { withPlayerNotify(func(p *audio.Player) { p.SeekMS(ms) }) },
+		Restart:      func() { seekHere(0) },
+		Seek:         seekHere,
 		SetVolume:    func(v float64) { withPlayerNotify(func(p *audio.Player) { p.SetVolume(v) }) },
 		PlayTrack:    enginePlayTrack,
 		PlayPlaylist: enginePlayPlaylist,
+		SetLiked:     likeCurrent,
 		// CycleRepeat / SetRepeat: record the mode locally only. A Repeat-All forwarded to the
 		// host would loop its single-item queue; the engine's auto-advance applies repeat.
 		CycleRepeat: func() {
@@ -950,6 +1007,7 @@ func engineCommands() control.Commands {
 		QueueRemove:      QueueRemove,
 		QueueMove:        QueueMove,
 		PlayAlbum:        enginePlayAlbum,
+		PlayStation:      func(id string) { PlayStation(id, nil) },
 		PlayMixTrack:     enginePlayMixTrack,
 		PlayMixArtist:    enginePlayMixArtist,
 		HistoryRecent:    engineHistoryRecent,
@@ -997,6 +1055,9 @@ func startPlay(p *audio.Player, plan *deezer.StreamPlan, durationMS int64, seq u
 // play seq, recording it as the current track. Blocking (network round-trip);
 // callers must be off the realtime audio path.
 func enginePlayResolved(p *audio.Player, t deezer.Track, seq uint64) error {
+	if t.Live {
+		return playStationRow(p, t, seq)
+	}
 	plan, err := preparePlan(netClient(), t.ID)
 	if err != nil {
 		return err
@@ -1144,6 +1205,12 @@ const maxAdvanceFailures = 3
 // after maxAdvanceFailures in a row, or at the queue's end, the player reports the
 // reason. A failed start (output device) skips nothing.
 func engineAutoAdvance(next deezer.Track, seq uint64) {
+	if next.Live { // a station after a song: it starts, or its error stands
+		if p := Player(); p != nil {
+			_ = playStationRow(p, next, seq)
+		}
+		return
+	}
 	for failures := 1; ; failures++ {
 		plan, err := preparePlan(netClient(), next.ID)
 		if err == nil {
@@ -1239,12 +1306,12 @@ func enginePlayPause() {
 }
 
 // prevRestartMS is the position from which Previous restarts the track, as Deezer's apps do.
-const prevRestartMS = 5000
+const prevRestartMS = 3000
 
 // enginePrev restarts a local track played for prevRestartMS or more, else steps back.
 // While a user play resolves, the position is the outgoing track's: it steps back.
 func enginePrev() {
-	if routedRemote() == nil && plays.user.Load() == 0 {
+	if _, kind := currentTrackSnapshot(); routedRemote() == nil && plays.user.Load() == 0 && kind != history.KindLive {
 		if p := Player(); p != nil && p.PositionMS() >= prevRestartMS {
 			p.SeekMS(0)
 			return
@@ -1254,7 +1321,8 @@ func enginePrev() {
 }
 
 // Next and Previous step the engine queue (shuffle and repeat applied) and play the new
-// track, or drive the Connect device; Previous restarts a track played 5 s or more.
+// track, or drive the Connect device; Previous restarts a track played 3 s or more, so a
+// second press within 3 s steps back.
 func Next()     { engineNext() }
 func Previous() { enginePrev() }
 
@@ -1514,6 +1582,11 @@ func HistoryRecent(n int) ([]history.Entry, error) {
 		return nil, err
 	}
 	fillHistoryMeta(netClient(), entries)
+	for i := range entries {
+		if entries[i].Kind == "" {
+			entries[i].Kind = history.KindTrack // every row says what it is
+		}
+	}
 	return entries, nil
 }
 
@@ -1586,7 +1659,7 @@ const maxMetaLookups = 4
 // lookup is retried only after a network failure. Episodes are left as they are.
 func fillHistoryMeta(c *deezer.Client, entries []history.Entry) {
 	missing := func(e history.Entry) bool {
-		return e.Kind != history.KindEpisode && e.TrackID != "" && (e.ArtworkURL == "" || e.DurationMS == 0)
+		return e.Kind != history.KindEpisode && e.Kind != history.KindLive && e.TrackID != "" && (e.ArtworkURL == "" || e.DurationMS == 0)
 	}
 	need := map[string]bool{}
 	trackMetaMu.Lock()
@@ -1675,37 +1748,41 @@ type jArtistStat struct {
 // {topTracks, topArtists, totalSeconds}. The tops are music only; the full shape with
 // empty arrays comes back when there is no history.
 func HistoryStats(sinceDays int) map[string]any {
-	topTracks := []jTrackStat{}
-	topArtists := []jArtistStat{}
-	var total int64
-	if st := historyStore(); st != nil {
-		var since time.Time // zero = all history
-		if sinceDays > 0 {
-			since = time.Now().AddDate(0, 0, -sinceDays)
-		}
-		if tt, err := st.TopTracks(since, 50); err == nil {
-			// Their artwork and length, as the recent plays get them.
-			meta := make([]history.Entry, len(tt))
-			for i, t := range tt {
-				meta[i] = history.Entry{TrackID: t.TrackID}
-			}
-			fillHistoryMeta(netClient(), meta)
-			topTracks = make([]jTrackStat, len(tt))
-			for i, t := range tt {
-				topTracks[i] = jTrackStat{TrackID: t.TrackID, Title: t.Title, Artist: t.Artist, Plays: t.Plays, TotalSec: t.TotalSec,
-					ArtworkURL: meta[i].ArtworkURL, DurationMS: meta[i].DurationMS}
-			}
-		}
-		if ta, err := st.TopArtists(since, 50); err == nil {
-			pics := artistPictures(netClient(), ta)
-			topArtists = make([]jArtistStat, len(ta))
-			for i, a := range ta {
-				topArtists[i] = jArtistStat{Artist: a.Artist, Plays: a.Plays, TotalSec: a.TotalSec, PictureURL: pics[i]}
-			}
-		}
-		total, _ = st.TotalListenedSec(since)
+	tt, ta, total := HistorySummary(sinceDays, 50)
+	// Their artwork and length, as the recent plays get them.
+	meta := make([]history.Entry, len(tt))
+	for i, t := range tt {
+		meta[i] = history.Entry{TrackID: t.TrackID}
+	}
+	fillHistoryMeta(netClient(), meta)
+	topTracks := make([]jTrackStat, len(tt))
+	for i, t := range tt {
+		topTracks[i] = jTrackStat{TrackID: t.TrackID, Title: t.Title, Artist: t.Artist, Plays: t.Plays, TotalSec: t.TotalSec,
+			ArtworkURL: meta[i].ArtworkURL, DurationMS: meta[i].DurationMS}
+	}
+	pics := artistPictures(netClient(), ta)
+	topArtists := make([]jArtistStat, len(ta))
+	for i, a := range ta {
+		topArtists[i] = jArtistStat{Artist: a.Artist, Plays: a.Plays, TotalSec: a.TotalSec, PictureURL: pics[i]}
 	}
 	return map[string]any{"topTracks": topTracks, "topArtists": topArtists, "totalSeconds": total}
+}
+
+// HistorySummary is the local history's n most played tracks and artists and the seconds
+// listened, since sinceDays days ago (0: all of it).
+func HistorySummary(sinceDays, n int) (tracks []history.TrackStat, artists []history.ArtistStat, totalSec int64) {
+	st := historyStore()
+	if st == nil {
+		return nil, nil, 0
+	}
+	var since time.Time // zero = all history
+	if sinceDays > 0 {
+		since = time.Now().AddDate(0, 0, -sinceDays)
+	}
+	tracks, _ = st.TopTracks(since, n)
+	artists, _ = st.TopArtists(since, n)
+	totalSec, _ = st.TotalListenedSec(since)
+	return tracks, artists, totalSec
 }
 
 // listenEntry converts an outgoing track, its media kind and the milliseconds listened

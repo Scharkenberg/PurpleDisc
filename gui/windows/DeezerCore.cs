@@ -23,8 +23,7 @@ internal static partial class DeezerCore
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZPlaylistTracksJSON(string id);
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZAlbumTracksJSON(string id);
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZSearchJSON(string q);
-    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial int DZPlay(string trackID, long durationMS);   // 1 started, 0 failed, PlaySuperseded
-    // DZPlay's and DZPlayEpisode's answer when another play took over before this one started.
+    // DZPlayItem's answer when another play took over before this one started (1 started, 0 failed).
     internal const int PlaySuperseded = 2;
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial void DZPause();
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial void DZResume();
@@ -40,15 +39,20 @@ internal static partial class DeezerCore
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZLastErrorJSON();
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial void DZFree(IntPtr s);
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial void DZFreeBytes(IntPtr p);
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZFetch(string url, out int len);
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial void DZSetQuality(int level);   // 0=MP3_128,1=MP3_320,2=FLAC
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial int DZQuality();
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZFormat();
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZFormatChip();
 
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZAccountJSON();
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZChartsJSON();
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZGenresJSON();
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZGenreChartsJSON(string id);
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZArtistProfileJSON(string id);
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZArtistAlbumsJSON(string id, int index);
+    // The finished count, with the state (DZState's numbers) read right after it in the same call.
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial int DZFinishedState(out int state);
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZArtistTopJSON(string id);
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZTrackInfoJSON(string id);
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZLyricsJSON(string id);
@@ -62,11 +66,13 @@ internal static partial class DeezerCore
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZCreatePlaylist(string title, string idsJSON);
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZLibraryJSON(string kind);
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial int DZSetFavorite(string kind, string id, int on);
-    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial int DZIsFavorite(string kind, string id);
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial int DZSetRecommendationBan(string kind, string id, int on);
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZSearchHistoryJSON(int n);
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial int DZAddSearchHistory(string type, string id);
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial int DZClearSearchHistory();
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZSearchQueriesJSON(int n);
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial int DZAddSearchQuery(string q);
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial int DZRemoveSearchQuery(string q);
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZBestResultJSON(string query);
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZPinnedJSON();
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial int DZSetPinned(string type, string id, int on);
@@ -83,7 +89,6 @@ internal static partial class DeezerCore
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial void DZSetPlaybackSpeed(double speed);
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZSearchPodcastsJSON(string q);
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZPodcastEpisodesJSON(string podcastID);
-    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial int DZPlayEpisode(string episodeID, long durationMS);
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZAudioDevicesJSON();
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial int DZSetAudioDevice(string id);
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZCurrentAudioDevice();
@@ -91,6 +96,22 @@ internal static partial class DeezerCore
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial int DZGapless();
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial void DZSetSingleDevice(int on);
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial int DZSingleDevice();
+    // A whole album or playlist ("album", "playlist"): into a playlist in one request, or queued next or last
+    // in the engine queue (played when nothing is queued). The count, -1 on failure.
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial int DZAddCollectionToPlaylist(string kind, string id, string playlistId);
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial int DZQueueCollection(string kind, string id, int next);
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZRadioJSON();
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZFormatDetailsJSON();
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZSearchStationsJSON(string query, int n);
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZRefusal(string kind, string action);
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZRefusalText(string reason, string locale);
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZItemKey(string kind, string id);
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZItemShareURL(string kind, string id);
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial int DZPlayItem(string kind, string id, long durationMs);
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZAfterSearch();
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial void DZSetAfterSearch(string mode);
+    // A pick of row `index` of a search's `n` tracks: play rows from..to (excluded); 1 under the track's mix context.
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial int DZSearchPick(int index, int n, out int from, out int to);
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial void DZSetCrossfadeMS(int ms);
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial int DZCrossfadeMS();
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial void DZPreload(string trackID, long durationMS);
@@ -153,6 +174,10 @@ internal static partial class DeezerCore
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZHistoryStatsJSON(int sinceDays);
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZDownloadAlbum(string id);
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZDownloadPlaylist(string id);
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial long DZDownloadStart(string kind, string id, string title);
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZDownloadJobsJSON();
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial long DZDownloadJobsVersion();
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial int DZDownloadCancel(long id);
     // The stream cache: a new size applies at once (0 stops caching and removes unpinned entries).
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial int DZMediaCacheMB();
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial int DZSetMediaCacheMB(int mb);
@@ -175,7 +200,8 @@ internal static partial class DeezerCore
     // "off", "all" or "one": the engine queue's. DZGetShuffle reports the remote device while casting.
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZGetRepeat();
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial int DZGetShuffle();
-    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZFavoriteIDsJSON();
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZFavoriteKeysJSON();
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial long DZFavoritesVersion();
 
     // The engine refuses to remove its playing row. DZQueueInsertNext inserts after the cursor.
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial void DZQueueRemove(int i);
@@ -194,6 +220,12 @@ internal static partial class DeezerCore
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZOfflineIDsJSON();
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial void DZSetOfflineMode(int on);
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial int DZOfflineMode();
+
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] internal static partial IntPtr DZCoverWash(string url, string surface, string text);
+
+    // A cover's dominant color and how much of it may lie over surface under text ("#rrggbb");
+    // an empty color when its picture could not be read. Blocking.
+    internal static Wash CoverWash(string url, string surface, string text) => Read(DZCoverWash(url, surface, text), WireJson.Default.Wash);
 
     private static string TakeJson(IntPtr p)
     {
@@ -245,6 +277,8 @@ internal static partial class DeezerCore
     internal static TracksReply TrackMix(string id) => Read(DZTrackMixJSON(id), WireJson.Default.TracksReply);
     internal static TracksReply ArtistMix(string id) => Read(DZArtistMixJSON(id), WireJson.Default.TracksReply);
     internal static ArtistProfile ArtistProfile(string id) => Read(DZArtistProfileJSON(id), WireJson.Default.ArtistProfile);
+    // One page of an artist's albums from REST position `index` (ArtistProfile.AlbumsNext, then each page's Next).
+    internal static AlbumsPage ArtistAlbums(string id, int index) => Read(DZArtistAlbumsJSON(id, index), WireJson.Default.AlbumsPage);
     internal static TracksReply ArtistTop(string id) => Read(DZArtistTopJSON(id), WireJson.Default.TracksReply);
     internal static TrackInfo TrackInfo(string id) => Read(DZTrackInfoJSON(id), WireJson.Default.TrackInfo);
     internal static Lyrics Lyrics(string id) => Read(DZLyricsJSON(id), WireJson.Default.Lyrics);
@@ -254,6 +288,7 @@ internal static partial class DeezerCore
         Read(DZCreatePlaylist(name, ids == null ? "" : System.Text.Json.JsonSerializer.Serialize(ids, WireJson.Default.IReadOnlyListString)), WireJson.Default.CreatedReply);
     internal static LibraryReply LibraryList(string kind) => Read(DZLibraryJSON(kind), WireJson.Default.LibraryReply);
     internal static (SearchItem[] Items, string Error) SearchHistory(int n) => ReadArray(DZSearchHistoryJSON(n), WireJson.Default.SearchItemArray);
+    internal static SearchQuery[] SearchQueries(int n) => ReadArray(DZSearchQueriesJSON(n), WireJson.Default.SearchQueryArray).Items;
     internal static SearchItem BestResult(string q) => Read(DZBestResultJSON(q), WireJson.Default.SearchItem);
     internal static PinnedReply Pinned() => Read(DZPinnedJSON(), WireJson.Default.PinnedReply);
     internal static ExplicitContent Explicit() => Read(DZExplicitJSON(), WireJson.Default.ExplicitContent);
@@ -273,6 +308,7 @@ internal static partial class DeezerCore
     internal static SavedReply Download(string id, string dir) => Read(DZDownloadTrack(id, dir), WireJson.Default.SavedReply);
     internal static BatchReply DownloadAlbum(string id) => Read(DZDownloadAlbum(id), WireJson.Default.BatchReply);
     internal static BatchReply DownloadPlaylist(string id) => Read(DZDownloadPlaylist(id), WireJson.Default.BatchReply);
+    internal static DownloadJobInfo[] DownloadJobs() => ReadArray(DZDownloadJobsJSON(), WireJson.Default.DownloadJobInfoArray).Items;
     // "" when the pin was taken, else the reason.
     internal static string PinOffline(string kind, string id, bool on) =>
         Read(on ? DZPinOffline(kind, id) : DZUnpinOffline(kind, id), WireJson.Default.Reply).Error;
@@ -281,7 +317,13 @@ internal static partial class DeezerCore
     internal static TracksReply OfflineTracks(string kind, string id) => Read(DZOfflineTracksJSON(kind, id), WireJson.Default.TracksReply);
     internal static OfflineIdsReply OfflineIds() => Read(DZOfflineIDsJSON(), WireJson.Default.OfflineIdsReply);
 
-    internal static (string[] Ids, string Error) FavoriteIds() => ReadArray(DZFavoriteIDsJSON(), WireJson.Default.StringArray);
+    // The engine's favorites set ("track:<id>", "album:<id>", ..., "own:<id>"); null while it is not read.
+    internal static string[]? FavoriteKeys()
+    {
+        var p = DZFavoriteKeysJSON();
+        try { return System.Text.Json.JsonSerializer.Deserialize(Utf8(p), WireJson.Default.StringArray); }
+        finally { DZFree(p); }
+    }
     internal static ConnectDevice[] DiscoverDevices(int timeoutMs) => ReadArray(DZDiscoverDevices(timeoutMs), WireJson.Default.ConnectDeviceArray).Items;
 
     internal static List<Track> HistoryRecent(int n)
@@ -293,6 +335,21 @@ internal static partial class DeezerCore
     }
 
     internal static string Format() => TakeJson(DZFormat());
+    internal static string FormatChip() => TakeJson(DZFormatChip());
+    internal static string AfterSearch() => TakeJson(DZAfterSearch());
+
+    // Why an item of kind ("live" a station, "track", "episode") refuses action (the engine's rule for
+    // every app), "" when it allows it.
+    internal static string Refusal(string kind, string action) => TakeJson(DZRefusal(kind, action));
+    // The engine's one sentence for reason in the app's language.
+    internal static string RefusalText(string reason) => reason.Length == 0 ? "" : TakeJson(DZRefusalText(reason, Loc.Culture.Name));
+    // An item's key in the favorites set: "track:<id>", "livestream:<id>" for a station, ...
+    internal static string ItemKey(string kind, string id) => TakeJson(DZItemKey(kind, id));
+    // An item's deezer.com link by its kind (a station's is its livestream page).
+    internal static string ItemShareUrl(string kind, string id) => TakeJson(DZItemShareURL(kind, id));
+    internal static RadioReply Radio() => Read(DZRadioJSON(), WireJson.Default.RadioReply);
+    internal static FormatDetails FormatDetails() => Read(DZFormatDetailsJSON(), WireJson.Default.FormatDetails);
+    internal static (Station[] Items, string Error) SearchStations(string query, int n) => ReadArray(DZSearchStationsJSON(query, n), WireJson.Default.StationArray);
     internal static string ConnectedDevice() => TakeJson(DZConnectedDevice());
     internal static string CurrentAudioDevice() => TakeJson(DZCurrentAudioDevice());
     internal static string DownloadDir() => TakeJson(DZDownloadDir());
@@ -313,6 +370,18 @@ internal static partial class DeezerCore
         "all" => RepeatMode.All,
         _ => RepeatMode.Off,
     };
+
+    // A picture through the engine, which keeps what it fetched (the shared pictures cache, served
+    // in offline mode too); empty on failure.
+    internal static byte[] Fetch(string url)
+    {
+        IntPtr p = DZFetch(url, out int len);
+        if (p == IntPtr.Zero) return [];
+        byte[] data = len > 0 ? new byte[len] : [];
+        if (len > 0) Marshal.Copy(p, data, 0, len);
+        DZFreeBytes(p);
+        return data;
+    }
 
     internal static byte[] WebRemoteQRPng()
     {

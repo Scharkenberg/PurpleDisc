@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:icon="@drawable/ic_shortcut_flow"
+        android:shortcutId="flow"
+        android:shortcutShortLabel="@string/shortcut_flow">
+        <intent
+            android:action="dev.scharkenberg.purpledisc.FLOW"
+            android:targetClass="dev.scharkenberg.purpledisc.MainActivity"
+            android:targetPackage="dev.scharkenberg.purpledisc" />
+    </shortcut>
+    <shortcut
+        android:icon="@drawable/ic_shortcut_liked"
+        android:shortcutId="liked"
+        android:shortcutShortLabel="@string/home_liked">
+        <intent
+            android:action="dev.scharkenberg.purpledisc.LIKED"
+            android:targetClass="dev.scharkenberg.purpledisc.MainActivity"
+            android:targetPackage="dev.scharkenberg.purpledisc" />
+    </shortcut>
+    <shortcut
+        android:icon="@drawable/ic_shortcut_search"
+        android:shortcutId="search"
+        android:shortcutShortLabel="@string/search_title">
+        <intent
+            android:action="dev.scharkenberg.purpledisc.SEARCH"
+            android:targetClass="dev.scharkenberg.purpledisc.MainActivity"
+            android:targetPackage="dev.scharkenberg.purpledisc" />
+    </shortcut>
+</shortcuts>

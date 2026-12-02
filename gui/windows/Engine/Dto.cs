@@ -188,6 +188,15 @@ internal sealed record ArtistProfile : Reply
     public IReadOnlyList<Track> Top { get; init; } = [];
     public IReadOnlyList<Album> Albums { get; init; } = [];
     public IReadOnlyList<ArtistInfo> Related { get; init; } = [];
+    // Where DZArtistAlbumsJSON continues the albums from; 0 when Albums holds them all.
+    public int AlbumsNext { get; init; }
+}
+
+// One page of an artist's albums (DZArtistAlbumsJSON); Next 0 after the last.
+internal sealed record AlbumsPage : Reply
+{
+    public IReadOnlyList<Album> Albums { get; init; } = [];
+    public int Next { get; init; }
 }
 
 internal sealed record LyricLine
@@ -215,6 +224,19 @@ internal sealed record SearchItem : Reply
     public string Title { get; init; } = "";
     public string Subtitle { get; init; } = "";
     public string Picture { get; init; } = "";
+}
+
+// DZCoverWash: a cover's dominant color and how much of it may lie over a surface.
+internal sealed record Wash
+{
+    public string Color { get; init; } = "";
+    public double Alpha { get; init; }
+}
+
+// DZSearchQueriesJSON: a query searched on this device.
+internal sealed record SearchQuery
+{
+    public string Q { get; init; } = "";
 }
 
 // DZPinnedJSON: what the account pinned to Home, in its order.
@@ -253,6 +275,43 @@ internal sealed record Lyrics : Reply
     public bool IsSynced { get; init; }
 }
 
+// A radio station (DZRadioJSON, DZSearchStationsJSON): Playable is false for one Purple Disc
+// cannot decode (AAC only) or Deezer marks unavailable.
+internal sealed record Station
+{
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Description { get; init; } = "";
+    public string Country { get; init; } = "";
+    public string Picture { get; init; } = "";
+    public bool Playable { get; init; }
+
+    public Track AsTrack() => new() { Id = Id, Name = Name, Station = Name, ArtworkUrl = Picture, IsLive = true, Unavailable = !Playable };
+}
+
+internal sealed record StationSection
+{
+    public string Title { get; init; } = "";
+    public IReadOnlyList<Station> Stations { get; init; } = [];
+}
+
+// DZFormatDetailsJSON: what the format chip's panel shows.
+internal sealed record FormatDetails
+{
+    public string Label { get; init; } = "";
+    public string Codec { get; init; } = "";
+    public string Detail { get; init; } = "";
+    public string Setting { get; init; } = "";
+    public bool Preview { get; init; }
+}
+
+// DZRadioJSON: the favorite stations (kept on this device), then Deezer's rows for the account's country.
+internal sealed record RadioReply : Reply
+{
+    public IReadOnlyList<Station> Favorites { get; init; } = [];
+    public IReadOnlyList<StationSection> Sections { get; init; } = [];
+}
+
 internal sealed record PodcastsReply : Reply
 {
     public IReadOnlyList<Podcast> Podcasts { get; init; } = [];
@@ -283,7 +342,8 @@ internal sealed record ConnectDevice
     public string Version { get; init; } = "";
 }
 
-// One DZHistoryRecentJSON row. Kind "episode" replays through DZPlayEpisode.
+// One DZHistoryRecentJSON row; its Kind ("track", "episode", "live" a station) becomes the Track's,
+// which DZPlayItem and the engine's rules take.
 internal sealed record HistoryEntry
 {
     public string TrackId { get; init; } = "";
@@ -303,6 +363,9 @@ internal sealed record HistoryEntry
         ArtworkUrl = ArtworkUrl,
         DurationMs = DurationMs,
         IsEpisode = Kind == "episode",
+        // A station replays under its name.
+        IsLive = Kind == "live",
+        Station = Kind == "live" ? Title : "",
     };
 }
 
@@ -391,6 +454,25 @@ internal sealed record BatchReply : Reply
     public int Saved { get; init; }
     public int Failed { get; init; }
     public string Dir { get; init; } = "";
+}
+
+// DZDownloadJobsJSON: a download to the folder. State: queued, running, done, failed or canceled;
+// Done of Total tracks handled.
+internal sealed record DownloadJobInfo
+{
+    public long Id { get; init; }
+    public string Kind { get; init; } = "";
+    public string ItemId { get; init; } = "";
+    public string Title { get; init; } = "";
+    public string State { get; init; } = "";
+    public int Done { get; init; }
+    public int Total { get; init; }
+    public int Saved { get; init; }
+    public int Failed { get; init; }
+    public string Error { get; init; } = "";
+    public string Dir { get; init; } = "";
+    public string Path { get; init; } = "";
+    public bool Active => State is "queued" or "running";
 }
 
 // A collection kept for offline use ("track" pins show as their own collection of one).
@@ -482,9 +564,13 @@ internal sealed record Elsewhere
 [JsonSerializable(typeof(HomeReply))]
 [JsonSerializable(typeof(Account))]
 [JsonSerializable(typeof(ArtistProfile))]
+[JsonSerializable(typeof(AlbumsPage))]
 [JsonSerializable(typeof(TrackInfo))]
 [JsonSerializable(typeof(Lyrics))]
 [JsonSerializable(typeof(PodcastsReply))]
+[JsonSerializable(typeof(RadioReply))]
+[JsonSerializable(typeof(FormatDetails))]
+[JsonSerializable(typeof(Station[]))]
 [JsonSerializable(typeof(EpisodesReply))]
 [JsonSerializable(typeof(DevicesReply))]
 [JsonSerializable(typeof(ConnectDevice[]))]
@@ -497,6 +583,7 @@ internal sealed record Elsewhere
 [JsonSerializable(typeof(CreatedReply))]
 [JsonSerializable(typeof(SavedReply))]
 [JsonSerializable(typeof(BatchReply))]
+[JsonSerializable(typeof(DownloadJobInfo[]))]
 [JsonSerializable(typeof(OfflineCollectionsReply))]
 [JsonSerializable(typeof(OfflineProgress))]
 [JsonSerializable(typeof(OfflineIdsReply))]
@@ -508,6 +595,8 @@ internal sealed record Elsewhere
 [JsonSerializable(typeof(PinnedReply))]
 [JsonSerializable(typeof(SearchItem))]
 [JsonSerializable(typeof(SearchItem[]))]
+[JsonSerializable(typeof(SearchQuery[]))]
+[JsonSerializable(typeof(Wash))]
 [JsonSerializable(typeof(ExplicitContent))]
 [JsonSerializable(typeof(FlowMood[]))]
 [JsonSerializable(typeof(PlaylistDetails))]

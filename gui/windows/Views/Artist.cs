@@ -1,5 +1,6 @@
 // An artist: picture, name and fans, popular tracks, albums and related artists.
 
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -60,7 +61,32 @@ internal sealed class ArtistView : View
             Section.Tiles("Section_Albums", _albums, 0).Root,
             Section.Tiles("Section_RelatedArtists", _related, 0).Root), SkeletonShape.Page, inset: false);
         _scroller = Ui.Page(_state.Root);
+        // Past the albums read with the profile, the next page as the list nears its end.
+        _scroller.ViewChanged += (_, _) =>
+        {
+            if (_albumsNext > 0 && !_albumsLoading && _scroller.VerticalOffset + _scroller.ViewportHeight * 2 >= _scroller.ExtentHeight)
+                LoadMoreAlbums();
+        };
         _backdrop = new Backdrop(_scroller);
+    }
+
+    private int _albumsNext;
+    private bool _albumsLoading;
+
+    // The next page of albums after those shown, appended without repeating one already listed.
+    private async void LoadMoreAlbums()
+    {
+        string id = _id;
+        int index = _albumsNext;
+        _albumsLoading = true;
+        var page = await Task.Run(() => DeezerCore.ArtistAlbums(id, index));
+        _albumsLoading = false;
+        if (id != _id || index != _albumsNext) return;
+        _albumsNext = page.Error.Length > 0 ? 0 : page.Next;
+        if (page.Albums.Count == 0) return;
+        var shown = new System.Collections.Generic.HashSet<string>(_profile.Albums.Select(a => a.Id));
+        _profile = _profile with { Albums = (Album[])[.. _profile.Albums, .. page.Albums.Where(a => shown.Add(a.Id))], AlbumsNext = _albumsNext };
+        _albums.SetItems(_profile.Albums);
     }
 
     public override async void Show(object? arg, bool isBack)
@@ -91,6 +117,7 @@ internal sealed class ArtistView : View
         _topSection.SetShowAll(p.Top.Count, Count.ArtistTopTracks);
         _topSection.Visible = p.Top.Count > 0;
         _albums.SetItems(p.Albums);
+        _albumsNext = p.AlbumsNext;
         _related.SetItems(p.Related);
     }
 }

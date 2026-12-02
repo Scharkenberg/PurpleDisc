@@ -26,6 +26,8 @@ import (
 const (
 	KindTrack   = "track"
 	KindEpisode = "episode"
+	// KindLive marks a radio station (TrackID is the station's id), replayed by the station player.
+	KindLive = "live"
 )
 
 // Entry is one played song or podcast episode from the local history. Kind "" or
@@ -88,10 +90,11 @@ func (l line) entry() Entry {
 	return l.Entry
 }
 
-// isEpisode reports whether this entry is a podcast episode rather than a song.
+// isEpisode reports whether this entry is a podcast episode or a radio station rather than
+// a song.
 // Music aggregates (TopTracks/TopArtists) exclude episodes so a binge-listened
 // podcast can't masquerade as a top "track" or "artist".
-func (e Entry) isEpisode() bool { return e.Kind == KindEpisode }
+func (e Entry) isEpisode() bool { return e.Kind == KindEpisode || e.Kind == KindLive }
 
 // TrackStat aggregates plays of one track.
 type TrackStat struct {

@@ -83,8 +83,8 @@ const (
 	prebufferB  = 2 * bytesPerSec // fill ~2s before starting (clean intro, no underrun burst)
 	decodeChunk = 16 * 1024
 
-	fadeInFrames  = sampleRate * 12 / 1000 // ~12ms anti-click ramp after a discontinuity
-	fadeOutFrames = sampleRate * 12 / 1000 // ~12ms anti-click ramp before Pause/Stop/skip/seek
+	fadeInFrames  = sampleRate * 12 / 1000  // ~12ms anti-click ramp after a discontinuity
+	fadeOutFrames = sampleRate * 12 / 1000  // ~12ms anti-click ramp before Pause/Stop/skip/seek
 	sleepFadeNS   = int64(10 * time.Second) // sleep-timer fade-out window before pausing
 
 )
@@ -92,7 +92,6 @@ const (
 // monoBase is the start of the sleep timer's clock: its deadlines are durations since it,
 // so a change of the wall clock moves none of them.
 var monoBase = time.Now()
-
 
 // pcmStream is a decoder yielding interleaved s16 PCM, seekable by PCM byte
 // offset. *mp3Stream, *flacStream and *resampleStream all satisfy it.
@@ -126,8 +125,11 @@ type source struct {
 	owner *Player
 	// cache is the optional raw-stream cache handed down from the Player
 	// (nil = off). Immutable once download() starts.
-	cache   StreamCache
-	sb      *streamFile
+	cache StreamCache
+	sb    *streamFile
+	// live is set for a radio station's stream (plan Live), which goes through a
+	// bounded buffer instead of sb.
+	live    *liveState
 	ring    *pcmRing
 	eof     atomic.Bool  // decoder reached end and ring will not grow
 	seekTo  atomic.Int64 // pending PCM-byte seek target, or -1
@@ -136,6 +138,8 @@ type source struct {
 	errNet  atomic.Bool  // that error was a lost network
 	netWait atomic.Bool  // the download waits for the network with no audio left
 	decoded atomic.Int64 // PCM bytes successfully decoded and written to the ring
+	// stream is what the decoder found in the stream, once it started.
+	stream atomic.Pointer[StreamInfo]
 	// writeFailed is set when the stream could not be written (a full disk):
 	// the track then ends Errored with that reason, however much of it played.
 	writeFailed atomic.Bool
@@ -182,6 +186,7 @@ type Listen struct {
 	Seeks   int
 	Cached  bool // its stream came from the cache
 	Preview bool // the 30-second preview
+	Live    bool // a radio station
 }
 
 // listenOf is what was heard of s.
@@ -191,7 +196,7 @@ func listenOf(s *source) Listen {
 	cached := s.sb.cached
 	s.sb.mu.Unlock()
 	return Listen{TrackID: pl.TrackID, Format: pl.Format, HeardMS: s.heard.Load() * 1000 / bytesPerSec,
-		Pauses: int(s.pauses.Load()), Seeks: int(s.seeks.Load()), Cached: cached, Preview: pl.Preview}
+		Pauses: int(s.pauses.Load()), Seeks: int(s.seeks.Load()), Cached: cached, Preview: pl.Preview, Live: pl.Live}
 }
 
 // nearEndHook is what OnNearEnd registered.
@@ -489,7 +494,7 @@ func newPlayer(out output) *Player {
 	p.state.wake = make(chan struct{}, 1)
 	p.state.Store(int32(Stopped))
 	p.setLastErr("", false)
-	p.format.Store("")
+	p.setFormat("")
 	p.gainFac.Store(math.Float64bits(1))
 	p.sleepGain.Store(math.Float64bits(1))
 	p.gapless.Store(true)
@@ -525,6 +530,11 @@ func (p *Player) setLastErr(msg string, network bool) {
 // keeping decoder, ring and position, e.g. on an iOS audio interruption. Safe from any
 // goroutine.
 func (p *Player) SetOutputSuspended(on bool) error { return p.out.suspend(on) }
+
+// ReopenOutput opens the selected output afresh. Android reroutes a running stream itself when
+// headphones connect, and a stream opened before the new route is ready can run silent with no
+// error to retry on; the app calls this once the route has settled.
+func (p *Player) ReopenOutput() error { return p.out.setDevice(p.out.currentDevice()) }
 
 // readPCM fills out with the next PCM for the device (zeroing any tail it can't
 // produce) and returns the bytes actually written. Called from the backend's
@@ -668,6 +678,18 @@ func (p *Player) AddVolume(delta float64) float64 {
 // ---- accessors ----
 
 func (p *Player) Format() string { s, _ := p.format.Load().(string); return s }
+
+// formatGen moves each time any player's format is set.
+var formatGen atomic.Int64
+
+// FormatGen is a counter that moves whenever a player's Format may have changed, so a host
+// reads the format only then.
+func FormatGen() int64 { return formatGen.Load() }
+
+func (p *Player) setFormat(f string) {
+	p.format.Store(f)
+	formatGen.Add(1)
+}
 func (p *Player) SetOnFinish(fn func()) {
 	if fn == nil {
 		p.onFinish.Store(nil)
@@ -715,6 +737,24 @@ func (p *Player) DurationMS() int64 { return p.totalMS.Load() }
 
 // IsPreview reports whether the current track is Deezer's 30-second preview
 // (the free-account fallback) rather than the full, entitled stream.
+// StreamInfo is what the decoder read from the playing stream: its own sample rate and,
+// for FLAC, its bit depth (0 for a lossy codec).
+type StreamInfo struct {
+	SampleRate int
+	Bits       int
+	Profile    string // what an AAC stream decodes as: "AAC-LC", "HE-AAC", "HE-AAC v2"
+}
+
+// Stream is the playing stream's StreamInfo; zero before its decoder started.
+func (p *Player) Stream() StreamInfo {
+	if cur := p.cur.Load(); cur != nil {
+		if s := cur.stream.Load(); s != nil {
+			return *s
+		}
+	}
+	return StreamInfo{}
+}
+
 func (p *Player) IsPreview() bool {
 	if cur := p.cur.Load(); cur != nil {
 		return cur.plan().Preview
@@ -725,7 +765,7 @@ func (p *Player) IsPreview() bool {
 // publish makes s's format and gain the player's. Callers hold playMu.
 func (p *Player) publish(s *source) {
 	pl := s.plan()
-	p.format.Store(pl.Format)
+	p.setFormat(pl.Format)
 	if p.rgOn.Load() {
 		p.gainFac.Store(math.Float64bits(p.rgFactor(pl)))
 	} else {
@@ -802,8 +842,13 @@ func (p *Player) Play(plan *deezer.StreamPlan, durationMS int64) error {
 	src.cache = p.cache()
 	src.owner = p
 	p.publish(src)
-	go src.download()
-	go src.decode()
+	if src.live != nil {
+		go src.downloadLive()
+		go src.decodeLive()
+	} else {
+		go src.download()
+		go src.decode()
+	}
 
 	old := p.cur.Swap(src)
 	oldNext := p.next.Swap(nil)
@@ -821,7 +866,7 @@ func (p *Player) Play(plan *deezer.StreamPlan, durationMS int64) error {
 // Preload prepares the next track so the transition is gapless/crossfaded. It is
 // a no-op when gapless and crossfade are both off.
 func (p *Player) Preload(plan *deezer.StreamPlan, durationMS int64) {
-	if !p.gapless.Load() && p.crossfadeMS.Load() == 0 {
+	if !p.gapless.Load() && p.crossfadeMS.Load() == 0 || plan.Live {
 		return
 	}
 	src := newSource(plan, durationMS)
@@ -856,6 +901,9 @@ func (p *Player) tickFor() time.Duration {
 	cur := p.cur.Load()
 	if cur == nil || cur.eof.Load() {
 		return fastTick
+	}
+	if cur.live != nil {
+		return slowTick // no end to watch for
 	}
 	dur := cur.decDurMS.Load()
 	if dur <= 0 {
@@ -932,6 +980,7 @@ func (p *Player) manage() {
 					case Playing:
 						p.state.Store(int32(Paused))
 						p.countPause()
+						p.pauseLive()
 					case Loading:
 						if !p.pauseWanted.Swap(true) {
 							p.countPause()
@@ -975,7 +1024,7 @@ func (p *Player) manage() {
 			}
 			// Near-end hook: run it once when the current track enters its span,
 			// arm it again when a seek leaves the span.
-			if h, cur := p.nearEnd.Load(), p.cur.Load(); h != nil && cur != nil {
+			if h, cur := p.nearEnd.Load(), p.cur.Load(); h != nil && cur != nil && cur.live == nil {
 				dur := cur.decDurMS.Load()
 				if dur <= 0 {
 					dur = cur.durMS
@@ -1107,7 +1156,7 @@ func (p *Player) advanceToNext(cur, next *source) bool {
 // (episodes), which decode through the resampler. It takes effect at once.
 func (p *Player) SetSpeed(speed float64) {
 	cur := p.cur.Load()
-	if cur == nil {
+	if cur == nil || cur.live != nil {
 		return
 	}
 	speed = min(max(speed, 0.5), 2)
@@ -1129,8 +1178,8 @@ func (p *Player) SetSpeed(speed float64) {
 
 func (p *Player) SeekMS(ms int64) {
 	cur := p.cur.Load()
-	if cur == nil {
-		return
+	if cur == nil || cur.live != nil {
+		return // a station has no position to seek to
 	}
 	if ms < 0 {
 		ms = 0
@@ -1173,12 +1222,24 @@ func (p *Player) Pause() {
 		// CAS: the track may have finished (Stopped/Errored) during the fade.
 		if p.state.CompareAndSwap(int32(Playing), int32(Paused)) {
 			p.countPause()
+			p.pauseLive()
 		}
 		// Leave fadeOut/fadeOutArmed set: the state is Paused, so the callback returns silence;
 		// Resume clears them and re-arms the fade-in.
 	case Loading:
 		if !p.pauseWanted.Swap(true) { // manage promotes Loading to Paused
 			p.countPause()
+			p.pauseLive()
+		}
+	}
+}
+
+// pauseLive disconnects a playing station and drops its buffered audio, so a resume
+// starts at the live edge.
+func (p *Player) pauseLive() {
+	if cur := p.cur.Load(); cur != nil && cur.live != nil {
+		if cur.live.pause() {
+			cur.ring.flush()
 		}
 	}
 }
@@ -1209,6 +1270,11 @@ func (p *Player) Resume() {
 		return
 	}
 	state := p.State()
+	if cur := p.cur.Load(); state == Loading && cur != nil && cur.live != nil && cur.live.isPaused() {
+		// Paused while it was still connecting: connect again.
+		cur.ring.flush()
+		cur.live.resume()
+	}
 	if state == Paused || state == Errored {
 		if p.out.deviceDown() {
 			if err := p.out.setDevice(p.out.currentDevice()); err != nil {
@@ -1219,6 +1285,13 @@ func (p *Player) Resume() {
 		}
 		p.endFadeOut()
 		p.fadeLeft.Store(fadeInFrames) // anti-click ramp on resume
+		if cur := p.cur.Load(); cur != nil && cur.live != nil && cur.live.isPaused() {
+			// A station connects again: Loading until it is buffered, as at a start.
+			cur.ring.flush()
+			cur.live.resume()
+			p.state.Store(int32(Loading))
+			return
+		}
 		p.state.Store(int32(Playing))
 	}
 }
@@ -1292,6 +1365,9 @@ func newSource(plan *deezer.StreamPlan, durMS int64) *source {
 	}
 	s.pl.Store(plan)
 	s.sb = newStreamFile(stripeCipher(plan))
+	if plan.Live {
+		s.live = newLiveState()
+	}
 	s.cond = sync.NewCond(&s.mu)
 	s.ctx, s.cancel = context.WithCancel(context.Background())
 	s.seekTo.Store(-1)
@@ -1521,15 +1597,27 @@ func (s *source) decode() {
 		var fs *flacStream
 		fs, err = newFLACStream(s.sb.reader())
 		if err == nil {
-			if n, rate := fs.info(); n > 0 && rate > 0 {
+			n, rate := fs.info()
+			if n > 0 && rate > 0 {
 				s.decDurMS.Store(int64(n * 1000 / uint64(rate)))
 			}
+			s.stream.Store(&StreamInfo{SampleRate: int(rate), Bits: fs.bits()})
 			dec = fs
+		}
+	} else if head := s.sb.reader(); isMP4(readHead(head, 12)) {
+		// AAC in MP4/M4A (an episode, or a station, served that way): its sample table, seekable.
+		var m *m4aStream
+		if m, err = newM4AStream(s.sb.reader()); err == nil {
+			defer m.Close() // its decoder is C memory: freed with the source
+			s.decDurMS.Store(m.DurationMS())
+			s.stream.Store(&StreamInfo{SampleRate: m.SampleRate(), Profile: m.Profile()})
+			dec = newResampleStream(m, m.SampleRate(), &s.speed)
 		}
 	} else {
 		var ms *mp3Stream
 		ms, err = newMP3Stream(s.sb)
 		if err == nil {
+			s.stream.Store(&StreamInfo{SampleRate: ms.SampleRate()})
 			// The MP3 decoder emits 2ch s16 at the file's own rate while the output runs at 44100, so other
 			// rates (podcast MP3s) go through a linear resampler. Plain streams (episodes) always
 			// use it, for SetSpeed.
@@ -1553,7 +1641,6 @@ func (s *source) decode() {
 		}
 		return
 	}
-	buf := make([]byte, decodeChunk)
 	seq := s.ring.seq()
 	for {
 		if s.dead.Load() {
@@ -1586,17 +1673,18 @@ func (s *source) decode() {
 				}
 			}
 		}
-		n, rerr := dec.Read(buf)
-		if n > 0 {
-			if !s.ring.write(buf[:n], seq) {
-				// The ring was flushed or closed (a seek). Drop this chunk and loop so a pending seek is
-				// handled before decoding more, keeping pre-seek PCM out of the flushed ring.
-				if s.dead.Load() {
-					return
-				}
-				seq = s.ring.seq()
-				continue
+		// Decoded straight into the ring (one copy to the device).
+		n, ok, rerr := s.ring.fill(dec, seq, decodeChunk)
+		if !ok {
+			// The ring was flushed or closed (a seek). Drop this chunk and loop so a pending seek is
+			// handled before decoding more, keeping pre-seek PCM out of the flushed ring.
+			if s.dead.Load() {
+				return
 			}
+			seq = s.ring.seq()
+			continue
+		}
+		if n > 0 {
 			s.decoded.Add(int64(n))
 		}
 		if rerr != nil {
@@ -1636,6 +1724,9 @@ func (s *source) kill() {
 	s.cond.Broadcast() // wake the decode goroutine if it parked after EOF
 	s.mu.Unlock()
 	s.sb.close()
+	if s.live != nil {
+		s.live.buf.close()
+	}
 	s.ring.close()
 }
 

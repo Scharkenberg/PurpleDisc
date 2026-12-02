@@ -1,5 +1,6 @@
 package dev.scharkenberg.purpledisc.ui.components
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
@@ -43,7 +44,7 @@ fun UpdateBanner(info: UpdateInfo, onDismiss: () -> Unit, modifier: Modifier = M
     var showNotes by remember { mutableStateOf(false) }
 
     fun openRelease() {
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.url))) }
+        try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.url))) } catch (e: ActivityNotFoundException) { /* no browser on this device */ }
     }
 
     Surface(

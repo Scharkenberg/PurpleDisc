@@ -2,6 +2,7 @@ package ui
 
 import (
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/deezer"
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/discovery"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/i18n"
 	"github.com/charmbracelet/bubbles/list"
 )
@@ -23,10 +24,11 @@ const (
 	rowHistory // a history entry on the stats screen (playable by track id)
 	rowInfo    // non-activatable info line (stats totals, top artists)
 	rowSetting // a Settings row (settings()[row.setting])
+	rowStation // a radio station (row.station)
 )
 
 // kindGlyphs mark the rows that open something other than a track.
-var kindGlyphs = map[rowKind]string{rowAlbum: "●", rowArtist: "♪", rowPlaylist: "≡", rowPodcast: "○"}
+var kindGlyphs = map[rowKind]string{rowAlbum: "●", rowArtist: "♪", rowPlaylist: "≡", rowPodcast: "○", rowStation: "•"}
 
 // menuAction is the action a rowMenu triggers.
 type menuAction int
@@ -50,6 +52,8 @@ const (
 	actFlowMood     // play the mood in row.id
 	actChartGenres  // list the chart genres
 	actChartGenre   // open the charts of the genre in row.id
+	actRadio        // the Live radio page
+	actDisconnect   // Connect: play on this device again
 )
 
 // row is a single list entry. It implements bubbles/list.Item.
@@ -66,6 +70,7 @@ type row struct {
 	artist   deezer.ArtistInfo // for rowArtist
 	podcast  deezer.Podcast    // for rowPodcast
 	episode  deezer.Episode    // for rowEpisode
+	station  deezer.Station    // for rowStation
 	deviceID string            // for rowDevice ("" = system default)
 	peerAddr string            // for rowPeer (host:port)
 	histID   string            // for rowHistory (Deezer track id; may be "")
@@ -135,6 +140,47 @@ func podcastRow(p deezer.Podcast) row {
 	return row{kind: rowPodcast, title: p.Name, desc: i18n.T("podcast"), podcast: p}
 }
 
+// bestRow is Deezer's top result as the row of its kind (the results' own copy when they hold
+// it, so it carries the same details and actions); false for none or an unknown kind.
+func bestRow(b *deezer.SearchHistoryItem, r *deezer.SearchResults) (row, bool) {
+	if b == nil || b.ID == "" {
+		return row{}, false
+	}
+	switch b.Type {
+	case "Track":
+		for _, t := range r.Tracks {
+			if t.ID == b.ID {
+				return trackRow(t), true
+			}
+		}
+		return trackRow(deezer.Track{ID: b.ID, Name: b.Title, Artists: []deezer.Artist{{Name: b.Subtitle}}, ArtworkURL: b.Picture}), true
+	case "Album":
+		for _, a := range r.Albums {
+			if a.ID == b.ID {
+				return albumRow(a), true
+			}
+		}
+		return albumRow(deezer.Album{ID: b.ID, Name: b.Title, Artists: []deezer.Artist{{Name: b.Subtitle}}, ArtworkURL: b.Picture}), true
+	case "Artist":
+		for _, a := range r.Artists {
+			if a.ID == b.ID {
+				return artistRow(a), true
+			}
+		}
+		return artistRow(deezer.ArtistInfo{ID: b.ID, Name: b.Title, ArtworkURL: b.Picture}), true
+	case "Playlist":
+		for _, p := range r.Playlists {
+			if p.ID == b.ID {
+				return playlistRow(p), true
+			}
+		}
+		return playlistRow(deezer.Playlist{ID: b.ID, Name: b.Title, Owner: b.Subtitle, ArtworkURL: b.Picture}), true
+	case "Podcast":
+		return podcastRow(deezer.Podcast{ID: b.ID, Name: b.Title, ArtworkURL: b.Picture}), true
+	}
+	return row{}, false
+}
+
 func episodeRow(e deezer.Episode) row {
 	d := e.ReleaseDate
 	if d == "" {
@@ -154,13 +200,13 @@ func deviceRow(id, name string, current bool) row {
 }
 
 // peerRow renders a discovered Connect device with its client, version and address.
-func peerRow(p peerDevice) row {
-	desc := deviceTypeLabel(p.dev.Client)
-	if p.dev.Version != "" {
-		desc += " · v" + p.dev.Version
+func peerRow(p discovery.Device) row {
+	desc := deviceTypeLabel(p.Client)
+	if p.Version != "" {
+		desc += " · v" + p.Version
 	}
-	desc += " · " + p.dev.Addr
-	return row{kind: rowPeer, title: p.dev.Name, desc: desc, peerAddr: p.dev.Addr}
+	desc += " · " + p.Addr
+	return row{kind: rowPeer, title: p.Name, desc: desc, peerAddr: p.Addr}
 }
 
 // deviceTypeLabel maps a client id to a friendly device type.

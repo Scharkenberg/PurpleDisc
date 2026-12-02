@@ -195,6 +195,16 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_MATERIAL_YOU, true)
         set(value) { sp.edit().putBoolean(KEY_MATERIAL_YOU, value).apply() }
 
+    /** The theme: 0 as the system (the default), 1 light, 2 dark. */
+    var theme: Int
+        get() = sp.getInt(KEY_THEME, 0)
+        set(value) { sp.edit().putInt(KEY_THEME, value).apply() }
+
+    /** Whether the launch mark draws in when the app starts. On by default. */
+    var launchMark: Boolean
+        get() = sp.getBoolean(KEY_LAUNCH_MARK, true)
+        set(value) { sp.edit().putBoolean(KEY_LAUNCH_MARK, value).apply() }
+
     fun clear(): Boolean = synchronized(CREDENTIAL_LOCK) {
         var secretsCleared = false
         var legacyCleared = false
@@ -276,6 +286,8 @@ class Prefs(context: Context) {
         private const val KEY_ARL_ENCRYPTED = "arl_encrypted_v1"
         private const val KEY_ARL_LEGACY = "arl"
         private const val KEY_MATERIAL_YOU = "material_you"
+        private const val KEY_LAUNCH_MARK = "launch_mark"
+        private const val KEY_THEME = "theme"
         private const val KEY_CONNECT_HOST = "connect_host_enabled"
         private const val KEY_PHONE_REMOTE = "phone_remote_enabled"
         private const val KEY_DOWNLOAD_FOLDER = "download_folder"

@@ -14,6 +14,7 @@ struct NowPlayingView: View {
     @State private var showQueue = false
     @State private var isScrubbing = false
     @State private var scrubValue: Double = 0
+    @State private var endTicks = 0
 
     var body: some View {
         NavigationStack {
@@ -34,6 +35,7 @@ struct NowPlayingView: View {
                         }
 
                         scrubber
+                            .sensoryFeedback(.selection, trigger: endTicks)
                             .padding(.top, 18)
                             .padding(.horizontal, 28)
 
@@ -55,6 +57,7 @@ struct NowPlayingView: View {
                 }
             }
             .background(nowPlayingBackground)
+            .coverWash(player.current?.artworkUrl ?? "")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
@@ -93,7 +96,6 @@ struct NowPlayingView: View {
         }
         // Re-sync liked ids from server truth when the player opens so the heart
         // is accurate for the current (and every) track.
-        .task { await library.refreshFavoriteIDs() }
     }
 
     /// Explicit "Playing on <device>" indicator with a Play-here shortcut, shown
@@ -124,7 +126,7 @@ struct NowPlayingView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
-        .glassCard(cornerRadius: 18)
+        .glassCard(cornerRadius: 8)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(String(localized: "Playing on \(player.connectedDeviceLabel)"))
     }
@@ -132,9 +134,15 @@ struct NowPlayingView: View {
     // MARK: - Sections
 
     @ViewBuilder private func artwork(size: CGFloat) -> some View {
-        RemoteArtwork(url: player.current?.artworkUrl ?? "", cornerRadius: 16)
-            .frame(width: size, height: size)
-            .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
+        // The cover crossfades into the next track's.
+        ZStack {
+            RemoteArtwork(url: player.current?.artworkUrl ?? "", cornerRadius: 6)
+                .id(player.current?.artworkUrl ?? "")
+                .transition(.opacity)
+        }
+        .animation(.easeInOut(duration: Motion.cover), value: player.current?.artworkUrl)
+        .frame(width: size, height: size)
+        .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
     }
 
     private var titleRow: some View {
@@ -151,29 +159,54 @@ struct NowPlayingView: View {
                         PreviewBadge()
                     }
                 }
-                Text(player.current?.artistLine ?? "")
+                Text(player.current?.secondLine ?? "")
                     .font(.inter(.subheadline))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
+            .stationMenu(player.current)
             Spacer()
             Button {
                 if let track = player.current { library.toggleFavorite(track) }
             } label: {
-                Image(systemName: (player.current.map { library.isFavorite($0.id) } ?? false) ? "heart.fill" : "heart")
+                Image(systemName: isFavorite ? "heart.fill" : "heart")
                     .font(.inter(.title3))
                     .foregroundStyle(Palette.accent)
+                    .contentTransition(.symbolEffect(.replace))
             }
+            .disabled(player.current.map { library.heartKey($0) == nil } ?? true) // a station's song not on Deezer
+            .symbolEffect(.bounce, value: isFavorite)
+            .sensoryFeedback(.impact(weight: .medium), trigger: isFavorite)
             .accessibilityLabel(isFavorite ? String(localized: "Unlike") : String(localized: "Like"))
         }
     }
 
-    private var scrubber: some View {
+    @ViewBuilder private var scrubber: some View {
+        if !allows("seek") {
+            // An item with no position (a station): LIVE where the scrubber would be; what the
+            // engine refuses it (seek, shuffle, repeat, lyrics) shows disabled.
+            Text(player.current?.reconnecting == true ? String(localized: "Reconnecting…") : String(localized: "LIVE"))
+                .font(.inter(.caption).weight(.bold))
+                .foregroundStyle(Palette.accent)
+                .padding(.horizontal, 10).padding(.vertical, 3)
+                .background(Palette.accent.opacity(0.15), in: Capsule())
+                .frame(maxWidth: .infinity)
+        } else {
+            timedScrubber
+        }
+    }
+
+    private var timedScrubber: some View {
         VStack(spacing: 4) {
             Slider(
                 value: Binding(
                     get: { isScrubbing ? scrubValue : Double(player.positionMs) },
-                    set: { scrubValue = $0 }
+                    set: { v in
+                    // A tick as the thumb reaches either end.
+                    let end = max(Double(player.durationMs), 1)
+                    if (v <= 0 || v >= end) && v != scrubValue { endTicks &+= 1 }
+                    scrubValue = v
+                }
                 ),
                 in: 0...max(Double(player.durationMs), 1),
                 onEditingChanged: { editing in
@@ -200,12 +233,12 @@ struct NowPlayingView: View {
                     }
                     .foregroundStyle(Palette.accent)
                 } else if !player.formatLabel.isEmpty {
-                    Text(player.formatLabel)
+                    FormatChip(label: player.formatLabel, chip: player.formatChip)
                 }
                 Spacer()
                 Text(Track.timeText(player.durationMs))
             }
-            .font(.inter(.caption2).monospacedDigit())
+            .font(.inter(.caption2))
             .foregroundStyle(.secondary)
         }
     }
@@ -218,7 +251,7 @@ struct NowPlayingView: View {
                     .foregroundStyle(player.isShuffle ? Palette.accent : .secondary)
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
-            .disabled(player.queue.count < 2)
+            .disabled(player.queue.count < 2 || !allows("shuffle"))
             .accessibilityLabel("Shuffle")
             .accessibilityAddTraits(player.isShuffle ? .isSelected : [])
             Button { player.previous() } label: {
@@ -254,7 +287,7 @@ struct NowPlayingView: View {
                     .foregroundStyle(player.repeatMode == .off ? .secondary : Palette.accent)
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
-            .disabled(player.queue.isEmpty)
+            .disabled(player.queue.isEmpty || !allows("repeat"))
             .accessibilityLabel("Repeat")
             .accessibilityValue(player.repeatMode.accessibilityValue)
             .accessibilityAddTraits(player.repeatMode == .off ? [] : .isSelected)
@@ -287,13 +320,14 @@ struct NowPlayingView: View {
                     .frame(width: 44, height: 44)
             }
             .accessibilityLabel("Lyrics")
+            .disabled(!allows("lyrics"))
             Spacer()
             Button { showQueue = true } label: {
                 Image(systemName: "list.bullet")
                     .font(.inter(size: 18))
                     .frame(width: 44, height: 44)
             }
-            .accessibilityLabel("Up Next")
+            .accessibilityLabel("Up next")
             Spacer()
             Button { showDevices = true } label: {
                 Image(systemName: player.connectedDeviceAddr.isEmpty ? "hifispeaker" : "hifispeaker.fill")
@@ -303,7 +337,7 @@ struct NowPlayingView: View {
             }
             .accessibilityLabel("Devices")
         }
-        .glassCard(cornerRadius: 22)
+        .glassCard(cornerRadius: 8)
         .padding(.horizontal, 4)
     }
 
@@ -311,27 +345,38 @@ struct NowPlayingView: View {
     /// premium-gated like the list rows (Free streams but can't download).
     @ViewBuilder private var trackMenu: some View {
         Menu {
+            // The link and what the item may keep are the engine's (a station's link is the
+            // station's; it keeps nothing offline and downloads nothing).
+            if let track = player.current, let link = Palette.deezerLink(track.kind, track.id) {
+                ShareLink(item: link, subject: Text(track.isLive ? track.station : track.name)) {
+                    Label("Share", systemImage: "square.and.arrow.up")
+                }
+            }
             if session.account?.premium == true, let track = player.current {
-                if downloads.isOffline(track.id) {
-                    Label("Available Offline", systemImage: "checkmark.circle.fill")
-                } else {
-                    Button {
-                        downloads.downloadForOffline(track, isPremium: true)
-                    } label: {
-                        Label("Download for Offline", systemImage: "arrow.down.circle")
+                if allows("offline") {
+                    if downloads.isOffline(track.id) {
+                        Label("Available offline", systemImage: "checkmark.circle.fill")
+                    } else {
+                        Button {
+                            downloads.downloadForOffline(track, isPremium: true)
+                        } label: {
+                            Label("Keep offline", systemImage: "arrow.down.circle")
+                        }
                     }
                 }
-                Button {
-                    downloads.download(track, isPremium: true)
-                } label: {
-                    Label("Download", systemImage: "square.and.arrow.down")
+                if allows("download") {
+                    Button {
+                        downloads.download(track, isPremium: true)
+                    } label: {
+                        Label("Download", systemImage: "square.and.arrow.down")
+                    }
                 }
             }
         } label: {
             Image(systemName: "ellipsis.circle").font(.inter(.headline))
         }
         .accessibilityLabel("More")
-        .disabled(player.current == nil || session.account?.premium != true)
+        .disabled(player.current == nil)
     }
 
     @ViewBuilder private var nowPlayingBackground: some View {
@@ -348,8 +393,12 @@ struct NowPlayingView: View {
     }
 
     private var isFavorite: Bool {
-        player.current.map { library.isFavorite($0.id) } ?? false
+        player.current.map { library.isLiked($0) } ?? false
     }
+
+    /// The playing item's kind, and whether the engine allows it action.
+    private var kind: String { player.current?.kind ?? "track" }
+    private func allows(_ action: String) -> Bool { Engine.allows(kind, action) }
 
     private var playPauseAccessibilityLabel: String {
         if player.state == .loading { return String(localized: "Loading") }
@@ -371,7 +420,7 @@ struct ExplicitBadge: View {
             .foregroundStyle(.secondary)
             .padding(.horizontal, 4)
             .padding(.vertical, 1)
-            .background(RoundedRectangle(cornerRadius: 3).stroke(Color.secondary, lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary, lineWidth: 1))
             .accessibilityLabel("Explicit")
     }
 }
@@ -386,5 +435,39 @@ struct PreviewBadge: View {
             .padding(.horizontal, 6)
             .padding(.vertical, 1)
             .background(Palette.accent.opacity(0.15), in: Capsule())
+    }
+}
+
+/// The stream's codec as a chip ("MP3", "FLAC"); a tap opens a menu with the rest, read from the
+/// engine as it opens: the format as it plays, what its decoder found, LIVE or a preview, and the
+/// quality setting.
+struct FormatChip: View {
+    let label: String
+    let chip: String // the engine's chip text
+    @State private var details: FormatDetails?
+
+    var body: some View {
+        Menu {
+            Text(details?.label.isEmpty == false ? details!.label : label)
+            if let d = details {
+                let facts = d.facts(preview: String(localized: "Preview"))
+                if !facts.isEmpty { Text(facts) }
+                if !d.setting.isEmpty { Text("\(String(localized: "Audio quality")): \(d.setting)") }
+            }
+        } label: {
+            Text(chip)
+                .padding(.horizontal, 5)
+                .padding(.vertical, 1)
+                .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
+        }
+        .accessibilityLabel(Text("\(String(localized: "Audio quality")): \(label)"))
+        .task(id: label) { details = await Engine.formatDetails() }
+    }
+}
+
+private extension View {
+    /// A playing station's title holds its page's actions (play, its favorite, share) on a long press.
+    @ViewBuilder func stationMenu(_ track: Track?) -> some View {
+        if let track, track.isLive { itemMenu("livestream", track.id, track.station.isEmpty ? track.name : track.station) } else { self }
     }
 }

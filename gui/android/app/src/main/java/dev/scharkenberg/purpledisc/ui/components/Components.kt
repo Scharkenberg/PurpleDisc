@@ -11,6 +11,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -70,6 +72,7 @@ import dev.scharkenberg.purpledisc.engine.Track
 import dev.scharkenberg.purpledisc.player.PlayerController
 import dev.scharkenberg.purpledisc.ui.theme.Size
 import dev.scharkenberg.purpledisc.ui.theme.Space
+import dev.scharkenberg.purpledisc.ui.theme.Motion
 
 // Deezer's CDN serves a cover at any of these sizes ("/250x250-" in the URL): the smallest
 // that covers the shown size is asked for, as the Windows app does.
@@ -109,6 +112,9 @@ fun Artwork(
 /** The id of the track playing, for the rows' playing mark; provided by the app shell. */
 val LocalPlayingId = compositionLocalOf { "" }
 
+/** Whether the playing track is audible (not paused), for the rows' bouncing bars. */
+val LocalIsPlaying = compositionLocalOf { false }
+
 /** The ids of the tracks kept offline, for the rows' mark; provided by the app shell. */
 val LocalOfflineIds = compositionLocalOf { emptySet<String>() }
 
@@ -119,7 +125,8 @@ val LocalTrackSheet = staticCompositionLocalOf<(TrackSheetRequest) -> Unit> { {}
 val LocalOfflineMode = staticCompositionLocalOf { false }
 
 /**
- * A track row: cover, title (in primary while it plays), artist, and a More button; a track
+ * A track row: cover (with bouncing bars over it while it plays), title (in primary while it
+ * plays), artist, a heart and a More button; a track
  * Deezer streams nowhere is greyed out. A long-press opens the sheet. [playlistId] is the
  * account's own playlist the row is in.
  */
@@ -146,13 +153,20 @@ fun TrackRow(
             .padding(start = Space.l),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(track.artworkUrl, Modifier.size(Size.rowArt), shown = Size.rowArt)
+        val playing = track.id.isNotEmpty() && track.id == LocalPlayingId.current
+        Box(contentAlignment = Alignment.Center) {
+            Artwork(track.artworkUrl, Modifier.size(Size.rowArt), shown = Size.rowArt)
+            if (playing) {
+                Box(Modifier.size(Size.rowArt).clip(MaterialTheme.shapes.small).background(Color.Black.copy(alpha = SCRIM_ALPHA)))
+                PlayingBars(LocalIsPlaying.current, color = Color.White)
+            }
+        }
         Spacer(Modifier.width(Space.m))
         Column(Modifier.weight(1f)) {
             Text(
                 track.name.ifBlank { stringResource(R.string.unknown_title) },
                 style = MaterialTheme.typography.bodyLarge,
-                color = if (track.id == LocalPlayingId.current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                color = if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -190,11 +204,16 @@ fun TrackRow(
                 )
             }
         }
+        if (playable) TrackHeart(track, player)
         MoreButton(sheet)
     }
 }
 
-/** A cover card for the carousels: [Size.card] wide, title and subtitle on one line each. */
+/**
+ * A cover card for the carousels: [Size.card] wide, title and subtitle on one line each, and the
+ * heart of [favorite] ("album" to its id, ...) beside them. The cover settles in from a little
+ * smaller and fainter as the card comes into view, and dips while pressed.
+ */
 @Composable
 fun MediaCard(
     title: String,
@@ -204,23 +223,44 @@ fun MediaCard(
     modifier: Modifier = Modifier,
     round: Boolean = false,
     onLongClick: (() -> Unit)? = null,
+    favorite: Pair<String, String>? = null,
+    menu: CollectionSheetRequest? = null,
 ) {
-    Column(Modifier.width(Size.card).then(modifier).combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
-        Artwork(artworkUrl, Modifier.fillMaxWidth().aspectRatio(1f), shape = if (round) CircleShape else MaterialTheme.shapes.medium, shown = Size.card)
+    val openMenu = LocalCollectionSheet.current
+    val onLongClick = onLongClick ?: menu?.let { { openMenu(it) } }
+    val interaction = remember { MutableInteractionSource() }
+    val shown = remember { Animatable(CARD_IN_FROM) }
+    LaunchedEffect(Unit) { shown.animateTo(1f, tween(Motion.CARD_IN)) }
+    Column(Modifier.width(Size.card).then(modifier).combinedClickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick, onLongClick = onLongClick)) {
+        Artwork(
+            artworkUrl,
+            Modifier.fillMaxWidth().aspectRatio(1f).pressScale(interaction).graphicsLayer {
+                scaleX = shown.value
+                scaleY = shown.value
+                alpha = (shown.value - CARD_IN_FROM) / (1f - CARD_IN_FROM)
+            },
+            shape = if (round) CircleShape else MaterialTheme.shapes.medium,
+            shown = Size.card,
+        )
         Spacer(Modifier.height(Space.s))
-        Text(
-            title.ifBlank { stringResource(R.string.unknown_title) },
-            style = MaterialTheme.typography.titleSmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            subtitle,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    title.ifBlank { stringResource(R.string.unknown_title) },
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            favorite?.let { (kind, id) -> FavoriteHeart(kind, id) }
+        }
     }
 }
 
@@ -232,6 +272,8 @@ fun MoreButton(onClick: () -> Unit) {
     }
 }
 
+private const val SCRIM_ALPHA = 0.45f
+private const val CARD_IN_FROM = 0.92f
 private const val PRESSED_SCALE = 0.86f
 private const val PRESS_DAMPING = 0.5f
 private const val TURN_MS = 350

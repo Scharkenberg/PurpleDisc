@@ -96,6 +96,7 @@ internal static class Installer
                 if (File.Exists(Shortcut(name))) File.Delete(Shortcut(name));
             Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, throwOnMissingSubKey: false);
             SetPath(false);
+            ForgetNotifications();
             if (SetupText.Ask(SetupText.T.DeleteData))
             {
                 Delete(Config.ConfigDir());
@@ -111,6 +112,22 @@ internal static class Installer
             return 0;
         }
         finally { setup.ReleaseMutex(); }
+    }
+
+    // What the Windows App SDK registered for the app's notifications (Shell/Notify.cs): the key
+    // named by the exe's path, which it writes as soon as the notification manager is used, and
+    // the COM class that key's NotificationGUID names. Removed here rather than through
+    // AppNotificationManager.UnregisterAll, which throws when nothing was registered and leaves
+    // the key it has just written.
+    private static void ForgetNotifications()
+    {
+        string aumid = @"Software\Classes\AppUserModelId\" + Path.Combine(AppDir, Exe).Replace('\\', '.');
+        using (var key = Registry.CurrentUser.OpenSubKey(aumid))
+        {
+            if (key?.GetValue("NotificationGUID") is string guid)
+                Registry.CurrentUser.DeleteSubKeyTree(@"Software\Classes\CLSID\" + guid, throwOnMissingSubKey: false);
+        }
+        Registry.CurrentUser.DeleteSubKeyTree(aumid, throwOnMissingSubKey: false);
     }
 
     // At every start of the installed app, unless an installer is at work: what an interrupted

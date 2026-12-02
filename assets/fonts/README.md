@@ -1,0 +1,2 @@
+Inter PD: upstream Inter 4.001 (SIL OFL 1.1, `Inter-OFL.txt`) with cv11, ss03, cv06, ss02 and tnum built into the default glyphs, weights 400 to 800, every character upstream covers (Latin, Greek, Cyrillic, symbols), renamed so no installed Inter takes its place.
+Made by `python scripts/build-inter.py <unzipped Inter 4.001 release>` (fontTools and brotli), which also writes the web remote's `internal/control/webui/Inter-*.woff2`.

@@ -54,7 +54,7 @@ internal sealed class CollectionView : View
             _offlineRow));
         _controls.Changed += () => ShowTracks();
         _controls.Root.Margin = Pad.Header;
-        _list.Header = Ui.Stack(0, _hero.Root, _controls.Root, _list.ColumnHeader());
+        _list.Header = Ui.Stack(0, _hero.Washed, _controls.Root, _list.ColumnHeader());
         _list.Reorder = Reorder;
         Ui.PagePadding(_list.Root, p => _list.Padding = p);
         _state = new StateView(_list.Root, SkeletonShape.Rows);

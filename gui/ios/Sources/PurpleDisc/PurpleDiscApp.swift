@@ -11,7 +11,7 @@ struct PurpleDiscApp: App {
         WindowGroup {
             // Inter, the UI font (assets/fonts/InterVariable.ttf, listed in UIAppFonts; SIL OFL 1.1).
             RootView()
-                .font(.custom("Inter Variable", size: 17, relativeTo: .body))
+                .font(.custom("Inter PD", size: 17, relativeTo: .body))
         }
     }
 

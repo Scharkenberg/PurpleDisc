@@ -33,6 +33,20 @@ enum Core {
         return try? JSONDecoder().decode(T.self, from: data)
     }
 
+    // MARK: cover tint
+
+    private struct WashReply: Decodable { let color: String; let alpha: Double }
+
+    /// A cover's dominant color as 0xRRGGBB and how much of it may lie over surface while text
+    /// (both "#rrggbb") keeps 4.5:1 (DZCoverWash); nil when its picture could not be read.
+    /// Blocking on the first read of a cover.
+    static func coverWash(_ url: String, surface: String, text: String) -> (rgb: UInt32, alpha: Double)? {
+        let json = withC(url) { u in withC(surface) { s in withC(text) { t in takeJSON(DZCoverWash(u, s, t)) } } }
+        guard let w = decode(WashReply.self, json), w.color.count == 7,
+              let rgb = UInt32(w.color.dropFirst(), radix: 16) else { return nil }
+        return (rgb, w.alpha)
+    }
+
     // MARK: session
 
     static func initialize(arl: String) -> Bool {
@@ -59,6 +73,21 @@ enum Core {
         return String(cString: p)
     }
 
+    /// The chip for the playing stream ("MP3", "FLAC"): the engine's, no app splits the label.
+    static var formatChip: String {
+        guard let p = DZFormatChip() else { return "" }
+        defer { DZFree(p) }
+        return String(cString: p)
+    }
+
+    /// The format chip's panel: the stream as it plays, what its decoder found, the setting.
+    static var formatDetails: FormatDetails? {
+        guard let p = DZFormatDetailsJSON() else { return nil }
+        defer { DZFree(p) }
+        // The engine's own JSON, always well formed.
+        return try! JSONDecoder().decode(FormatDetails.self, from: Data(String(cString: p).utf8))
+    }
+
     // MARK: account
 
     /// Logged-in plan + entitlements; nil until login completes.
@@ -71,12 +100,10 @@ enum Core {
     static func favorites() -> [Track] {
         decode(TracksResponse.self, takeJSON(DZFavoritesJSON()))?.tracks ?? []
     }
-    /// The account's liked-track ids (DZFavoriteIDsJSON) as a bare JSON string
-    /// array (e.g. ["123","456"]). Seeds the truthful heart state so the like
-    /// button is accurate on every track — not just tracks in the loaded list.
-    static func favoriteIDs() -> [String] {
-        decode([String].self, takeJSON(DZFavoriteIDsJSON())) ?? []
-    }
+    /// The engine's favorites set ("track:<id>", "album:<id>", ..., "own:<id>"); nil while it is
+    /// not read. Its version moves on every change.
+    static func favoriteKeys() -> [String]? { decode([String].self, takeJSON(DZFavoriteKeysJSON())) }
+    static func favoritesVersion() -> Int64 { Int64(DZFavoritesVersion()) }
     static func playlists() -> [Playlist] {
         decode(PlaylistsResponse.self, takeJSON(DZPlaylistsJSON()))?.playlists ?? []
     }
@@ -88,6 +115,9 @@ enum Core {
     }
     static func search(_ q: String) -> SearchResponse? {
         decode(SearchResponse.self, takeJSON(withC(q) { DZSearchJSON($0) }))
+    }
+    static func bestResult(_ q: String) -> SearchItem? {
+        decode(SearchItem.self, takeJSON(withC(q) { DZBestResultJSON($0) })).flatMap { $0.id.isEmpty ? nil : $0 }
     }
     static func charts() -> ChartsResponse? {
         decode(ChartsResponse.self, takeJSON(DZChartsJSON()))
@@ -107,10 +137,12 @@ enum Core {
 
     // MARK: playback
 
-    /// False only on a failure: 2 (a newer play took over first) is not one.
+    /// Plays an item as its kind says ("track", "episode", "live" a station from the live edge),
+    /// leaving the queue the app holds as it is. False only on a failure: 2 (a newer play took
+    /// over first) is not one.
     @discardableResult
-    static func play(_ id: String, durationMs: Int64) -> Bool {
-        withC(id) { DZPlay($0, Int64(durationMs)) } != 0
+    static func playItem(_ kind: String, _ id: String, durationMs: Int64) -> Bool {
+        withC2(kind, id) { DZPlayItem($0, $1, Int64(durationMs)) } != 0
     }
     static func togglePause() { DZTogglePause() }
     static func stop() { DZStop() }
@@ -167,6 +199,9 @@ enum Core {
         let albumName: String
         let artworkUrl: String
         let explicit: Bool
+        let live: Bool?
+        let station: String?
+        let reconnecting: Bool?
     }
 
     /// The track the engine is ACTUALLY playing — started on this device via the
@@ -191,7 +226,8 @@ enum Core {
         return Track(id: np.id, name: np.name, durationMs: np.durationMs,
                      artists: artists, artistLine: np.artistLine,
                      albumName: np.albumName, artworkUrl: np.artworkUrl,
-                     explicit: np.explicit)
+                     explicit: np.explicit, live: np.live, station: np.station,
+                     reconnecting: np.reconnecting)
     }
 
     // MARK: repeat / shuffle (engine forwarding for Purple Disc Connect)
@@ -224,7 +260,7 @@ enum Core {
     static func setReplayGain(_ on: Bool) { DZSetReplayGain(on ? 1 : 0) }
     static var replayGain: Bool { DZReplayGain() == 1 }
 
-    // MARK: favorites / playlist mutations (v0.4)
+    // MARK: favorites / playlist mutations
 
     @discardableResult
     static func addFavorite(_ trackID: String) -> Bool {
@@ -233,6 +269,11 @@ enum Core {
     @discardableResult
     static func removeFavorite(_ trackID: String) -> Bool {
         withC(trackID) { DZRemoveFavorite($0) } == 1
+    }
+    // An album, artist, playlist or podcast among the favorites (kind "album", ...).
+    @discardableResult
+    static func setFavorite(_ kind: String, _ id: String, _ on: Bool) -> Bool {
+        withC2(kind, id) { DZSetFavorite($0, $1, on ? 1 : 0) } == 1
     }
     @discardableResult
     static func addToPlaylist(_ playlistID: String, _ trackID: String) -> Bool {
@@ -255,13 +296,13 @@ enum Core {
         withC(playlistID) { DZDeletePlaylist($0) } == 1
     }
 
-    // MARK: Flow (v0.4)
+    // MARK: Flow
 
     static func flow() -> [Track] {
         decode(TracksResponse.self, takeJSON(withC("") { DZFlowJSON($0) }))?.tracks ?? []
     }
 
-    // MARK: radio / mixes (v2.2)
+    // MARK: radio / mixes
 
     // DZTrackMixJSON / DZArtistMixJSON return {tracks:[...]} in the exact same
     // wire shape as DZFlowJSON, so they decode through TracksResponse and feed
@@ -276,7 +317,7 @@ enum Core {
         decode(TracksResponse.self, takeJSON(withC(id) { DZArtistMixJSON($0) }))?.tracks ?? []
     }
 
-    // MARK: listening history + stats (v2.2)
+    // MARK: listening history + stats
 
     /// Newest `n` entries of the machine-local listening history (newest first);
     /// n <= 0 returns all. Empty/unavailable history yields [].
@@ -288,7 +329,7 @@ enum Core {
         decode(HistoryStats.self, takeJSON(DZHistoryStatsJSON(Int32(sinceDays))))
     }
 
-    // MARK: batch downloads (v2.2)
+    // MARK: batch downloads
 
     // Album / playlist downloads reuse the single-track idioms: blocking + JSON
     // out ({"saved":N,"failed":N,"dir":"...","error":""}), premium-gated the same
@@ -304,7 +345,7 @@ enum Core {
         takeString(withC(playlistID) { DZDownloadPlaylist($0) })
     }
 
-    // MARK: media cache (v2.2)
+    // MARK: media cache
 
     /// On-disk raw-stream cache budget in MB (0 = off, the default).
     static func mediaCacheMB() -> Int { Int(DZMediaCacheMB()) }
@@ -314,7 +355,7 @@ enum Core {
     @discardableResult
     static func setMediaCacheMB(_ mb: Int) -> Bool { DZSetMediaCacheMB(Int32(mb)) == 1 }
 
-    // MARK: queue sync (v2.2)
+    // MARK: queue sync
 
     // Mirror the GUI's play queue into the engine so remote /status and the
     // engine's gapless-promote path see — and can drive — the real queue. The
@@ -325,20 +366,13 @@ enum Core {
     /// Replaces the engine-side queue with `tracks`. Pass [] to clear. True on ok.
     @discardableResult
     static func queueSet(_ tracks: [Track]) -> Bool {
-        guard let data = try? JSONEncoder().encode(tracks),
-              let js = String(data: data, encoding: .utf8) else { return false }
+        let js = String(decoding: try! JSONEncoder().encode(tracks), as: UTF8.self) // plain values: cannot fail
         return withC(js) { DZQueueSet($0) } == 1
     }
     /// Moves the engine queue's cursor to `i` (clamped engine-side).
     static func queueSetIndex(_ i: Int) { DZQueueSetIndex(Int32(i)) }
 
-    // MARK: queue editing — Up-Next editor (3.0)
-
-    // The engine now exposes surgical queue edits (DZQueueRemove/DZQueueMove/
-    // DZQueueInsertNext) plus a full snapshot (DZQueueJSON). AppState keeps the
-    // GUI's own play queue authoritative and re-mirrors it with DZQueueSet after
-    // each edit (one source of truth), so these thin wrappers exist for parity /
-    // callers that want to drive the engine queue directly.
+    // MARK: queue editing: one row at a time, as every app does it
 
     /// Full engine-queue snapshot: content-version, cursor and tracks — lets a
     /// GUI adopt queue edits made by a remote controller.
@@ -352,6 +386,8 @@ enum Core {
     }
     /// Content-mutation counter (bumped by set/add/remove/move, not cursor moves).
     static var queueVersion: Int64 { Int64(DZQueueVersion()) }
+    /// Moves exactly when nowPlaying()'s payload changes.
+    static var nowPlayingVersion: Int64 { Int64(DZNowPlayingVersion()) }
     /// Engine queue cursor (-1 when empty / unsynced).
     static var queueIndex: Int { Int(DZQueueIndex()) }
 
@@ -359,10 +395,14 @@ enum Core {
     static func queueRemove(_ i: Int) { DZQueueRemove(Int32(i)) }
     /// Reorders the engine queue, moving `from` to `to` (cursor follows the moved track).
     static func queueMove(from: Int, to: Int) { DZQueueMove(Int32(from), Int32(to)) }
+    /// Appends `track` to the engine queue ("add to queue").
+    static func queueAppend(_ track: Track) {
+        let js = String(decoding: try! JSONEncoder().encode([track]), as: UTF8.self)
+        _ = withC(js) { DZQueueAppend($0) }
+    }
     /// Splices `track` into the engine queue right after the playing row ("play next").
     static func queueInsertNext(_ track: Track) {
-        guard let data = try? JSONEncoder().encode(track),
-              let js = String(data: data, encoding: .utf8) else { return }
+        let js = String(decoding: try! JSONEncoder().encode(track), as: UTF8.self)
         withC(js) { DZQueueInsertNext($0) }
     }
 
@@ -385,7 +425,7 @@ enum Core {
         decode(OfflineIDsReply.self, takeJSON(DZOfflineIDsJSON()))?.ids ?? []
     }
 
-    // MARK: podcasts (v0.4)
+    // MARK: podcasts
 
     static func searchPodcasts(_ q: String) -> [Podcast] {
         decode(PodcastsResponse.self, takeJSON(withC(q) { DZSearchPodcastsJSON($0) }))?.podcasts ?? []
@@ -393,14 +433,9 @@ enum Core {
     static func podcastEpisodes(_ id: String) -> [Episode] {
         decode(EpisodesResponse.self, takeJSON(withC(id) { DZPodcastEpisodesJSON($0) }))?.episodes ?? []
     }
-    /// Plays a podcast episode via the plain (unencrypted) stream path. False
-    /// only on a failure, as play.
-    @discardableResult
-    static func playEpisode(_ id: String, durationMs: Int64) -> Bool {
-        withC(id) { DZPlayEpisode($0, Int64(durationMs)) } != 0
-    }
 
-    // MARK: audio output device (v0.4)
+
+    // MARK: audio output device
 
     static func audioDevices() -> [AudioDevice] {
         decode(AudioDevicesResponse.self, takeJSON(DZAudioDevicesJSON()))?.devices ?? []
@@ -412,12 +447,59 @@ enum Core {
     /// Selected output device id ("" = system default).
     static var currentAudioDevice: String { takeString(DZCurrentAudioDevice()) }
 
-    // MARK: gapless / crossfade / preload (v0.4)
+    // MARK: gapless / crossfade / preload
 
     static func setGapless(_ on: Bool) { DZSetGapless(on ? 1 : 0) }
     static var gapless: Bool { DZGapless() == 1 }
     static func setCrossfadeMS(_ ms: Int) { DZSetCrossfadeMS(Int32(ms)) }
     static var crossfadeMS: Int { Int(DZCrossfadeMS()) }
+    // MARK: live radio
+
+    /// The Radio page: favorite stations first, then Deezer's rows; nil on failure.
+    static func radio() -> RadioPage? { decode(RadioPage.self, takeJSON(DZRadioJSON())) }
+    /// Stations whose name matches `q`.
+    static func searchStations(_ q: String) -> [Station] {
+        decode([Station].self, takeJSON(withC(q) { DZSearchStationsJSON($0, 20) })) ?? []
+    }
+
+    /// Whether an item of kind ("live" a station, "track", "episode") may take action: the engine's
+    /// rule for every app (DZRefusal answers "" when it allows it).
+    static func allows(_ kind: String, _ action: String) -> Bool {
+        withC2(kind, action) { takeString(DZRefusal($0, $1)) }.isEmpty
+    }
+
+
+    /// An item's key in the favorites set: "track:<id>", "livestream:<id>" for a station, ...
+    static func itemKey(_ kind: String, _ id: String) -> String {
+        withC2(kind, id) { takeString(DZItemKey($0, $1)) }
+    }
+
+    /// What an item's heart likes: its own key, or a playing station's song ("track:<id>"); "" for none.
+    static func heartKey(_ kind: String, _ id: String) -> String {
+        withC2(kind, id) { takeString(DZHeartKey($0, $1)) }
+    }
+
+    /// An item's deezer.com link by its kind ("track", "live", "album", "artist", "playlist",
+    /// "podcast", "episode", "livestream"); "" when it has none.
+    static func shareURL(_ kind: String, _ id: String) -> String {
+        withC2(kind, id) { takeString(DZItemShareURL($0, $1)) }
+    }
+    /// A whole album or playlist ("album", "playlist") into a playlist in one request: the count
+    /// added, -1 on failure.
+    static func addCollectionToPlaylist(_ kind: String, _ id: String, _ playlistID: String) -> Int {
+        withC2(kind, id) { k, i in withC(playlistID) { Int(DZAddCollectionToPlaylist(k, i, $0)) } }
+    }
+    /// A whole album or playlist queued after the playing track (next) or at the end of the
+    /// engine queue, played when nothing is queued: the count, -1 on failure.
+    static func queueCollection(_ kind: String, _ id: String, next: Bool) -> Int {
+        withC2(kind, id) { Int(DZQueueCollection($0, $1, next ? 1 : 0)) }
+    }
+    /// The list the next plays come from, for the listen log and the engine's radio top-up.
+    static func setListenContext(_ type: String, _ id: String) { withC2(type, id) { DZSetListenContext($0, $1) } }
+    /// What follows a track played from search results: "results" the next results,
+    /// "none" nothing, "radio" the track's song radio. Setting it also saves it.
+    static func setAfterSearch(_ mode: String) { withC(mode) { DZSetAfterSearch($0) } }
+    static var afterSearch: String { takeString(DZAfterSearch()) }
     /// Preloads the next track for a gapless/crossfaded transition.
     static func preload(_ trackID: String, durationMs: Int64) {
         withC(trackID) { DZPreload($0, Int64(durationMs)) }
@@ -427,7 +509,7 @@ enum Core {
     /// so a stale preload can't be gaplessly swapped in.
     static func clearPreload() { DZClearPreload() }
 
-    // MARK: sleep timer (v1.6)
+    // MARK: sleep timer
 
     /// Arms the sleep timer. `minutes` > 0 pauses playback (with an automatic
     /// fade-out) after that many minutes; `endOfTrack` pauses when the current
@@ -444,7 +526,7 @@ enum Core {
     /// Milliseconds until a minutes-based timer fires (0 for end-of-track / off).
     static func sleepRemainingMS() -> Int64 { DZSleepTimerRemainingMS() }
 
-    // MARK: equalizer / mono downmix (v1.7)
+    // MARK: equalizer / mono downmix
 
     // The DZEQJSON / DZSetEQJSON symbols land in Clib/libdeezercore.h when
     // `make corelib` regenerates it; the engine exports already exist.
@@ -472,8 +554,7 @@ enum Core {
     // debounces persistence itself.
     @discardableResult
     private static func setEQ(_ obj: [String: Any]) -> Bool {
-        guard let data = try? JSONSerialization.data(withJSONObject: obj),
-              let js = String(data: data, encoding: .utf8) else { return false }
+        let js = String(decoding: try! JSONSerialization.data(withJSONObject: obj), as: UTF8.self) // numbers, strings, bools
         return withC(js) { DZSetEQJSON($0) } == 1
     }
 

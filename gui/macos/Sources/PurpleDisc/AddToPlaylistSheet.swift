@@ -22,7 +22,7 @@ struct AddToPlaylistSheet: View {
         HStack(spacing: 12) {
             Artwork(url: app.addTarget?.artworkUrl ?? "", size: 40, radius: 5)
             VStack(alignment: .leading, spacing: 2) {
-                Text(L("Add to Playlist"))
+                Text(L("Add to playlist"))
                     .font(.inter(size: 16, weight: .bold)).foregroundStyle(DZ.textPri)
                 Text(app.addTarget?.name ?? "")
                     .font(.inter(size: 12)).foregroundStyle(DZ.textSec).lineLimit(1)
@@ -79,7 +79,7 @@ struct AddToPlaylistSheet: View {
                         .listRowBackground(Color.clear)
                     }
                 } header: {
-                    Text(L("Your Playlists"))
+                    Text(L("Your playlists"))
                         .font(.inter(size: 12, weight: .bold)).foregroundStyle(DZ.textSec)
                 }
             }

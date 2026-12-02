@@ -351,6 +351,10 @@ type Playback struct {
 	// PlayAlongside turns single-device playback off: playback neither pauses
 	// when another session of the account starts nor announces its own starts.
 	PlayAlongside bool `json:"playAlongside,omitempty"`
+
+	// AfterSearch is what follows a track played from search results: "" (or "results")
+	// the results after it in their order, "none" nothing, "radio" the track's song radio.
+	AfterSearch string `json:"afterSearch,omitempty"`
 }
 
 // LoadPlayback reads playback.json. When it is missing, the TUI's older files

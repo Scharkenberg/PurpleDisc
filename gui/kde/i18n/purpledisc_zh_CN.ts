@@ -85,6 +85,14 @@
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Like</source>
+        <translation>喜欢</translation>
+    </message>
+    <message>
+        <source>Top result</source>
+        <translation>最佳结果</translation>
+    </message>
+    <message>
         <location filename="../src/mainwindow.cpp" line="424"/>
         <source>Terminal</source>
         <translation>终端</translation>
@@ -106,12 +114,12 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="708"/>
-        <source>Phone Remote</source>
+        <source>Phone remote</source>
         <translation>手机遥控</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="713"/>
-        <source>Enable Phone Remote</source>
+        <source>Enable phone remote</source>
         <translation>启用手机遥控</translation>
     </message>
     <message>
@@ -154,19 +162,13 @@
         <translation>HiFi (FLAC)</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="892"/>
         <source>Quality: %1</source>
         <translation>音质：%1</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="897"/>
-        <source> — your plan has no HiFi; the engine will fall back</source>
-        <translation> —— 你的套餐不含 HiFi；引擎将自动降级</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="899"/>
-        <source> — your plan has no High quality; the engine will fall back</source>
-        <translation> —— 你的套餐不含高音质；引擎将自动降级</translation>
+        <location filename="../src/mainwindow.cpp" line="892"/>
+        <source>Audio quality: %1</source>
+        <translation>音质：%1</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="907"/>
@@ -250,7 +252,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="1005"/>
-        <source>&amp;Up Next queue</source>
+        <source>&amp;Up next queue</source>
         <translation>接下来播放队列(&amp;U)</translation>
     </message>
     <message>
@@ -358,13 +360,13 @@
         <location filename="../src/mainwindow.cpp" line="2781"/>
         <location filename="../src/mainwindow.cpp" line="2834"/>
         <location filename="../src/mainwindow.cpp" line="2984"/>
-        <source>Top Tracks</source>
+        <source>Top tracks</source>
         <translation>热门歌曲</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="1194"/>
         <location filename="../src/mainwindow.cpp" line="1356"/>
-        <source>Your Playlists</source>
+        <source>Your playlists</source>
         <translation>你的歌单</translation>
     </message>
     <message>
@@ -430,7 +432,7 @@
         <location filename="../src/mainwindow.cpp" line="1363"/>
         <location filename="../src/mainwindow.cpp" line="2494"/>
         <location filename="../src/mainwindow.cpp" line="2569"/>
-        <source>New Playlist</source>
+        <source>New playlist</source>
         <translation>新建歌单</translation>
     </message>
     <message>
@@ -478,8 +480,8 @@
         <location filename="../src/mainwindow.cpp" line="2335"/>
         <location filename="../src/mainwindow.cpp" line="2661"/>
         <location filename="../src/mainwindow.cpp" line="3632"/>
-        <source>Download for offline</source>
-        <translation>下载以离线播放</translation>
+        <source>Keep offline</source>
+        <translation>离线保存</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="1506"/>
@@ -510,7 +512,7 @@
         <location filename="../src/mainwindow.cpp" line="1660"/>
         <location filename="../src/mainwindow.cpp" line="3578"/>
         <location filename="../src/mainwindow.cpp" line="3588"/>
-        <source>Up Next</source>
+        <source>Up next</source>
         <translation>接下来播放</translation>
     </message>
     <message>
@@ -616,14 +618,8 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2216"/>
-        <source>Remove from Liked Songs</source>
-        <translation>从喜欢的歌曲中移除</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2217"/>
-        <location filename="../src/mainwindow.cpp" line="2655"/>
-        <source>Add to Liked Songs</source>
-        <translation>添加到喜欢的歌曲</translation>
+        <source>Unlike</source>
+        <translation>取消喜欢</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2230"/>
@@ -701,7 +697,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2464"/>
-        <source>Add to Playlist</source>
+        <source>Add to playlist</source>
         <translation>添加到歌单</translation>
     </message>
     <message>
@@ -763,7 +759,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2593"/>
-        <source>Rename Playlist</source>
+        <source>Rename playlist</source>
         <translation>重命名歌单</translation>
     </message>
     <message>
@@ -783,7 +779,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2614"/>
-        <source>Delete Playlist</source>
+        <source>Delete playlist</source>
         <translation>删除歌单</translation>
     </message>
     <message>
@@ -803,12 +799,12 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2646"/>
-        <source>Go to Artist</source>
+        <source>Go to artist</source>
         <translation>跳转到艺人</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2648"/>
-        <source>Show Lyrics</source>
+        <source>Show lyrics</source>
         <translation>显示歌词</translation>
     </message>
     <message>
@@ -829,7 +825,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2656"/>
-        <source>Add to Playlist…</source>
+        <source>Add to playlist…</source>
         <translation>添加到歌单…</translation>
     </message>
     <message>
@@ -851,7 +847,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2804"/>
-        <source>Related Artists</source>
+        <source>Related artists</source>
         <translation>相关艺人</translation>
     </message>
     <message>
@@ -876,7 +872,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2996"/>
-        <source>Top Artists</source>
+        <source>Top artists</source>
         <translation>常听艺人</translation>
     </message>
     <message>
@@ -1139,6 +1135,66 @@
         <source>Requires a paid Deezer plan</source>
         <translation>需要付费的 Deezer 套餐</translation>
     </message>
+    <message>
+        <source>Copy link</source>
+        <translation>复制链接</translation>
+    </message>
+    <message>
+        <source>Link copied</source>
+        <translation>链接已复制</translation>
+    </message>
+    <message>
+        <source>No playable tracks</source>
+        <translation>没有可播放的曲目</translation>
+    </message>
+    <message>
+        <source>Add to favorites</source>
+        <translation>添加到收藏</translation>
+    </message>
+    <message>
+        <source>Remove from favorites</source>
+        <translation>从收藏中移除</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t add to favorites</source>
+        <translation>无法添加到收藏</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t remove from favorites</source>
+        <translation>无法从收藏中移除</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t load results</source>
+        <translation>无法加载结果</translation>
+    </message>
+    <message>
+        <source>Live radio</source>
+        <translation>电台直播</translation>
+    </message>
+    <message>
+        <source>LIVE</source>
+        <translation>直播</translation>
+    </message>
+    <message>
+        <source>Reconnecting…</source>
+        <translation>正在重新连接…</translation>
+    </message>
+    <message>
+        <source>Favorite stations</source>
+        <translation>收藏的电台</translation>
+    </message>
+    <message>
+        <source>Stations</source>
+        <translation>电台</translation>
+    </message>
+    <message>
+        <source>This station can&apos;t be played.</source>
+        <translation>无法播放此电台。</translation>
+    </message>
+    <message>
+        <source>No stations here right now.</source>
+        <translation>暂时没有电台。</translation>
+    </message>
 </context>
 <context>
     <name>SettingsDialog</name>
@@ -1231,6 +1287,26 @@
         <translation>淡入淡出</translation>
     </message>
     <message>
+        <source>After a track from search</source>
+        <translation>搜索中的歌曲播完后</translation>
+    </message>
+    <message>
+        <source>What plays once a track you picked in search results ends</source>
+        <translation>从搜索结果中选择的歌曲播完后播放什么</translation>
+    </message>
+    <message>
+        <source>The next results</source>
+        <translation>后续搜索结果</translation>
+    </message>
+    <message>
+        <source>Nothing</source>
+        <translation>停止播放</translation>
+    </message>
+    <message>
+        <source>Radio from that track</source>
+        <translation>该歌曲的电台</translation>
+    </message>
+    <message>
         <source>5 minutes</source>
         <translation>5 分钟</translation>
     </message>
@@ -1241,11 +1317,6 @@
     <message>
         <source>20 minutes</source>
         <translation>20 分钟</translation>
-    </message>
-    <message>
-        <location filename="../src/settingsdialog.cpp" line="234"/>
-        <source>15 minutes</source>
-        <translation>15 分钟</translation>
     </message>
     <message>
         <location filename="../src/settingsdialog.cpp" line="235"/>
@@ -1319,6 +1390,10 @@
         <translation>关闭窗口时在后台继续播放（最小化到托盘）</translation>
     </message>
     <message>
+        <source>Show a notification when the track changes while the window is in the background</source>
+        <translation>窗口在后台时，切换曲目时显示通知</translation>
+    </message>
+    <message>
         <location filename="../src/settingsdialog.cpp" line="440"/>
         <source>When enabled, closing the window hides it to the system tray and the music keeps playing. Use the tray icon to restore or quit.</source>
         <translation>启用后，关闭窗口会将其隐藏到系统托盘，音乐将继续播放。使用托盘图标可恢复窗口或退出。</translation>
@@ -1350,7 +1425,7 @@
     </message>
     <message>
         <location filename="../src/settingsdialog.cpp" line="467"/>
-        <source>Enable Phone Remote</source>
+        <source>Enable phone remote</source>
         <translation>启用手机遥控</translation>
     </message>
     <message>
@@ -1365,7 +1440,7 @@
     </message>
     <message>
         <location filename="../src/settingsdialog.cpp" line="517"/>
-        <source>Check for Updates</source>
+        <source>Check for updates</source>
         <translation>检查更新</translation>
     </message>
     <message>

@@ -1,7 +1,5 @@
 package dev.scharkenberg.purpledisc.ui.components
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.drawWithContent
@@ -41,13 +39,14 @@ import dev.scharkenberg.purpledisc.R
 import dev.scharkenberg.purpledisc.engine.Elsewhere
 import dev.scharkenberg.purpledisc.engine.Engine
 import dev.scharkenberg.purpledisc.engine.Track
+import dev.scharkenberg.purpledisc.engine.secondLine
 import dev.scharkenberg.purpledisc.player.PlayerState
 import dev.scharkenberg.purpledisc.player.Progress
 import dev.scharkenberg.purpledisc.ui.theme.Move
 import dev.scharkenberg.purpledisc.ui.theme.Size
 import dev.scharkenberg.purpledisc.ui.theme.Space
 
-/** The mini player: the playing track, play/pause and next, the progress along its bottom edge. */
+/** The mini player: the playing track, its heart, play/pause and next, the progress along its bottom edge. */
 @Composable
 fun PlayerBar(
     state: PlayerState,
@@ -56,6 +55,7 @@ fun PlayerBar(
     onToggle: () -> Unit,
     onNext: () -> Unit,
     onPlayHere: (Track) -> Unit,
+    heart: @Composable (Track) -> Unit = {},
 ) {
     if (state.showElsewhere) {
         ElsewhereBar(state.elsewhere!!, onPlayHere)
@@ -66,7 +66,7 @@ fun PlayerBar(
         Box(Modifier.fillMaxWidth()) {
             // At least the bar's height; taller when large text needs it.
             Row(Modifier.fillMaxWidth().heightIn(min = Size.miniBar).padding(start = Space.s), verticalAlignment = Alignment.CenterVertically) {
-                Artwork(track.artworkUrl, Modifier.size(Size.rowArt), shown = Size.rowArt)
+                Artwork(track.artworkUrl, Modifier.size(Size.rowArt).sharedCover(track.artworkUrl), shown = Size.rowArt)
                 Spacer(Modifier.width(Space.m))
                 Column(Modifier.weight(1f)) {
                     MarqueeText(
@@ -74,11 +74,12 @@ fun PlayerBar(
                         style = MaterialTheme.typography.titleSmall,
                     )
                     MarqueeText(
-                        track.artistLine.ifBlank { track.albumName },
+                        if (track.isLive) track.secondLine.ifBlank { liveLabel(track) } else track.secondLine,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                heart(track)
                 AppIconButton(onClick = onToggle) {
                     PlayPauseIcon(state.state == Engine.PLAYING, stringResource(R.string.cd_play_pause), Modifier.size(Space.xl))
                 }
@@ -101,14 +102,11 @@ fun PlayerBar(
     }
 }
 
-// A card floating over the page, washed from the start side with the cover's color and framed
-// by a thin line of it.
+// A card floating over the page on a soft shadow, washed from the start side with the cover's color.
 @Composable
 private fun BarSurface(cover: String?, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val base = MaterialTheme.colorScheme.surfaceContainerHigh
-    val color = rememberCoverColor(cover)
-    val wash = animateColorAsState(lerp(base, color, COVER_WASH), tween(COVER_FADE_MS), label = "bar")
-    val edge = animateColorAsState(lerp(base, color, COVER_EDGE), tween(COVER_FADE_MS), label = "edge")
+    val wash = rememberWash(cover, base)
     val shape = MaterialTheme.shapes.large
     Surface(
         color = base,
@@ -116,23 +114,15 @@ private fun BarSurface(cover: String?, modifier: Modifier = Modifier, content: @
         shadowElevation = Space.s,
         modifier = Modifier.fillMaxWidth().padding(horizontal = Space.s, vertical = Space.xs),
     ) {
-        // Both colors are read in the draw phase: the fade redraws the bar, it does not recompose it.
+        // Read in the draw phase: the fade redraws the bar, it does not recompose it.
         Box(
             Modifier.drawWithContent {
-                drawRect(Brush.horizontalGradient(listOf(wash.value, base)))
+                drawRect(Brush.horizontalGradient(listOf(wash, base)))
                 drawContent()
-                val line = 1.dp.toPx()
-                translate(line / 2, line / 2) {
-                    val inner = size.copy(width = size.width - line, height = size.height - line)
-                    drawOutline(shape.createOutline(inner, layoutDirection, this), edge.value, style = Stroke(line))
-                }
             }.then(modifier),
         ) { content() }
     }
 }
-
-private const val COVER_WASH = 0.3f
-private const val COVER_EDGE = 0.7f
 
 // Another session of the account plays and nothing plays here: its track, marked by the
 // speaker glyph, with a button to play it here. A track it did not name shows as the glyph
@@ -169,3 +159,8 @@ private fun ElsewhereBar(away: Elsewhere, onPlayHere: (Track) -> Unit) {
         }
     }
 }
+
+/** Where a station's times would stand: LIVE, or that it reconnects. */
+@Composable
+fun liveLabel(track: Track): String =
+    stringResource(if (track.reconnecting) R.string.radio_reconnecting else R.string.radio_live)

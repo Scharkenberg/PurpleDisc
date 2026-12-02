@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 
 namespace PurpleDisc;
 
@@ -22,6 +23,32 @@ internal sealed class Hero
     private readonly double _artSize;
 
     public Grid Root { get; }
+    // The key a tile's cover is prepared under for the page it opens.
+    public const string CoverAnimation = "cover";
+    // Root on its cover's wash (a collection's header); made on first use.
+    private Border? _washed;
+    private readonly LinearGradientBrush _wash = CoverTint.NewBrush(vertical: true);
+    private string _artUrl = "";
+    public Border Washed
+    {
+        get
+        {
+            if (_washed != null) return _washed;
+            _washed = new Border { Background = _wash, Child = Root };
+            _washed.Loaded += (_, _) =>
+            {
+                Paint();
+                ConnectedAnimationService.GetForCurrentView().GetAnimation(CoverAnimation)?.TryStart(_art.Root);
+            };
+            _washed.ActualThemeChanged += (_, _) => Paint();
+            return _washed;
+        }
+    }
+
+    private void Paint()
+    {
+        if (_washed is { IsLoaded: true }) _ = CoverTint.Paint(_wash, _artUrl, _washed);
+    }
     public StackPanel Actions { get; }
 
     public Hero(ArtShape shape, double artSize, params UIElement[] actions)
@@ -79,6 +106,8 @@ internal sealed class Hero
         else Ui.SetText(_meta, meta);
         _meta.Visibility = Ui.Show(meta.Length > 0);
         _art.Set(artUrl, title);
+        _artUrl = artUrl;
+        Paint();
         _generated.Visibility = Ui.Show(generated != null);
         if (generated != null) _generatedIcon.Glyph = generated;
         AutomationProperties.SetName(_art.Root, title);

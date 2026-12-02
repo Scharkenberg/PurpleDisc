@@ -31,9 +31,7 @@
 "Sign in" = "登录";
 
 /* Free-account gate */
-"Premium required" = "需要 Premium";
 "Purple Disc needs a Deezer Premium subscription to stream. Your account: %@. Subscribe at deezer.com, then restart Purple Disc." = "Purple Disc 需要 Deezer Premium 订阅才能播放。你的账户：%@。请在 deezer.com 订阅后重新启动 Purple Disc。";
-"Log in with a different account" = "使用其他账户登录";
 "Quit Purple Disc" = "退出 Purple Disc";
 
 /* Explicit badge */
@@ -50,7 +48,7 @@
 "Audio is decrypted and decoded on this device. Your ARL goes only to Deezer." = "音频在本设备上解密并解码。你的 ARL 只会发送给 Deezer。";
 "AGPL-3.0 · Not affiliated with Deezer." = "AGPL-3.0 · 与 Deezer 无关联。";
 "Checking…" = "正在检查…";
-"Check for Updates" = "检查更新";
+"Check for updates" = "检查更新";
 "Download v%@" = "下载 v%@";
 "Done" = "完成";
 
@@ -62,11 +60,11 @@
 "Time" = "时长";
 "Unlike" = "取消喜欢";
 "Like" = "喜欢";
-"Add to Playlist…" = "添加到歌单…";
-"Go to Artist" = "查看艺人";
+"Add to playlist…" = "添加到歌单…";
+"Go to artist" = "查看艺人";
 
 /* Playlist grid + create/rename/delete */
-"New Playlist" = "新建歌单";
+"New playlist" = "新建歌单";
 "Open" = "打开";
 "Rename…" = "重命名…";
 "Delete…" = "删除…";
@@ -74,7 +72,7 @@
 "Create" = "创建";
 "Cancel" = "取消";
 "Name your new playlist." = "为你的新歌单命名。";
-"Rename Playlist" = "重命名歌单";
+"Rename playlist" = "重命名歌单";
 "Save" = "保存";
 "Enter a new name." = "输入新名称。";
 "Delete “%@”?" = "删除“%@”？";
@@ -89,13 +87,13 @@
 "Albums" = "专辑";
 
 /* Settings — audio */
-"Audio Quality" = "音质";
+"Audio quality" = "音质";
 "Normal · MP3 128" = "普通 · MP3 128";
 "High · MP3 320" = "高 · MP3 320";
 "HiFi · FLAC lossless" = "HiFi · FLAC 无损";
 "Applied immediately and on next launch." = "立即生效，并在下次启动时应用。";
-"Output Device" = "输出设备";
-"System Default" = "系统默认";
+"Output device" = "输出设备";
+"System default" = "系统默认";
 "%@ (System Default)" = "%@（系统默认）";
 "Choose where audio plays. Switching takes effect on the next track or seek." = "选择音频的播放设备。切换将在下一首歌曲或拖动进度时生效。";
 "Gapless playback" = "无缝播放";
@@ -103,6 +101,11 @@
 "Crossfade" = "淡入淡出";
 "Off" = "关闭";
 "Fades the end of one track into the start of the next." = "将一首歌曲的结尾与下一首的开头交叉淡化。";
+"After a track from search" = "搜索中的歌曲播完后";
+"What plays once a track you picked in search results ends" = "从搜索结果中选择的歌曲播完后播放什么";
+"The next results" = "后续搜索结果";
+"Nothing" = "停止播放";
+"Radio from that track" = "该歌曲的电台";
 "Sleep timer" = "定时关闭";
 "%d min" = "%d 分钟";
 "End of track" = "当前歌曲结束时";
@@ -123,7 +126,7 @@
 "Allow on local network (LAN)" = "允许在局域网（LAN）中使用";
 "Access token" = "访问令牌";
 "None" = "无";
-"Phone Remote" = "手机遥控";
+"Phone remote" = "手机遥控";
 "Scan with your phone (same Wi-Fi), then enter the code." = "用手机扫描（同一 Wi-Fi），然后输入代码。";
 "Stored in %@" = "存储于 %@";
 
@@ -141,8 +144,8 @@
 /* Lyrics / artist */
 "No lyrics available" = "暂无歌词";
 "Couldn't load this artist." = "无法加载此艺人。";
-"Top Tracks" = "热门歌曲";
-"Related Artists" = "相关艺人";
+"Top tracks" = "热门歌曲";
+"Related artists" = "相关艺人";
 
 /* Podcasts */
 "Search podcasts" = "搜索播客";
@@ -150,9 +153,9 @@
 "Podcast" = "播客";
 
 /* Charts */
-"Top Albums" = "热门专辑";
-"Top Artists" = "热门艺人";
-"Top Playlists" = "热门歌单";
+"Top albums" = "热门专辑";
+"Top artists" = "热门艺人";
+"Top playlists" = "热门歌单";
 
 /* Device picker */
 "Connect to a Device" = "连接到设备";
@@ -166,9 +169,9 @@
 "Device" = "设备";
 
 /* Add to playlist */
-"Add to Playlist" = "添加到歌单";
+"Add to playlist" = "添加到歌单";
 "New playlist…" = "新建歌单…";
-"Your Playlists" = "你的歌单";
+"Your playlists" = "你的歌单";
 
 /* Home greeting */
 "Good morning" = "早上好";
@@ -222,11 +225,12 @@
 "%d MB" = "%d MB";
 "%d in queue" = "队列中 %d 首";
 "Add to queue" = "添加到队列";
+"Added to queue" = "已添加到队列";
 "All" = "全部";
 "Available offline" = "可离线播放";
 "Clear" = "清空";
 "Download album" = "下载专辑";
-"Download for offline" = "下载以离线播放";
+"Keep offline" = "离线保存";
 "Download playlist" = "下载播放列表";
 "History" = "历史记录";
 "Last 30 days" = "最近 30 天";
@@ -248,6 +252,28 @@
 "Start radio" = "启动电台";
 "Stream cache" = "流媒体缓存";
 "Total listening time" = "总收听时长";
-"Up Next" = "接下来播放";
+"Up next" = "接下来播放";
 "“%@” available offline" = "“%@”已可离线播放";
 "“%@” is available offline" = "“%@”已可离线播放";
+"Flow" = "Flow";
+"Share…" = "分享…";
+"Add to favorites" = "添加到收藏";
+"Remove from favorites" = "从收藏中移除";
+"Top result" = "最佳结果";
+"Couldn't update Like — check your connection." = "无法更新喜欢，请检查网络连接。";
+
+/* Queue and item menus */
+"No playable tracks" = "没有可播放的曲目";
+"Couldn't load results" = "无法加载结果";
+"Playing next" = "接下来播放";
+"More" = "更多";
+
+/* Live radio */
+"Live radio" = "电台直播";
+"LIVE" = "直播";
+"Reconnecting…" = "正在重新连接…";
+"Favorite stations" = "收藏的电台";
+"Stations" = "电台";
+"This station can't be played." = "无法播放此电台。";
+"No stations here right now." = "暂时没有电台。";
+"Play station" = "播放电台";

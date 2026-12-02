@@ -1,5 +1,6 @@
 package dev.scharkenberg.purpledisc.ui.screens
 
+import dev.scharkenberg.purpledisc.ui.components.CollectionSheetRequest
 import dev.scharkenberg.purpledisc.ui.components.listEnd
 import dev.scharkenberg.purpledisc.ui.components.GradientButton
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -67,26 +68,38 @@ import dev.scharkenberg.purpledisc.ui.components.SectionHeader
 import dev.scharkenberg.purpledisc.ui.components.SheetItem
 import dev.scharkenberg.purpledisc.ui.components.TrackRow
 import dev.scharkenberg.purpledisc.ui.components.rememberLoad
+import dev.scharkenberg.purpledisc.ui.components.Load
+import dev.scharkenberg.purpledisc.ui.components.WashedBar
+import dev.scharkenberg.purpledisc.ui.components.WashedHeader
+import dev.scharkenberg.purpledisc.ui.components.rememberWash
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import dev.scharkenberg.purpledisc.ui.components.shareLink
 import dev.scharkenberg.purpledisc.ui.theme.Size
 import dev.scharkenberg.purpledisc.ui.theme.Space
 import kotlinx.coroutines.launch
+import dev.scharkenberg.purpledisc.ui.components.FavoriteHeart
 
 /** An artist: round header, top tracks, albums and related artists, from one engine call. */
 @Composable
 fun ArtistProfileScreen(artistId: String, artistName: String, player: PlayerController, onBack: () -> Unit, onNavigate: (String) -> Unit) {
     val (load, retry) = rememberLoad("artist:$artistId") { Engine.artistProfile(artistId) }
-    Scaffold(topBar = { PageBar("", onBack) }) { padding ->
+    val list = rememberLazyListState()
+    val picture = (load as? Load.Ready)?.value?.artist?.artworkUrl
+    val wash = rememberWash(picture)
+    Scaffold(topBar = { WashedBar((load as? Load.Ready)?.value?.artist?.name?.ifBlank { null } ?: artistName, list, wash, onBack) }) { padding ->
         LoadView(load, retry, Icons.Filled.Person, stringResource(R.string.artist_load_error), Modifier.padding(padding)) { page ->
             val context = ListenContext("artist_top", artistId)
             // A wide window: the artist holds still on the left, the music scrolls on the right.
             val split = LocalWindowLayout.current.twoPane
             Row(Modifier.fillMaxSize().padding(padding)) {
             if (split) {
-                Column(Modifier.weight(0.38f).fillMaxHeight().verticalScroll(rememberScrollState())) { ArtistHeader(page, artistName, player, context) }
+                Column(Modifier.weight(0.38f).fillMaxHeight().verticalScroll(rememberScrollState())) { WashedHeader(wash) { ArtistHeader(page, artistName, player, context) } }
             }
-            LazyColumn(Modifier.weight(if (split) 0.62f else 1f).fillMaxHeight(), contentPadding = listEnd()) {
-                if (!split) item { ArtistHeader(page, artistName, player, context) }
+            LazyColumn(Modifier.weight(if (split) 0.62f else 1f).fillMaxHeight(), state = list, contentPadding = listEnd()) {
+                if (!split) item { WashedHeader(wash) { ArtistHeader(page, artistName, player, context) } }
                 if (page.top.isNotEmpty()) {
                     item { SectionHeader(stringResource(R.string.section_top_tracks)) }
                     itemsIndexed(page.top, key = { _, t -> t.id }) { i, t ->
@@ -95,14 +108,14 @@ fun ArtistProfileScreen(artistId: String, artistName: String, player: PlayerCont
                 }
                 if (page.albums.isNotEmpty()) {
                     item { SectionHeader(stringResource(R.string.section_albums)) }
-                    item { CardRow(page.albums, { it.id }) { a -> MediaCard(a.name, a.artistLine, a.artworkUrl, { onNavigate(Routes.album(a.id, a.name)) }) } }
+                    item { CardRow(page.albums, { it.id }) { a -> MediaCard(a.name, a.artistLine, a.artworkUrl, { onNavigate(Routes.album(a.id, a.name)) }, favorite = "album" to a.id, menu = CollectionSheetRequest("album", a.id, a.name)) } }
                 }
                 if (page.related.isNotEmpty()) {
                     item { SectionHeader(stringResource(R.string.section_related_artists)) }
                     item {
                         CardRow(page.related, { it.id }) { a ->
                             val fans = if (a.nbFans > 0) pluralStringResource(R.plurals.n_fans, a.nbFans, a.nbFans) else ""
-                            MediaCard(a.name, fans, a.artworkUrl, { onNavigate(Routes.artist(a.id, a.name)) }, round = true)
+                            MediaCard(a.name, fans, a.artworkUrl, { onNavigate(Routes.artist(a.id, a.name)) }, round = true, favorite = "artist" to a.id)
                         }
                     }
                 }
@@ -117,11 +130,9 @@ private fun ArtistHeader(page: ArtistPage, fallbackName: String, player: PlayerC
     val a = page.artist
     val scope = rememberCoroutineScope()
     val offlineMode = LocalOfflineMode.current
-    var follows by remember { mutableStateOf<Boolean?>(null) }
     var more by remember { mutableStateOf(false) }
-    LaunchedEffect(a.id) { if (!offlineMode) follows = Engine.isFavorite("artist", a.id).takeIf { it >= 0 }?.let { it == 1 } }
     Column(Modifier.fillMaxWidth().padding(Space.l), horizontalAlignment = Alignment.CenterHorizontally) {
-        Artwork(a.artworkUrl, Modifier.size(Size.hero), shape = CircleShape, shown = Size.hero)
+        Artwork(a.artworkUrl, Modifier.size(Size.cover).shadow(Size.coverShadow, CircleShape), shape = CircleShape, shown = Size.cover)
         Spacer(Modifier.height(Space.l))
         Text(a.name.ifBlank { fallbackName }, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
         if (a.nbFans > 0) {
@@ -141,18 +152,7 @@ private fun ArtistHeader(page: ArtistPage, fallbackName: String, player: PlayerC
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            follows?.let { on ->
-                val press = remember { MutableInteractionSource() }
-                IconToggleButton(checked = on, modifier = Modifier.pressScale(press), interactionSource = press, onCheckedChange = {
-                    follows = !on
-                    scope.launch { if (Engine.setFavorite("artist", a.id, !on)) Library.drop("library:artist") else follows = on }
-                }) {
-                    Icon(
-                        if (on) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                        contentDescription = stringResource(if (on) R.string.menu_remove_favorite else R.string.menu_add_favorite),
-                    )
-                }
-            }
+            if (!offlineMode) FavoriteHeart("artist", a.id, tint = MaterialTheme.colorScheme.onSurface)
             if (!offlineMode) {
                 AppIconButton(onClick = { player.startArtistRadio(a.id) }) {
                     Icon(Icons.Filled.Radio, contentDescription = stringResource(R.string.action_start_radio))

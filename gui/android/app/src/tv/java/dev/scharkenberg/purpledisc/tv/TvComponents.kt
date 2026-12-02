@@ -1,39 +1,42 @@
 package dev.scharkenberg.purpledisc.tv
 
-import android.os.Build
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.animation.animateColorAsState
+import dev.scharkenberg.purpledisc.ui.components.LocalCollectionSheet
+import dev.scharkenberg.purpledisc.ui.components.CollectionSheetRequest
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
@@ -41,30 +44,89 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import dev.scharkenberg.purpledisc.R
+import dev.scharkenberg.purpledisc.engine.Track
 import dev.scharkenberg.purpledisc.ui.components.Artwork
-import dev.scharkenberg.purpledisc.ui.theme.DeezerPurple
+import dev.scharkenberg.purpledisc.ui.components.DISABLED_ALPHA
+import dev.scharkenberg.purpledisc.ui.components.formatDuration
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
+import dev.scharkenberg.purpledisc.R
+import dev.scharkenberg.purpledisc.data.Favorites
+import dev.scharkenberg.purpledisc.ui.components.LocalIsPlaying
+import dev.scharkenberg.purpledisc.ui.components.LocalPlayingId
+import dev.scharkenberg.purpledisc.ui.components.PlayingBars
+import dev.scharkenberg.purpledisc.ui.components.HeartIcon
+import dev.scharkenberg.purpledisc.ui.components.rememberHeartPop
+import dev.scharkenberg.purpledisc.ui.components.LocalFavoriteKeys
 
-/** Shared 10-foot palette. Deezer purple over a deep, warm-black gradient. */
-object TvPalette {
-    val PurpleDeep = Color(0xFF2A1840)
-    val Ink = Color(0xFF0B0B10)
-    val CardIdle = Color(0xFF1B1B24)
-    val TextDim = Color(0xFFB6B0C2)
+// A shelf's card width: the page's width shared by [TvCount.cards] cards.
+private val LocalCardWidth = compositionLocalOf { 120.dp }
 
-    val screen = Brush.verticalGradient(listOf(PurpleDeep, Ink))
+// Focus grows a card or a tile by this much; a button a little less.
+private const val FOCUS_SCALE = 1.06f
+private const val BUTTON_SCALE = 1.04f
+private val Ring = 2.dp
+
+/** A section's heading, at the page's margin. */
+@Composable
+fun TvSectionTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleLarge,
+        color = TvPalette.Text,
+        modifier = modifier.padding(horizontal = TvSpace.page),
+    )
+}
+
+/** A page's title. */
+@Composable
+fun TvTitle(text: String, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.headlineMedium) {
+    Text(
+        text,
+        style = style,
+        color = TvPalette.Text,
+        modifier = modifier.padding(horizontal = TvSpace.page),
+    )
 }
 
 /**
- * A focusable poster card for the browse shelves. Lifts, scales and gains a
- * purple ring while focused. Titles stay white (like Netflix/Apple TV) — focus
- * is signalled by the scale + ring, not by dimming every other title.
+ * A heart as a round button, drawn by the phone's [HeartIcon]: filled while [on]; a like pops
+ * it; focus fills it in purple as every button.
+ */
+@Composable
+fun TvHeart(on: Boolean, onToggle: () -> Unit) {
+    val pop = rememberHeartPop()
+    TvButton(
+        "",
+        onClick = {
+            if (!on) pop.play()
+            onToggle()
+        },
+        icon = { fg -> HeartIcon(on, Modifier.size(24.dp), tint = fg, onTint = fg, pop = pop) },
+    )
+}
+
+// A filled heart in a dark circle over a cover's corner: the item is among the favorites.
+@Composable
+private fun HeartBadge(modifier: Modifier = Modifier) {
+    Box(modifier.size(28.dp).background(Color.Black.copy(alpha = 0.55f), CircleShape), contentAlignment = Alignment.Center) {
+        HeartIcon(true, Modifier.size(16.dp), onTint = TvPalette.Accent)
+    }
+}
+
+/**
+ * A cover with its title and subtitle under it, for the shelves. Focus grows it and rings the
+ * cover in purple; holding OK opens the item's actions. A favorite ([favorite]: "album" to its
+ * id, ...) shows a heart over the cover.
  */
 @Composable
 fun TvCard(
@@ -73,54 +135,55 @@ fun TvCard(
     artworkUrl: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Int = 168,
+    // An artist's picture, as a circle.
+    round: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
+    favorite: Pair<String, String>? = null,
+    // An album's or playlist's sheet, on a held OK.
+    menu: CollectionSheetRequest? = null,
 ) {
+    val openMenu = LocalCollectionSheet.current
+    val onLongClick = onLongClick ?: menu?.let { { openMenu(it) } }
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) 1.1f else 1f, label = "cardScale")
-
+    val scale by animateFloatAsState(if (focused) FOCUS_SCALE else 1f, label = "cardScale")
+    val width = LocalCardWidth.current
+    val shape: Shape = if (round) CircleShape else TvShape.card
     Column(
         modifier
-            .width(size.dp)
-            .scale(scale)
+            .width(width)
             .onFocusChanged { focused = it.isFocused }
-            .clickable(onClick = onClick),
+            .combinedClickable(interactionSource = null, indication = null, onClick = onClick, onLongClick = onLongClick),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(
             Modifier
-                .size(size.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .then(
-                    if (focused) Modifier.border(BorderStroke(3.dp, DeezerPurple), RoundedCornerShape(14.dp))
-                    else Modifier
-                ),
+                .size(width)
+                .scale(scale)
+                .then(if (focused) Modifier.border(Ring, TvPalette.Accent, shape) else Modifier),
         ) {
-            Artwork(artworkUrl, Modifier.fillMaxSize(), shape = RoundedCornerShape(14.dp), shown = size.dp)
+            Artwork(artworkUrl, Modifier.fillMaxSize(), shape = shape, shown = width)
+            if (favorite != null && Favorites.key(favorite.first, favorite.second) in LocalFavoriteKeys.current) {
+                HeartBadge(Modifier.align(Alignment.TopEnd).padding(6.dp))
+            }
         }
-        Text(
-            title,
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = Color.White,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (subtitle.isNotBlank()) {
+        Column {
             Text(
-                subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = TvPalette.TextDim,
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                color = if (focused) Color.White else TvPalette.Text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (subtitle.isNotBlank()) {
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = TvPalette.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }
 
 /**
- * A titled horizontal shelf of cards; empty shelves render nothing. The row's
- * content padding leaves room for the focused card to scale + show its ring
- * without being clipped by the LazyRow bounds.
+ * A titled shelf of cards across the page, [TvCount.cards] of them in view; nothing when [entries]
+ * is empty. The row runs to the page's edges so a focused card is not clipped as it grows.
  */
 @Composable
 fun <T> TvRow(
@@ -130,136 +193,243 @@ fun <T> TvRow(
     card: @Composable (index: Int, item: T) -> Unit,
 ) {
     if (entries.isEmpty()) return
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = Color.White,
-            modifier = Modifier.padding(start = 20.dp),
-        )
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 22.dp),
-        ) {
-            itemsIndexed(entries) { i, item -> card(i, item) }
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val width = (maxWidth - TvSpace.page * 2 - TvSpace.gap * (TvCount.cards - 1)) / TvCount.cards
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            TvSectionTitle(title)
+            CompositionLocalProvider(LocalCardWidth provides width) {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(TvSpace.gap),
+                    contentPadding = PaddingValues(horizontal = TvSpace.page, vertical = TvSpace.focusRoom),
+                ) {
+                    itemsIndexed(entries) { i, item -> card(i, item) }
+                }
+            }
         }
     }
 }
 
 /**
- * A focusable pill button (Play, Search, transport…). Fills with Deezer purple
- * and scales while focused; an idle pill is a soft translucent chip. Optional
- * [leadingIcon] and [focusRequester] (to grab initial focus).
+ * [entries] in rows of [columns] across the page, each cell as wide as the others, as one section:
+ * for track tiles, which read better in a list than as covers.
+ */
+fun <T> LazyListScope.tvGrid(
+    entries: List<T>,
+    key: Any,
+    columns: Int = TvCount.tiles,
+    // The section's title, close above its rows.
+    header: (@Composable () -> Unit)? = null,
+    cell: @Composable (index: Int, item: T) -> Unit,
+) {
+    if (entries.isEmpty()) return
+    item(key = key) {
+        Column {
+            header?.invoke()
+            Column(Modifier.fillMaxWidth().padding(start = TvSpace.page, end = TvSpace.page, top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                entries.chunked(columns).forEachIndexed { r, row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(TvSpace.gap)) {
+                        for (c in 0 until columns) {
+                            Box(Modifier.weight(1f)) { row.getOrNull(c)?.let { cell(r * columns + c, it) } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A track as a row: cover, title, [detail] (the artists by default), a heart while it is liked
+ * and length. Focus fills it; the track playing shows its title in purple and bouncing bars.
  */
 @Composable
-fun TvPill(
+fun TvTrackTile(
+    track: Track,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    detail: String = track.artistLine,
+    playing: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
+) {
+    var focused by remember { mutableStateOf(false) }
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(TvShape.panel)
+            .background(if (focused) TvPalette.Highest else Color.Transparent)
+            .onFocusChanged { focused = it.isFocused }
+            .combinedClickable(interactionSource = null, indication = null, onClick = onClick, onLongClick = onLongClick)
+            .padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(TvSpace.gap),
+    ) {
+        Artwork(track.artworkUrl, Modifier.size(TvSpace.tileArt), shape = TvShape.small, shown = TvSpace.tileArt)
+        Column(Modifier.weight(1f)) {
+            Text(
+                track.name,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (playing || track.id == LocalPlayingId.current) MaterialTheme.colorScheme.primary else if (focused) Color.White else TvPalette.Text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (detail.isNotBlank()) {
+                Text(detail, style = MaterialTheme.typography.bodyMedium, color = TvPalette.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (playing || track.id == LocalPlayingId.current) PlayingBars(LocalIsPlaying.current)
+        if ("track:" + track.id in LocalFavoriteKeys.current) HeartIcon(true, Modifier.size(18.dp), onTint = TvPalette.Accent)
+        if (track.durationMs > 0) {
+            Text(formatDuration(track.durationMs), style = MaterialTheme.typography.bodyMedium, color = TvPalette.TextDim)
+        }
+    }
+}
+
+/**
+ * A button: a label with an optional icon, or an icon alone in a circle. Focus fills it in purple;
+ * [primary] fills it so before (the page's main action).
+ */
+@Composable
+fun TvButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester? = null,
     leadingIcon: ImageVector? = null,
+    primary: Boolean = false,
+    contentDescription: String? = null,
+    // Drawn in place of [leadingIcon], in the button's text color.
+    icon: (@Composable (Color) -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) 1.06f else 1f, label = "pillScale")
-    val bg by animateColorAsState(if (focused) DeezerPurple else TvPalette.CardIdle, label = "pillBg")
-    val fg = if (focused) Color.White else TvPalette.TextDim
-
+    val scale by animateFloatAsState(if (focused) BUTTON_SCALE else 1f, label = "buttonScale")
+    val iconOnly = label.isEmpty()
+    val bg = when {
+        focused -> TvPalette.Accent
+        primary -> TvPalette.Accent.copy(alpha = 0.35f)
+        else -> TvPalette.Raised
+    }
+    val fg = if (focused || primary) Color.White else TvPalette.Text
     Row(
         modifier
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .scale(scale)
             .onFocusChanged { focused = it.isFocused }
-            .clip(RoundedCornerShape(28.dp))
+            .clip(if (iconOnly) CircleShape else TvShape.card)
             .background(bg)
-            .border(
-                BorderStroke(1.dp, if (focused) DeezerPurple else Color.White.copy(alpha = 0.12f)),
-                RoundedCornerShape(28.dp),
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 22.dp, vertical = 12.dp),
+            // The button shows its focus itself (fill and scale).
+            .clickable(interactionSource = null, indication = null, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = if (iconOnly) 12.dp else 20.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (icon != null) {
+            icon(fg)
+        } else if (leadingIcon != null) {
+            Icon(leadingIcon, contentDescription = contentDescription, tint = fg, modifier = Modifier.size(24.dp))
+        }
+        if (!iconOnly) {
+            Text(label, color = fg, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        }
+    }
+}
+
+/** A choice among several (a Flow mood, a quality, a list): the chosen one tinted, focus filled. */
+@Composable
+fun TvChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    leadingIcon: ImageVector? = null,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val bg = when {
+        focused && enabled -> TvPalette.Accent
+        selected -> TvPalette.Accent.copy(alpha = 0.35f)
+        else -> TvPalette.Raised
+    }
+    val fg = if ((focused && enabled) || selected) Color.White else TvPalette.Text
+    Row(
+        modifier
+            .alpha(if (enabled) 1f else DISABLED_ALPHA)
+            .onFocusChanged { focused = it.isFocused }
+            .clip(TvShape.card)
+            .background(bg)
+            .then(if (selected && !focused) Modifier.border(1.dp, TvPalette.Accent, TvShape.card) else Modifier)
+            .clickable(enabled = enabled, interactionSource = null, indication = null, onClick = onClick)
+            .heightIn(min = 44.dp)
+            .padding(horizontal = 18.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (leadingIcon != null) {
-            Icon(leadingIcon, contentDescription = null, tint = fg, modifier = Modifier.size(22.dp))
-        }
-        if (label.isNotEmpty()) {
-            Text(label, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+        if (leadingIcon != null) Icon(leadingIcon, contentDescription = null, tint = fg, modifier = Modifier.size(20.dp))
+        Text(label, color = fg, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+    }
+}
+
+/** A row of chips across the page, under an optional title; nothing when [entries] is empty. */
+@Composable
+fun <T> TvChips(title: String?, entries: List<T>, chip: @Composable (T) -> Unit) {
+    if (entries.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (title != null) TvSectionTitle(title)
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(horizontal = TvSpace.page, vertical = TvSpace.focusRoom),
+        ) {
+            items(entries.size) { chip(entries[it]) }
         }
     }
 }
 
 /**
- * The cinematic featured hero at the top of Home: the artwork as a blurred
- * full-bleed backdrop with a left-to-right ink scrim, a sharp poster, the title,
- * and a primary "Play" pill (which takes initial focus) plus "Search".
+ * Home's large tiles (Flow, Charts…): the label and its glyph on a wash from one color into
+ * another, as on the phone. Focus grows it and rings it in white.
  */
 @Composable
-fun TvHero(
-    title: String,
-    subtitle: String,
-    artworkUrl: String,
-    onPlay: () -> Unit,
-    onSearch: () -> Unit,
-    playFocus: FocusRequester,
-    playIcon: ImageVector,
+fun TvQuickTile(
+    label: String,
+    icon: ImageVector,
+    from: Color,
+    to: Color,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    focusRequester: FocusRequester? = null,
 ) {
-    Box(
+    var focused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(if (focused) BUTTON_SCALE else 1f, label = "tileScale")
+    Row(
         modifier
-            .fillMaxWidth()
-            .height(360.dp)
-            .clip(RoundedCornerShape(24.dp)),
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .height(TvSpace.quickTile)
+            .scale(scale)
+            .alpha(if (enabled) 1f else DISABLED_ALPHA)
+            .onFocusChanged { focused = it.isFocused }
+            .clip(TvShape.panel)
+            .background(Brush.linearGradient(listOf(from, to)))
+            .then(if (focused) Modifier.border(Ring, Color.White, TvShape.panel) else Modifier)
+            .clickable(enabled = enabled, interactionSource = null, indication = null, onClick = onClick)
+            .padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // Blurred backdrop; below Android 12, where blur does nothing, a small decode stretched blurs it.
-        Artwork(artworkUrl, Modifier.fillMaxSize().blur(30.dp), shape = RectangleShape, shown = if (Build.VERSION.SDK_INT < 31) 32.dp else 360.dp)
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.horizontalGradient(
-                    0f to TvPalette.Ink,
-                    0.45f to TvPalette.Ink.copy(alpha = 0.75f),
-                    1f to Color.Transparent,
-                ),
-            ),
-        )
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(listOf(Color.Transparent, TvPalette.Ink.copy(alpha = 0.6f))),
-            ),
-        )
-        Row(
-            Modifier.fillMaxSize().padding(40.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(32.dp),
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(stringResource(R.string.tv_featured), style = MaterialTheme.typography.labelLarge, color = DeezerPurple, fontWeight = FontWeight.Bold)
-                Text(
-                    title,
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (subtitle.isNotBlank()) {
-                    Text(subtitle, style = MaterialTheme.typography.titleMedium, color = TvPalette.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    TvPill(stringResource(R.string.action_play), onPlay, focusRequester = playFocus, leadingIcon = playIcon)
-                    TvPill(stringResource(R.string.search_title), onSearch)
-                }
-            }
-            Box(
-                Modifier
-                    .size(260.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)), RoundedCornerShape(18.dp)),
-            ) {
-                Artwork(artworkUrl, Modifier.fillMaxSize(), shape = RoundedCornerShape(18.dp), shown = 260.dp)
-            }
-        }
+        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
+        Text(label, style = MaterialTheme.typography.titleSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** A message in the middle of the page (empty, failed), with an optional action under it. */
+@Composable
+fun TvMessage(text: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
+    Column(
+        modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(TvSpace.gap, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(text, color = TvPalette.TextDim, style = MaterialTheme.typography.titleMedium)
+        action?.invoke()
     }
 }

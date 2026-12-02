@@ -8,6 +8,8 @@ import SwiftUI
 struct MiniPlayerView: View {
     @EnvironmentObject private var player: PlayerController
     var accessory = false
+    // Where Now Playing zooms from (iOS 18 on).
+    var zoom: Namespace.ID?
     let onOpen: () -> Void
 
     var body: some View {
@@ -28,17 +30,22 @@ struct MiniPlayerView: View {
     }
 
     private var row: some View {
+        rowContent.coverWash(player.current?.artworkUrl ?? "")
+    }
+
+    private var rowContent: some View {
         HStack(spacing: 12) {
             Button(action: onOpen) {
                 HStack(spacing: 12) {
                     RemoteArtwork(url: player.current?.artworkUrl ?? "", cornerRadius: 8)
                         .frame(width: 40, height: 40)
+                        .zoomSource(zoom)
 
                     VStack(alignment: .leading, spacing: 1) {
                         Text(player.current?.name ?? "")
                             .font(.inter(.subheadline).weight(.semibold))
                             .lineLimit(1)
-                        Text(player.current?.artistLine ?? "")
+                        Text(player.current?.secondLine ?? "")
                             .font(.inter(.caption))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
@@ -48,7 +55,7 @@ struct MiniPlayerView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Now Playing")
+            .accessibilityLabel("Now playing")
             .accessibilityValue(nowPlayingAccessibilityValue)
 
             Button {

@@ -44,13 +44,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.dp
 import dev.scharkenberg.purpledisc.ui.components.LogoMark
 import dev.scharkenberg.purpledisc.ui.components.DRAW_IN_MS
+import dev.scharkenberg.purpledisc.ui.components.awaitSteadyFrames
 import dev.scharkenberg.purpledisc.ui.components.launchMarkShown
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.SharedTransitionLayout
+import dev.scharkenberg.purpledisc.ui.components.LocalCoverScope
+import dev.scharkenberg.purpledisc.ui.components.LocalSharedTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.foundation.background
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.input.pointer.pointerInput
@@ -70,7 +73,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,14 +95,19 @@ import dev.scharkenberg.purpledisc.engine.ListenContext
 import dev.scharkenberg.purpledisc.player.eventMessage
 import dev.scharkenberg.purpledisc.ui.LocalFoldState
 import dev.scharkenberg.purpledisc.ui.components.LocalOfflineMode
+import dev.scharkenberg.purpledisc.ui.components.LocalIsPlaying
 import dev.scharkenberg.purpledisc.ui.components.LocalPlayingId
 import dev.scharkenberg.purpledisc.ui.components.LocalTrackSheet
+import dev.scharkenberg.purpledisc.ui.components.CollectionSheet
+import dev.scharkenberg.purpledisc.ui.components.CollectionSheetRequest
+import dev.scharkenberg.purpledisc.ui.components.LocalCollectionSheet
 import dev.scharkenberg.purpledisc.ui.components.PlayerBar
 import dev.scharkenberg.purpledisc.ui.components.TrackSheet
 import dev.scharkenberg.purpledisc.ui.components.TrackSheetRequest
 import dev.scharkenberg.purpledisc.ui.components.UpdateBanner
 import dev.scharkenberg.purpledisc.ui.screens.ArtistProfileScreen
 import dev.scharkenberg.purpledisc.ui.screens.ChartsScreen
+import dev.scharkenberg.purpledisc.ui.screens.RadioScreen
 import dev.scharkenberg.purpledisc.ui.screens.CollectionScreen
 import dev.scharkenberg.purpledisc.ui.screens.ConnectDialog
 import dev.scharkenberg.purpledisc.ui.screens.DownloadedScreen
@@ -119,14 +126,25 @@ import dev.scharkenberg.purpledisc.ui.screens.PlaylistsScreen
 import dev.scharkenberg.purpledisc.ui.screens.QueueScreen
 import dev.scharkenberg.purpledisc.ui.screens.SearchScreen
 import dev.scharkenberg.purpledisc.ui.screens.SettingsScreen
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.saveable.rememberSaveable
+import dev.scharkenberg.purpledisc.ui.components.TrackHeart
+import dev.scharkenberg.purpledisc.data.Favorites
+import dev.scharkenberg.purpledisc.ui.components.LocalFavoriteKeys
 
 private const val TRANSITION_MS = 260
 
+// The launcher shortcuts' actions (res/xml/shortcuts.xml in the phone flavor).
+private const val SHORTCUT_FLOW = "dev.scharkenberg.purpledisc.FLOW"
+private const val SHORTCUT_LIKED = "dev.scharkenberg.purpledisc.LIKED"
+private const val SHORTCUT_SEARCH = "dev.scharkenberg.purpledisc.SEARCH"
+
 @Composable
-fun PurpleDiscApp(vm: AppViewModel) {
+fun PurpleDiscApp(vm: AppViewModel, launchMark: Boolean = true) {
     Column(Modifier.fillMaxSize()) {
         vm.updateInfo?.let { info ->
             UpdateBanner(info = info, onDismiss = vm::dismissUpdate, modifier = Modifier.fillMaxWidth())
@@ -150,7 +168,7 @@ fun PurpleDiscApp(vm: AppViewModel) {
 
                 AuthStage.READY -> MainScaffold(vm)
             }
-            LaunchOverlay(loading = vm.stage == AuthStage.LOADING)
+            if (launchMark) LaunchOverlay(loading = vm.stage == AuthStage.LOADING)
           }
         }
     }
@@ -159,8 +177,9 @@ fun PurpleDiscApp(vm: AppViewModel) {
 /**
  * The launch mark over the stage's content: the mark drawing itself in on the circle the window
  * starts with, at its size (192 dp box) and place (the window's center), each time the stage enters
- * LOADING. It stays while the sign-in runs or its draw-in does, then fades out; a spinner shows
- * below it when the sign-in takes longer than [SLOW_SIGN_IN_MS].
+ * LOADING. The draw-in starts once frames come steadily. The mark stays while the sign-in runs or
+ * its draw-in does, then fades out once the page below has drawn; a spinner shows below it when the
+ * sign-in takes longer than [SLOW_SIGN_IN_MS]. Settings can switch it off.
  */
 @Composable
 private fun LaunchOverlay(loading: Boolean) {
@@ -170,8 +189,17 @@ private fun LaunchOverlay(loading: Boolean) {
         snapshotFlow { isLoading }.collect {
             if (it) {
                 drawIn.snapTo(0f)
+                awaitSteadyFrames()
                 drawIn.animateTo(1f, tween(DRAW_IN_MS, easing = LinearEasing))
             }
+        }
+    }
+    // Held until the page below has drawn its first frames, so they don't eat the fade.
+    var shown by remember { mutableStateOf(loading) }
+    LaunchedEffect(Unit) {
+        snapshotFlow { isLoading || drawIn.value < 1f }.collectLatest { busy ->
+            if (!busy) awaitSteadyFrames()
+            shown = busy
         }
     }
     var slow by remember { mutableStateOf(false) }
@@ -181,7 +209,6 @@ private fun LaunchOverlay(loading: Boolean) {
         delay(SLOW_SIGN_IN_MS)
         slow = true
     }
-    val shown by remember { derivedStateOf { isLoading || drawIn.value < 1f } }
     AnimatedVisibility(shown, enter = EnterTransition.None, exit = fadeOut(tween(TRANSITION_MS / 2))) {
         DisposableEffect(Unit) {
             launchMarkShown = true
@@ -210,13 +237,16 @@ private fun MainScaffold(vm: AppViewModel) {
     val player = vm.player
     // What the shell shows, apart from the rest of the player state.
     val showBar by remember(player) { player.state.map { it.current != null || it.showElsewhere }.distinctUntilChanged() }
-        .collectAsState(false)
+        .collectAsStateWithLifecycle(false)
     val connected by remember(player) { player.state.map { it.connectedDevice.isNotBlank() }.distinctUntilChanged() }
-        .collectAsState(false)
+        .collectAsStateWithLifecycle(false)
     val playingId by remember(player) { player.state.map { it.current?.id.orEmpty() }.distinctUntilChanged() }
-        .collectAsState("")
+        .collectAsStateWithLifecycle("")
+    val audible by remember(player) { player.state.map { it.isPlaying }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(false)
     var showConnect by remember { mutableStateOf(false) }
     var sheet by remember { mutableStateOf<TrackSheetRequest?>(null) }
+    var collectionSheet by remember { mutableStateOf<CollectionSheetRequest?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -260,13 +290,25 @@ private fun MainScaffold(vm: AppViewModel) {
         WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = lightTheme && !onCover
     }
     // The tab a sub-page was opened from stays selected.
-    var currentTab by remember { mutableStateOf(Routes.HOME) }
+    // Saved, so a sub-page restored after the system closed the app keeps its tab.
+    var currentTab by rememberSaveable { mutableStateOf(Routes.HOME) }
     destination?.route?.takeIf { it in Routes.TABS }?.let { currentTab = it }
+
+    // A launcher shortcut: Flow plays, Liked songs and Search open.
+    LaunchedEffect(vm.shortcut) {
+        when (vm.shortcut) {
+            SHORTCUT_FLOW -> player.playFlow()
+            SHORTCUT_LIKED -> nav(Routes.LIKED)
+            SHORTCUT_SEARCH -> { currentTab = Routes.SEARCH; tab(Routes.SEARCH) }
+            else -> return@LaunchedEffect
+        }
+        vm.shortcut = null
+    }
 
     // Player outcomes app-wide (downloads, failed plays, radio, Connect).
     LaunchedEffect(player) { player.events.collect { message(eventMessage(context, it)) } }
     // A failed optimistic Like toggle was reverted.
-    LaunchedEffect(player) { player.favoriteFailures.collect { message(context.getString(R.string.favorite_update_failed)) } }
+    LaunchedEffect(Unit) { Favorites.failures.collect { message(context.getString(R.string.favorite_update_failed)) } }
 
     // A wide or short window takes a navigation rail at the side instead of the bottom bar.
     val rail = LocalWindowLayout.current.twoPane
@@ -275,11 +317,15 @@ private fun MainScaffold(vm: AppViewModel) {
         Triple(Routes.SEARCH, Icons.Filled.Search, R.string.search_title),
         Triple(Routes.LIBRARY, Icons.Filled.LibraryMusic, R.string.nav_library),
     )
-    val offlineIds by player.offlineIds.collectAsState()
+    val offlineIds by player.offlineIds.collectAsStateWithLifecycle()
+    val favoriteKeys by Favorites.ids.collectAsStateWithLifecycle()
     CompositionLocalProvider(
         LocalPlayingId provides playingId,
+        LocalFavoriteKeys provides favoriteKeys,
+        LocalIsPlaying provides audible,
         LocalOfflineIds provides offlineIds,
         LocalTrackSheet provides { sheet = it },
+        LocalCollectionSheet provides { collectionSheet = it },
         LocalOfflineMode provides vm.offlineMode,
     ) {
         // Each page's own Scaffold takes the system bars, so a page can draw under them;
@@ -316,10 +362,13 @@ private fun MainScaffold(vm: AppViewModel) {
                 }
             }
             // Beside the rail, the pages and the mini player leave the start side's system bar to it.
-            Box(
+            // The playing cover moves from the mini player into Now Playing and back.
+            SharedTransitionLayout(
                 Modifier.weight(1f).fillMaxHeight()
                     .then(if (rail && !full) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)) else Modifier),
             ) {
+            CompositionLocalProvider(LocalSharedTransition provides this) {
+            Box(Modifier.fillMaxSize()) {
             CompositionLocalProvider(LocalFloatingBar provides if (showBar) barHeight else 0.dp) {
             NavHost(
                 navController = navController,
@@ -365,6 +414,7 @@ private fun MainScaffold(vm: AppViewModel) {
                 composable(Routes.ALBUMS) { LibraryListScreen("album", back, ::nav) }
                 composable(Routes.ARTISTS) { LibraryListScreen("artist", back, ::nav) }
                 composable(Routes.PODCASTS) { LibraryListScreen("podcast", back, ::nav) }
+        composable(Routes.RADIO) { RadioScreen(player, back) }
                 composable(Routes.DOWNLOADED) { DownloadedScreen(player, back, ::nav) }
                 composable(Routes.HISTORY) { HistoryScreen(player = player, onBack = back) }
                 composable(Routes.PLAYLIST) { e -> CollectionScreen("playlist", e.arg("id"), e.arg("name"), player, back) }
@@ -374,12 +424,14 @@ private fun MainScaffold(vm: AppViewModel) {
                 composable(Routes.CHARTS) { ChartsScreen(player, back, ::nav) }
                 composable(Routes.NOW_PLAYING) {
                     reportLeaving(Routes.NOW_PLAYING)
-                    NowPlayingScreen(
-                        player = player,
-                        onBack = back,
-                        onNavigate = ::nav,
-                        onCast = { showConnect = true },
-                    )
+                    CompositionLocalProvider(LocalCoverScope provides this) {
+                        NowPlayingScreen(
+                            player = player,
+                            onBack = back,
+                            onNavigate = ::nav,
+                            onCast = { showConnect = true },
+                        )
+                    }
                 }
                 composable(Routes.LYRICS) {
                     reportLeaving(Routes.LYRICS)
@@ -414,18 +466,23 @@ private fun MainScaffold(vm: AppViewModel) {
                 enter = slideInVertically { it } + fadeIn(),
                 exit = slideOutVertically { it } + fadeOut(),
             ) {
-                val playerState by player.state.collectAsState()
+                val playerState by player.state.collectAsStateWithLifecycle()
                 Box(Modifier.onSizeChanged { barHeight = with(density) { it.height.toDp() } }) {
+                  CompositionLocalProvider(LocalCoverScope provides this@AnimatedVisibility) {
                     PlayerBar(
                         state = playerState,
-                        progress = player.progress.collectAsState(),
+                        progress = player.progress.collectAsStateWithLifecycle(),
                         onOpen = { nav(Routes.NOW_PLAYING) },
                         onToggle = player::togglePause,
                         onNext = player::next,
                         // The other player's whole queue when it is an Purple Disc on this network.
                         onPlayHere = { t -> scope.launch { if (!player.takeOver(t)) player.playSingle(t, ListenContext.NONE) } },
+                        heart = { TrackHeart(it, player) },
                     )
+                  }
                 }
+            }
+            }
             }
             }
           }
@@ -442,6 +499,9 @@ private fun MainScaffold(vm: AppViewModel) {
                 onMessage = ::message,
                 scope = scope,
             )
+        }
+        collectionSheet?.let { request ->
+            CollectionSheet(request, player, scope, onMessage = ::message, onDismiss = { collectionSheet = null })
         }
     }
 

@@ -3,6 +3,7 @@
 // chosen. What is opened from the results goes to the account's search history.
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
@@ -12,7 +13,7 @@ namespace PurpleDisc;
 
 internal sealed class SearchView : View
 {
-    private enum Filter { All, Tracks, Artists, Albums, Playlists, Podcasts }
+    private enum Filter { All, Tracks, Artists, Albums, Playlists, Podcasts, Stations }
 
     internal readonly TextBlock _title = Ui.Text("", TextKind.PageTitle);
     internal readonly SelectorBar _filters = new();
@@ -21,11 +22,19 @@ internal sealed class SearchView : View
     private readonly TileGrid<Album> _albums = TileGrids.Albums(a => Picked("Album", a.Id, () => CollectionView.Open(Collection.Of(a))));
     private readonly TileGrid<Playlist> _playlists = TileGrids.Playlists(open: p => Picked("Playlist", p.Id, () => CollectionView.Open(Collection.Of(p))));
     private readonly TileGrid<Podcast> _podcasts = TileGrids.Podcasts(p => Picked("Podcast", p.Id, () => CollectionView.Open(Collection.Of(p))));
-    private readonly Section _tracksSection, _bestSection;
-    private readonly Button _best = new() { Style = Ui.Styles.Subtle, HorizontalAlignment = HorizontalAlignment.Left, HorizontalContentAlignment = HorizontalAlignment.Left };
-    private readonly Art _bestArt = new(ArtShape.Small, Size.BarArt);
-    private readonly TextBlock _bestTitle = Ui.Text("", TextKind.Strong), _bestLine = Ui.Text("", TextKind.SecondaryCaption);
-    private SearchItem? _bestItem;
+    // Stations play when opened; the stations found become the queue.
+    private readonly TileGrid<Station> _stations;
+    private IReadOnlyList<Station> _stationResult = [];
+    private readonly Section _tracksSection;
+    internal readonly Section _bestSection;
+    // The top result is drawn as the results of its kind are: a track row, or a tile, with
+    // their heart and menu.
+    internal readonly TrackList _bestTrack = new();
+    private readonly TileGrid<ArtistInfo> _bestArtist = TileGrids.Artists(a => Picked("Artist", a.Id, () => ArtistView.Open(a.Id)));
+    private readonly TileGrid<Album> _bestAlbum = TileGrids.Albums(a => Picked("Album", a.Id, () => CollectionView.Open(Collection.Of(a))));
+    private readonly TileGrid<Playlist> _bestPlaylist = TileGrids.Playlists(open: p => Picked("Playlist", p.Id, () => CollectionView.Open(Collection.Of(p))));
+    private readonly TileGrid<Podcast> _bestPodcast = TileGrids.Podcasts(p => Picked("Podcast", p.Id, () => CollectionView.Open(Collection.Of(p))));
+    internal SearchItem? _bestItem;
     private readonly LatestValuePump<string> _search;
     private readonly ScrollViewer _scroller;
     private readonly StateView _state;
@@ -41,25 +50,27 @@ internal sealed class SearchView : View
     public SearchView()
     {
         _search = new LatestValuePump<string>(Fetch);
-        foreach (var key in new[] { "Search_FilterAll", "Search_TracksHeader", "Section_Artists", "Section_Albums", "Section_Playlists", "Nav_Podcasts" })
+        _stations = new TileGrid<Station>(Tiles.Station, s => Picked("Livestream", s.Id, () => Menus.PlayStation(s, _stationResult)),
+            s => Menus.PlayStation(s, _stationResult), (items, s) => Menus.Station(items, s, _stationResult));
+        foreach (var key in new[] { "Search_FilterAll", "Search_TracksHeader", "Section_Artists", "Section_Albums", "Section_Playlists", "Nav_Podcasts", "Section_Stations" })
             _filters.Items.Add(new SelectorBarItem { Text = Loc.S(key) });
         _filters.SelectedItem = _filters.Items[0];
         _filters.SelectionChanged += (_, _) => ApplyFilter();
         _tracksSection = new Section("Search_TracksHeader", _tracks.Root, () => Select(Filter.Tracks));
-        // A track played from the results is remembered, and plays from all of them.
+        // A track played from the results is remembered; what follows it is the setting's.
         _tracks.Activate = i =>
         {
             var t = _tracks.Items[i];
-            Picked("Track", t.Id, () => Player.Play(_result.Tracks, i, _tracks.Context));
+            Picked("Track", t.Id, () => PlayPicked(_result.Tracks, i));
         };
-        var bestLines = Ui.Stack(0, _bestTitle, _bestLine);
-        bestLines.VerticalAlignment = VerticalAlignment.Center;
-        _best.Content = Ui.Grid("auto *", Space.M, _bestArt.Root, bestLines);
-        _best.Click += (_, _) =>
+        // A top track is placed in the results when it is one of them, else alone.
+        _bestTrack.Activate = _ =>
         {
-            if (_bestItem is { } b) Picked(b.Type, b.Id, () => OpenItem(b));
+            var t = _bestTrack.Items[0];
+            int i = _result.Tracks.ToList().FindIndex(x => x.Id == t.Id);
+            Picked("Track", t.Id, () => { if (i >= 0) PlayPicked(_result.Tracks, i); else PlayPicked(new[] { t }, 0); });
         };
-        _bestSection = new Section("Search_TopResult", _best);
+        _bestSection = new Section("Search_TopResult", Ui.Stack(0, _bestTrack.Root, _bestArtist.Root, _bestAlbum.Root, _bestPlaylist.Root, _bestPodcast.Root));
         // The state covers the results only: the title and the filter bar stay.
         var results = Section.Stack(
             _bestSection.Root,
@@ -67,7 +78,8 @@ internal sealed class SearchView : View
             Section.Tiles("Section_Artists", _artists, Count.SearchTileRows, () => Select(Filter.Artists)).Root,
             Section.Tiles("Section_Albums", _albums, Count.SearchTileRows, () => Select(Filter.Albums)).Root,
             Section.Tiles("Section_Playlists", _playlists, Count.SearchTileRows, () => Select(Filter.Playlists)).Root,
-            Section.Tiles("Nav_Podcasts", _podcasts, 0).Root);
+            Section.Tiles("Nav_Podcasts", _podcasts, 0).Root,
+            Section.Tiles("Section_Stations", _stations, Count.SearchTileRows, () => Select(Filter.Stations)).Root);
         _state = new StateView(results, SkeletonShape.Page, inset: false);
         _filters.Margin = Pad.Header;
         _scroller = Ui.Page(Ui.PageTitle(_title), _filters, _state.Root);
@@ -96,30 +108,48 @@ internal sealed class SearchView : View
     private async Task Fetch(string q)
     {
         var best = Task.Run(() => DeezerCore.BestResult(q));
+        var stations = Task.Run(() => DeezerCore.SearchStations(q, Count.SearchStations));
         var result = await Task.Run(() => DeezerCore.Search(q));
         if (q != _query) return;
         var b = await best;
+        var st = await stations;
         if (q != _query) return;
         _result = result;
+        _stationResult = st.Items;
         _bestItem = b.Id.Length > 0 ? b : null;
-        if (_bestItem is { } item)
-        {
-            _bestArt.Set(item.Picture);
-            Ui.SetText(_bestTitle, item.Title);
-            Ui.SetText(_bestLine, string.Join(" · ", new[] { KindLabel(item.Type), item.Subtitle }.Where(s => s.Length > 0)));
-            Ui.Name(_best, item.Title);
-        }
+        ShowBest(_bestItem, result);
         ApplyFilter();
         _scroller.ChangeView(null, 0, null, disableAnimation: true);
     }
 
+    // Puts the top result in the list of its kind, as the results hold it when they do.
+    internal void ShowBest(SearchItem? b, CatalogReply r)
+    {
+        static T[] One<T>(bool kind, Func<T> make) => kind ? new[] { make() } : Array.Empty<T>();
+        _bestTrack.SetItems(One(b?.Type == "Track", () => r.Tracks.FirstOrDefault(t => t.Id == b!.Id) ?? new Track { Id = b!.Id, Name = b.Title, ArtistLine = b.Subtitle, ArtworkUrl = b.Picture }));
+        _bestArtist.SetItems(One(b?.Type == "Artist", () => r.Artists.FirstOrDefault(a => a.Id == b!.Id) ?? new ArtistInfo { Id = b!.Id, Name = b.Title, ArtworkUrl = b.Picture }));
+        _bestAlbum.SetItems(One(b?.Type == "Album", () => r.Albums.FirstOrDefault(a => a.Id == b!.Id) ?? new Album { Id = b!.Id, Name = b.Title, Artists = new[] { new ArtistRef { Name = b.Subtitle } }, ArtworkUrl = b.Picture }));
+        _bestPlaylist.SetItems(One(b?.Type == "Playlist", () => r.Playlists.FirstOrDefault(p => p.Id == b!.Id) ?? new Playlist { Id = b!.Id, Name = b.Title, Owner = b.Subtitle, ArtworkUrl = b.Picture, OwnerId = App.Library.OwnerOf(b.Id) }));
+        _bestPodcast.SetItems(One(b?.Type == "Podcast", () => new Podcast { Id = b!.Id, Name = b.Title, ArtworkUrl = b.Picture }));
+        _bestTrack.Context = _tracks.Context;
+        _bestTrack.Root.Visibility = Ui.Show(b?.Type == "Track");
+    }
+
     private void Select(Filter f) => _filters.SelectedItem = _filters.Items[(int)f];
+
+    // Settings › After a track from search, shaped by the engine (DZSearchPick).
+    private void PlayPicked(System.Collections.Generic.IReadOnlyList<Track> results, int i)
+    {
+        bool radio = DeezerCore.DZSearchPick(i, results.Count, out int from, out int to) == 1;
+        Player.Play(results.Skip(from).Take(to - from).ToList(), i - from, radio ? new("track_mix_contextual", results[i].Id) : _tracks.Context);
+    }
 
     // What is opened from a search goes to the account's search history, as Deezer's apps keep it.
     private static void Picked(string type, string id, Action open)
     {
+        string q = App.Navigator.Current is SearchView s ? s.Query : "";
         open();
-        _ = Task.Run(() => DeezerCore.DZAddSearchHistory(type, id));
+        _ = Task.Run(() => { DeezerCore.DZAddSearchHistory(type, id); if (q.Length > 0) DeezerCore.DZAddSearchQuery(q); });
     }
 
     public static string KindLabel(string type) => type switch
@@ -130,6 +160,7 @@ internal sealed class SearchView : View
         "Playlist" => Loc.S("Kind_Playlist"),
         "Podcast" => Loc.S("Kind_Podcast"),
         "PodcastEpisode" => Loc.S("Kind_Episode"),
+        "Livestream" => Loc.S("Nav_Radio"),
         _ => "",
     };
 
@@ -161,9 +192,11 @@ internal sealed class SearchView : View
         _albums.SetItems(f is Filter.All or Filter.Albums ? r.Albums : [], rows);
         _playlists.SetItems(f is Filter.All or Filter.Playlists ? r.Playlists : [], rows);
         _podcasts.SetItems([]);
+        _stations.SetItems(f is Filter.All or Filter.Stations ? _stationResult : [], rows);
         int shown = f switch
         {
-            Filter.All => r.Tracks.Count + r.Artists.Count + r.Albums.Count + r.Playlists.Count,
+            Filter.All => r.Tracks.Count + r.Artists.Count + r.Albums.Count + r.Playlists.Count + _stationResult.Count,
+            Filter.Stations => _stationResult.Count,
             Filter.Tracks => r.Tracks.Count,
             Filter.Artists => r.Artists.Count,
             Filter.Albums => r.Albums.Count,

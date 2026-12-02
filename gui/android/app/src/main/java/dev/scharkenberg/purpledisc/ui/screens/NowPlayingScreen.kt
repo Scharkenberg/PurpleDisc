@@ -1,5 +1,14 @@
 package dev.scharkenberg.purpledisc.ui.screens
 
+import androidx.compose.animation.Crossfade
+import android.media.MediaRouter2
+import android.os.Build
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.filled.SpeakerGroup
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.shadow
+import dev.scharkenberg.purpledisc.ui.theme.Motion
+import dev.scharkenberg.purpledisc.ui.components.sharedCover
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -14,6 +23,7 @@ import dev.scharkenberg.purpledisc.ui.components.PlayPauseIcon
 import dev.scharkenberg.purpledisc.ui.components.pressScale
 import dev.scharkenberg.purpledisc.ui.theme.Move
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
@@ -65,17 +75,21 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.Slider
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
+import androidx.compose.material3.DropdownMenu
+import dev.scharkenberg.purpledisc.engine.FormatDetails
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,6 +107,12 @@ import dev.scharkenberg.purpledisc.Routes
 import dev.scharkenberg.purpledisc.engine.Engine
 import dev.scharkenberg.purpledisc.engine.ListenContext
 import dev.scharkenberg.purpledisc.engine.Track
+import dev.scharkenberg.purpledisc.engine.heartKey
+import dev.scharkenberg.purpledisc.engine.kind
+import dev.scharkenberg.purpledisc.engine.secondLine
+import dev.scharkenberg.purpledisc.data.Favorites
+import dev.scharkenberg.purpledisc.ui.components.liveLabel
+import androidx.compose.material3.LinearProgressIndicator
 import dev.scharkenberg.purpledisc.player.PlayerController
 import dev.scharkenberg.purpledisc.player.PlayerState
 import dev.scharkenberg.purpledisc.ui.HingeSplit
@@ -101,6 +121,9 @@ import dev.scharkenberg.purpledisc.ui.LocalWindowLayout
 import dev.scharkenberg.purpledisc.ui.TwoPane
 import dev.scharkenberg.purpledisc.ui.components.ActionSheet
 import dev.scharkenberg.purpledisc.ui.components.Artwork
+import dev.scharkenberg.purpledisc.ui.components.HeartButton
+import dev.scharkenberg.purpledisc.ui.components.CollectionSheetRequest
+import dev.scharkenberg.purpledisc.ui.components.LocalCollectionSheet
 import dev.scharkenberg.purpledisc.ui.components.LocalTrackSheet
 import dev.scharkenberg.purpledisc.ui.components.MoreButton
 import dev.scharkenberg.purpledisc.ui.components.SheetItem
@@ -113,9 +136,9 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.filterNotNull
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private val PlaySize = 72.dp
-private const val LIKE_MS = 400
 private const val MODE_TURN_MS = 350
 private const val VOLUME_STEP_MS = 33L
 private val SleepMinutes = listOf(5, 10, 20, 30, 45, 60)
@@ -144,7 +167,7 @@ private val CoverMax = 520.dp
 
 @Composable
 fun NowPlayingScreen(player: PlayerController, onBack: () -> Unit, onNavigate: (String) -> Unit, onCast: () -> Unit) {
-    val state by player.state.collectAsState()
+    val state by player.state.collectAsStateWithLifecycle()
     val track = state.current
     val openSheet = LocalTrackSheet.current
     CoverTheme(track?.artworkUrl) {
@@ -175,7 +198,7 @@ fun NowPlayingScreen(player: PlayerController, onBack: () -> Unit, onNavigate: (
                     first = {
                         Row(Modifier.fillMaxSize().padding(Space.l), horizontalArrangement = Arrangement.spacedBy(Space.l)) {
                             Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                                Artwork(track.artworkUrl, Modifier.aspectRatio(1f), shape = MaterialTheme.shapes.large, shown = CoverMax)
+                                NowCover(track.artworkUrl, Modifier.aspectRatio(1f))
                             }
                             LyricsContent(player, Modifier.weight(1f).fillMaxHeight())
                         }
@@ -190,7 +213,7 @@ fun NowPlayingScreen(player: PlayerController, onBack: () -> Unit, onNavigate: (
                 // Landscape, a tablet or an open foldable: the cover beside the controls.
                 TwoPane(Modifier.fillMaxSize().padding(padding), firstShare = 0.45f, first = {
                     Box(Modifier.fillMaxSize().padding(Space.l), contentAlignment = Alignment.Center) {
-                        Artwork(track.artworkUrl, Modifier.widthIn(max = CoverMax).aspectRatio(1f), shape = MaterialTheme.shapes.large, shown = CoverMax)
+                        NowCover(track.artworkUrl, Modifier.widthIn(max = CoverMax).aspectRatio(1f))
                     }
                 }, second = {
                     Column(
@@ -205,7 +228,7 @@ fun NowPlayingScreen(player: PlayerController, onBack: () -> Unit, onNavigate: (
                     Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = Space.xl),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Artwork(track.artworkUrl, Modifier.widthIn(max = CoverMax).fillMaxWidth().aspectRatio(1f), shape = MaterialTheme.shapes.large, shown = CoverMax)
+                    NowCover(track.artworkUrl, Modifier.widthIn(max = CoverMax).fillMaxWidth().aspectRatio(1f))
                     Spacer(Modifier.height(Space.xl))
                     Controls(state, track, player, onNavigate, onCast)
                 }
@@ -218,7 +241,6 @@ fun NowPlayingScreen(player: PlayerController, onBack: () -> Unit, onNavigate: (
 // volume of a Connect device.
 @Composable
 private fun Controls(state: PlayerState, track: Track, player: PlayerController, onNavigate: (String) -> Unit, onCast: () -> Unit) {
-    val liked by player.likedIds.collectAsState()
     var sleepSheet by remember { mutableStateOf(false) }
     var speedSheet by remember { mutableStateOf(false) }
     var sleeping by remember { mutableStateOf(Engine.sleepActive()) }
@@ -233,50 +255,34 @@ private fun Controls(state: PlayerState, track: Track, player: PlayerController,
 
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            MarqueeText(track.name.ifBlank { stringResource(R.string.unknown_title) }, style = MaterialTheme.typography.titleLarge)
+            // A station's title opens its own sheet: favorite, share.
+            val stationSheet = LocalCollectionSheet.current
+            MarqueeText(
+                track.name.ifBlank { stringResource(R.string.unknown_title) },
+                style = MaterialTheme.typography.titleLarge,
+                modifier = if (track.isLive) Modifier.clickable {
+                    stationSheet(CollectionSheetRequest("livestream", track.id, track.station.ifBlank { track.name }, context = ListenContext("livestream", track.id)))
+                } else Modifier,
+            )
             val artist = track.artists.firstOrNull()
             MarqueeText(
-                track.artistLine.ifBlank { track.albumName },
+                track.secondLine,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = if (artist != null) Modifier.clickable { onNavigate(Routes.artist(artist.id, artist.name)) } else Modifier,
+                modifier = if (artist != null && artist.id.isNotEmpty()) Modifier.clickable { onNavigate(Routes.artist(artist.id, artist.name)) } else Modifier,
             )
-            val format = if (connected) stringResource(R.string.np_playing_on, state.connectedDevice) else state.format
-            if (format.isNotBlank()) {
-                Text(format, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (connected) {
+                Text(stringResource(R.string.np_playing_on, state.connectedDevice), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else if (state.format.isNotBlank()) {
+                FormatChip(state.format, state.formatChip)
             }
         }
-        if (!track.isEpisode) {
-            val on = track.id in liked
-            // A like (not an unlike): the heart pops and one ring spreads from it.
-            val burst = remember { Animatable(1f) }
-            val scope = rememberCoroutineScope()
-            val ring = MaterialTheme.colorScheme.primary
-            val interaction = remember { MutableInteractionSource() }
-            IconToggleButton(
-                checked = on,
-                onCheckedChange = {
-                    if (it) scope.launch { burst.snapTo(0f); burst.animateTo(1f, tween(LIKE_MS, easing = LinearEasing)) }
-                    player.toggleFavorite(track)
-                },
-                modifier = Modifier.pressScale(interaction).drawBehind {
-                    val t = burst.value
-                    if (t < 1f) drawCircle(ring, size.minDimension / 2 * lerp(0.5f, 1.5f, t), alpha = 1f - t, style = Stroke(Move.ring.toPx()))
-                },
-                interactionSource = interaction,
-            ) {
-                Icon(
-                    if (on) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                    contentDescription = stringResource(R.string.cd_like),
-                    modifier = Modifier.graphicsLayer {
-                        val t = burst.value
-                        val s = if (t < 0.5f) lerp(0.6f, 1.25f, t / 0.5f) else lerp(1.25f, 1f, (t - 0.5f) / 0.5f)
-                        scaleX = s
-                        scaleY = s
-                    },
-                )
-            }
-        }
+        // A like (not an unlike): the heart pops and one ring spreads from it.
+        // A station's heart is its favorite (kept on this device): the engine's key says which.
+        val favs by Favorites.ids.collectAsStateWithLifecycle()
+        val key = track.heartKey
+        val on = key != null && key in favs
+        if (!track.isEpisode && key != null) HeartButton(on, { player.toggleFavorite(track) }, tint = MaterialTheme.colorScheme.onSurface)
     }
     // A 30 s preview (a track the account cannot stream) says so.
     if (state.preview) {
@@ -285,26 +291,32 @@ private fun Controls(state: PlayerState, track: Track, player: PlayerController,
         }
     }
 
-    SeekBar(player)
+    // What the engine refuses for this item (a station: seek, shuffle, repeat, lyrics) shows
+    // disabled; LIVE says why, with no standing line under the transport.
+    val can = remember(track.kind) { Engine.capabilities(track.kind) }
+    // An item with no position: LIVE where the seek bar stands.
+    if ("seek" !in can) LiveRow(track) else SeekBar(player, state.state == Engine.PLAYING)
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        ModeButton(state.shuffle, { player.setShuffle(it) }, Icons.Filled.Shuffle, stringResource(R.string.cd_shuffle), turn = true)
+        ModeButton(state.shuffle && "shuffle" in can, { player.setShuffle(it) }, Icons.Filled.Shuffle, stringResource(R.string.cd_shuffle), turn = true, enabled = "shuffle" in can)
         AppIconButton(onClick = player::prev, enabled = state.hasPrev, nudge = -Move.nudge) {
             Icon(Icons.Filled.SkipPrevious, contentDescription = stringResource(R.string.action_previous), modifier = Modifier.size(Space.xl + Space.s))
         }
         val playPress = remember { MutableInteractionSource() }
-        FilledIconButton(onClick = player::togglePause, modifier = Modifier.size(PlaySize).pressScale(playPress), interactionSource = playPress) {
+        // The button's shape morphs as it is pressed.
+        FilledIconButton(onClick = player::togglePause, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(PlaySize), interactionSource = playPress) {
             PlayPauseIcon(state.state == Engine.PLAYING, stringResource(R.string.cd_play_pause), Modifier.size(Space.xl + Space.m))
         }
         AppIconButton(onClick = player::next, enabled = state.hasNext, nudge = Move.nudge) {
             Icon(Icons.Filled.SkipNext, contentDescription = stringResource(R.string.action_next), modifier = Modifier.size(Space.xl + Space.s))
         }
         ModeButton(
-            state.repeatMode != 0,
+            state.repeatMode != 0 && "repeat" in can,
             { player.setRepeat((state.repeatMode + 1) % 3) },
             if (state.repeatMode == 2) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
             stringResource(R.string.cd_repeat),
             turn = true,
+            enabled = "repeat" in can,
         )
     }
 
@@ -312,12 +324,19 @@ private fun Controls(state: PlayerState, track: Track, player: PlayerController,
         if (track.isEpisode) {
             ModeButton(Engine.playbackSpeed() != 1.0, { speedSheet = true }, Icons.Filled.Speed, stringResource(R.string.cd_speed), MaterialTheme.colorScheme.onSurface)
         } else {
-            AppIconButton(onClick = { onNavigate(Routes.LYRICS) }) {
+            AppIconButton(onClick = { onNavigate(Routes.LYRICS) }, enabled = "lyrics" in can) {
                 Icon(Icons.Filled.Lyrics, contentDescription = stringResource(R.string.lyrics_title))
             }
         }
         ModeButton(sleeping, { sleeping = Engine.sleepActive(); sleepSheet = true }, Icons.Filled.Bedtime, stringResource(R.string.settings_sleep_timer), MaterialTheme.colorScheme.onSurface)
         ModeButton(connected, { onCast() }, if (connected) Icons.Filled.CastConnected else Icons.Filled.Cast, stringResource(R.string.cd_connect), MaterialTheme.colorScheme.onSurface)
+        // The system's own output switcher (speaker, headphones, Bluetooth), Android 14 on.
+        if (Build.VERSION.SDK_INT >= 34 && !connected) {
+            val ctx = LocalContext.current
+            AppIconButton(onClick = { MediaRouter2.getInstance(ctx).showSystemOutputSwitcher() }) {
+                Icon(Icons.Filled.SpeakerGroup, contentDescription = stringResource(R.string.cd_output_switcher))
+            }
+        }
         AppIconButton(onClick = { onNavigate(Routes.QUEUE) }) {
             Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = stringResource(R.string.queue_title))
         }
@@ -332,9 +351,10 @@ private fun Controls(state: PlayerState, track: Track, player: PlayerController,
     if (speedSheet) SpeedSheet(onDismiss = { speedSheet = false })
 }
 
-// A slider with a thin track and a round thumb, quieter than the default over a cover.
+// A slider with a thin track and a round thumb, quieter than the default over a cover; [wavy],
+// the track waves up to the thumb (a playing track's position).
 @Composable
-private fun ThinSlider(state: SliderState, onValueChange: (Float) -> Unit, modifier: Modifier = Modifier, onValueChangeFinished: (() -> Unit)? = null) {
+private fun ThinSlider(state: SliderState, onValueChange: (Float) -> Unit, modifier: Modifier = Modifier, onValueChangeFinished: (() -> Unit)? = null, wavy: Boolean = false) {
     val interaction = remember { MutableInteractionSource() }
     Slider(
         state = state,
@@ -343,7 +363,13 @@ private fun ThinSlider(state: SliderState, onValueChange: (Float) -> Unit, modif
         modifier = modifier,
         interactionSource = interaction,
         thumb = { SliderDefaults.Thumb(interaction, thumbSize = DpSize(Space.l, Space.l)) },
-        track = { SliderDefaults.Track(sliderState = it, modifier = Modifier.height(Space.xs), drawStopIndicator = null, thumbTrackGapSize = 0.dp) },
+        track = {
+            if (wavy) {
+                LinearWavyProgressIndicator(progress = { it.coercedValueAsFraction }, modifier = Modifier.fillMaxWidth(), stopSize = 0.dp)
+            } else {
+                SliderDefaults.Track(sliderState = it, modifier = Modifier.height(Space.xs), drawStopIndicator = null, thumbTrackGapSize = 0.dp)
+            }
+        },
     )
 }
 
@@ -357,6 +383,7 @@ private fun ModeButton(
     description: String,
     offColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     turn: Boolean = false,
+    enabled: Boolean = true,
 ) {
     // A toggle by the user turns the glyph once around; a change read from the engine does not.
     val rotation = remember { Animatable(0f) }
@@ -369,6 +396,7 @@ private fun ModeButton(
             onToggle(it)
         },
         modifier = Modifier.pressScale(interaction).graphicsLayer { rotationZ = rotation.value },
+        enabled = enabled,
         interactionSource = interaction,
         colors = IconButtonDefaults.iconToggleButtonColors(
             contentColor = offColor,
@@ -399,17 +427,34 @@ private fun UpNext(track: Track, onOpen: () -> Unit) {
     }
 }
 
+// A station: an empty line where the seek bar would be, LIVE (or that it reconnects) under it
+// where the elapsed time stands, so the play button keeps the room it has for a track.
+@Composable
+private fun LiveRow(track: Track) {
+    LinearProgressIndicator(progress = { 0f }, modifier = Modifier.fillMaxWidth().padding(vertical = Space.m), drawStopIndicator = {})
+    Row(Modifier.fillMaxWidth()) {
+        Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.primaryContainer) {
+            Text(liveLabel(track), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = Space.m, vertical = Space.xs))
+        }
+    }
+}
+
 // The position moves the thumb unless it is held; the times follow the thumb.
 @Composable
-private fun SeekBar(player: PlayerController) {
+private fun SeekBar(player: PlayerController, playing: Boolean) {
     val slider = remember { SliderState() }
-    val durationMs by remember(player) { player.progress.map { it.durationMs }.distinctUntilChanged() }.collectAsState(0L)
+    val haptic = LocalHapticFeedback.current
+    val durationMs by remember(player) { player.progress.map { it.durationMs }.distinctUntilChanged() }.collectAsStateWithLifecycle(0L)
     LaunchedEffect(player) {
         player.progress.collect { p ->
             if (!slider.isDragging && p.durationMs > 0) slider.value = (p.positionMs.toFloat() / p.durationMs).coerceIn(0f, 1f)
         }
     }
-    ThinSlider(slider, { slider.value = it }, onValueChangeFinished = { player.seek((slider.value * durationMs).toLong()) })
+    ThinSlider(slider, {
+        // A tick as the thumb reaches either end.
+        if ((it == 0f || it == 1f) && it != slider.value) haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+        slider.value = it
+    }, onValueChangeFinished = { player.seek((slider.value * durationMs).toLong()) }, wavy = playing && !slider.isDragging)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(formatDuration((slider.value * durationMs).toLong()), style = MaterialTheme.typography.labelSmall)
         Text(formatDuration(durationMs), style = MaterialTheme.typography.labelSmall)
@@ -476,6 +521,67 @@ private fun SpeedSheet(onDismiss: () -> Unit) {
                 onClick = { close { Engine.setPlaybackSpeed(s) } },
                 colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
             ) { Text(label) }
+        }
+    }
+}
+
+// The playing cover on a soft shadow, crossfading into the next track's.
+@Composable
+private fun NowCover(url: String?, modifier: Modifier) {
+    val shape = MaterialTheme.shapes.large
+    Crossfade(url, modifier.sharedCover(url).shadow(Size.coverShadow, shape), animationSpec = tween(Motion.COVER), label = "cover") { u ->
+        Artwork(u, Modifier.fillMaxSize(), shape = shape, shown = CoverMax)
+    }
+}
+
+/**
+ * The stream's codec as a chip ("MP3", "FLAC"); a tap shows the rest, read from the engine as it
+ * opens: the stream as it plays, what else its decoder found or a preview, and the quality setting
+ * when a track plays below it.
+ */
+@Composable
+private fun FormatChip(format: String, chip: String) {
+    var open by remember { mutableStateOf(false) }
+    var details by remember { mutableStateOf<FormatDetails?>(null) }
+    LaunchedEffect(open) { if (open) details = Engine.formatDetails() }
+    Box {
+        Surface(
+            onClick = { open = true },
+            shape = MaterialTheme.shapes.extraSmall,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.padding(top = Space.xs),
+        ) {
+            Text(
+                chip,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = Space.s, vertical = 2.dp),
+            )
+        }
+        // Facts to read, not actions: a raised panel with an outline, so it stands off the cover's
+        // dark gradient, and plain lines, each fact once (the engine's Details).
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            shape = MaterialTheme.shapes.medium,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            shadowElevation = 8.dp,
+        ) {
+            val d = details
+            Column(Modifier.padding(horizontal = Space.m, vertical = Space.s), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                Text(d?.label?.ifBlank { null } ?: format, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                val facts = listOfNotNull(
+                    d?.detail?.takeIf { it.isNotBlank() },
+                    if (d?.preview == true) stringResource(R.string.preview_chip) else null,
+                )
+                if (facts.isNotEmpty()) {
+                    Text(facts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                d?.setting?.takeIf { it.isNotBlank() }?.let {
+                    Text(stringResource(R.string.format_setting, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
     }
 }

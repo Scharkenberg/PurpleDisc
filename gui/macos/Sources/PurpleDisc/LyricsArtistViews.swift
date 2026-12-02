@@ -161,7 +161,7 @@ struct ArtistView: View {
                 artistHeader(p.artist)
 
                 if !p.top.isEmpty {
-                    sectionHeader(L("Top Tracks"))
+                    sectionHeader(L("Top tracks"))
                     LazyVStack(spacing: 0) {
                         ForEach(Array(p.top.enumerated()), id: \.element.id) { i, t in
                             TrackRowView(index: i, track: t,
@@ -186,7 +186,7 @@ struct ArtistView: View {
                 }
 
                 if !p.related.isEmpty {
-                    sectionHeader(L("Related Artists"))
+                    sectionHeader(L("Related artists"))
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(alignment: .top, spacing: 18) {
                             ForEach(p.related) { ar in

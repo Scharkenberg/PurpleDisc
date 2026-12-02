@@ -11,6 +11,7 @@ import (
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/config"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/deezer"
 	pdlog "github.com/Scharkenberg/PurpleDisc/v4/internal/log"
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/queue"
 )
 
 // quality is the stream quality (0..2), kept also before a login.
@@ -24,6 +25,7 @@ func applyPlayback(p *audio.Player, c *deezer.Client) {
 	if ok {
 		quality.Store(int32(clampQuality(pb.Quality)))
 		playAlongside.Store(pb.PlayAlongside)
+		afterSearch.Store(normalAfterSearch(pb.AfterSearch))
 		if p != nil {
 			p.SetGapless(pb.Gapless)
 			p.SetCrossfadeMS(pb.CrossfadeMS)
@@ -50,7 +52,7 @@ func clampQuality(q int) int { return min(max(q, deezer.QualityNormal), deezer.Q
 // savePlayback saves playback.json with edit applied.
 func savePlayback(edit func(*config.Playback)) {
 	current := func() config.Playback {
-		pb := config.Playback{Quality: Quality(), Gapless: true, PlayAlongside: playAlongside.Load()}
+		pb := config.Playback{Quality: Quality(), Gapless: true, PlayAlongside: playAlongside.Load(), AfterSearch: storedAfterSearch(AfterSearch())}
 		if p := Player(); p != nil {
 			pb.Gapless, pb.CrossfadeMS, pb.ReplayGain, pb.GainTarget = p.Gapless(), p.CrossfadeMS(), p.ReplayGain(), p.ReplayGainTarget()
 		}
@@ -75,6 +77,54 @@ func SetQuality(q int) {
 
 // Quality returns the stream quality (0..2).
 func Quality() int { return int(quality.Load()) }
+
+// What follows a track played from search results (AfterSearch).
+const (
+	AfterSearchResults = "results" // the results after it, in their order (the default)
+	AfterSearchNone    = "none"    // nothing: playback stops after it
+	AfterSearchRadio   = "radio"   // the track's song radio, the track first
+)
+
+var afterSearch atomic.Value // string, one of the AfterSearch values
+
+func normalAfterSearch(s string) string {
+	switch s {
+	case AfterSearchNone, AfterSearchRadio:
+		return s
+	}
+	return AfterSearchResults
+}
+
+// storedAfterSearch leaves the default out of playback.json.
+func storedAfterSearch(s string) string {
+	if s == AfterSearchResults {
+		return ""
+	}
+	return s
+}
+
+// AfterSearch returns what follows a track played from search results: AfterSearchResults
+// (also before Init), AfterSearchNone or AfterSearchRadio.
+func AfterSearch() string {
+	s, _ := afterSearch.Load().(string)
+	return normalAfterSearch(s)
+}
+
+// SetAfterSearch sets what follows a track played from search results and saves it; an
+// unknown value is the default.
+func SetAfterSearch(mode string) {
+	mode = normalAfterSearch(mode)
+	afterSearch.Store(mode)
+	savePlayback(func(pb *config.Playback) { pb.AfterSearch = storedAfterSearch(mode) })
+}
+
+// SearchPick shapes the play of row index of a search's n tracks: the rows from..to (to
+// excluded) to play, starting at index. With radio the host plays the track under its mix's
+// listen context ("track_mix_contextual", the track's id), which the engine tops up behind
+// it (radioTopUp); otherwise under the search's.
+func SearchPick(index, n int) (from, to int, radio bool) {
+	return queue.SearchPick(AfterSearch(), index, n)
+}
 
 // SetGapless turns gapless playback on or off and saves it.
 func SetGapless(on bool) {
@@ -111,4 +161,20 @@ func SetReplayGain(on bool) {
 func ReplayGain() bool {
 	p := Player()
 	return p != nil && p.ReplayGain()
+}
+
+// SetAdsDisabled turns a free account's play reporting (Deezer's ads) off or on, and saves it.
+func SetAdsDisabled(off bool) error {
+	if c := Client(); c != nil {
+		c.SetAdsDisabled(off)
+	}
+	return config.SaveAdsDisabled(off)
+}
+
+// AdsDisabled reports whether a free account's play reporting is off.
+func AdsDisabled() bool {
+	if c := Client(); c != nil {
+		return c.AdsDisabled()
+	}
+	return config.LoadAdsDisabled()
 }

@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Scharkenberg/PurpleDisc/v4/internal/control"
-
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 )
@@ -99,7 +97,7 @@ func TestScreenReaderMoveChangesOnlyFocus(t *testing.T) {
 		m := srModel(80, 24, true)
 		m.screen = s
 		before := strings.Split(m.View(), "\n")
-		_, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+		_, _ = m.handleKey(tea.KeyMsg{Type: tea.KeyDown})
 		after := strings.Split(m.View(), "\n")
 		if len(before) != len(after) || before[0] == after[0] {
 			t.Fatalf("screen %v: %q then %q", s, before, after)
@@ -116,9 +114,9 @@ func TestScreenReaderMoveChangesOnlyFocus(t *testing.T) {
 // expiry.
 func TestScreenReaderTickKeepsFrame(t *testing.T) {
 	for _, s := range []screen{screenList, screenNowPlaying, screenQueue, screenLyrics} {
-		m := srModel(80, 24, true)
-		m.playing = false
+		m := srModel(80, 24, false)
 		m.screen = s
+		_, _ = m.Update(tickMsg{})
 		before := m.View()
 		_, _ = m.Update(tickMsg{})
 		if after := m.View(); after != before {
@@ -126,6 +124,7 @@ func TestScreenReaderTickKeepsFrame(t *testing.T) {
 		}
 	}
 	m := srModel(80, 24, false)
+	m.ticking = true // the tick runs already
 	if _, cmd := m.Update(statusMsg{text: "Shuffle on"}); cmd != nil {
 		t.Fatal("a status in screen-reader mode scheduled a command")
 	}
@@ -134,23 +133,11 @@ func TestScreenReaderTickKeepsFrame(t *testing.T) {
 // w says the position and state on the event line.
 func TestScreenReaderWhere(t *testing.T) {
 	m := srModel(80, 24, true)
-	_, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'w'}})
+	_, _ = m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'w'}})
 	lines := strings.Split(m.View(), "\n")
 	want := "0:00 of 2:44, playing, Track c, Artist c, shuffle, repeat, Volume "
 	if len(lines) != 2 || !strings.HasPrefix(lines[1], want) {
 		t.Fatalf("after w: %q, want %q…", lines, want)
-	}
-}
-
-// On the remote-control screen, w says the peer's position, state, track and modes.
-func TestRemoteWhere(t *testing.T) {
-	m := interactionModel(screenRemoteCtl)
-	m.remote = control.NewClient("http://127.0.0.1:0", "", "acct") // no command runs
-	m.remoteState = control.State{State: "paused", PositionMS: 62000, DurationMS: 222000, Volume: 0.5, Repeat: "one",
-		Track: &control.Track{Title: "Peer song", Artist: "Peer artist"}}
-	_, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'w'}})
-	if want := "1:02 of 3:42, paused, Peer song, Peer artist, repeat 1, Volume 50%"; m.status != want {
-		t.Fatalf("w on the remote screen: %q, want %q", m.status, want)
 	}
 }
 

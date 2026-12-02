@@ -22,7 +22,7 @@ struct ArtistView: View {
             } else if let profile {
                 VStack(alignment: .leading, spacing: 24) {
                     VStack(spacing: 8) {
-                        RemoteArtwork(url: profile.artist.artworkUrl, cornerRadius: 90)
+                        RemoteArtwork(url: profile.artist.artworkUrl, cornerRadius: 80)
                             .frame(width: 160, height: 160)
                             .clipShape(Circle())
                         Text(profile.artist.name).font(.inter(.title2).bold())
@@ -34,7 +34,7 @@ struct ArtistView: View {
                         Button {
                             player.startArtistRadio(artistID: artistID)
                         } label: {
-                            Label("Start Radio", systemImage: "dot.radiowaves.left.and.right")
+                            Label("Start radio", systemImage: "dot.radiowaves.left.and.right")
                                 .frame(maxWidth: .infinity)
                         }
                         .glassButton(prominent: true)
@@ -45,7 +45,7 @@ struct ArtistView: View {
                     .frame(maxWidth: .infinity)
 
                     if !profile.top.isEmpty {
-                        SectionHeader(title: "Top Tracks")
+                        SectionHeader(title: "Top tracks")
                         VStack(spacing: 0) {
                             ForEach(Array(profile.top.prefix(10).enumerated()), id: \.offset) { index, track in
                                 TrackRow(track: track, tracks: profile.top, showArtwork: true, indexLabel: index + 1)
@@ -59,7 +59,7 @@ struct ArtistView: View {
                         AlbumRail(albums: profile.albums)
                     }
                     if !profile.related.isEmpty {
-                        SectionHeader(title: "Fans Also Like")
+                        SectionHeader(title: "Fans also like")
                         ArtistRail(artists: profile.related)
                     }
                 }
@@ -67,6 +67,7 @@ struct ArtistView: View {
             }
         }
         .navigationTitle(artistName)
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { FavoriteToolbarHeart(kind: "artist", id: artistID) } }
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .refreshable { await load() }

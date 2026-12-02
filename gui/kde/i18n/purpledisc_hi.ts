@@ -85,6 +85,14 @@
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Like</source>
+        <translation>पसंद करें</translation>
+    </message>
+    <message>
+        <source>Top result</source>
+        <translation>सबसे अच्छा परिणाम</translation>
+    </message>
+    <message>
         <location filename="../src/mainwindow.cpp" line="424"/>
         <source>Terminal</source>
         <translation>टर्मिनल</translation>
@@ -106,12 +114,12 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="708"/>
-        <source>Phone Remote</source>
+        <source>Phone remote</source>
         <translation>फ़ोन रिमोट</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="713"/>
-        <source>Enable Phone Remote</source>
+        <source>Enable phone remote</source>
         <translation>फ़ोन रिमोट सक्षम करें</translation>
     </message>
     <message>
@@ -154,19 +162,13 @@
         <translation>HiFi (FLAC)</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="892"/>
         <source>Quality: %1</source>
         <translation>गुणवत्ता: %1</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="897"/>
-        <source> — your plan has no HiFi; the engine will fall back</source>
-        <translation> — आपके प्लान में HiFi नहीं है; इंजन कम गुणवत्ता पर चलेगा</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="899"/>
-        <source> — your plan has no High quality; the engine will fall back</source>
-        <translation> — आपके प्लान में उच्च गुणवत्ता नहीं है; इंजन कम गुणवत्ता पर चलेगा</translation>
+        <location filename="../src/mainwindow.cpp" line="892"/>
+        <source>Audio quality: %1</source>
+        <translation>ऑडियो गुणवत्ता: %1</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="907"/>
@@ -250,7 +252,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="1005"/>
-        <source>&amp;Up Next queue</source>
+        <source>&amp;Up next queue</source>
         <translation>अगली कतार(&amp;U)</translation>
     </message>
     <message>
@@ -358,13 +360,13 @@
         <location filename="../src/mainwindow.cpp" line="2781"/>
         <location filename="../src/mainwindow.cpp" line="2834"/>
         <location filename="../src/mainwindow.cpp" line="2984"/>
-        <source>Top Tracks</source>
+        <source>Top tracks</source>
         <translation>टॉप ट्रैक</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="1194"/>
         <location filename="../src/mainwindow.cpp" line="1356"/>
-        <source>Your Playlists</source>
+        <source>Your playlists</source>
         <translation>आपकी प्लेलिस्ट</translation>
     </message>
     <message>
@@ -430,7 +432,7 @@
         <location filename="../src/mainwindow.cpp" line="1363"/>
         <location filename="../src/mainwindow.cpp" line="2494"/>
         <location filename="../src/mainwindow.cpp" line="2569"/>
-        <source>New Playlist</source>
+        <source>New playlist</source>
         <translation>नई प्लेलिस्ट</translation>
     </message>
     <message>
@@ -478,8 +480,8 @@
         <location filename="../src/mainwindow.cpp" line="2335"/>
         <location filename="../src/mainwindow.cpp" line="2661"/>
         <location filename="../src/mainwindow.cpp" line="3632"/>
-        <source>Download for offline</source>
-        <translation>ऑफ़लाइन के लिए डाउनलोड करें</translation>
+        <source>Keep offline</source>
+        <translation>ऑफ़लाइन रखें</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="1506"/>
@@ -510,7 +512,7 @@
         <location filename="../src/mainwindow.cpp" line="1660"/>
         <location filename="../src/mainwindow.cpp" line="3578"/>
         <location filename="../src/mainwindow.cpp" line="3588"/>
-        <source>Up Next</source>
+        <source>Up next</source>
         <translation>अगला</translation>
     </message>
     <message>
@@ -621,14 +623,8 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2216"/>
-        <source>Remove from Liked Songs</source>
-        <translation>पसंदीदा गानों से हटाएँ</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2217"/>
-        <location filename="../src/mainwindow.cpp" line="2655"/>
-        <source>Add to Liked Songs</source>
-        <translation>पसंदीदा गानों में जोड़ें</translation>
+        <source>Unlike</source>
+        <translation>पसंद हटाएँ</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2230"/>
@@ -707,7 +703,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2464"/>
-        <source>Add to Playlist</source>
+        <source>Add to playlist</source>
         <translation>प्लेलिस्ट में जोड़ें</translation>
     </message>
     <message>
@@ -769,7 +765,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2593"/>
-        <source>Rename Playlist</source>
+        <source>Rename playlist</source>
         <translation>प्लेलिस्ट का नाम बदलें</translation>
     </message>
     <message>
@@ -789,7 +785,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2614"/>
-        <source>Delete Playlist</source>
+        <source>Delete playlist</source>
         <translation>प्लेलिस्ट मिटाएँ</translation>
     </message>
     <message>
@@ -809,12 +805,12 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2646"/>
-        <source>Go to Artist</source>
+        <source>Go to artist</source>
         <translation>कलाकार पर जाएँ</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2648"/>
-        <source>Show Lyrics</source>
+        <source>Show lyrics</source>
         <translation>बोल दिखाएँ</translation>
     </message>
     <message>
@@ -835,7 +831,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2656"/>
-        <source>Add to Playlist…</source>
+        <source>Add to playlist…</source>
         <translation>प्लेलिस्ट में जोड़ें…</translation>
     </message>
     <message>
@@ -857,7 +853,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2804"/>
-        <source>Related Artists</source>
+        <source>Related artists</source>
         <translation>संबंधित कलाकार</translation>
     </message>
     <message>
@@ -882,7 +878,7 @@
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2996"/>
-        <source>Top Artists</source>
+        <source>Top artists</source>
         <translation>शीर्ष कलाकार</translation>
     </message>
     <message>
@@ -1150,6 +1146,66 @@
         <source>Requires a paid Deezer plan</source>
         <translation>एक सशुल्क Deezer योजना आवश्यक है</translation>
     </message>
+    <message>
+        <source>Copy link</source>
+        <translation>लिंक कॉपी करें</translation>
+    </message>
+    <message>
+        <source>Link copied</source>
+        <translation>लिंक कॉपी हो गया</translation>
+    </message>
+    <message>
+        <source>No playable tracks</source>
+        <translation>चलाने लायक कोई ट्रैक नहीं</translation>
+    </message>
+    <message>
+        <source>Add to favorites</source>
+        <translation>पसंदीदा में जोड़ें</translation>
+    </message>
+    <message>
+        <source>Remove from favorites</source>
+        <translation>पसंदीदा से हटाएँ</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t add to favorites</source>
+        <translation>पसंदीदा में नहीं जोड़ा जा सका</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t remove from favorites</source>
+        <translation>पसंदीदा से नहीं हटाया जा सका</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t load results</source>
+        <translation>परिणाम लोड नहीं हो सके</translation>
+    </message>
+    <message>
+        <source>Live radio</source>
+        <translation>लाइव रेडियो</translation>
+    </message>
+    <message>
+        <source>LIVE</source>
+        <translation>लाइव</translation>
+    </message>
+    <message>
+        <source>Reconnecting…</source>
+        <translation>फिर से कनेक्ट हो रहा है…</translation>
+    </message>
+    <message>
+        <source>Favorite stations</source>
+        <translation>पसंदीदा स्टेशन</translation>
+    </message>
+    <message>
+        <source>Stations</source>
+        <translation>स्टेशन</translation>
+    </message>
+    <message>
+        <source>This station can&apos;t be played.</source>
+        <translation>यह स्टेशन नहीं चलाया जा सकता।</translation>
+    </message>
+    <message>
+        <source>No stations here right now.</source>
+        <translation>अभी यहाँ कोई स्टेशन नहीं है।</translation>
+    </message>
 </context>
 <context>
     <name>SettingsDialog</name>
@@ -1242,6 +1298,26 @@
         <translation>क्रॉसफ़ेड</translation>
     </message>
     <message>
+        <source>After a track from search</source>
+        <translation>खोज से चुने गाने के बाद</translation>
+    </message>
+    <message>
+        <source>What plays once a track you picked in search results ends</source>
+        <translation>खोज परिणामों से चुना गाना खत्म होने पर क्या चले</translation>
+    </message>
+    <message>
+        <source>The next results</source>
+        <translation>अगले परिणाम</translation>
+    </message>
+    <message>
+        <source>Nothing</source>
+        <translation>कुछ नहीं</translation>
+    </message>
+    <message>
+        <source>Radio from that track</source>
+        <translation>उस गाने से रेडियो</translation>
+    </message>
+    <message>
         <source>5 minutes</source>
         <translation>5 मिनट</translation>
     </message>
@@ -1252,11 +1328,6 @@
     <message>
         <source>20 minutes</source>
         <translation>20 मिनट</translation>
-    </message>
-    <message>
-        <location filename="../src/settingsdialog.cpp" line="234"/>
-        <source>15 minutes</source>
-        <translation>15 मिनट</translation>
     </message>
     <message>
         <location filename="../src/settingsdialog.cpp" line="235"/>
@@ -1330,6 +1401,10 @@
         <translation>पृष्ठभूमि में चलते रहें (ट्रे में बंद करें)</translation>
     </message>
     <message>
+        <source>Show a notification when the track changes while the window is in the background</source>
+        <translation>विंडो पीछे होने पर ट्रैक बदलने की सूचना दिखाएँ</translation>
+    </message>
+    <message>
         <location filename="../src/settingsdialog.cpp" line="440"/>
         <source>When enabled, closing the window hides it to the system tray and the music keeps playing. Use the tray icon to restore or quit.</source>
         <translation>सक्षम होने पर, विंडो बंद करने से वह सिस्टम ट्रे में छिप जाती है और संगीत चलता रहता है। पुनर्स्थापित करने या बाहर निकलने के लिए ट्रे आइकन का उपयोग करें।</translation>
@@ -1361,7 +1436,7 @@
     </message>
     <message>
         <location filename="../src/settingsdialog.cpp" line="467"/>
-        <source>Enable Phone Remote</source>
+        <source>Enable phone remote</source>
         <translation>फ़ोन रिमोट सक्षम करें</translation>
     </message>
     <message>
@@ -1376,7 +1451,7 @@
     </message>
     <message>
         <location filename="../src/settingsdialog.cpp" line="517"/>
-        <source>Check for Updates</source>
+        <source>Check for updates</source>
         <translation>अपडेट जाँचें</translation>
     </message>
     <message>

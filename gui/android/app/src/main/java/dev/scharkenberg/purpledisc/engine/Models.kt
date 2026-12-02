@@ -50,6 +50,28 @@ data class OfflineCollection(
     val fetched: Int,
 )
 
+/**
+ * A download to the download folder ([kind] "track", "album" or "playlist"): [state] is
+ * "queued", "running", "done", "failed" or "canceled"; [done] of [total] tracks handled.
+ */
+data class DownloadJob(
+    val id: Long,
+    val kind: String,
+    val title: String,
+    val state: String,
+    val done: Int,
+    val total: Int,
+    val saved: Int,
+    val failed: Int,
+    val error: String,
+    val path: String,
+) {
+    val active: Boolean get() = state == "queued" || state == "running"
+}
+
+/** An own playlist's details, as its edit shows them. */
+data class PlaylistInfo(val title: String, val description: String, val isPrivate: Boolean, val isCollaborative: Boolean)
+
 /** The offline fetches: whether any runs, and the tracks they fetched so far. */
 data class OfflineProgress(val active: Boolean, val done: Int)
 
@@ -68,7 +90,60 @@ data class Track(
     val unavailable: Boolean = false,
     // "" for a track saved before tracks carried it (queue and history files).
     val albumId: String = "",
+    // A radio station (kind "live"): what it may do is the engine's answer (Engine.refuses).
+    val isLive: Boolean = false,
+    // A playing station's name (name is then what it plays now) and whether it reconnects.
+    val station: String = "",
+    val reconnecting: Boolean = false,
+    // The Deezer track a playing station plays now, "" when none is known.
+    val songId: String = "",
 )
+
+/**
+ * What this item's heart likes, as a favorites-set key: a track itself; a playing station's
+ * song as the Deezer track the engine found for it (null while there is none). A station's own
+ * favorite is in its menu.
+ */
+val Track.heartKey: String?
+    get() = if (isLive) songId.takeIf { it.isNotEmpty() }?.let { "track:$it" } else Engine.itemKey(kind, id)
+
+/** The kind the engine's rules and calls take: "live" a station, "episode", "track". */
+val Track.kind: String
+    get() = if (isLive) "live" else if (isEpisode) "episode" else "track"
+
+/**
+ * Line two of a playing item: a station's song artist and the station's name (just the artist when
+ * the title already is the station), else the artist or the album.
+ */
+val Track.secondLine: String
+    get() = if (isLive) listOf(artistLine, station.takeIf { it != name }.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
+    else artistLine.ifBlank { albumName }
+
+/** A radio station (live radio): playable is false for one the engine cannot decode. */
+data class Station(
+    val id: String,
+    val name: String,
+    val country: String,
+    val picture: String,
+    val playable: Boolean,
+) {
+    fun asTrack() = Track(
+        id = id, name = name, durationMs = 0, artists = emptyList(), artistLine = "", albumName = "",
+        artworkUrl = picture, explicit = false, unavailable = !playable, isLive = true, station = name,
+    )
+}
+
+/** A row of the Radio page. */
+data class StationSection(val title: String, val stations: List<Station>)
+
+/**
+ * What the format chip's panel shows: the stream as it plays ("MP3 · 320 kbps"), what its
+ * decoder found ("44.1 kHz · 16-bit"), and the quality setting in the same terms.
+ */
+data class FormatDetails(val label: String, val detail: String, val setting: String, val preview: Boolean)
+
+/** The Radio page: favorite stations (kept on this device), then Deezer's rows. */
+data class RadioPage(val favorites: List<Station>, val sections: List<StationSection>)
 
 data class Album(
     val id: String,
@@ -271,26 +346,23 @@ data class HistoryStats(
 
 // ---- parsing (org.json; tolerant of {"error":...} payloads) ----
 
+// Every payload is the engine's own JSON: a malformed one is a bug, not a state to show. A
+// call answers its value or {"error":...}, and a list call "null" for none, so each reader takes
+// the shape it reads and nothing for another.
 object Json {
 
-    private fun obj(s: String?): JSONObject? =
-        try {
-            if (s.isNullOrBlank()) null else JSONObject(s)
-        } catch (_: Throwable) {
-            null
-        }
+    private fun shape(s: String?): Char? = s?.firstOrNull { !it.isWhitespace() }
 
-    private fun arr(s: String?): JSONArray? =
-        try {
-            if (s.isNullOrBlank()) null else JSONArray(s)
-        } catch (_: Throwable) {
-            null
-        }
+    private fun obj(s: String?): JSONObject? = s?.takeIf { shape(it) == '{' }?.let(::JSONObject)
 
-    /** True when the payload is missing, unparseable, or carries a non-empty "error". */
-    fun hasError(s: String?): Boolean {
-        val o = obj(s) ?: return true
-        return o.optString("error").isNotEmpty()
+    private fun arr(s: String?): JSONArray? = s?.takeIf { shape(it) == '[' }?.let(::JSONArray)
+
+    /** True when the payload is missing or carries a non-empty "error"; a list (the stations a
+     *  search found, for one) is a reply. */
+    fun hasError(s: String?): Boolean = when (shape(s)) {
+        '[' -> false
+        '{' -> obj(s)!!.optString("error").isNotEmpty()
+        else -> true
     }
 
     private fun JSONObject.artists(key: String): List<Artist> {
@@ -315,8 +387,38 @@ object Json {
             isEpisode = episode,
             unavailable = optBoolean("unavailable"),
             albumId = optString("albumId"),
+            isLive = optBoolean("live"),
+            station = optString("station"),
+            reconnecting = optBoolean("reconnecting"),
+            songId = optString("songId"),
         )
     }
+
+    private fun JSONObject.toStation() = Station(
+        id = optString("id"), name = optString("name"), country = optString("country"),
+        picture = optString("picture"), playable = optBoolean("playable"),
+    )
+
+    fun stations(a: JSONArray?): List<Station> =
+        if (a == null) emptyList() else (0 until a.length()).mapNotNull { a.optJSONObject(it)?.toStation() }
+
+    fun stationsArray(s: String?): List<Station> = stations(JSONArray(s ?: "[]"))
+
+    fun radio(s: String?): RadioPage? {
+        val o = obj(s) ?: return null
+        if (o.optString("error").isNotEmpty()) return null
+        val secs = o.optJSONArray("sections")
+        return RadioPage(
+            stations(o.optJSONArray("favorites")),
+            if (secs == null) emptyList() else (0 until secs.length()).mapNotNull { i ->
+                secs.optJSONObject(i)?.let { StationSection(it.optString("title"), stations(it.optJSONArray("stations"))) }
+            },
+        )
+    }
+
+    fun stationsJson(list: List<Station>): String = JSONArray(list.map {
+        JSONObject().put("id", it.id).put("name", it.name).put("country", it.country).put("picture", it.picture).put("playable", it.playable)
+    }).toString()
 
     private fun JSONObject.toAlbum(): Album {
         val arts = artists("artists")
@@ -396,6 +498,8 @@ object Json {
             .put("artworkUrl", t.artworkUrl)
             .put("explicit", t.explicit)
             .put("unavailable", t.unavailable)
+            .put("live", t.isLive)
+            .put("station", t.station)
     }
 
     fun playlists(s: String?): List<Playlist> = playlistsOf(obj(s)?.optJSONArray("playlists"))
@@ -628,9 +732,9 @@ object Json {
         }
     }
 
-    // FavoriteIDsJSON returns a bare JSON array of track-id strings (e.g.
-    // ["123","456"]); {"error"}, a missing reply or unparseable yields null.
-    fun favoriteIds(s: String?): Set<String>? {
+    // A bare JSON array of strings (FavoriteKeysJSON); "null", {"error"}, a missing reply or
+    // unparseable yields null.
+    fun stringSet(s: String?): Set<String>? {
         val arr = arr(s) ?: return null
         return buildSet {
             for (i in 0 until arr.length()) arr.optString(i).takeIf { it.isNotBlank() }?.let { add(it) }

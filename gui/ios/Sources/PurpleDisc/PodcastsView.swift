@@ -12,7 +12,7 @@ struct PodcastsView: View {
         Group {
             if !hasSearched {
                 ContentUnavailableMessage(
-                    systemImage: "mic.fill", title: "Search Podcasts",
+                    systemImage: "mic.fill", title: "Search podcasts",
                     message: String(localized: "Find shows by name to browse their episodes.")
                 )
             } else if isLoading {
@@ -167,6 +167,7 @@ struct PodcastDetailView: View {
         }
         .listStyle(.plain)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { FavoriteToolbarHeart(kind: "podcast", id: podcast.id) } }
         .task { await load() }
         .refreshable { await load() }
     }

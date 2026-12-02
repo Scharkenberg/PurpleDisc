@@ -13,7 +13,6 @@
     <string name="action_play">تشغيل</string>
     <string name="action_next">التالي</string>
     <string name="action_previous">السابق</string>
-    <string name="action_play_all">تشغيل الكل</string>
     <string name="action_login">تسجيل الدخول</string>
     <string name="common_enable">تفعيل</string>
     <string name="common_off">إيقاف</string>
@@ -72,6 +71,11 @@
     <string name="setting_replaygain_sub">توحيد مستوى الصوت بين الأغاني</string>
     <string name="setting_gapless_title">تشغيل دون فواصل</string>
     <string name="setting_gapless_sub">بلا صمت بين الأغاني</string>
+    <string name="setting_after_search_title">بعد مقطع من البحث</string>
+    <string name="setting_after_search_sub">ما يُشغَّل عند انتهاء مقطع اخترته من نتائج البحث</string>
+    <string name="after_search_results">النتائج التالية</string>
+    <string name="after_search_nothing">لا شيء</string>
+    <string name="after_search_radio">راديو من هذا المقطع</string>
     <string name="settings_crossfade">التلاشي المتقاطع</string>
     <string name="crossfade_seconds">%1$d ث</string>
     <string name="settings_eq_sub">موازن من 10 نطاقات، إعدادات مسبقة وصوت أحادي</string>
@@ -153,14 +157,11 @@
     <string name="nav_library">المكتبة</string>
 
     <string name="tv_load_error">تعذّر التحميل — تحقق من اتصالك.</string>
-    <string name="tv_flow_mix">Flow · مزيجك الخاص</string>
-    <string name="tv_made_for_you">صُنع من أجلك</string>
     <string name="tv_your_library">مكتبتك</string>
     <string name="tv_liked_songs">الأغاني المفضلة</string>
     <string name="tv_your_playlists">قوائم التشغيل الخاصة بك</string>
     <string name="tv_nothing_saved">لا شيء محفوظ بعد.</string>
     <string name="tv_search_hint">ابحث عن أغانٍ وألبومات وقوائم تشغيل</string>
-    <string name="tv_featured">مميّز</string>
 
     <string name="tv_login_manual_prompt">الصق ARL الخاص بـ Deezer</string>
     <string name="tv_login_web_prompt">سجّل الدخول إلى Deezer — يُلتقط ARL نيابةً عنك</string>
@@ -190,8 +191,32 @@
     <string name="tv_update_failed">تعذّر التحقق — حاول مرة أخرى</string>
     <string name="tv_update_available">يتوفر تحديث: %1$s</string>
     <string name="tv_up_to_date">محدَّث (v%1$s)</string>
-    <string name="tv_toggle_on">تشغيل</string>
-    <string name="tv_toggle_off">إيقاف</string>
+    <string name="playlist_edit">تعديل التفاصيل</string>
+    <string name="playlist_description">الوصف</string>
+    <string name="playlist_private">خاصة</string>
+    <string name="playlist_private_sub">أنت فقط من يمكنه رؤيتها</string>
+    <string name="playlist_collaborative">تعاونية</string>
+    <string name="playlist_collaborative_sub">يمكن للآخرين إضافة مقاطع</string>
+    <string name="sort_default">الترتيب الافتراضي</string>
+    <string name="sort_artist_az">الفنان أ–ي</string>
+    <string name="sort_album_az">الألبوم أ–ي</string>
+    <string name="action_sort">ترتيب</string>
+    <string name="queue_save_playlist">حفظ كقائمة تشغيل</string>
+    <string name="queue_saved_playlist">حُفظت باسم %1$s</string>
+    <string name="settings_theme">المظهر</string>
+    <string name="theme_system">النظام</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_dark">داكن</string>
+    <string name="pin_home">تثبيت في الرئيسية</string>
+    <string name="unpin_home">إلغاء التثبيت من الرئيسية</string>
+    <string name="pin_home_full">لا تتسع الرئيسية لمزيد من العناصر المثبتة</string>
+    <string name="home_pinned">المثبتة</string>
+    <string name="tv_more_settings">مزيد من الإعدادات</string>
+    <string name="tv_more_settings_sub">التلاشي المتقاطع والمحتوى الصريح ووضع عدم الاتصال والتنزيلات والمزيد</string>
+    <string name="tv_flow_moods">أمزجة Flow</string>
+    <string name="search_recent_queries">عمليات البحث الأخيرة</string>
+    <string name="search_recent_picks">فُتحت مؤخرًا</string>
+    <string name="tv_open_player">فتح المشغل</string>
 
     <plurals name="n_tracks">
         <item quantity="zero">%1$d أغنية</item>
@@ -233,6 +258,9 @@
     <string name="download_saved_generic">تم تنزيل %1$s</string>
     <string name="download_failed">فشل التنزيل: %1$s</string>
     <string name="download_failed_generic">فشل التنزيل</string>
+    <string name="download_canceled">أُلغي التنزيل: %1$s</string>
+    <string name="downloads_title">التنزيلات</string>
+    <string name="download_waiting">في الانتظار…</string>
     <string name="favorite_update_failed">تعذّر تحديث الإعجاب — تحقّق من اتصالك.</string>
     <string name="preview_chip">معاينة</string>
     <string name="account_free_hint">حساب مجاني · جودة قياسية (128 kbps)</string>
@@ -274,6 +302,8 @@
     <string name="cd_reorder">إعادة الترتيب</string>
     <string name="settings_material_you">Material You</string>
     <string name="settings_material_you_hint">طابق ألوان نظامك</string>
+    <string name="settings_launch_mark">حركة بدء التشغيل</string>
+    <string name="settings_launch_mark_hint">ارسم الشعار عند بدء التطبيق</string>
     <string name="load_failed">تعذّر تحميل هذه الصفحة.</string>
     <string name="lyrics_translation">الترجمة</string>
     <string name="playback_failed">تعذّر تشغيل هذا المقطع.</string>
@@ -292,7 +322,7 @@
     <string name="ban_track">عدم اقتراح هذا المقطع</string>
     <string name="ban_artist">عدم اقتراح هذا الفنان</string>
     <string name="ban_done">حسنًا. لن نقترح هذا المقطع مرة أخرى</string>
-    <string name="offline_keep">متاح بلا اتصال</string>
+    <string name="offline_keep">حفظ دون اتصال</string>
     <string name="offline_remove">إزالة من وضع عدم الاتصال</string>
     <string name="queue_remove">إزالة من قائمة الانتظار</string>
     <string name="queue_move_up">نقل لأعلى</string>
@@ -348,4 +378,18 @@
     <string name="list_no_match">لا شيء يطابق بحثك.</string>
     <string name="menu_go_to_album">الانتقال إلى الألبوم</string>
     <string name="charts_all_genres">كل الأنواع</string>
+    <string name="widget_description">المقطع قيد التشغيل مع السابق والتشغيل/الإيقاف المؤقت والتالي</string>
+    <string name="cd_output_switcher">مخرج الصوت</string>
+    <string name="no_playable_tracks">لا توجد مقاطع قابلة للتشغيل.</string>
+    <string name="radio_title">الراديو المباشر</string>
+    <string name="radio_live">مباشر</string>
+    <string name="radio_reconnecting">جارٍ إعادة الاتصال…</string>
+    <string name="radio_favorites">المحطات المفضلة</string>
+    <string name="radio_stations">المحطات</string>
+    <string name="radio_empty">لا توجد محطات حاليًا.</string>
+    <string name="radio_unplayable">لا يمكن تشغيل هذه المحطة.</string>
+    <string name="radio_add_fav">إضافة إلى المفضلة</string>
+    <string name="radio_remove_fav">إزالة من المفضلة</string>
+    <string name="radio_play">تشغيل المحطة</string>
+    <string name="format_setting">إعداد الجودة: %1$s</string>
 </resources>

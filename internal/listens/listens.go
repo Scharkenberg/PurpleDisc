@@ -38,6 +38,7 @@ func (c Context) radio() bool {
 type Start struct {
 	ID      string
 	Episode bool // a podcast episode, else a song
+	Live    bool // a radio station (ID is the station's)
 	Context Context
 	Shuffle bool
 	Repeat  int // 0 off, 1 all, 2 one
@@ -89,11 +90,7 @@ func (l *Log) Started(s Start) {
 	ended := l.takeEndedLocked()
 	l.open = &session{start: s, ts: ts.Unix(), stream: deezer.NewUUID()}
 	l.mu.Unlock()
-	t := "song"
-	if s.Episode {
-		t = "episode"
-	}
-	l.send(ended, &deezer.ListenMedia{ID: s.ID, Type: t})
+	l.send(ended, &deezer.ListenMedia{ID: s.ID, Type: mediaType(s)})
 }
 
 // Ended reports what was heard of a track that stopped playing. A track this
@@ -204,12 +201,21 @@ func (l *Log) drain() {
 // wait waits for the sends under way (tests).
 func (l *Log) wait() { l.sends.Wait() }
 
+// mediaType is how the log names what s plays: Deezer's web player logs a station as
+// "live_stream" (measured 2026-11-30).
+func mediaType(s Start) string {
+	switch {
+	case s.Live:
+		return "live_stream"
+	case s.Episode:
+		return "episode"
+	}
+	return "song"
+}
+
 // params is the log entry of the listen li of the track s started.
 func params(s *session, li audio.Listen) json.RawMessage {
-	media := "song"
-	if s.start.Episode {
-		media = "episode"
-	}
+	media := mediaType(s.start)
 	b2i := func(b bool) int {
 		if b {
 			return 1

@@ -25,19 +25,19 @@ struct ChartsView: View {
                 } else {
                     VStack(alignment: .leading, spacing: 28) {
                         if !charts.tracks.isEmpty {
-                            SectionHeader(title: "Top Tracks")
+                            SectionHeader(title: "Top tracks")
                             TrackRail(tracks: charts.tracks)
                         }
                         if !charts.albums.isEmpty {
-                            SectionHeader(title: "Top Albums")
+                            SectionHeader(title: "Top albums")
                             AlbumRail(albums: charts.albums)
                         }
                         if !charts.artists.isEmpty {
-                            SectionHeader(title: "Top Artists")
+                            SectionHeader(title: "Top artists")
                             ArtistRail(artists: charts.artists)
                         }
                         if !charts.playlists.isEmpty {
-                            SectionHeader(title: "Top Playlists")
+                            SectionHeader(title: "Top playlists")
                             PlaylistRail(playlists: charts.playlists)
                         }
                     }
@@ -70,7 +70,7 @@ struct ArtistRail: View {
                 ForEach(artists) { artist in
                     NavigationLink { ArtistView(artistID: artist.id, artistName: artist.name) } label: {
                         VStack(spacing: 6) {
-                            RemoteArtwork(url: artist.artworkUrl, cornerRadius: 65)
+                            RemoteArtwork(url: artist.artworkUrl, cornerRadius: 55)
                                 .frame(width: 110, height: 110)
                                 .clipShape(Circle())
                             Text(artist.name)

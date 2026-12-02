@@ -1,5 +1,3 @@
-//go:build cgo
-
 package audio
 
 // dr_flac (public domain or MIT-0), compiled here; flac_cgo.go holds the Go side. The

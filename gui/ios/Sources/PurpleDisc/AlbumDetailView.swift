@@ -9,6 +9,7 @@ struct AlbumDetailView: View {
     @State private var tracks: [Track] = []
     @State private var isLoading = true
     @State private var errorText: String?
+    @State private var addingWhole = false
 
     private var isPremium: Bool { session.account?.premium ?? false }
 
@@ -41,7 +42,19 @@ struct AlbumDetailView: View {
         }
         .listStyle(.plain)
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $addingWhole) {
+            AddToPlaylistSheet(track: Track(id: album.id, name: album.name, durationMs: 0), collectionKind: "album")
+        }
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { FavoriteToolbarHeart(kind: "album", id: album.id) }
+            // The album's menu: play next, add to queue, add to a playlist, favorite, share.
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    ItemMenu(kind: "album", id: album.id, name: album.name, addingToPlaylist: $addingWhole)
+                } label: {
+                    Label("More", systemImage: "ellipsis.circle")
+                }
+            }
             // Downloads are premium-only (Free streams but can't download), so
             // the menu is shown only for a paid plan.
             if isPremium {

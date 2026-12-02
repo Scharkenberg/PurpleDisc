@@ -15,10 +15,14 @@ internal sealed class Library
     public const string PlaylistsKey = "playlists";
     public const string LikedKey = "liked";
     public const string ChartsKey = "charts";
+    // The Radio page: favorite stations, then Deezer's rows of stations.
+    public const string RadioKey = "radio";
     // The favorite albums, artists and podcasts: Key(LibraryKind, "album"), ...
     public const string LibraryKind = "library";
     // What the account pinned to Home.
     public const string PinnedKey = "pinned";
+    // Changed's key when the favorites set changed.
+    public const string FavoritesKey = "favorites";
 
     private static readonly TimeSpan MaxAge = TimeSpan.FromMinutes(Timing.LibraryMaxAgeMinutes);
 
@@ -33,10 +37,13 @@ internal sealed class Library
     // Collections (kind:id keys) in use order, most recent first, and the same for lyrics. Other keys are kept.
     private readonly LinkedList<string> _recent = new(), _recentOther = new();
     private readonly Dictionary<string, Task<Reply>> _inFlight = new();
-    private readonly Dictionary<string, bool> _likesSinceSeed = new();
     // Every stored track by id, kept with the entries, for Enrich.
     private readonly Dictionary<string, Track> _known = new();
-    private HashSet<string> _likedIds = new();
+    // The engine's favorites set ("track:<id>", "album:<id>", ..., "own:<id>"), null until read;
+    // toggles under way lie over it until the engine has taken them.
+    private HashSet<string>? _favorites;
+    private readonly Dictionary<string, bool> _toggling = new();
+    private long _favoritesVersion = -1;
     private int _session;
 
     public event Action<string>? Changed;
@@ -49,7 +56,22 @@ internal sealed class Library
     public IReadOnlyList<Playlist> Playlists => Peek<PlaylistsReply>(PlaylistsKey)?.Playlists ?? Home?.Playlists ?? [];
     public IReadOnlyList<Track>? LikedTracks => Peek<TracksReply>(LikedKey)?.Tracks;
 
-    public bool IsLiked(string id) => _likedIds.Contains(id);
+    public bool IsLiked(string id) => Has("track:" + id) == true;
+
+    private bool? Has(string key) => _toggling.TryGetValue(key, out bool on) ? on : _favorites?.Contains(key);
+
+    // Reads the engine's set when its version moved (the poll's slow tick, and sign-in).
+    internal async void FollowFavorites(long version)
+    {
+        if (version == _favoritesVersion) return;
+        _favoritesVersion = version;
+        int session = _session;
+        var keys = await Task.Run(DeezerCore.FavoriteKeys);
+        if (session != _session || version != _favoritesVersion) return;
+        _favorites = keys == null ? null : new HashSet<string>(keys);
+        Changed?.Invoke(FavoritesKey);
+        App.Player.RefreshLikes();
+    }
 
     // A playlist is the account's own when its owner is the signed-in user.
     public bool IsOwn(string ownerId) => ownerId.Length > 0 && App.Session.AccountKnown && ownerId == App.Session.Account.UserId;
@@ -133,8 +155,9 @@ internal sealed class Library
         _recent.Clear();
         _recentOther.Clear();
         _inFlight.Clear();
-        _likesSinceSeed.Clear();
-        _likedIds = new();
+        _toggling.Clear();
+        _favorites = null;
+        _favoritesVersion = -1;
     }
 
     // A value from an earlier run, shown until the fetch in flight replaces it.
@@ -180,8 +203,6 @@ internal sealed class Library
         if (offline != App.Offline.Mode && Split(key).Kind is "album" or "playlist") return reply;
         Store(key, reply, DateTime.UtcNow);
         Stored?.Invoke(key, reply);
-        if (key == LikedKey)
-            foreach (var t in ((TracksReply)reply).Tracks) _likedIds.Add(t.Id);
         return reply;
     }
 
@@ -216,6 +237,7 @@ internal sealed class Library
             "lyrics" => DeezerCore.Lyrics(id),
             LibraryKind => DeezerCore.LibraryList(id),
             PinnedKey => DeezerCore.Pinned(),
+            RadioKey => DeezerCore.Radio(),
             _ => throw new ArgumentException("unknown library key " + key),
         };
     }
@@ -272,40 +294,31 @@ internal sealed class Library
         Changed?.Invoke(key);
     }
 
-    // Seeds the liked ids at sign-in. Likes made while it runs are kept.
-    public async Task RefreshLikedIdsAsync()
-    {
-        _likesSinceSeed.Clear();
-        int session = _session;
-        var (ids, error) = await Task.Run(DeezerCore.FavoriteIds);
-        if (session != _session || error.Length > 0) return;
-        var set = new HashSet<string>(ids);
-        foreach (var (id, liked) in _likesSinceSeed)
-        {
-            if (liked) set.Add(id);
-            else set.Remove(id);
-        }
-        _likedIds = set;
-    }
-
     // Applied at once and rolled back when Deezer refuses it; false then.
     public async Task<bool> SetLikedAsync(Track t, bool liked)
     {
-        string id = t.Id;
+        string id = t.Id, key = "track:" + id;
+        _toggling[key] = liked;
         ApplyLike(t, liked);
-        _likesSinceSeed[id] = liked;
         int session = _session;
         bool ok = await Task.Run(() => (liked ? DeezerCore.DZAddFavorite(id) : DeezerCore.DZRemoveFavorite(id)) != 0);
-        if (ok || session != _session) return ok;
-        _likesSinceSeed.Remove(id);
-        ApplyLike(t, !liked);
-        return false;
+        if (session != _session) return ok;
+        Settle(key, liked, ok);
+        if (!ok) ApplyLike(t, !liked);
+        return ok;
+    }
+
+    // A toggle the engine answered: taken into the kept set, or dropped when refused.
+    private void Settle(string key, bool on, bool ok)
+    {
+        _toggling.Remove(key);
+        if (!ok || _favorites == null) return;
+        if (on) _favorites.Add(key);
+        else _favorites.Remove(key);
     }
 
     private void ApplyLike(Track t, bool liked)
     {
-        if (liked) _likedIds.Add(t.Id);
-        else _likedIds.Remove(t.Id);
         var tracks = LikedTracks;
         if (tracks == null) return;
         int i = FindById(tracks, t.Id);
@@ -335,28 +348,47 @@ internal sealed class Library
         return p;
     }
 
-    // Whether an album, artist, playlist or podcast is a favorite, from the kept lists; null when
-    // they are not loaded.
-    public bool? IsFavorite(string kind, string id)
+    // Whether an album, artist, playlist or podcast is a favorite, from the engine's set; null
+    // while it is not read.
+    public bool? IsFavorite(string kind, string id) => Has(kind + ":" + id);
+
+    // An item's heart by the engine's key for it: a track's like, a station's favorite, ...
+    public bool? ItemFavorite(Track t) => Has(Rules.ItemKey(t.Kind, t.Id));
+
+    // Likes a track or makes a station a favorite, as the engine's key for it says.
+    public Task<bool> SetItemFavoriteAsync(Track t, bool on)
     {
-        if (kind == "playlist") return Peek<PlaylistsReply>(PlaylistsKey) is { } p ? p.Playlists.Any(x => x.Id == id) : null;
-        if (Peek<LibraryReply>(Key(LibraryKind, kind)) is not { } r) return null;
-        return r.Albums.Any(a => a.Id == id) || r.Artists.Any(a => a.Id == id) || r.Podcasts.Any(p => p.Id == id);
+        string key = Rules.ItemKey(t.Kind, t.Id);
+        string kind = key[..key.IndexOf(':')];
+        return kind == "track" ? SetLikedAsync(t, on) : SetFavoriteAsync(kind, t.Id, on);
     }
 
     // Adds or removes a favorite.
     public async Task<bool> SetFavoriteAsync(string kind, string id, bool on)
     {
+        string fav = kind + ":" + id;
+        _toggling[fav] = on;
+        Changed?.Invoke(FavoritesKey);
         int session = _session;
         bool ok = await Task.Run(() => DeezerCore.DZSetFavorite(kind, id, on ? 1 : 0) != 0);
-        if (ok && session == _session) KeepFavorite(kind, id, on);
+        if (session != _session) return ok;
+        Settle(fav, on, ok);
+        if (ok) KeepFavorite(kind, id, on);
+        else Changed?.Invoke(FavoritesKey);
         return ok;
     }
 
-    // A removed favorite leaves the kept list at once; an added one drops the list, so its page
-    // reads it again. Either way the list's page hears it.
+    // A removed favorite leaves the kept list at once; an added one drops the list, which its page
+    // reads again.
     internal void KeepFavorite(string kind, string id, bool on)
     {
+        if (kind == "livestream")
+        {
+            // The Radio page lists the favorite stations first: it reads them again.
+            Remove(RadioKey);
+            Changed?.Invoke(RadioKey);
+            return;
+        }
         string key = kind == "playlist" ? PlaylistsKey : Key(LibraryKind, kind);
         if (!on && kind == "playlist") EditPlaylists(list => list.RemoveAll(p => p.Id == id));
         else if (!on) Edit<LibraryReply>(key, r => r with
@@ -415,6 +447,18 @@ internal sealed class Library
         if (!ok || session != _session) return ok;
         EditPlaylist(playlistId, x => x with { TrackCount = x.TrackCount + 1 });
         Edit<TracksReply>(Key("playlist", playlistId), r => r with { Tracks = new List<Track>(r.Tracks) { t } });
+        return true;
+    }
+
+    // Every track of an album or playlist added in one request (DZAddCollectionToPlaylist); the
+    // playlist's kept tracks are read again when next shown.
+    public async Task<bool> AddCollectionToPlaylistAsync(string playlistId, string kind, string id)
+    {
+        int session = _session;
+        int n = await Task.Run(() => DeezerCore.DZAddCollectionToPlaylist(kind, id, playlistId));
+        if (n < 0 || session != _session) return n >= 0;
+        EditPlaylist(playlistId, x => x with { TrackCount = x.TrackCount + n });
+        Remove(Key("playlist", playlistId));
         return true;
     }
 

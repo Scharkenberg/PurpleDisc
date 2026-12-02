@@ -2,11 +2,13 @@
 // lyrics, queue, Connect, volume and More on the right. It only follows Player.
 
 using System;
+using System.Linq;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 
 namespace PurpleDisc;
 
@@ -16,13 +18,18 @@ internal sealed class PlayerBar
 
     private readonly Art _art = new(ArtShape.Small, Size.BarArt);
     private readonly Button _artButton = new() { Style = Ui.Styles.SubtleFlush };
-    private readonly TextBlock _title = Ui.Text("", TextKind.Strong);
+    internal readonly TextBlock _title = Ui.Text("", TextKind.Strong);
     private readonly Border _explicit = Ui.ExplicitChip();
-    private readonly TextBlock _artistText = Ui.Text("", TextKind.SecondaryCaption);
+    internal readonly TextBlock _artistText = Ui.Text("", TextKind.SecondaryCaption);
     private readonly HyperlinkButton _artist;
     private readonly TextBlock _formatText = Ui.ChipText("");
     internal readonly Border _format;
-    private readonly Button _like;
+    internal readonly Button _formatButton;
+    private readonly TextBlock _formatLabel = Ui.Text("", TextKind.Strong);
+    private readonly TextBlock _formatDetail = Ui.Text("", TextKind.SecondaryCaption);
+    private readonly TextBlock _formatSetting = Ui.Text("", TextKind.SecondaryCaption);
+    private string _formatName = "";
+    internal readonly Button _like;
     private readonly FrameworkElement _nowPlaying, _idle;
     internal readonly FrameworkElement _elsewhere;
     private readonly Art _elsewhereArt = new(ArtShape.Small, Size.BarArt);
@@ -36,9 +43,9 @@ internal sealed class PlayerBar
     internal readonly StackPanel _transport;
     private readonly StackPanel _center;
 
-    private readonly ToggleButton _shuffle;
+    internal readonly ToggleButton _shuffle;
     private readonly Button _prev, _next, _play;
-    private readonly ToggleButton _repeat;
+    internal readonly ToggleButton _repeat;
     private readonly FontIcon _playIcon = Ui.Icon(Icons.Play);
     private readonly FontIcon _repeatIcon = Ui.Icon(Icons.Repeat), _volumeIcon = Ui.Icon(Icons.Volume);
     private readonly ProgressRing _playRing = Ui.Square(new ProgressRing { Style = Ui.Styles.PlayRing, IsActive = false }, Size.PlayRing);
@@ -54,6 +61,8 @@ internal sealed class PlayerBar
     private readonly TextBlock _connectStatus = Ui.Text("", TextKind.SecondaryCaption, wrap: true);
     private readonly TextBlock _sleepStatus = Ui.Text("", TextKind.SecondaryCaption, wrap: true);
     private WidthClass _width = WidthClass.Wide;
+    private double _hostWidth;             // the width the bar's host gives it (0 before it has one)
+    private double _transportMin, _centerFloor, _centerTarget, _centerMax; // set by ApplyWidth for Balance
     private double _unmuted = 1;
     private string _shownId = "";
     private bool _seeking;                 // the seek thumb is held: the clock leaves it alone
@@ -63,6 +72,8 @@ internal sealed class PlayerBar
     private readonly Action _applySeek;
 
     public Grid Root { get; }
+    // The playing cover's color from the bar's start side.
+    private readonly LinearGradientBrush _wash = CoverTint.NewBrush(vertical: false);
 
     public event Action<bool>? LyricsToggled;
     public event Action<bool>? QueueToggled;
@@ -71,7 +82,7 @@ internal sealed class PlayerBar
     {
         _artButton.Content = _art.Root;
         _artButton.Click += (_, _) => LyricsToggled?.Invoke(true);
-        Ui.Name(_artButton, Loc.S("Tooltip_Lyrics"));
+        Ui.Name(_artButton, Loc.S("Tooltip_Lyrics"), Shortcuts.LyricsKeys);
         // Now playing scrolls once per track when it doesn't fit, and again on hover.
         _artist = new HyperlinkButton
         {
@@ -88,6 +99,14 @@ internal sealed class PlayerBar
             if (Player.Current is { } t) Player.Like(t, !Player.IsLiked(t.Id));
         });
         _format = Ui.Chip(_formatText);
+        // The chip shows the codec; a click opens the stream's details, read when the panel opens.
+        var formatPanel = Ui.Stack(Space.XS, _formatLabel, _formatDetail, _formatSetting);
+        // Two or three short lines: as wide as they are, not the width of the bar's other flyouts.
+        formatPanel.FlowDirection = Loc.FlowDirection;
+        var formatFlyout = new Flyout { Content = formatPanel };
+        formatFlyout.Opening += (_, _) => FillFormat();
+        _formatButton = FormatButton(_format);
+        _formatButton.Flyout = formatFlyout;
         // The title opens the track's overview page.
         var title = new Button
         {
@@ -98,15 +117,17 @@ internal sealed class PlayerBar
         Ui.Name(title, Loc.S("Menu_TrackDetails"));
         title.Click += (_, _) =>
         {
-            if (Player.Current is { } t) TrackView.Open(t);
+            if (Player.Current is { IsLive: true } s)
+                StationView.Open(new Station { Id = s.Id, Name = s.Station.Length > 0 ? s.Station : s.Name, Picture = s.ArtworkUrl, Playable = !s.Unavailable });
+            else if (Player.Current is { } t) TrackView.Open(t);
         };
         _title.FontSize = _elsewhereTitle.FontSize = Size.BarTitleFont;
         _artistText.FontSize = _elsewhereArtist.FontSize = Size.BarArtistFont;
         var lines = Ui.Stack(0, Ui.Grid("auto *", 0, _explicit, title), _artist);
         lines.VerticalAlignment = VerticalAlignment.Center;
         // Like over the codec chip, centered beside the text.
-        _format.HorizontalAlignment = HorizontalAlignment.Center;
-        var side = Ui.Stack(0, _like, _format);
+        _formatButton.HorizontalAlignment = HorizontalAlignment.Center;
+        var side = Ui.Stack(0, _like, _formatButton);
         side.VerticalAlignment = VerticalAlignment.Center;
         _nowPlaying = Ui.Grid("auto * auto", Space.S, _artButton, lines, side);
         _nowPlaying.VerticalAlignment = VerticalAlignment.Center;
@@ -118,7 +139,12 @@ internal sealed class PlayerBar
         playContent.Children.Add(_playIcon);
         playContent.Children.Add(_playRing);
         _play = Ui.PlayButton(playContent);
-        _play.Click += (_, _) => Player.TogglePlayPause();
+        _play.Click += (_, _) =>
+        {
+            // Starting playback sends a ring out of the button.
+            if (Player.State != PlayState.Playing) Motion.Ring(_play);
+            Player.TogglePlayPause();
+        };
         _repeat = Ui.IconToggle(Icons.Repeat, "Tooltip_RepeatOff", _ => CycleRepeat(), turn: true);
         _repeat.Content = _repeatIcon;
         _transport = Ui.Row(Space.XS, _shuffle, _prev, _play, _next, _repeat);
@@ -153,6 +179,7 @@ internal sealed class PlayerBar
         _center.VerticalAlignment = VerticalAlignment.Center;
 
         _lyrics = Ui.IconToggle(Icons.Lyrics, "Tooltip_Lyrics", on => LyricsToggled?.Invoke(on));
+        Ui.Name(_lyrics, Loc.S("Tooltip_Lyrics"), Shortcuts.LyricsKeys);
         _queue = Ui.IconToggle(Icons.Queue, "Tooltip_Queue", on => QueueToggled?.Invoke(on));
         _connectFlyout = Ui.Flyout("Connect_Title", Ui.Stack(Space.S, _connectStatus, _devices));
         _connectFlyout.Opened += (_, _) => RefreshDevices();
@@ -217,16 +244,29 @@ internal sealed class PlayerBar
         Root.ColumnDefinitions[1].MinWidth = Size.BarCenterMin;
         Root.ColumnDefinitions[1].MaxWidth = Size.BarCenterMax;
         Root.Style = Ui.Styles.Bar;
+        Root.Background = _wash;
         Root.Padding = Pad.Bar;
-        Ui.OnWidthClass(Root, ApplyWidth);
-        // The bar's own width grows with the minimums Balance sets: the space it is given decides.
+        ApplyWidth(_width);
+        // The bar's own width grows with the minimums Balance sets: the space it is given decides,
+        // its width class too.
         RoutedEventHandler? loaded = null;
         loaded = (_, _) =>
         {
             Root.Loaded -= loaded;
-            if (Root.Parent is FrameworkElement host) host.SizeChanged += (_, e) => Balance(e.NewSize.Width);
+            if (Root.Parent is not FrameworkElement host) return;
+            host.SizeChanged += (_, e) =>
+            {
+                var c = Breakpoint.Of(e.NewSize.Width);
+                _hostWidth = e.NewSize.Width;
+                if (c != _width) ApplyWidth(c);
+                else Balance(e.NewSize.Width);
+            };
+            var now = Breakpoint.Of(host.ActualWidth);
+            _hostWidth = host.ActualWidth;
+            ApplyWidth(host.ActualWidth > 0 ? now : _width);
         };
         Root.Loaded += loaded;
+        Root.ActualThemeChanged += (_, _) => RenderWash();
 
         Player.TrackChanged += RenderTrack;
         Player.StateChanged += RenderTransport;
@@ -264,6 +304,19 @@ internal sealed class PlayerBar
     public void RenderPosition()
     {
         if (_seeking) return;
+        if (Player.IsLive)
+        {
+            // A station has no position: LIVE where the times were, an empty slider. Its text
+            // takes the times' room, measured once on the way in.
+            if (_shownDur != -1) Balance(_hostWidth);
+            _shownDur = -1;
+            _shownSec = -1;
+            _seekTarget = 0;
+            Ui.Quietly(_seek, _applySeek);
+            Ui.SetText(_pos, Loc.S(Player.LiveNow?.Reconnecting == true ? "Radio_Reconnecting" : "Radio_Live"));
+            Ui.SetText(_dur, "");
+            return;
+        }
         long pos = Player.PositionMs, dur = Player.DurationMs;
         if (dur != _shownDur)
         {
@@ -273,6 +326,8 @@ internal sealed class PlayerBar
             _seek.Maximum = Math.Max(dur, 1);
             Ui.SetText(_dur, dur > 0 ? Fmt.Time(dur) : "");
             RenderEnabled();
+            // An hour-long item's times need more room than a track's.
+            Balance(_hostWidth);
         }
         _seekTarget = dur > 0 ? Math.Min(pos, dur) : 0;
         Ui.Quietly(_seek, _applySeek);
@@ -283,12 +338,16 @@ internal sealed class PlayerBar
         Ui.SetText(_pos, Fmt.Time(pos));
     }
 
+    // The playing cover's color behind the bar.
+    private void RenderWash() => _ = CoverTint.Paint(_wash, Player.Current?.ArtworkUrl ?? "", Root);
+
     internal void RenderTrack()
     {
         string id = Player.Current?.Id ?? "";
         bool fade = id.Length > 0 && _shownId.Length > 0 && id != _shownId;
         _shownId = id;
         RenderSlot();
+        RenderWash();
         if (fade) Ui.CrossFade(_nowPlaying, RenderNowPlaying);
         else RenderNowPlaying();
         RenderEnabled();
@@ -308,7 +367,19 @@ internal sealed class PlayerBar
 
     private void RenderNowPlaying()
     {
-        if (Player.Current is { } t)
+        if (Player.Current is { IsLive: true } st)
+        {
+            // A station: what it plays now on line one, its artist and the station on line two.
+            var now = Player.LiveNow;
+            string station = st.Station.Length > 0 ? st.Station : st.Name;
+            _art.Set(now is { ArtworkUrl.Length: > 0 } ? now.ArtworkUrl : st.ArtworkUrl);
+            Ui.SetText(_title, now is { Name.Length: > 0 } ? now.Name : station);
+            _explicit.Visibility = Visibility.Collapsed;
+            Ui.SetText(_artistText, now is { ArtistLine.Length: > 0 } ? now.ArtistLine + " · " + station : now is { Name.Length: > 0 } ? station : "");
+            _artist.IsEnabled = false;
+            RenderPosition();
+        }
+        else if (Player.Current is { } t)
         {
             _art.Set(t.ArtworkUrl);
             Ui.SetText(_title, t.Name);
@@ -346,8 +417,8 @@ internal sealed class PlayerBar
     {
         var t = Player.Current;
         bool liked = t != null && Player.IsLiked(t.Id);
-        _like.IsEnabled = t is { IsEpisode: false, Id.Length: > 0 } && !App.Offline.Mode;
-        Ui.ShowLiked(_like, liked);
+        _like.IsEnabled = t is { IsEpisode: false, Id.Length: > 0 } && Player.HeartOf(t) != null && !App.Offline.Mode;
+        Ui.ShowLiked(_like, liked, Shortcuts.LikeKeys);
     }
 
     internal void RenderTransport()
@@ -393,15 +464,42 @@ internal sealed class PlayerBar
         bool any = Player.Current != null || Player.Queue.Count > 0;
         foreach (var c in new Control[] { _shuffle, _prev, _play, _next, _repeat })
             c.IsEnabled = any;
+        // What the engine refuses for the current item (a station: shuffle, repeat, lyrics, seek) is
+        // disabled; a shortcut for it shows the engine's reason (Shortcuts).
+        if (Player.Refuses("shuffle")) _shuffle.IsEnabled = false;
+        if (Player.Refuses("repeat")) _repeat.IsEnabled = false;
+        _lyrics.IsEnabled = !Player.Refuses("lyrics");
         // While loading the engine still plays the old stream: a seek would move that one.
-        _seek.IsEnabled = any && Player.DurationMs > 0 && Player.State != PlayState.Loading;
+        _seek.IsEnabled = any && !Player.Refuses("seek") && Player.DurationMs > 0 && Player.State != PlayState.Loading;
     }
 
     internal void RenderFormat()
     {
-        string text = Player.IsPreview ? Loc.S("Preview_Badge") : Fmt.FormatChip(Player.Format);
+        string text = Player.IsPreview ? Loc.S("Preview_Badge") : Player.FormatChip;
         _formatText.Text = text;
-        _format.Visibility = Ui.Show(text.Length > 0 && Player.Current != null);
+        _formatButton.Visibility = _format.Visibility = Ui.Show(text.Length > 0 && Player.Current != null);
+        // Named for what a click shows: the audio quality of what plays.
+        string name = Loc.S("Settings_AudioQuality") + ": " + (Player.Format.Length > 0 ? Player.Format : text);
+        if (name != _formatName)
+        {
+            _formatName = name;
+            Ui.Name(_formatButton, name);
+        }
+    }
+
+    // The format panel, each fact once (the engine's Details): the stream as it plays, what else
+    // its decoder found or the preview, and the quality setting when a track plays below it.
+    private void FillFormat()
+    {
+        var d = DeezerCore.FormatDetails();
+        _formatLabel.Text = d.Label.Length > 0 ? d.Label : Player.Format;
+        var parts = new System.Collections.Generic.List<string>();
+        if (d.Detail.Length > 0) parts.Add(d.Detail);
+        if (d.Preview) parts.Add(Loc.S("Preview_Badge"));
+        _formatDetail.Text = string.Join(" · ", parts);
+        _formatDetail.Visibility = Ui.Show(parts.Count > 0);
+        _formatSetting.Text = Loc.S("Settings_AudioQuality") + ": " + d.Setting;
+        _formatSetting.Visibility = Ui.Show(d.Setting.Length > 0);
     }
 
     // Below Narrow the art, lyrics and Connect make room (the last two move into More), so the
@@ -414,17 +512,15 @@ internal sealed class PlayerBar
         _elsewhereArt.Root.Visibility = Ui.Show(!narrow);
         _lyrics.Visibility = Ui.Show(!narrow);
         _connect.Visibility = Ui.Show(!narrow);
-        _leftMin = LeftMin(narrow);
         // Narrow: the center needs only Previous, Play and Next, and wants room for the slider first,
         // up to what it has at the next width class (Small), so widening across it never narrows it.
         double gaps = 2 * Root.ColumnSpacing + Root.Padding.Left + Root.Padding.Right;
-        double smallCenter = Breakpoint.Narrow - gaps - LeftMin(narrow: false) - Count.SmallBarButtons * Size.IconButton;
-        // The transport row and the two times beside it, which always show.
-        double transport = narrow ? 2 * Size.IconButton + Size.PlayButton + 2 * Space.XS : 4 * Size.IconButton + Size.PlayButton + 4 * Space.XS;
-        double centerMin = Math.Max(narrow ? 0 : Size.BarCenterMin, transport + 2 * (Size.TimeText + Space.XS));
-        Root.ColumnDefinitions[1].MinWidth = centerMin;
-        Root.ColumnDefinitions[1].MaxWidth = narrow ? smallCenter : Size.BarCenterMax;
-        _centerWant = Math.Max(centerMin, narrow ? Size.BarCenterNarrow : smallCenter);
+        double smallCenter = Breakpoint.Narrow - gaps - LeftMin() - Count.SmallBarButtons * Size.IconButton;
+        // The transport row; the times beside it are added in Balance, as many as fit.
+        _transportMin = narrow ? 2 * Size.IconButton + Size.PlayButton + 2 * Space.XS : 4 * Size.IconButton + Size.PlayButton + 4 * Space.XS;
+        _centerFloor = narrow ? 0 : Size.BarCenterMin;
+        _centerTarget = narrow ? Size.BarCenterNarrow : smallCenter;
+        _centerMax = narrow ? smallCenter : Size.BarCenterMax;
         _volume.Visibility = Ui.Show(c >= WidthClass.Medium);
         _speed.Visibility = Ui.Show(SpeedShown(c));
         _shuffle.Visibility = Ui.Show(!narrow);
@@ -435,28 +531,99 @@ internal sealed class PlayerBar
             if (b.Visibility == Visibility.Visible) buttons++;
         _rightMin = buttons * Size.IconButton + (_volume.Visibility == Visibility.Visible ? Size.VolumeSlider : 0)
             + (_speed.Visibility == Visibility.Visible ? Size.SpeedButton : 0);
-        Balance((Root.Parent as FrameworkElement)?.ActualWidth ?? 0);
+        _leftMin = LeftMin(narrow);
+        Balance(_hostWidth);
         RenderVolumeName();
         RenderFormat();
     }
 
     // Now playing's minimum: the art (on a narrow bar only the gap its empty column keeps), the
     // title's room, Like, and the card's padding and border on both sides.
-    private static double LeftMin(bool narrow) =>
-        (narrow ? 0 : Size.BarArt) + Space.S + (narrow ? Size.BarTextNarrow : Size.BarText) + Space.S + Size.BarSide
+    private static double LeftMin(bool narrow = false) =>
+        (narrow ? 0 : Size.BarArt) + Space.S + (narrow ? Size.BarTextNarrow : Size.BarText) + Space.S + SideWidth()
         + 2 * (Space.S + Size.CardBorder);
 
-    // The center first gets the width it wants (_centerWant); what is left past that evens out the
-    // sides, the smaller growing to the larger, so the transport row moves to the window's center;
-    // beyond that the star shares share the rest. So the center never narrows as the window widens.
+    // Like over the format chip: as wide as the widest codec chip, measured once, and at least Like's
+    // own width. (The rare preview badge may take a little of the title's room.)
+    private static double s_sideWidth;
+
+    internal static double SideWidth()
+    {
+        if (s_sideWidth > 0) return s_sideWidth;
+        double w = Size.BarSide;
+        foreach (string text in new[] { "FLAC", "MP3" })
+        {
+            // The chip alone: its button adds nothing around it, and a button out of the tree has
+            // no template to measure with.
+            var chip = Ui.Chip(Ui.ChipText(text));
+            chip.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            w = Math.Max(w, Math.Ceiling(chip.DesiredSize.Width));
+        }
+        return s_sideWidth = w;
+    }
+
+    // The chip as a button: nothing around it, so it takes the chip's own width.
+    private static Button FormatButton(Border chip) => new()
+    {
+        Style = Ui.Styles.SubtleFlush,
+        Content = chip,
+        Padding = new Thickness(0),
+        MinWidth = 0,
+        MinHeight = 0,
+        BorderThickness = new Thickness(0),
+    };
+
+    // The room of one time beside the transport row: the playing item's length as shown, every figure
+    // as 0 (tabular figures, so any time of that shape), at least "00:00", in the times' own style and
+    // text size. Measured once per shape.
+    private static readonly System.Collections.Generic.Dictionary<string, double> s_timeWidths = new();
+
+    private double TimeWidth()
+    {
+        string shape = Fmt.Time(Player.DurationMs);
+        shape = shape.Length < 5 ? "00:00" : new string([.. shape.Select(ch => char.IsAsciiDigit(ch) ? '0' : ch)]);
+        // A station: the wider of LIVE and Reconnecting…, so the bar does not move between them.
+        if (Player.IsLive)
+        {
+            string live = Loc.S("Radio_Live"), again = Loc.S("Radio_Reconnecting");
+            shape = again.Length > live.Length ? again : live;
+        }
+        if (!s_timeWidths.TryGetValue(shape, out double w))
+        {
+            var t = Ui.Time(0);
+            t.Text = shape;
+            t.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            s_timeWidths[shape] = w = Math.Ceiling(t.DesiredSize.Width);
+        }
+        return w;
+    }
+
+    // The times beside the transport row show when the bar's space holds them with everything else at
+    // its minimum; else both go (they sit on either side of the row, so one alone frees nothing) and
+    // the slider still shows where playback is. Then the center gets the width it wants (_centerWant);
+    // what is left past that evens out the sides, the smaller growing to the larger, so the transport
+    // row moves to the window's center; beyond that the star shares share the rest. So the center
+    // never narrows as the window widens.
     private void Balance(double width)
     {
-        double room = width - 2 * Root.ColumnSpacing - Root.Padding.Left - Root.Padding.Right - _centerWant;
+        double gaps = 2 * Root.ColumnSpacing + Root.Padding.Left + Root.Padding.Right;
+        double withTimes = Math.Max(_centerFloor, _transportMin + 2 * (TimeWidth() + Space.XS));
+        bool times = width <= 0 || _leftMin + withTimes + _rightMin + gaps <= width;
+        _pos.Visibility = _dur.Visibility = Ui.Show(times);
+        double centerMin = times ? withTimes : Math.Max(_centerFloor, _transportMin);
+        Root.ColumnDefinitions[1].MinWidth = centerMin;
+        _centerWant = Math.Max(centerMin, _centerTarget);
+        double room = width - gaps - _centerWant;
+        _hostWidth = width;
         double big = Math.Max(_leftMin, _rightMin), small = Math.Min(_leftMin, _rightMin);
         double grown = Math.Clamp(room - big, small, big);
         bool leftBig = _leftMin >= _rightMin;
         Root.ColumnDefinitions[0].MinWidth = leftBig ? big : grown;
         Root.ColumnDefinitions[2].MinWidth = leftBig ? grown : big;
+        // The Grid keeps the center's star share even once the sides' minimums take more than theirs,
+        // which would push the bar past its space: the center gets at most what the sides leave.
+        double left = width > 0 ? width - gaps - big - grown : double.PositiveInfinity;
+        Root.ColumnDefinitions[1].MaxWidth = Math.Max(centerMin, Math.Min(_centerMax, left));
     }
 
     // Wide: the button mutes. Narrow: it opens the volume flyout.
@@ -489,9 +656,10 @@ internal sealed class PlayerBar
         menu.Items.Clear();
         if (_width == WidthClass.Narrow)
         {
-            Menus.Group(menu.Items, Menus.CheckItem("Tooltip_Shuffle", Icons.Shuffle, Player.Shuffle, Player.SetShuffle),
-                Menus.Item(RepeatKey, RepeatGlyph, CycleRepeat),
-                Menus.Item("Tooltip_Lyrics", Icons.Lyrics, () => LyricsToggled?.Invoke(true)),
+            // What the engine refuses for the current item is left out.
+            Menus.Group(menu.Items, Player.Refuses("shuffle") ? null : Menus.CheckItem("Tooltip_Shuffle", Icons.Shuffle, Player.Shuffle, Player.SetShuffle),
+                Player.Refuses("repeat") ? null : Menus.Item(RepeatKey, RepeatGlyph, CycleRepeat),
+                Player.Refuses("lyrics") ? null : Menus.Keys(Menus.Item("Tooltip_Lyrics", Icons.Lyrics, () => LyricsToggled?.Invoke(true)), Shortcuts.LyricsKeys),
                 Menus.Item("Tooltip_Connect", Icons.Cast, () => _connectFlyout.ShowAt(_more)));
         }
         if (Player.Current is { IsEpisode: true } && !SpeedShown(_width))

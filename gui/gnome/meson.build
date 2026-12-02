@@ -77,9 +77,16 @@ i18n.merge_file(
   install: true,
   install_dir: get_option('datadir') / 'applications')
 
-# Inter, the UI font, with its license (SIL OFL 1.1); main.c registers FONTDIR.
+# Inter, the UI font, with its license (SIL OFL 1.1); main.c registers FONTDIR. The AAC decoder's
+# licenses (FAAD2's and FAAC's) beside it.
 install_data('../../assets/fonts/InterVariable.ttf',
   '../../assets/fonts/Inter-OFL.txt',
+  install_dir: get_option('datadir') / 'purpledisc' / 'fonts')
+install_data('../../internal/audio/cdec/faad2/COPYING',
+  rename: 'FAAD2-COPYING.txt',
+  install_dir: get_option('datadir') / 'purpledisc' / 'fonts')
+install_data('../../internal/audio/cdec/faac/COPYING',
+  rename: 'FAAC-COPYING.txt',
   install_dir: get_option('datadir') / 'purpledisc' / 'fonts')
 
 # App icon (matches the .desktop Icon= name so the shell + window pick it up).

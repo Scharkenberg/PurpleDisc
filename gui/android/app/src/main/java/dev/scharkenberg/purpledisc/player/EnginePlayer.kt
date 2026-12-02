@@ -13,6 +13,7 @@ import androidx.media3.common.util.UnstableApi
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import dev.scharkenberg.purpledisc.engine.Engine
+import dev.scharkenberg.purpledisc.engine.kind
 import dev.scharkenberg.purpledisc.engine.Track
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,7 +27,7 @@ import kotlinx.coroutines.launch
 private const val SEEK_JUMP_MS = 2000L
 
 // Previous within this much of a track's start goes to the previous row, as PlayerController.prev does.
-private const val PREVIOUS_RESTARTS_AFTER_MS = 5000L
+private const val PREVIOUS_RESTARTS_AFTER_MS = 3000L
 
 /**
  * The app's [PlayerController] as a Media3 [Player], for the media session: the playing row
@@ -93,8 +94,14 @@ class EnginePlayer(private val c: PlayerController) : SimpleBasePlayer(Looper.ge
             rows += item("cur", cur, c.progress.value.durationMs.takeIf { it > 0 } ?: cur.durationMs)
             if (s.hasNext) rows += item("next", s.queue.getOrNull(s.index + 1)?.track ?: s.queue.first().track, 0L)
         }
+        // What the engine refuses for the current item (a station: seek, shuffle, repeat) is not offered.
+        val commands = if (cur == null) COMMANDS else COMMANDS.buildUpon().apply {
+            if (Engine.refuses(cur.kind, "seek")) remove(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
+            if (Engine.refuses(cur.kind, "shuffle")) remove(Player.COMMAND_SET_SHUFFLE_MODE)
+            if (Engine.refuses(cur.kind, "repeat")) remove(Player.COMMAND_SET_REPEAT_MODE)
+        }.build()
         val b = State.Builder()
-            .setAvailableCommands(COMMANDS)
+            .setAvailableCommands(commands)
             .setPlayWhenReady(s.state == Engine.PLAYING || s.state == Engine.LOADING, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
             .setPlaybackState(
                 // A row stopped (or restored from the last launch) is ready: play starts it,
@@ -129,7 +136,9 @@ class EnginePlayer(private val c: PlayerController) : SimpleBasePlayer(Looper.ge
     private fun item(uid: String, t: Track, durationMs: Long): MediaItemData =
         MediaItemData.Builder("$uid:${t.id}")
             .setMediaItem(mediaItemOf(t))
-            .setDurationUs(if (durationMs > 0) durationMs * 1000 else C.TIME_UNSET)
+            .setDurationUs(if (durationMs > 0 && !Engine.refuses(t.kind, "seek")) durationMs * 1000 else C.TIME_UNSET)
+            // An item the engine refuses a seek (a station) is a live stream: no length, no seek.
+            .apply { if (Engine.refuses(t.kind, "seek")) setIsSeekable(false).setIsDynamic(true).setLiveConfiguration(MediaItem.LiveConfiguration.UNSET) }
             .build()
 
     // Playback resumption hands back the row the controller already restored: nothing to set.
@@ -203,10 +212,11 @@ class EnginePlayer(private val c: PlayerController) : SimpleBasePlayer(Looper.ge
 
 /** A track as the session shows it: title, artist, album and cover. */
 fun mediaItemOf(t: Track): MediaItem {
+    // A station: what it plays now, its artist, the station as the album.
     val meta = MediaMetadata.Builder()
         .setTitle(t.name)
         .setArtist(t.artistLine)
-        .setAlbumTitle(t.albumName)
+        .setAlbumTitle(if (t.isLive) t.station else t.albumName)
         .apply { if (t.artworkUrl.isNotBlank()) setArtworkUri(Uri.parse(t.artworkUrl)) }
         .build()
     return MediaItem.Builder().setMediaId(t.id).setMediaMetadata(meta).build()

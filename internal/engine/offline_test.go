@@ -83,6 +83,11 @@ func newFakeDeezer(t *testing.T) *fakeDeezer {
 			_, _ = w.Write([]byte(`<script src="https://cdn-files.dzcdn.net/cache/js/app-web.cafe.js"></script>`))
 		case p == "/cache/js/app-web.cafe.js":
 			_, _ = w.Write([]byte(`env:"production",releaseNumeric:"10020261124120000",bot:1`))
+		case strings.HasPrefix(p, "/live/"): // a station's stream: not audio, it fails to decode
+			fd.mu.Lock()
+			fd.logs = append(fd.logs, "stream "+p)
+			fd.mu.Unlock()
+			_, _ = w.Write([]byte(strings.Repeat("not audio ", 100)))
 		case strings.HasPrefix(p, "/images/"):
 			_, _ = w.Write([]byte("picture " + p))
 		case p == "/v1/get_url":
@@ -127,7 +132,7 @@ func newFakeDeezer(t *testing.T) *fakeDeezer {
 			_ = json.Unmarshal(raw, &body)
 			str := func(k string) string { var s string; _ = json.Unmarshal(body[k], &s); return s }
 			switch m := r.URL.Query().Get("method"); m {
-			case "log.listen", "log.batch_listen":
+			case "log.listen", "log.batch_listen", "playlist.addSongs":
 				fd.mu.Lock()
 				fd.logs = append(fd.logs, m+" "+string(raw))
 				fd.mu.Unlock()
@@ -184,6 +189,15 @@ func newFakeDeezer(t *testing.T) *fakeDeezer {
 				data := fd.history
 				fd.mu.Unlock()
 				write(w, map[string]any{"error": map[string]any{}, "results": map[string]any{"data": data}})
+			case "livestream.getData": // a station: its MP3 streams on this server
+				id := str("livestream_id")
+				write(w, map[string]any{"error": map[string]any{}, "results": map[string]any{
+					"LIVESTREAM_ID": id, "LIVESTREAM_TITLE": "Station " + id, "LIVESTREAM_IMAGE_MD5": "logo" + id,
+					"LIVESTREAM_COUNTRY": "de", "LIVESTREAM_IS_FINGERPRINTED": "0", "AVAILABLE": true,
+					"LIVESTREAM_URLS": map[string]any{"data": map[string]any{
+						"64":  map[string]any{"mp3": fd.srv.URL + "/live/" + id + "/64", "aac": fd.srv.URL + "/live/" + id + "/aac"},
+						"128": map[string]any{"mp3": fd.srv.URL + "/live/" + id + "/128"},
+					}}}})
 			case "playlist.getData":
 				write(w, map[string]any{"error": map[string]any{}, "results": map[string]any{"TITLE": "Playlist " + str("playlist_id"),
 					"PLAYLIST_PICTURE": "pl" + str("playlist_id"), "PICTURE_TYPE": "playlist"}})
@@ -611,6 +625,38 @@ func TestClearCacheWaitsForStoppedFetches(t *testing.T) {
 	offMu.Unlock()
 	if n != 0 {
 		t.Fatalf("%d tracks recorded after a full clear, want 0", n)
+	}
+}
+
+// A full clear stops a fetch whose track request hangs: the request is cancelled with
+// the job, so the clear returns at once instead of after the request's own timeout.
+func TestClearCacheStopsHangingFetch(t *testing.T) {
+	fd := offlineEngine(t, "1001")
+	fd.setPlaylist("9", "101")
+	var once sync.Once
+	entered, release := make(chan struct{}), make(chan struct{})
+	t.Cleanup(func() { close(release) })
+	fd.mu.Lock()
+	fd.onTrack = func() {
+		once.Do(func() { close(entered) })
+		<-release
+	}
+	fd.mu.Unlock()
+	go func() { _ = PinOffline("playlist", "9") }()
+	<-entered
+	cleared := make(chan error, 1)
+	start := time.Now()
+	go func() { cleared <- ClearCache(true) }()
+	select {
+	case err := <-cleared:
+		if err != nil {
+			t.Fatal(err)
+		}
+		if d := time.Since(start); d > time.Second {
+			t.Fatalf("the clear took %v", d)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the clear waited for the hanging track request")
 	}
 }
 

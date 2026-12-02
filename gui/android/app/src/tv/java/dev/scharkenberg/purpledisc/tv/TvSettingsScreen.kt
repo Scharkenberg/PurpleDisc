@@ -1,15 +1,13 @@
 package dev.scharkenberg.purpledisc.tv
 
 import android.graphics.BitmapFactory
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -20,8 +18,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,7 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -47,7 +50,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.scharkenberg.purpledisc.BuildConfig
 import dev.scharkenberg.purpledisc.R
@@ -67,7 +69,7 @@ import kotlinx.coroutines.launch
  * D-pad focusable; toggles flip on the center button.
  */
 @Composable
-fun TvSettingsScreen(account: Account?, onLogout: () -> Unit) {
+fun TvSettingsScreen(account: Account?, onLogout: () -> Unit, onMore: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember(context) { Prefs(context) }
     val scope = rememberCoroutineScope()
@@ -75,16 +77,16 @@ fun TvSettingsScreen(account: Account?, onLogout: () -> Unit) {
     var quality by remember { mutableStateOf(Engine.quality()) }
     var replayGain by remember { mutableStateOf(Engine.replayGain()) }
     var gapless by remember { mutableStateOf(Engine.gapless()) }
+    var afterSearch by remember { mutableStateOf(Engine.afterSearch()) }
     var mediaCacheMb by remember { mutableStateOf(Engine.mediaCacheMB()) }
     var sleepSel by remember {
         mutableStateOf(
             when {
-                Engine.sleepEndOfTrack() -> 5
-                Engine.sleepActive() -> when ((Engine.sleepRemainingMs() / 60_000L).toInt()) {
-                    in 0 until 15 -> 1
-                    in 15 until 30 -> 2
-                    in 30 until 45 -> 3
-                    else -> 4
+                // The choices below: Off, the minutes, then the track's end.
+                Engine.sleepEndOfTrack() -> SLEEP_MINUTES.size + 1
+                Engine.sleepActive() -> {
+                    val left = Engine.sleepRemainingMs() / 60_000L
+                    SLEEP_MINUTES.indexOfFirst { it >= left }.let { if (it < 0) SLEEP_MINUTES.size else it + 1 }
                 }
                 else -> 0
             },
@@ -130,23 +132,20 @@ fun TvSettingsScreen(account: Account?, onLogout: () -> Unit) {
     }
 
     LazyColumn(
-        Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 40.dp, bottom = 40.dp),
-        verticalArrangement = Arrangement.spacedBy(26.dp),
+        Modifier.fillMaxSize().padding(horizontal = TvSpace.page),
+        contentPadding = PaddingValues(top = TvSpace.pageV, bottom = TvSpace.pageV),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        item {
-            Text(
-                stringResource(R.string.settings_title),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Black,
-                color = Color.White,
-            )
-        }
+        item { Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium, color = TvPalette.Text) }
+
+        // The settings this page leaves out (crossfade, explicit content, offline mode, downloads…).
+        item { TvActionRow(stringResource(R.string.tv_more_settings), stringResource(R.string.tv_more_settings_sub), onMore) }
 
         // ---- Audio ----
-        item { TvSectionTitle(stringResource(R.string.tv_section_audio)) }
+        item { SettingsGroup(stringResource(R.string.tv_section_audio)) }
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.tv_quality), color = Color.White, style = MaterialTheme.typography.titleMedium)
+            SettingsCard {
+                Text(stringResource(R.string.tv_quality), color = TvPalette.Text, style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     listOf(stringResource(R.string.quality_normal), stringResource(R.string.quality_high), "HiFi").forEachIndexed { i, label ->
                         val allowed = when (i) {
@@ -179,9 +178,22 @@ fun TvSettingsScreen(account: Account?, onLogout: () -> Unit) {
             }
         }
         item {
+            SettingsCard {
+                Text(stringResource(R.string.setting_after_search_title), color = TvPalette.Text, style = MaterialTheme.typography.titleMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AFTER_SEARCH_LABELS.forEach { (mode, label) ->
+                        TvChoicePill(stringResource(label), selected = afterSearch == mode, enabled = true) {
+                            afterSearch = mode; Engine.setAfterSearch(mode)
+                        }
+                    }
+                }
+                Text(stringResource(R.string.setting_after_search_sub), color = TvPalette.TextDim, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        item {
             // Raw-stream disk cache budget (MB); the engine applies it at once and keeps it.
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.settings_stream_cache), color = Color.White, style = MaterialTheme.typography.titleMedium)
+            SettingsCard {
+                Text(stringResource(R.string.settings_stream_cache), color = TvPalette.Text, style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     TvChoicePill("−128", selected = false, enabled = mediaCacheMb > 0) {
                         val v = (mediaCacheMb - 128).coerceAtLeast(0)
@@ -200,9 +212,9 @@ fun TvSettingsScreen(account: Account?, onLogout: () -> Unit) {
             }
         }
         item {
-            val labels = listOf(stringResource(R.string.common_off), "5", "10", "20", "30", "45", "60", stringResource(R.string.sleep_end))
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.settings_sleep_timer), color = Color.White, style = MaterialTheme.typography.titleMedium)
+            val labels = listOf(stringResource(R.string.common_off)) + SLEEP_MINUTES.map { it.toString() } + stringResource(R.string.sleep_end)
+            SettingsCard {
+                Text(stringResource(R.string.settings_sleep_timer), color = TvPalette.Text, style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     labels.forEachIndexed { i, label ->
                         TvChoicePill(label, selected = sleepSel == i, enabled = true) {
@@ -231,7 +243,7 @@ fun TvSettingsScreen(account: Account?, onLogout: () -> Unit) {
         }
 
         // ---- Equalizer ----
-        item { TvSectionTitle(stringResource(R.string.equalizer_title)) }
+        item { SettingsGroup(stringResource(R.string.equalizer_title)) }
         item {
             TvToggleRow(stringResource(R.string.common_enable), stringResource(R.string.eq_enable_sub), eqEnabled) {
                 eqEnabled = it
@@ -246,8 +258,8 @@ fun TvSettingsScreen(account: Account?, onLogout: () -> Unit) {
         }
         eqInit?.takeIf { it.presets.isNotEmpty() }?.let { eq ->
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.eq_preset), color = Color.White, style = MaterialTheme.typography.titleMedium)
+                SettingsCard {
+                    Text(stringResource(R.string.eq_preset), color = TvPalette.Text, style = MaterialTheme.typography.titleMedium)
                     eq.presets.chunked(5).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             row.forEach { name ->
@@ -289,7 +301,7 @@ fun TvSettingsScreen(account: Account?, onLogout: () -> Unit) {
         }
 
         // ---- Purple Disc Connect ----
-        item { TvSectionTitle(stringResource(R.string.settings_connect)) }
+        item { SettingsGroup(stringResource(R.string.settings_connect)) }
         item {
             TvToggleRow(
                 stringResource(R.string.connect_reachable_title),
@@ -326,13 +338,13 @@ fun TvSettingsScreen(account: Account?, onLogout: () -> Unit) {
                             remoteQr?.let { b -> BitmapFactory.decodeByteArray(b, 0, b.size)?.asImageBitmap() }
                         }
                         if (bmp != null) {
-                            Box(Modifier.size(160.dp).clip(RoundedCornerShape(12.dp)).background(Color.White).padding(8.dp)) {
+                            Box(Modifier.size(160.dp).clip(TvShape.panel).background(Color.White).padding(8.dp)) {
                                 Image(bitmap = bmp, contentDescription = stringResource(R.string.cd_remote_qr), modifier = Modifier.fillMaxSize())
                             }
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(stringResource(R.string.tv_remote_scan), color = TvPalette.TextDim)
-                            Text(info.code, color = Color.White, style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"))
+                            Text(info.code, color = TvPalette.Text, style = MaterialTheme.typography.headlineSmall)
                             Text(info.url, color = TvPalette.TextDim, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
@@ -372,10 +384,10 @@ fun TvSettingsScreen(account: Account?, onLogout: () -> Unit) {
 
         // ---- Account ----
         if (account != null) {
-            item { TvSectionTitle(stringResource(R.string.settings_account)) }
+            item { SettingsGroup(stringResource(R.string.settings_account)) }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(account.name, color = Color.White, style = MaterialTheme.typography.titleLarge)
+                    Text(account.name, color = TvPalette.Text, style = MaterialTheme.typography.titleLarge)
                     Text(
                         stringResource(R.string.plan_label, account.offer.ifBlank { "—" }) +
                             (if (account.canHifi) " · HiFi" else if (account.canHq) " · HQ" else ""),
@@ -383,15 +395,16 @@ fun TvSettingsScreen(account: Account?, onLogout: () -> Unit) {
                     )
                 }
             }
-            item { TvPill(stringResource(R.string.action_sign_out), onClick = onLogout) }
+            item { TvButton(stringResource(R.string.action_sign_out), onClick = onLogout) }
         }
 
         // ---- About ----
-        item { TvSectionTitle(stringResource(R.string.settings_about)) }
+        item { SettingsGroup(stringResource(R.string.settings_about)) }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(R.string.app_full_name) + " " + BuildConfig.VERSION_NAME, color = Color.White, style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.app_full_name) + " " + BuildConfig.VERSION_NAME, color = TvPalette.Text, style = MaterialTheme.typography.titleLarge)
                 Text(stringResource(R.string.about_credits), color = TvPalette.TextDim)
+                Text(stringResource(R.string.faad2_notice), color = TvPalette.TextDim)
                 Text(SOURCE_URL.removePrefix("https://"), color = TvPalette.TextDim)
             }
         }
@@ -414,15 +427,24 @@ fun TvSettingsScreen(account: Account?, onLogout: () -> Unit) {
     }
 }
 
+private val SLEEP_MINUTES = listOf(5, 10, 20, 30, 45, 60)
+
+// The after-search choices, in the engine's order.
+private val AFTER_SEARCH_LABELS = listOf("results" to R.string.after_search_results, "none" to R.string.after_search_nothing, "radio" to R.string.after_search_radio)
+
+/** A group's heading, above its cards. */
 @Composable
-private fun TvSectionTitle(text: String) {
-    Text(
-        text.uppercase(),
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.Bold,
-        color = DeezerPurple,
-        modifier = Modifier.padding(top = 6.dp),
-    )
+private fun SettingsGroup(text: String) {
+    Text(text, style = MaterialTheme.typography.titleMedium, color = TvPalette.Text, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
+}
+
+/** A setting's card, as on Windows: its name over its choices. */
+@Composable
+private fun SettingsCard(content: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(TvShape.panel).background(TvPalette.Surface).padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) { content() }
 }
 
 @Composable
@@ -430,32 +452,20 @@ private fun TvToggleRow(
     title: String,
     subtitle: String,
     checked: Boolean,
-    showToggle: Boolean = true,
     onToggle: (Boolean) -> Unit,
 ) {
     TvFocusRow(onClick = { onToggle(!checked) }) { focused ->
         Column(Modifier.weight(1f)) {
-            Text(title, color = if (focused) Color.White else TvPalette.TextDim, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(title, color = if (focused) Color.White else TvPalette.Text, style = MaterialTheme.typography.titleMedium)
             Text(subtitle, color = TvPalette.TextDim, style = MaterialTheme.typography.bodyMedium)
         }
-        if (showToggle) {
-            val on = checked
-            Box(
-                Modifier
-                    .width(70.dp).height(34.dp)
-                    .clip(RoundedCornerShape(17.dp))
-                    .background(if (on) DeezerPurple else Color.White.copy(alpha = 0.15f)),
-                contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
-            ) {
-                Text(
-                    if (on) stringResource(R.string.tv_toggle_on) else stringResource(R.string.tv_toggle_off),
-                    color = if (on) Color.White else TvPalette.TextDim,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                )
-            }
-        }
+        // The row takes OK; the switch only shows the state.
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            modifier = Modifier.focusProperties { canFocus = false },
+            colors = SwitchDefaults.colors(checkedTrackColor = DeezerPurple, checkedThumbColor = Color.White, checkedBorderColor = DeezerPurple),
+        )
     }
 }
 
@@ -463,9 +473,10 @@ private fun TvToggleRow(
 private fun TvActionRow(title: String, subtitle: String, onClick: () -> Unit) {
     TvFocusRow(onClick = onClick) { focused ->
         Column(Modifier.weight(1f)) {
-            Text(title, color = if (focused) Color.White else TvPalette.TextDim, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(title, color = if (focused) Color.White else TvPalette.Text, style = MaterialTheme.typography.titleMedium)
             Text(subtitle, color = TvPalette.TextDim, style = MaterialTheme.typography.bodyMedium)
         }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = TvPalette.TextDim)
     }
 }
 
@@ -473,10 +484,10 @@ private fun TvActionRow(title: String, subtitle: String, onClick: () -> Unit) {
 private fun TvDeviceRow(title: String, subtitle: String, selected: Boolean, onClick: () -> Unit) {
     TvFocusRow(onClick = onClick) { focused ->
         Column(Modifier.weight(1f)) {
-            Text(title, color = if (focused || selected) Color.White else TvPalette.TextDim, style = MaterialTheme.typography.titleMedium)
-            if (subtitle.isNotBlank()) Text(subtitle, color = TvPalette.TextDim, style = MaterialTheme.typography.bodySmall)
+            Text(title, color = if (focused || selected) Color.White else TvPalette.Text, style = MaterialTheme.typography.titleMedium)
+            if (subtitle.isNotBlank()) Text(subtitle, color = TvPalette.TextDim, style = MaterialTheme.typography.bodyMedium)
         }
-        if (selected) Text("✓", color = DeezerPurple, style = MaterialTheme.typography.titleLarge)
+        if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = DeezerPurple)
     }
 }
 
@@ -507,8 +518,8 @@ private fun TvEqBandRow(label: String, gainDb: Double, onAdjust: (Double) -> Uni
                     else -> false
                 }
             }
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (focused) DeezerPurple.copy(alpha = 0.16f) else Color.Transparent)
+            .clip(TvShape.panel)
+            .background(if (focused) TvPalette.Highest else TvPalette.Surface)
             .clickable(onClick = {}) // focus target only; left/right adjusts
             .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -516,7 +527,7 @@ private fun TvEqBandRow(label: String, gainDb: Double, onAdjust: (Double) -> Uni
     ) {
         Text(
             label,
-            color = if (focused) Color.White else TvPalette.TextDim,
+            color = if (focused) Color.White else TvPalette.Text,
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.width(72.dp),
         )
@@ -524,7 +535,7 @@ private fun TvEqBandRow(label: String, gainDb: Double, onAdjust: (Double) -> Uni
             Modifier
                 .weight(1f)
                 .height(10.dp)
-                .clip(RoundedCornerShape(5.dp))
+                .clip(TvShape.small)
                 .background(Color.White.copy(alpha = 0.10f)),
         ) {
             val frac = ((gainDb + 12.0) / 24.0).toFloat().coerceIn(0f, 1f)
@@ -532,20 +543,20 @@ private fun TvEqBandRow(label: String, gainDb: Double, onAdjust: (Double) -> Uni
                 Modifier
                     .fillMaxWidth(frac)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(5.dp))
+                    .clip(TvShape.small)
                     .background(if (focused) DeezerPurple else DeezerPurple.copy(alpha = 0.5f)),
             )
         }
         Text(
             "%+.0f dB".format(gainDb),
-            color = if (focused) Color.White else TvPalette.TextDim,
-            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+            color = if (focused) Color.White else TvPalette.Text,
+            style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.width(64.dp),
         )
     }
 }
 
-/** A focusable settings row: highlights its background on focus. */
+/** A focusable settings card: lighter while focused. */
 @Composable
 private fun TvFocusRow(
     onClick: () -> Unit,
@@ -556,10 +567,10 @@ private fun TvFocusRow(
         Modifier
             .fillMaxWidth()
             .onFocusChanged { focused = it.isFocused }
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (focused) DeezerPurple.copy(alpha = 0.16f) else Color.Transparent)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .clip(TvShape.panel)
+            .background(if (focused) TvPalette.Highest else TvPalette.Surface)
+            .clickable(interactionSource = null, indication = null, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -567,36 +578,7 @@ private fun TvFocusRow(
     }
 }
 
-/** A selectable/greyable choice chip (audio-quality selector). */
+/** A choice among several (a quality, a timer, a preset). */
 @Composable
-private fun TvChoicePill(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) 1.06f else 1f, label = "choiceScale")
-    val bg = when {
-        !enabled -> TvPalette.CardIdle.copy(alpha = 0.4f)
-        focused -> DeezerPurple
-        selected -> DeezerPurple.copy(alpha = 0.5f)
-        else -> TvPalette.CardIdle
-    }
-    val fg = when {
-        !enabled -> TvPalette.TextDim.copy(alpha = 0.5f)
-        focused || selected -> Color.White
-        else -> TvPalette.TextDim
-    }
-    Box(
-        Modifier
-            .scale(scale)
-            .onFocusChanged { focused = it.isFocused }
-            .clip(RoundedCornerShape(24.dp))
-            .background(bg)
-            .border(
-                BorderStroke(1.dp, if (focused) DeezerPurple else Color.White.copy(alpha = 0.12f)),
-                RoundedCornerShape(24.dp),
-            )
-            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 22.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, color = fg, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-    }
-}
+private fun TvChoicePill(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) =
+    TvChip(label, selected = selected, onClick = onClick, enabled = enabled)

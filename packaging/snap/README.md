@@ -14,7 +14,7 @@ packaging/snap/build.sh
 ```
 
 The build uses a pinned Canonical Snapcraft 8/core24 OCI image and writes the
-result to `packaging/snap/dist/`. Docker (with its daemon running) and `curl`
+result to `dist/` at the repository root. Docker (with its daemon running) and `curl`
 must be available. The recipe downloads a checksum-pinned Go 1.27.4 toolchain
 for `amd64` or `arm64` and removes it from the final snap. This local OCI build
 produces an `amd64` snap; use native Snapcraft or Launchpad remote builds for
@@ -30,7 +30,7 @@ For a native Snapcraft installation, copy `snapcraft.yaml` to
 On an Ubuntu host with snapd:
 
 ```sh
-sudo snap install --dangerous packaging/snap/dist/purpledisc_*.snap
+sudo snap install --dangerous dist/purpledisc_*.snap
 snap connections purpledisc
 purpledisc
 ```

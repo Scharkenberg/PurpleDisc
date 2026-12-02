@@ -48,7 +48,11 @@ internal static class Icons
     public const string Phone = "\uE8EA";
     public const string Info = "\uE946";
     public const string Share = "\uE72D";
+    public const string Link = "\uE71B";
+    public const string Accent = "\uE790";
     public const string Podcast = "\uE720";
+    // Live radio: the stations page and a station's placeholder.
+    public const string Radio = "\uE93E";
     public const string Computer = "\uE7F8";
     public const string Error = "\uE783";
     public const string Quality = "\uE8D6";

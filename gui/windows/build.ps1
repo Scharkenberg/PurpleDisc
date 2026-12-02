@@ -75,4 +75,8 @@ for ($path = $outDir; $path -ne $bin; $path = Split-Path $path) {
 }
 
 Write-Host "==> done -> $(Join-Path $outDir 'PurpleDisc.exe')" -ForegroundColor Green
-if ($Installer) { & (Join-Path $here 'sfx.ps1') -Publish $outDir -Tui (Join-Path $libDir 'purpledisc-tui.exe') }
+if ($Installer) {
+  & (Join-Path $here 'sfx.ps1') -Publish $outDir -Tui (Join-Path $libDir 'purpledisc-tui.exe')
+  # The terminal app on its own, named as the release asset.
+  Copy-Item (Join-Path $libDir 'purpledisc-tui.exe') (Join-Path $root 'dist\purpledisc-windows-amd64.exe') -Force
+}

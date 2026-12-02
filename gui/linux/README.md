@@ -24,7 +24,7 @@ is linked with rpath `$ORIGIN`, so the `.so` files just sit next to it.
 ```sh
 cd gui/linux
 ./build.sh
-./dist/purpledisc
+../../dist/linux/purpledisc
 ```
 
 Needs both toolchains (GTK4 + libadwaita + json-glib dev, Qt6 dev, libasound2-dev,

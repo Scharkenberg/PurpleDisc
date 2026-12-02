@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Build the unified Linux client: both toolkit backends as shared libraries plus
-# the dlopen launcher, assembled into dist/. Run dist/purpledisc — it picks the
+# the dlopen launcher, assembled into dist/linux/ at the repository root. Run
+# dist/linux/purpledisc — it picks the
 # Qt backend on KDE-family desktops and the GTK backend elsewhere.
 #
 # Deps: Go 1.27+, gcc, meson+ninja, GTK4/libadwaita/json-glib dev, Qt6 dev,
@@ -9,7 +10,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"   # repo root: module github.com/Scharkenberg/PurpleDisc/v4
-DIST="$HERE/dist"
+DIST="$ROOT/dist/linux"
 rm -rf "$DIST"; mkdir -p "$DIST"
 
 echo "==> [1/5] Go engine c-archive"
@@ -44,5 +45,7 @@ cp "$ROOT/assets/icon.png" "$DIST/dev.scharkenberg.PurpleDisc.png"
 # Inter for the GTK backend, which reads fonts/ beside the executable (Qt embeds it).
 mkdir -p "$DIST/fonts"
 cp "$ROOT/assets/fonts/InterVariable.ttf" "$ROOT/assets/fonts/Inter-OFL.txt" "$DIST/fonts/"
+cp "$ROOT/internal/audio/cdec/faad2/COPYING" "$DIST/fonts/FAAD2-COPYING.txt"
+cp "$ROOT/internal/audio/cdec/faac/COPYING" "$DIST/fonts/FAAC-COPYING.txt"
 
 echo "==> done -> $DIST  (run: $DIST/purpledisc)"

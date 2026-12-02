@@ -29,6 +29,20 @@ func (r Repeat) String() string {
 	}
 }
 
+// SearchPick is what a track played from a list of n results (at index) leaves in the queue,
+// by the "after a track from search" setting (playback.json's afterSearch): rows from..to,
+// and whether its song radio follows it. "none" keeps the track alone, "radio" the track with
+// its radio after it, anything else (the default, "results") the whole list.
+func SearchPick(mode string, index, n int) (from, to int, radio bool) {
+	switch mode {
+	case "none":
+		return index, index + 1, false
+	case "radio":
+		return index, index + 1, true
+	}
+	return 0, n, false
+}
+
 // maxHistory bounds the visited-index history so an endless shuffle+RepeatAll
 // session can't grow it without limit.
 const maxHistory = 500

@@ -2,7 +2,7 @@
 
 Purple Disc is an unofficial, open-source Deezer client. It signs in with your
 own Deezer account and plays your music without Deezer's apps: liked songs,
-playlists, search, Flow, charts, artists, podcasts, lyrics. The streaming,
+playlists, search, Flow, charts, artists, podcasts, live radio, lyrics. The streaming,
 decryption and decoding all happen on your device.
 
 There is one engine, written in Go, and eight apps built on it: a terminal app,
@@ -54,9 +54,19 @@ music. The zip runs from any folder and never updates itself.
 - Charts, artist pages (top tracks, discography, related artists), track and
   artist mixes.
 - Synced lyrics, timed against the audio device's output delay, with plain
-  lyrics as the fallback. (Not on Android TV.)
-- Podcasts: search shows, play episodes, resume where you stopped. (Not on
-  Android TV.)
+  lyrics as the fallback.
+- Podcasts: search shows, play episodes, resume where you stopped.
+- Live radio: Deezer's radio stations for your country, by row (stations for
+  you, music, talk, local, genres), and stations in search results. A station
+  plays from the live edge with its LIVE label and what it plays now (from the
+  stream's titles, or Deezer's for the stations it recognises); Previous and
+  Next step through the stations of the row it came from; a pause disconnects
+  and Play reconnects; a lost stream reconnects by itself. Its heart makes it a
+  favorite station, listed first; Deezer keeps no favorite stations, so they are
+  kept on the device, per account. Every form a station can send plays: MP3,
+  AAC (AAC-LC, HE-AAC, HE-AAC v2) plain or with ICY titles, and HLS (packed
+  audio, MPEG-TS, fragmented MP4, AES-128 encrypted or clear); of a station's
+  streams the one with the best sound within your quality setting is chosen.
 - Like and unlike, add to playlists, create, rename and delete playlists.
 - A queue in every app: reorder, remove, play next, add to queue.
 - Listening history on the device: recent plays, top tracks and top artists.
@@ -70,10 +80,14 @@ music. The zip runs from any folder and never updates itself.
   output).
 - Media keys and system now-playing: MPRIS on Linux, Now Playing on macOS,
   media transport controls on Windows, the lock screen on Android and iOS.
+  On Android, cars with Android Auto browse Flow, liked songs, playlists and
+  recent plays, and search.
 - One player at a time, like Deezer's own apps: when another player of your
   account starts a track, Purple Disc pauses. This can be turned off.
 - Downloads of tracks, albums and playlists as decrypted, tagged MP3 or FLAC
-  files (paid plans only).
+  files (paid plans only), one at a time, each with its progress and a Cancel.
+- Recent searches: the queries you searched on the device, beside the
+  account's recent picks.
 - Offline: pin a track, album or playlist and its audio is kept in the
   on-device cache; in offline mode the apps play only what is pinned or
   cached and send nothing to Deezer. (All apps except the terminal.)
@@ -81,6 +95,18 @@ music. The zip runs from any folder and never updates itself.
   play on them, and a phone remote served as a web page.
 - An update check against this repository's releases. It never downloads or
   installs anything.
+- Colors from the cover: headers and the player take the playing or shown
+  cover's color, only as far as their text stays readable (4.5:1).
+- The same keys in every app with a keyboard: Ctrl+L (Cmd+L on macOS) likes the
+  playing track and Ctrl+Shift+L (Cmd+Shift+L) shows its lyrics.
+- Platform extras: on Android, launcher shortcuts, a home-screen player widget
+  and the system output switcher; on Windows and in the Win32 app, Previous,
+  Play/Pause and Next under the taskbar thumbnail and download progress on the
+  taskbar button, and on Windows a notification when a download ends, Share and
+  Windows' accent color as an option; on macOS a Dock menu and Share; on iOS App
+  Shortcuts, playlists in Spotlight and Share; on GNOME and KDE drag-and-drop in
+  the queue, and on KDE download progress on the task manager entry and an
+  optional track notification.
 
 Some features are only in some apps so far: charts by genre and "Go to album"
 are in the Windows, Android phone and terminal apps; playback speed for podcast
@@ -148,10 +174,16 @@ else works anywhere.
 | / | search Deezer | esc | back |
 | ctrl+f | filter the list | | |
 
-The home screen lists Liked Songs, My Playlists, Flow, Flow moods, Charts,
-Podcasts, Search, Stats, Remote control, Web Remote and Settings. From 100
+The home screen lists Liked Songs, My playlists, Flow, Flow moods, Charts,
+Podcasts, Live radio, Search, Stats, Connect, Web remote and Settings. From 100
 columns wide, a side panel shows the cover and what plays next, or your recent
 listening when nothing plays.
+
+The terminal app runs on the same engine as the other apps: its queue, favorites,
+radio, history, play reporting, control API and Connect are the engine's. On a
+station, the keys a station cannot use (lyrics, download, shuffle, repeat, seek, a
+radio) say so in one line. `purpledisc -licenses` prints the licenses of the code
+built into it.
 
 Settings holds audio quality, ReplayGain, the equalizer and its preset, mono,
 crossfade, gapless, the output device, the stream cache, the color theme
@@ -192,9 +224,16 @@ trust, set a token.
 |--------|------|
 | GET | `/whoami` (no auth; account name only), `/status`, `/events` (server-sent events), `/playlists`, `/search?q=`, `/history/recent` |
 | POST | `/playpause`, `/next`, `/prev`, `/stop`, `/restart`, `/repeat`, `/shuffle`, `/seek?ms=`, `/volume?v=`, `/sleep` |
-| POST | `/play/track`, `/play/playlist`, `/play/album`, `/play/mix/track`, `/play/mix/artist` |
+| POST | `/play/track`, `/play/playlist`, `/play/album`, `/play/station`, `/play/mix/track`, `/play/mix/artist` |
 | POST | `/queue/add`, `/queue/set`, `/queue/jump`, `/queue/remove`, `/queue/move` |
 | GET, POST | `/eq` |
+
+While a radio station plays, `/status` says so: `"kind": "live"`, `"live": true`,
+`"canSeek": false` (true for anything else), `"reconnecting": true` while the
+stream connects again, a `durationMs` of 0, and the track's `title` and `artist`
+are what the station plays now with its name as the `album`. `"kind"` is
+`"track"` or `"episode"` otherwise. `/like` on a station adds it to the favorite
+stations.
 
 **Finding devices.** Apps find each other by UDP multicast with a broadcast
 fallback. Networks that don't carry multicast, like Tailscale or other VPN
@@ -251,7 +290,7 @@ with the track and its progress; without Discord nothing happens.
 
 | | Linux | macOS | Windows |
 |---|---|---|---|
-| Settings (`arl.txt`, `playback.json`, `control.txt`, the log) | `~/.config/purpledisc` | `~/Library/Application Support/purpledisc` | `%APPDATA%\purpledisc` |
+| Settings (`arl.txt`, `playback.json`, `control.txt`, `accounts/<id>.json`, the log) | `~/.config/purpledisc` | `~/Library/Application Support/purpledisc` | `%APPDATA%\purpledisc` |
 | Cache (stream files, offline pins) | `~/.cache/purpledisc` | `~/Library/Caches/purpledisc` | `%LOCALAPPDATA%\purpledisc` |
 
 Downloads go to `PURPLEDISC_DOWNLOAD_DIR`, else the folder in
@@ -269,9 +308,19 @@ ARL → sign-in (Deezer's web gateway) → browse: gateway + public REST API
     → MP3 or FLAC decoder → audio output
 ```
 
-The decoders are minimp3 and dr_flac (go-mp3 and mewkiz/flac in builds without
-cgo). Audio goes out through miniaudio (malgo) on Linux and Windows and through
-oto on macOS. Podcast episodes are not encrypted and are not kept in the cache.
+The decoders are minimp3, dr_flac and FAAD2 (AAC, HE-AAC and HE-AAC v2, for radio
+stations and M4A episodes); every build has cgo, which they need. Audio goes out
+through miniaudio (malgo) on Linux and Windows and through oto on macOS. Podcast
+episodes are not encrypted and are not kept in the cache. A radio station's
+stream (MP3 or AAC, plain or HLS) goes through a buffer of 256 KB instead of a file
+(nothing is kept), with its ICY titles taken out of it; a dropped connection
+reconnects after 1, 2, 4, 8, 16 and then every 30 s until it is back or you
+stop it; only a station that answers 4xx (gone, refused) ends with an error.
+
+Third-party code in the apps: minimp3 (CC0), dr_flac (public domain or MIT-0), FAAD2 2.12.0
+(GPL-2.0-or-later; *Code from FAAD2 is copyright (c) Nero AG, www.nero.com*) over FAAC 3.0.1's
+decoder and resampler (LGPL-2.1-or-later), all in `internal/audio/cdec` with their licenses;
+Inter (OFL-1.1).
 
 The code:
 
@@ -280,11 +329,14 @@ The code:
 - `internal/audio`: stream files, decoders, the player (seek, gapless,
   crossfade, ReplayGain, equalizer, output devices).
 - `internal/engine`: everything the apps share (queue, offline, Connect,
-  history, settings); `corelib` exports it as a C library for the desktop
-  apps, and `mobile` as a gomobile library (`pdmobile`) for Android and iOS.
+  history, settings, what a row can do); `corelib` exports it as a C library for
+  the desktop apps, and `mobile` as a gomobile library (`pdmobile`) for Android
+  and iOS. Both only marshal: every rule is the engine's.
+- `internal/accountdata`: what an account keeps on this device only (favorite
+  stations, typed searches), one file per account.
 - `internal/control`, `internal/discovery`: the control API and device
   discovery.
-- `internal/ui` and `cmd/purpledisc`: the terminal app.
+- `internal/ui` and `cmd/purpledisc`: the terminal app, a host of the engine.
 - `sdk/`: the public Go packages (below).
 
 ## Use it as a Go library
@@ -342,7 +394,7 @@ cd gui/macos && make app            # gui/macos/PurpleDisc.app
 WebEngine, ALSA, meson, ninja, cmake)
 
 ```sh
-cd gui/linux && ./build.sh          # ./dist/purpledisc, picks GTK or Qt
+cd gui/linux && ./build.sh          # dist/linux/purpledisc, picks GTK or Qt
 cd gui/gnome && ./build.sh          # ./purpledisc-gnome
 cd gui/kde   && ./build.sh          # ./purpledisc-kde
 ```
@@ -352,7 +404,7 @@ cd gui/kde   && ./build.sh          # ./purpledisc-kde
 ```powershell
 cd gui\windows; .\build.ps1
 # bin\Release\net11.0-windows10.0.26100.0\win-x64\publish\PurpleDisc.exe
-.\build.ps1 -Installer             # also bin\Release\...\win-x64\PurpleDisc-<version>-windows-x64.exe
+.\build.ps1 -Installer             # also dist\PurpleDisc-<version>-windows-x64.exe and the terminal app
 ```
 
 The installer also holds the terminal app, packed with
@@ -361,7 +413,7 @@ The installer also holds the terminal app, packed with
 **Windows Win32** (Go 1.27+, Visual Studio C++ Clang and x86 MSVC libraries)
 
 ```powershell
-gui\win32\build.ps1            # builds gui\win32\dist\PurpleDisc-win32-x86.exe
+gui\win32\build.ps1            # builds dist\PurpleDisc-win32-x86.exe
 ```
 
 This standalone 32-bit app uses the same Go engine and settings as the other
@@ -376,7 +428,7 @@ cd gui/android && ./build.sh        # debug APKs for phone and TV in app/build/o
 ```
 
 On Windows, `gui\android\release.ps1 -Abi x86_64,arm64-v8a` builds signed
-release APKs into `gui/android/dist`.
+release APKs into `dist/`.
 
 **iOS** (Xcode 26, xcodegen; `gui/ios/build.sh` builds for the simulator)
 

@@ -58,9 +58,20 @@ struct LibraryView: View {
                         }
                     }
                 }
+                NavigationLink { RadioView() } label: {
+                    Label {
+                        Text("Live radio")
+                    } icon: {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 6).fill(Color.orange.gradient)
+                                .frame(width: 32, height: 32)
+                            Image(systemName: "antenna.radiowaves.left.and.right").foregroundStyle(.white).font(.inter(size: 14))
+                        }
+                    }
+                }
                 NavigationLink { HistoryView() } label: {
                     Label {
-                        Text("Recently Played")
+                        Text("Recently played")
                     } icon: {
                         ZStack {
                             RoundedRectangle(cornerRadius: 6).fill(Color.indigo.gradient)
@@ -88,12 +99,13 @@ struct LibraryView: View {
                             }
                         }
                     }
+                    .itemMenu("playlist", playlist.id, playlist.name)
                     .swipeActions {
                         Button(role: .destructive) {
                             playlistPendingDeletion = playlist
                             showDeleteConfirm = true
                         } label: {
-                            Label("Delete Playlist", systemImage: "trash")
+                            Label("Delete playlist", systemImage: "trash")
                         }
                     }
                 }
@@ -101,7 +113,7 @@ struct LibraryView: View {
                 Button {
                     showCreatePlaylist = true
                 } label: {
-                    Label("New Playlist", systemImage: "plus.circle.fill")
+                    Label("New playlist", systemImage: "plus.circle.fill")
                 }
             }
         }
@@ -115,7 +127,7 @@ struct LibraryView: View {
             }
         }
         .sheet(isPresented: $showSettings) { SettingsView() }
-        .alert("New Playlist", isPresented: $showCreatePlaylist) {
+        .alert("New playlist", isPresented: $showCreatePlaylist) {
             TextField("Playlist name", text: $newPlaylistTitle)
             Button("Cancel", role: .cancel) { newPlaylistTitle = "" }
             Button("Create") {
@@ -129,13 +141,13 @@ struct LibraryView: View {
             }
             .disabled(newPlaylistTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
-        .alert("New Playlist", isPresented: $showCreateError) {
+        .alert("New playlist", isPresented: $showCreateError) {
             Button("Done", role: .cancel) {}
         } message: {
             Text("Try again later.")
         }
         .confirmationDialog("Delete this playlist?", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
-            Button("Delete Playlist", role: .destructive) {
+            Button("Delete playlist", role: .destructive) {
                 guard let playlist = playlistPendingDeletion else { return }
                 playlistPendingDeletion = nil
                 Task {
@@ -144,7 +156,7 @@ struct LibraryView: View {
             }
             Button("Cancel", role: .cancel) { playlistPendingDeletion = nil }
         }
-        .alert("Delete Playlist", isPresented: $showDeleteError) {
+        .alert("Delete playlist", isPresented: $showDeleteError) {
             Button("Done", role: .cancel) {}
         } message: {
             Text("Try again later.")
@@ -186,12 +198,52 @@ struct LikedSongsView: View {
     }
 }
 
+/// A heart: filled in the accent while on; a like bounces it and taps the haptics.
+struct HeartButton: View {
+    let on: Bool
+    let toggle: () -> Void
+    var body: some View {
+        Button(action: toggle) {
+            Image(systemName: on ? "heart.fill" : "heart")
+                .font(.inter(.callout))
+                .foregroundStyle(on ? Palette.accent : .secondary)
+                .contentTransition(.symbolEffect(.replace))
+                .symbolEffect(.bounce, value: on)
+                .frame(minWidth: 32, minHeight: 32)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .sensoryFeedback(.selection, trigger: on)
+        .accessibilityLabel(on ? "Unlike" : "Like")
+    }
+}
+
+/// The heart of an album, artist, playlist or podcast page, for its toolbar.
+struct FavoriteToolbarHeart: View {
+    let kind: String
+    let id: String
+    @EnvironmentObject private var library: LibraryStore
+    var body: some View {
+        let on = library.isFavorite(kind, id)
+        Button { library.toggleFavorite(kind, id) } label: {
+            Image(systemName: on ? "heart.fill" : "heart")
+                .foregroundStyle(on ? Palette.accent : .primary)
+                .contentTransition(.symbolEffect(.replace))
+                .symbolEffect(.bounce, value: on)
+        }
+        .sensoryFeedback(.selection, trigger: on)
+        .accessibilityLabel(on ? "Remove from favorites" : "Add to favorites")
+    }
+}
+
 /// Standard Apple-Music-style track row used across list-based screens.
 struct TrackRow: View {
     let track: Track
     let tracks: [Track]
     var showArtwork: Bool = true
     var indexLabel: Int? = nil
+    /// A search result row: playing it follows the after-search setting.
+    var fromSearch = false
 
     @EnvironmentObject private var player: PlayerController
     @EnvironmentObject private var library: LibraryStore
@@ -201,7 +253,7 @@ struct TrackRow: View {
 
     var body: some View {
         Button {
-            player.play(track, in: tracks)
+            playRow()
         } label: {
             HStack(spacing: 12) {
                 if let indexLabel {
@@ -234,10 +286,12 @@ struct TrackRow: View {
                         .font(.inter(.caption))
                         .accessibilityLabel("Downloaded")
                 }
+                HeartButton(on: library.isLiked(track)) { library.toggleFavorite(track) }
                 if isCurrent && player.isPlaying {
                     Image(systemName: "speaker.wave.2.fill")
                         .foregroundStyle(Palette.accent)
                         .font(.inter(.caption))
+                        .symbolEffect(.variableColor.iterative, isActive: player.isPlaying)
                         .accessibilityLabel("Playing")
                 } else {
                     Text(track.durationText)
@@ -248,79 +302,110 @@ struct TrackRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // The menu and swipe actions are what the engine allows this row's kind, as on every host.
         .swipeActions(edge: .trailing) {
             Button {
                 library.toggleFavorite(track)
             } label: {
-                Label(
-                    library.isFavorite(track.id) ? "Unlike" : "Like",
-                    systemImage: library.isFavorite(track.id) ? "heart.slash" : "heart"
-                )
+                heartLabel
             }
             .tint(Palette.accent)
         }
         .swipeActions(edge: .leading) {
-            Button {
-                showAddToPlaylist = true
-            } label: {
-                Label("Add", systemImage: "plus")
+            if allows("playlist") {
+                Button {
+                    showAddToPlaylist = true
+                } label: {
+                    Label("Add", systemImage: "plus")
+                }
+                .tint(.blue)
             }
-            .tint(.blue)
         }
         .sheet(isPresented: $showAddToPlaylist) {
             AddToPlaylistSheet(track: track)
         }
         .contextMenu {
             Button {
-                player.play(track, in: tracks)
+                playRow()
             } label: {
                 Label("Play", systemImage: "play.fill")
             }
-            Button {
-                player.playNext(track)
-            } label: {
-                Label("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward")
+            if allows("queue") {
+                Button {
+                    player.playNext(track)
+                } label: {
+                    Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward")
+                }
+                Button {
+                    player.addToQueue(track)
+                } label: {
+                    Label("Add to queue", systemImage: "text.append")
+                }
             }
-            Button {
-                player.addToQueue(track)
-            } label: {
-                Label("Add to Queue", systemImage: "text.append")
-            }
-            Button {
-                player.startRadio(seededBy: track)
-            } label: {
-                Label("Start Radio", systemImage: "dot.radiowaves.left.and.right")
+            if allows("playlist") {
+                Button {
+                    showAddToPlaylist = true
+                } label: {
+                    Label("Add to playlist", systemImage: "text.badge.plus")
+                }
             }
             Button {
                 library.toggleFavorite(track)
             } label: {
-                Label(library.isFavorite(track.id) ? "Unlike" : "Like", systemImage: library.isFavorite(track.id) ? "heart.slash" : "heart")
+                heartLabel
             }
-            Button {
-                showAddToPlaylist = true
-            } label: {
-                Label("Add to Playlist", systemImage: "text.badge.plus")
-            }
-            // Downloads save the full track to disk — premium-only, so they're
+            // Downloads save the full track to disk: premium-only, so they're
             // shown only for paid accounts (Free streams but can't download).
             if session.account?.premium == true {
-                if downloads.isOffline(track.id) {
-                    Label("Available Offline", systemImage: "checkmark.circle.fill")
-                } else {
-                    Button {
-                        downloads.downloadForOffline(track, isPremium: true)
-                    } label: {
-                        Label("Download for Offline", systemImage: "arrow.down.circle")
+                if allows("offline") {
+                    if downloads.isOffline(track.id) {
+                        Label("Available offline", systemImage: "checkmark.circle.fill")
+                    } else {
+                        Button {
+                            downloads.downloadForOffline(track, isPremium: true)
+                        } label: {
+                            Label("Keep offline", systemImage: "arrow.down.circle")
+                        }
                     }
                 }
+                if allows("download") {
+                    Button {
+                        downloads.download(track, isPremium: true)
+                    } label: {
+                        Label("Download", systemImage: "square.and.arrow.down")
+                    }
+                }
+            }
+            if let link = Palette.deezerLink(track.kind, track.id) {
+                ShareLink(item: link, subject: Text(track.name)) {
+                    Label("Share", systemImage: "square.and.arrow.up")
+                }
+            }
+            if allows("radio") {
                 Button {
-                    downloads.download(track, isPremium: true)
+                    player.startRadio(seededBy: track)
                 } label: {
-                    Label("Download", systemImage: "square.and.arrow.down")
+                    Label("Start radio", systemImage: "dot.radiowaves.left.and.right")
                 }
             }
         }
     }
 
+    private func allows(_ action: String) -> Bool { Engine.allows(track.kind, action) }
+
+    /// A track's like, or the favorite of an item the engine refuses a like (a station).
+    @ViewBuilder private var heartLabel: some View {
+        let on = library.isLiked(track)
+        if allows("like") {
+            Label(on ? "Unlike" : "Like", systemImage: on ? "heart.slash" : "heart")
+        } else {
+            Label(on ? "Remove from favorites" : "Add to favorites", systemImage: on ? "heart.slash" : "heart")
+        }
+    }
+
     private var isCurrent: Bool { player.current?.id == track.id }
+
+    private func playRow() {
+        if fromSearch { player.playFromSearch(track, in: tracks) } else { player.play(track, in: tracks) }
+    }
 }

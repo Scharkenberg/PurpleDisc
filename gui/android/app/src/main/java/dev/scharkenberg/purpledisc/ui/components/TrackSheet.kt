@@ -42,7 +42,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -55,16 +54,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import dev.scharkenberg.purpledisc.R
+import dev.scharkenberg.purpledisc.data.Favorites
 import dev.scharkenberg.purpledisc.data.Library
 import dev.scharkenberg.purpledisc.engine.Engine
 import dev.scharkenberg.purpledisc.engine.ListenContext
 import dev.scharkenberg.purpledisc.engine.Playlist
 import dev.scharkenberg.purpledisc.engine.Track
+import dev.scharkenberg.purpledisc.engine.kind
 import dev.scharkenberg.purpledisc.player.PlayerController
 import dev.scharkenberg.purpledisc.ui.theme.Size
 import dev.scharkenberg.purpledisc.ui.theme.Space
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** What a track sheet is opened for: [playlistId] is the own playlist the row is in, [queueUid] its queue row. */
 data class TrackSheetRequest(
@@ -74,9 +76,9 @@ data class TrackSheetRequest(
     val queueUid: Long? = null,
 )
 
-/** Shares a deezer.com link (kind: track, album, playlist, artist, show, episode). */
+/** Shares a deezer.com link (kind: track, live, album, playlist, artist, show, episode, livestream). */
 fun shareLink(context: Context, kind: String, id: String) {
-    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "https://www.deezer.com/$kind/$id")
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Engine.itemShareURL(kind, id))
     context.startActivity(Intent.createChooser(send, null))
 }
 
@@ -124,17 +126,19 @@ fun TrackSheet(
 ) {
     val t = request.track
     val context = LocalContext.current
-    val liked by player.likedIds.collectAsState()
-    val offlineIds by player.offlineIds.collectAsState()
+    val favKeys by Favorites.ids.collectAsStateWithLifecycle()
+    val offlineIds by player.offlineIds.collectAsStateWithLifecycle()
     var pickPlaylist by remember { mutableStateOf(false) }
     val net = !offlineMode
+    // What this row can do is the engine's: a station is no track.
+    val can = remember(t.kind) { Engine.capabilities(t.kind) }
     val heard by produceState<Boolean?>(null, t.id) { if (t.isEpisode) value = Engine.bookmarks()[t.id]?.heard ?: false }
     if (pickPlaylist) {
-        PlaylistPicker(t, scope, onDismiss = onDismiss, onMessage = onMessage)
+        PlaylistPicker({ SheetHeader(t) }, scope, onDismiss = onDismiss, onMessage = onMessage) { Engine.addToPlaylist(it, t.id) }
         return
     }
     ActionSheet(onDismiss, header = { SheetHeader(t) }) { close ->
-        if (request.queueUid == null) {
+        if (request.queueUid == null && "queue" in can) {
             SheetItem(Icons.AutoMirrored.Filled.PlaylistPlay, stringResource(R.string.action_play_next)) { close { player.playNext(listOf(t), request.context) } }
             SheetItem(Icons.AutoMirrored.Filled.QueueMusic, stringResource(R.string.action_add_to_queue)) { close { player.addToQueue(listOf(t), request.context) } }
         }
@@ -145,11 +149,21 @@ fun TrackSheet(
                 }
             }
         } else if (net) {
-            val isLiked = t.id in liked
-            SheetItem(if (isLiked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, stringResource(if (isLiked) R.string.menu_unlike else R.string.menu_like)) {
-                close { player.toggleFavorite(t) }
+            // The order every app uses: queue, playlist and like, download and offline, share, open.
+            if ("playlist" in can) {
+                SheetItem(Icons.AutoMirrored.Filled.PlaylistAdd, stringResource(R.string.menu_add_to_playlist)) { pickPlaylist = true }
             }
-            SheetItem(Icons.AutoMirrored.Filled.PlaylistAdd, stringResource(R.string.menu_add_to_playlist)) { pickPlaylist = true }
+            // A track's heart is its like; an item the engine refuses a like (a station) has a favorite.
+            val fav = Engine.itemKey(t.kind, t.id) in favKeys
+            if ("like" in can) {
+                SheetItem(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, stringResource(if (fav) R.string.menu_unlike else R.string.menu_like)) {
+                    close { player.toggleFavorite(t) }
+                }
+            } else {
+                SheetItem(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, stringResource(if (fav) R.string.menu_remove_favorite else R.string.menu_add_favorite)) {
+                    close { player.toggleFavorite(t) }
+                }
+            }
             request.playlistId?.let { pl ->
                 SheetItem(Icons.Filled.RemoveCircleOutline, stringResource(R.string.menu_remove_from_playlist)) {
                     close {
@@ -161,29 +175,10 @@ fun TrackSheet(
             }
         }
         request.queueUid?.let { uid -> SheetItem(Icons.Filled.Delete, stringResource(R.string.queue_remove)) { close { player.removeFromQueue(uid) } } }
-        if (!t.isEpisode && net) {
-            t.artists.firstOrNull()?.let { a -> SheetItem(Icons.Filled.Person, stringResource(R.string.menu_go_to_artist)) { close { onArtist(a.id, a.name) } } }
-            // Not on that album's own page.
-            val onAlbumPage = request.queueUid == null && request.context == ListenContext("album_page", t.albumId)
-            if (t.albumId.isNotEmpty() && !onAlbumPage) {
-                SheetItem(Icons.Filled.Album, stringResource(R.string.menu_go_to_album)) { close { onAlbum(t.albumId, t.albumName) } }
-            }
-            SheetItem(Icons.Filled.Radio, stringResource(R.string.action_start_radio)) { close { player.startTrackRadio(t) } }
+        if ("download" in can && net && player.premium) {
+            SheetItem(Icons.Filled.Download, stringResource(R.string.action_download)) { close { player.download(t) } }
         }
-        SheetItem(Icons.Filled.Share, stringResource(R.string.menu_share)) { close { shareLink(context, if (t.isEpisode) "episode" else "track", t.id) } }
-        if (!t.isEpisode && net) {
-            SheetItem(Icons.Filled.Block, stringResource(R.string.ban_track)) {
-                close {
-                    scope.launch {
-                        onMessage(context.getString(if (Engine.setRecommendationBan("track", t.id, true)) R.string.ban_done else R.string.load_failed))
-                    }
-                }
-            }
-            if (player.premium) {
-                SheetItem(Icons.Filled.Download, stringResource(R.string.action_download)) { close { player.download(t) } }
-            }
-        }
-        if (!t.isEpisode && player.premium) {
+        if ("offline" in can && player.premium) {
             if (t.id in offlineIds) {
                 SheetItem(Icons.Filled.DownloadDone, stringResource(R.string.offline_remove)) {
                     close {
@@ -194,6 +189,27 @@ fun TrackSheet(
                 }
             } else if (net) {
                 SheetItem(Icons.Filled.DownloadForOffline, stringResource(R.string.offline_keep)) { close { player.downloadForOffline(t) } }
+            }
+        }
+        SheetItem(Icons.Filled.Share, stringResource(R.string.menu_share)) {
+            close { shareLink(context, t.kind, t.id) }
+        }
+        if (t.kind == "track" && net) {
+            t.artists.firstOrNull()?.let { a -> SheetItem(Icons.Filled.Person, stringResource(R.string.menu_go_to_artist)) { close { onArtist(a.id, a.name) } } }
+            // Not on that album's own page.
+            val onAlbumPage = request.queueUid == null && request.context == ListenContext("album_page", t.albumId)
+            if (t.albumId.isNotEmpty() && !onAlbumPage) {
+                SheetItem(Icons.Filled.Album, stringResource(R.string.menu_go_to_album)) { close { onAlbum(t.albumId, t.albumName) } }
+            }
+            if ("radio" in can) {
+                SheetItem(Icons.Filled.Radio, stringResource(R.string.action_start_radio)) { close { player.startTrackRadio(t) } }
+            }
+            SheetItem(Icons.Filled.Block, stringResource(R.string.ban_track)) {
+                close {
+                    scope.launch {
+                        onMessage(context.getString(if (Engine.setRecommendationBan("track", t.id, true)) R.string.ban_done else R.string.load_failed))
+                    }
+                }
             }
         }
     }
@@ -212,14 +228,24 @@ private fun SheetHeader(t: Track) {
     HorizontalDivider()
 }
 
-// The account's playlists, and a new one, to add [t] to.
+/**
+ * The account's playlists, and a new one, to add something to: [add] adds it to a playlist id and
+ * says whether Deezer took it. [exclude]: a playlist not offered (the one being added).
+ */
 @Composable
-private fun PlaylistPicker(t: Track, scope: CoroutineScope, onDismiss: () -> Unit, onMessage: (String) -> Unit) {
+fun PlaylistPicker(
+    header: @Composable () -> Unit,
+    scope: CoroutineScope,
+    onDismiss: () -> Unit,
+    onMessage: (String) -> Unit,
+    exclude: String? = null,
+    add: suspend (String) -> Boolean,
+) {
     val context = LocalContext.current
     var naming by remember { mutableStateOf(false) }
     val (load, retry) = rememberLoad("playlists") { Engine.playlistsOrNull() }
-    fun add(p: Playlist) = scope.launch {
-        val ok = Engine.addToPlaylist(p.id, t.id)
+    fun addTo(p: Playlist) = scope.launch {
+        val ok = add(p.id)
         if (ok) Library.drop("playlist:${p.id}")
         onMessage(if (ok) p.name else context.getString(R.string.load_failed))
     }
@@ -227,7 +253,7 @@ private fun PlaylistPicker(t: Track, scope: CoroutineScope, onDismiss: () -> Uni
         NameDialog(stringResource(R.string.dialog_new_playlist), "", onDismiss) { title ->
             scope.launch {
                 val id = Engine.createPlaylist(title)
-                if (id != null && Engine.addToPlaylist(id, t.id)) {
+                if (id != null && add(id)) {
                     Library.drop("playlists")
                     onMessage(title)
                 } else {
@@ -237,10 +263,10 @@ private fun PlaylistPicker(t: Track, scope: CoroutineScope, onDismiss: () -> Uni
         }
         return
     }
-    ActionSheet(onDismiss, header = { SheetHeader(t) }) { close ->
+    ActionSheet(onDismiss, header = header) { close ->
         SheetItem(Icons.Filled.Add, stringResource(R.string.menu_new_playlist)) { naming = true }
         LoadView(load, retry, Icons.AutoMirrored.Filled.QueueMusic, stringResource(R.string.playlists_empty)) { list ->
-            Column { list.forEach { p -> SheetItem(Icons.AutoMirrored.Filled.QueueMusic, p.name) { close { add(p) } } } }
+            Column { list.filter { it.id != exclude }.forEach { p -> SheetItem(Icons.AutoMirrored.Filled.QueueMusic, p.name) { close { addTo(p) } } } }
         }
     }
 }

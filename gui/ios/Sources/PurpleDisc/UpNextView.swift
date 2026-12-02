@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// "Up Next" bottom sheet reached from Now Playing: the live play queue with the
+/// "Up next" bottom sheet reached from Now Playing: the live play queue with the
 /// current row highlighted, tap-to-jump, swipe-to-remove, drag-to-reorder (via
 /// the toolbar Edit button) and Clear. Every edit routes through
 /// `PlayerController`, which owns the queue and mirrors each change into the
@@ -8,13 +8,17 @@ import SwiftUI
 struct UpNextView: View {
     @EnvironmentObject private var player: PlayerController
     @EnvironmentObject private var downloads: DownloadStore
+    @EnvironmentObject private var library: LibraryStore
     @Environment(\.dismiss) private var dismiss
 
     @State private var showClearConfirm = false
+    // Moves so far: each one a tap of the haptics as the row drops.
+    @State private var moves = 0
 
     var body: some View {
         NavigationStack {
             Group {
+
                 if player.queue.isEmpty {
                     ContentUnavailableMessage(
                         systemImage: "music.note.list", title: "Queue is empty",
@@ -24,7 +28,7 @@ struct UpNextView: View {
                     queueList
                 }
             }
-            .navigationTitle("Up Next")
+            .navigationTitle("Up next")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -44,12 +48,13 @@ struct UpNextView: View {
                 }
             }
             .confirmationDialog("Clear the queue?", isPresented: $showClearConfirm, titleVisibility: .visible) {
-                Button("Clear Queue", role: .destructive) { player.clearQueue() }
+                Button("Clear queue", role: .destructive) { player.clearQueue() }
                 Button("Cancel", role: .cancel) {}
             } message: {
                 Text("This keeps the current song playing and removes the rest.")
             }
         }
+        .sensoryFeedback(.impact(weight: .light), trigger: moves)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }
@@ -62,6 +67,7 @@ struct UpNextView: View {
             }
             .onMove { source, destination in
                 player.moveInQueue(fromOffsets: source, toOffset: destination)
+                moves &+= 1
             }
             .onDelete { offsets in
                 player.removeFromQueue(atOffsets: offsets)
@@ -84,6 +90,7 @@ struct UpNextView: View {
                             ZStack {
                                 Color.black.opacity(0.35)
                                 Image(systemName: player.isPlaying ? "speaker.wave.2.fill" : "pause.fill")
+                                    .symbolEffect(.variableColor.iterative, isActive: player.isPlaying)
                                     .font(.inter(.caption))
                                     .foregroundStyle(.white)
                             }
@@ -110,6 +117,7 @@ struct UpNextView: View {
                         .foregroundStyle(Palette.accent)
                         .accessibilityLabel("Downloaded")
                 }
+                HeartButton(on: library.isLiked(track)) { library.toggleFavorite(track) }
                 Text(track.durationText)
                     .font(.inter(.caption))
                     .foregroundStyle(.secondary)
@@ -117,7 +125,7 @@ struct UpNextView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
         .accessibilityLabel(isCurrent
             ? String(localized: "Now playing, \(track.name), \(track.artistLine)")
             : String(localized: "\(track.name), \(track.artistLine)"))

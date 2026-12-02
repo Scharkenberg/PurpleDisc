@@ -7,4 +7,8 @@
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
         <item name="android:windowSplashScreenBackground">?android:colorBackground</item>
     </style>
+    <!-- For the launch mark switched off; its parent resolves per night mode and API level. -->
+    <style name="Theme.PurpleDisc.NoSplash">
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+    </style>
 </resources>

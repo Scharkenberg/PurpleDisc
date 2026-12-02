@@ -2,7 +2,7 @@ import SwiftUI
 
 // PodcastsView — search for podcast shows (DZSearchPodcastsJSON), open a show to
 // list its episodes (DZPodcastEpisodesJSON), and play an episode via the plain
-// stream path (DZPlayEpisode). When a show is open, the episode list replaces
+// stream path (DZPlayItem). When a show is open, the episode list replaces
 // the search grid; a Back button returns to results.
 struct PodcastsView: View {
     @EnvironmentObject var app: AppState
@@ -58,6 +58,7 @@ struct PodcastsView: View {
 }
 
 private struct PodcastCard: View {
+    @EnvironmentObject var app: AppState
     let podcast: Podcast
     let onOpen: () -> Void
     @State private var hover = false
@@ -66,15 +67,23 @@ private struct PodcastCard: View {
         Button(action: onOpen) {
             VStack(alignment: .leading, spacing: 8) {
                 Artwork(url: podcast.artworkUrl, size: 170, radius: 8).shadow(radius: 6, y: 4)
-                Text(podcast.name).font(.inter(size: 13, weight: .medium))
-                    .foregroundStyle(DZ.textPri).lineLimit(1)
-                Text(podcast.episodeCount > 0 ? Lp("%d episodes", podcast.episodeCount) : L("Podcast"))
-                    .font(.inter(.caption)).foregroundStyle(DZ.textSec)
+                HStack(spacing: 6) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(podcast.name).font(.inter(size: 13, weight: .medium))
+                            .foregroundStyle(DZ.textPri).lineLimit(1)
+                        Text(podcast.episodeCount > 0 ? Lp("%d episodes", podcast.episodeCount) : L("Podcast"))
+                            .font(.inter(.caption)).foregroundStyle(DZ.textSec)
+                    }
+                    Spacer(minLength: 0)
+                    // The podcast's heart: its favorite, as on Windows and Android.
+                    HeartButton(on: app.isFavorite("podcast", podcast.id)) { app.toggleFavorite("podcast", podcast.id) }
+                }
             }
         }
         .buttonStyle(.plain)
         .scaleEffect(hover ? 1.03 : 1)
         .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hover = h } }
+        .contextMenu { ItemMenu(kind: "podcast", id: podcast.id, name: podcast.name, artworkUrl: podcast.artworkUrl) }
     }
 }
 
@@ -154,6 +163,7 @@ private struct EpisodeRow: View {
             ZStack {
                 if isCurrent {
                     Image(systemName: "waveform").foregroundStyle(DZ.accent)
+                        .symbolEffect(.variableColor.iterative, isActive: app.state == .playing)
                 } else {
                     Image(systemName: hover ? "play.fill" : "play")
                         .foregroundStyle(hover ? DZ.textPri : DZ.textSec)

@@ -17,7 +17,7 @@ struct ChartsView: View {
                 }
 
                 if !app.chartAlbums.isEmpty {
-                    railHeader(L("Top Albums"))
+                    railHeader(L("Top albums"))
                     rail {
                         ForEach(app.chartAlbums) { a in
                             TileCard(url: a.artworkUrl, title: a.name, sub: a.artistLine) {
@@ -28,7 +28,7 @@ struct ChartsView: View {
                 }
 
                 if !app.chartArtists.isEmpty {
-                    railHeader(L("Top Artists"))
+                    railHeader(L("Top artists"))
                     rail {
                         ForEach(app.chartArtists) { ar in
                             ArtistTileCard(artist: ar) { app.openArtist(ar.id) }
@@ -37,7 +37,7 @@ struct ChartsView: View {
                 }
 
                 if !app.chartPlaylists.isEmpty {
-                    railHeader(L("Top Playlists"))
+                    railHeader(L("Top playlists"))
                     rail {
                         ForEach(app.chartPlaylists) { p in
                             TileCard(url: p.artworkUrl, title: p.name,

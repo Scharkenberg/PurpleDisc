@@ -3,5 +3,7 @@
     <file>purpledisc.png</file>
     <file alias="fonts/InterVariable.ttf">../../assets/fonts/InterVariable.ttf</file>
     <file alias="fonts/Inter-OFL.txt">../../assets/fonts/Inter-OFL.txt</file>
+    <file alias="fonts/FAAD2-COPYING.txt">../../internal/audio/cdec/faad2/COPYING</file>
+    <file alias="fonts/FAAC-COPYING.txt">../../internal/audio/cdec/faac/COPYING</file>
   </qresource>
 </RCC>

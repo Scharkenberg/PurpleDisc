@@ -108,9 +108,22 @@ internal sealed class MediaControls
             }
             t = current;
             du.Type = MediaPlaybackType.Music;
-            du.MusicProperties.Title = t.Name;
-            du.MusicProperties.Artist = t.ArtistLine;
-            du.MusicProperties.AlbumTitle = t.AlbumName;
+            if (current.IsLive)
+            {
+                // A station: what it plays now, its artist, the station as the album; no timeline.
+                string station = current.Station.Length > 0 ? current.Station : current.Name;
+                var now = Player.LiveNow;
+                du.MusicProperties.Title = now is { Name.Length: > 0 } ? now.Name : station;
+                du.MusicProperties.Artist = now?.ArtistLine ?? "";
+                du.MusicProperties.AlbumTitle = station;
+                if (now is { ArtworkUrl.Length: > 0 }) t = now;
+            }
+            else
+            {
+                du.MusicProperties.Title = t.Name;
+                du.MusicProperties.Artist = t.ArtistLine;
+                du.MusicProperties.AlbumTitle = t.AlbumName;
+            }
             du.Thumbnail = null;
             du.Update();
             Timeline(0, t.DurationMs);
@@ -127,7 +140,7 @@ internal sealed class MediaControls
                 thumb = RandomAccessStreamReference.CreateFromUri(uri);
             else if (Path.IsPathRooted(t.ArtworkUrl))
                 thumb = RandomAccessStreamReference.CreateFromFile(await StorageFile.GetFileFromPathAsync(t.ArtworkUrl));
-            if (thumb == null || Player.Current != t) return;
+            if (thumb == null || (Player.Current != t && Player.LiveNow != t)) return;
             du.Thumbnail = thumb;
             du.Update();
         }
@@ -137,8 +150,9 @@ internal sealed class MediaControls
     private void OnState()
     {
         if (_smtc == null) return;
-        _smtc.ShuffleEnabled = Player.Shuffle;
-        _smtc.AutoRepeatMode = Player.Repeat switch
+        // What the engine refuses for the current item (a station: shuffle, repeat) is not offered.
+        _smtc.ShuffleEnabled = Player.Shuffle && !Player.Refuses("shuffle");
+        _smtc.AutoRepeatMode = Player.Refuses("repeat") ? MediaPlaybackAutoRepeatMode.None : Player.Repeat switch
         {
             RepeatMode.One => MediaPlaybackAutoRepeatMode.Track,
             RepeatMode.All => MediaPlaybackAutoRepeatMode.List,
@@ -161,6 +175,8 @@ internal sealed class MediaControls
     {
         if (_smtc == null) return;
         _timelineTick = Environment.TickCount64;
+        // An item the engine refuses a seek (a station): an empty timeline.
+        if (Player.Refuses("seek")) posMs = durMs = 0;
         var end = TimeSpan.FromMilliseconds(Math.Max(0, durMs));
         _smtc.UpdateTimelineProperties(new SystemMediaTransportControlsTimelineProperties
         {

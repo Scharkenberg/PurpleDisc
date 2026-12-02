@@ -1,10 +1,11 @@
 package ui
 
 import (
+	"fmt"
 	"runtime"
 
-	"github.com/Scharkenberg/PurpleDisc/v4/internal/audio"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/config"
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/engine"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/i18n"
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
@@ -17,64 +18,72 @@ type setting struct {
 	change func() tea.Cmd
 }
 
-// settings lists the Settings screen's rows; play reporting only for free accounts.
+// afterSearchLabels names the engine's AfterSearch values.
+var afterSearchLabels = map[string]string{engine.AfterSearchResults: "The next results", engine.AfterSearchNone: "Nothing", engine.AfterSearchRadio: "Radio from that track"}
+
+// eqSet applies a partial equalizer change through the engine.
+func eqSet(js string) { engine.SetEQJSON(js) }
+
+// settings lists the Settings screen's rows, every value the engine's; play reporting only
+// for free accounts.
 func (m *Model) settings() []setting {
+	eq, _ := engine.EQ()
 	s := []setting{
 		{"Audio quality", func() string {
-			return i18n.T([]string{"Normal (MP3 128)", "High (MP3 320)", "HiFi (FLAC)"}[m.client.Quality()])
+			return i18n.T([]string{"Normal (MP3 128)", "High (MP3 320)", "HiFi (FLAC)"}[engine.Quality()])
 		}, func() tea.Cmd {
-			next := (m.client.Quality() + 1) % 3
-			m.client.SetQuality(next)
-			if m.client.Quality() < next { // the plan stops below it: start over
-				m.client.SetQuality(0)
+			next := (engine.Quality() + 1) % 3
+			engine.SetQuality(next)
+			if engine.Quality() < next { // the plan stops below it: start over
+				engine.SetQuality(0)
 			}
-			q := m.client.Quality()
-			m.savePlayback(func(pb *config.Playback) { pb.Quality = q })
 			return nil
 		}},
-		{"ReplayGain", func() string { return boolLabel(m.player.ReplayGain()) }, func() tea.Cmd {
-			on := !m.player.ReplayGain()
-			m.player.SetReplayGain(on)
-			m.savePlayback(func(pb *config.Playback) { pb.ReplayGain = on })
+		{"ReplayGain", func() string { return boolLabel(engine.ReplayGain()) }, func() tea.Cmd {
+			engine.SetReplayGain(!engine.ReplayGain())
 			return nil
 		}},
-		{"Equalizer", func() string { return boolLabel(m.player.EQEnabled()) }, func() tea.Cmd {
-			m.player.SetEQEnabled(!m.player.EQEnabled())
+		{"Equalizer", func() string { return boolLabel(eq.Enabled) }, func() tea.Cmd {
+			eqSet(fmt.Sprintf(`{"enabled":%t}`, !eq.Enabled))
 			return nil
 		}},
-		{"EQ preset", m.player.EQPreset, func() tea.Cmd {
+		{"EQ preset", func() string { return eq.Preset }, func() tea.Cmd {
 			// Wraps to the first after the last (a "custom" state restarts the cycle).
-			names := audio.EQPresetNames
-			cur := m.player.EQPreset()
-			next := names[0]
-			for i, n := range names {
-				if n == cur {
-					next = names[(i+1)%len(names)]
+			if len(eq.Presets) == 0 {
+				return nil
+			}
+			next := eq.Presets[0]
+			for i, n := range eq.Presets {
+				if n == eq.Preset {
+					next = eq.Presets[(i+1)%len(eq.Presets)]
 					break
 				}
 			}
-			_ = m.player.SetEQPreset(next)
+			eqSet(fmt.Sprintf(`{"preset":%q}`, next))
 			return nil
 		}},
-		{"Mono downmix", func() string { return boolLabel(m.player.MonoDownmix()) }, func() tea.Cmd {
-			m.player.SetMonoDownmix(!m.player.MonoDownmix())
+		{"Mono downmix", func() string { return boolLabel(eq.Mono) }, func() tea.Cmd {
+			eqSet(fmt.Sprintf(`{"mono":%t}`, !eq.Mono))
 			return nil
 		}},
 		{"Crossfade", func() string {
-			if ms := m.player.CrossfadeMS(); ms > 0 {
+			if ms := engine.CrossfadeMS(); ms > 0 {
 				return i18n.Tf("%d s", ms/1000)
 			}
 			return i18n.T("off")
 		}, func() tea.Cmd {
-			next := map[int]int{0: 3000, 3000: 6000, 6000: 12000, 12000: 0}[m.player.CrossfadeMS()]
-			m.player.SetCrossfadeMS(next)
-			m.savePlayback(func(pb *config.Playback) { pb.CrossfadeMS = next })
+			engine.SetCrossfadeMS(map[int]int{0: 3000, 3000: 6000, 6000: 12000, 12000: 0}[engine.CrossfadeMS()])
 			return nil
 		}},
-		{"Gapless", func() string { return boolLabel(m.player.Gapless()) }, func() tea.Cmd {
-			on := !m.player.Gapless()
-			m.player.SetGapless(on)
-			m.savePlayback(func(pb *config.Playback) { pb.Gapless = on })
+		{"Gapless", func() string { return boolLabel(engine.Gapless()) }, func() tea.Cmd {
+			engine.SetGapless(!engine.Gapless())
+			return nil
+		}},
+		{"After a track from search", func() string {
+			return i18n.T(afterSearchLabels[engine.AfterSearch()])
+		}, func() tea.Cmd {
+			engine.SetAfterSearch(map[string]string{engine.AfterSearchResults: engine.AfterSearchNone,
+				engine.AfterSearchNone: engine.AfterSearchRadio, engine.AfterSearchRadio: engine.AfterSearchResults}[engine.AfterSearch()])
 			return nil
 		}},
 		{"Output device", func() string { return "" }, func() tea.Cmd {
@@ -97,7 +106,7 @@ func (m *Model) settings() []setting {
 					break
 				}
 			}
-			if err := m.caches.SetMB(next); err != nil {
+			if err := engine.Caches().SetMB(next); err != nil {
 				m.status = i18n.Tf("Error: %s", err.Error())
 			}
 			return nil
@@ -113,11 +122,11 @@ func (m *Model) settings() []setting {
 		{"Screen reader mode", func() string { return boolLabel(m.sr) }, m.toggleScreenReader},
 	}
 	if !m.acct.Premium {
-		s = append(s, setting{"Play reporting", func() string { return boolLabel(!m.client.AdsDisabled()) }, func() tea.Cmd {
-			off := !m.client.AdsDisabled()
-			m.client.SetAdsDisabled(off)
-			_ = config.SaveAdsDisabled(off)
-			if off {
+		s = append(s, setting{"Play reporting", func() string { return boolLabel(!engine.AdsDisabled()) }, func() tea.Cmd {
+			off := !engine.AdsDisabled()
+			if err := engine.SetAdsDisabled(off); err != nil {
+				m.status = i18n.Tf("Error: %s", err.Error())
+			} else if off {
 				m.status = i18n.T("Ads off — plays no longer reported (at your own risk: breaks Deezer's terms, denies artists their play count)")
 			} else {
 				m.status = i18n.T("Ads on — plays reported to Deezer (supports artists)")
@@ -150,6 +159,7 @@ func (m *Model) signOut() tea.Cmd {
 		return nil
 	}
 	m.signedOut = true
+	engine.Logout()
 	return tea.Quit
 }
 

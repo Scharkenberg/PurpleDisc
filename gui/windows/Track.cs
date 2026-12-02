@@ -25,7 +25,24 @@ public sealed class Track
     [JsonPropertyName("unavailable")]
     public bool Unavailable { get; init; }
 
-    // Plays through DZPlayEpisode and skips like, add to playlist and preload. Never on the wire.
+    // A podcast episode (Kind "episode"). Never on the wire.
     [JsonIgnore]
     public bool IsEpisode { get; init; }
+
+    // A radio station (Kind "live"). On the wire, so the engine queue knows it.
+    [JsonPropertyName("live")]
+    public bool IsLive { get; init; }
+
+    // The kind the engine's rules take ("live", "episode", "track"): what the item may do is the
+    // engine's answer for it (Player.Refuses, DeezerCore.Refusal), never decided here.
+    [JsonIgnore]
+    public string Kind => IsLive ? "live" : IsEpisode ? "episode" : "track";
+
+    // A playing station's name (Name is then what it plays now, ArtistLine that song's artist)
+    // and whether it lost its stream and connects again.
+    public string Station { get; init; } = "";
+    // The Deezer track a playing station plays now, "" when none is known (its heart likes it).
+    [JsonPropertyName("songId")]
+    public string SongId { get; init; } = "";
+    public bool Reconnecting { get; init; }
 }

@@ -30,6 +30,14 @@ func SetListenContext(pageType, id string) {
 	listenCtx.Store(&listens.Context{Type: pageType, ID: id})
 }
 
+// ListenContext is the list the host plays from, as last set.
+func ListenContext() (pageType, id string) {
+	if c := listenCtx.Load(); c != nil {
+		return c.Type, c.ID
+	}
+	return "", ""
+}
+
 // learnRelease runs after each login; tests replace it, as it reaches deezer.com.
 var learnRelease = deezer.KeepWebRelease
 
@@ -43,5 +51,5 @@ func listenStarted() {
 	queueMu.Lock()
 	shuffle, repeat := engineQ.Shuffle(), int(engineQ.Repeat())
 	queueMu.Unlock()
-	listenLog.Started(listens.Start{ID: t.ID, Episode: kind == history.KindEpisode, Context: ctx, Shuffle: shuffle, Repeat: repeat})
+	listenLog.Started(listens.Start{ID: t.ID, Episode: kind == history.KindEpisode, Live: kind == history.KindLive, Context: ctx, Shuffle: shuffle, Repeat: repeat})
 }

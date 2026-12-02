@@ -14,6 +14,7 @@ internal sealed class AboutSettings
     private const string Https = "https://";
     private const string Source = "github.com/Scharkenberg/PurpleDisc";
     private const string WindowsAuthor = "github.com/Scharkenberg";
+    private const string Faad2Notice = "Code from FAAD2 is copyright (c) Nero AG, www.nero.com (GPL-2.0-or-later)";
 
     private readonly SettingsCard _update;
     private readonly Button _check, _download, _install;
@@ -42,6 +43,9 @@ internal sealed class AboutSettings
                 Ui.Link(Source, () => Launch(Https + Source)),
                 Ui.Link(WindowsAuthor, () => Launch(Https + WindowsAuthor)))),
             _update,
+            // FAAD2, the AAC decoder: its copyright line as its license asks it, untranslated, under
+            // the cards (inside a card's content it took the title's room on a narrow window).
+            Ui.Text(Faad2Notice, TextKind.SecondaryCaption, wrap: true),
         ];
     }
 

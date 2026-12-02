@@ -63,6 +63,7 @@ type linuxController struct {
 	trackID     dbus.ObjectPath // current mpris:trackid; SetPosition ignores stale ids
 	lastPosUS   int64           // last reported position, for Seeked discontinuity detection
 	lastPosTime time.Time       // wall clock at lastPosUS
+	live        bool            // a radio station plays: CanSeek is false
 }
 
 func (c *linuxController) spec() map[string]map[string]*prop.Prop {
@@ -90,7 +91,7 @@ func (c *linuxController) spec() map[string]map[string]*prop.Prop {
 			"CanGoPrevious":  ro(true),
 			"CanPlay":        ro(true),
 			"CanPause":       ro(true),
-			"CanSeek":        ro(true),
+			"CanSeek":        em(true),
 			"CanControl":     ro(true),
 		},
 	}
@@ -137,6 +138,11 @@ func (c *linuxController) Update(s State) {
 	}
 	if status != c.lastStatus {
 		c.setProp(playIff, "PlaybackStatus", status)
+	}
+	// A radio station has no position to seek to.
+	if s.Live != c.live {
+		c.setProp(playIff, "CanSeek", !s.Live)
+		c.live = s.Live
 	}
 	prevStatus := c.lastStatus
 	c.lastStatus = status

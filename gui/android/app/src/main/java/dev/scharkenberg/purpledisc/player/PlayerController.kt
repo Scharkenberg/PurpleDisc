@@ -3,15 +3,19 @@ package dev.scharkenberg.purpledisc.player
 import android.content.Context
 import dev.scharkenberg.purpledisc.R
 import dev.scharkenberg.purpledisc.engine.Elsewhere
+import dev.scharkenberg.purpledisc.engine.heartKey
+import dev.scharkenberg.purpledisc.engine.kind
 import dev.scharkenberg.purpledisc.engine.Json
 import dev.scharkenberg.purpledisc.data.Library
 import dev.scharkenberg.purpledisc.engine.Engine
 import dev.scharkenberg.purpledisc.engine.LastError
 import dev.scharkenberg.purpledisc.engine.ListenContext
 import dev.scharkenberg.purpledisc.engine.QueueSnapshot
+import dev.scharkenberg.purpledisc.engine.Station
 import dev.scharkenberg.purpledisc.engine.Track
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import dev.scharkenberg.purpledisc.engine.DownloadJob
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -21,6 +25,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -31,7 +36,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import org.json.JSONArray
 import java.io.File
+import java.io.IOException
 import org.json.JSONObject
+import dev.scharkenberg.purpledisc.data.Favorites
 
 /** A queue row: [uid] tells two rows of the same track apart and survives moves. */
 data class QueueEntry(val uid: Long, val track: Track)
@@ -41,6 +48,7 @@ data class PlayerState(
     val state: Int = Engine.STOPPED,
     val volume: Double = 1.0,
     val format: String = "",
+    val formatChip: String = "",
     val queue: List<QueueEntry> = emptyList(),
     val index: Int = -1,
     val connectedDevice: String = "",
@@ -72,6 +80,7 @@ sealed interface PlayerEvent {
     data object Unavailable : PlayerEvent
     data class DownloadSaved(val name: String, val path: String) : PlayerEvent
     data class DownloadFailed(val name: String, val error: String) : PlayerEvent
+    data class DownloadCanceled(val name: String) : PlayerEvent
 
     // An album or playlist download: [name] is the collection's.
     data class BatchDone(val name: String, val saved: Int, val failed: Int, val error: String) : PlayerEvent
@@ -98,6 +107,7 @@ fun eventMessage(context: Context, event: PlayerEvent): String = when (event) {
         val error = if (event is PlayerEvent.DownloadFailed) event.error else (event as PlayerEvent.OfflineFailed).error
         if (error.isBlank()) context.getString(R.string.download_failed_generic) else context.getString(R.string.download_failed, error)
     }
+    is PlayerEvent.DownloadCanceled -> context.getString(R.string.download_canceled, event.name)
     is PlayerEvent.BatchDone -> when {
         event.saved == 0 && event.error.isNotBlank() -> context.getString(R.string.download_failed, event.error)
         event.saved == 0 -> context.getString(R.string.download_failed_generic)
@@ -150,9 +160,6 @@ class PlayerController(private val scope: CoroutineScope) {
     // The queue in play order while shuffle is on, so turning it off restores it.
     private var natural: List<QueueEntry>? = null
     private var index: Int = -1
-    // The row after the tracks added with Add to queue since the list was played: the next
-    // addition goes there, ahead of the rest of the list. -1 for none.
-    private var addedEnd = -1
     private var nextUid = 0L
     private var lastFinished: Int = Engine.finishedCount()
     private var pollJob: Job? = null
@@ -186,12 +193,9 @@ class PlayerController(private val scope: CoroutineScope) {
     private var modeSendInFlight: Int = 0
 
     // Liked track ids, so hearts render without a lookup per track.
-    private val _likedIds = MutableStateFlow<Set<String>>(emptySet())
-    val likedIds: StateFlow<Set<String>> = _likedIds.asStateFlow()
+    val likedIds: StateFlow<Set<String>> = Favorites.liked
 
     // A failed Like toggle was reverted.
-    private val _favoriteFailures = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
-    val favoriteFailures: SharedFlow<Unit> = _favoriteFailures.asSharedFlow()
 
     // Tracks the account can play offline, from the engine.
     private val _offlineIds = MutableStateFlow<Set<String>>(emptySet())
@@ -206,7 +210,6 @@ class PlayerController(private val scope: CoroutineScope) {
         if (pollJob?.isActive == true) return
         lastFinished = Engine.finishedCount()
         _sessionExpired.value = false
-        refreshLikedIds()
         refreshOfflineIds()
         pollJob = scope.launch {
             // A Connect route or host switched on wakes a sleeping poll.
@@ -220,6 +223,7 @@ class PlayerController(private val scope: CoroutineScope) {
                 val gen = opGen
                 snap = withContext(Dispatchers.Default) { read(slow, prev, takeQueue, gen) }
                 poll(snap)
+                if (slow) Favorites.follow()
                 woke = if (canSleep()) {
                     wake.receive()
                     true
@@ -255,7 +259,8 @@ class PlayerController(private val scope: CoroutineScope) {
         tracks.forEach { trackContexts[it] = context }
         val list = entries(tracks)
         val start = startIndex.coerceIn(0, list.lastIndex)
-        if (shuffleEnabled) {
+        // A row of stations keeps its order: the engine refuses a station shuffle.
+        if (shuffleEnabled && !Engine.refuses(list[start].track.kind, "shuffle")) {
             natural = list
             queue = shuffledWithFirst(list, list[start])
             index = 0
@@ -265,7 +270,6 @@ class PlayerController(private val scope: CoroutineScope) {
             index = start
         }
         playFailures = 0
-        addedEnd = -1
         if (startMs > 0) {
             resumeUid = queue[index].uid
             resumeMs = startMs
@@ -275,6 +279,19 @@ class PlayerController(private val scope: CoroutineScope) {
     }
 
     fun playSingle(track: Track, context: ListenContext) = playQueue(listOf(track), 0, context)
+
+    /**
+     * Plays [tracks] at [index], picked in search results, shaped by the engine's after-search
+     * setting: the results, the track alone, or the track at once with its radio, which the
+     * engine appends behind it.
+     */
+    fun playFromSearch(tracks: List<Track>, index: Int, context: ListenContext) {
+        val track = tracks.getOrNull(index) ?: return
+        val pick = Engine.searchPick(index, tracks.size)
+        val from = pick.from.toInt()
+        playQueue(tracks.subList(from, pick.to.toInt()), index - from,
+            if (pick.radio) ListenContext("track_mix_contextual", track.id) else context)
+    }
 
     private fun shuffledWithFirst(list: List<QueueEntry>, first: QueueEntry?): List<QueueEntry> {
         val rest = list.filter { it !== first }.shuffled()
@@ -291,9 +308,9 @@ class PlayerController(private val scope: CoroutineScope) {
     }
 
     fun prev() {
-        // From 5 s in, Previous restarts the track; while a start is in flight the position is
-        // the outgoing track's, so it steps back.
-        if (!startInFlight && _progress.value.positionMs >= 5000L) {
+        // From 3 s in, Previous restarts the track (a second press within 3 s steps back);
+        // while a start is in flight the position is the outgoing track's, so it steps back.
+        if (!startInFlight && _progress.value.positionMs >= PREV_RESTART_MS && queue.getOrNull(index)?.track?.let { Engine.refuses(it.kind, "seek") } != true) {
             control { Engine.seek(0) }
             return
         }
@@ -315,20 +332,25 @@ class PlayerController(private val scope: CoroutineScope) {
         startCurrent()
     }
 
+    /** True while the engine holds this queue and a row plays: an album or playlist then goes
+     *  to it in one request (Engine.queueCollection), and the poll takes the result. */
+    val followsEngineQueue: Boolean get() = mirrored && index in queue.indices
+
+    /** True while nothing is queued: the engine queue is empty too, and an album or playlist
+     *  queued there plays from its first track (Engine.queueCollection). */
+    val queueEmpty: Boolean get() = queue.isEmpty()
+
     /** Inserts [tracks] right after the playing row; with nothing queued they play. */
     fun playNext(tracks: List<Track>, context: ListenContext) {
         if (tracks.isEmpty() || playIfIdle(tracks, context)) return
         val at = index + 1
-        if (addedEnd >= at) addedEnd += tracks.size
         insert(at, tracks, context, natural?.let { n -> n.indexOfFirst { it.uid == queue[index].uid } + 1 } ?: 0)
     }
 
-    /** Adds [tracks] after the tracks added before them; with nothing queued they play. */
+    /** Adds [tracks] at the end of the queue, as every app does; with nothing queued they play. */
     fun addToQueue(tracks: List<Track>, context: ListenContext) {
         if (tracks.isEmpty() || playIfIdle(tracks, context)) return
-        val at = addedEnd.coerceIn(index + 1, queue.size)
-        addedEnd = at + tracks.size
-        insert(at, tracks, context, natural?.size ?: 0)
+        insert(queue.size, tracks, context, natural?.size ?: 0)
     }
 
     private fun playIfIdle(tracks: List<Track>, context: ListenContext): Boolean {
@@ -363,8 +385,6 @@ class PlayerController(private val scope: CoroutineScope) {
             from > index && to <= index -> index + 1
             else -> index
         }
-        if (from < addedEnd && to >= addedEnd) addedEnd--
-        else if (from >= addedEnd && to < addedEnd && addedEnd >= 0) addedEnd++
         editEngineQueue { Engine.queueMove(from, to) }
         reconcilePreload()
         publish()
@@ -377,7 +397,6 @@ class PlayerController(private val scope: CoroutineScope) {
         val wasCurrent = i == index
         queue = queue.filterNot { it.uid == uid }
         natural = natural?.filterNot { it.uid == uid }
-        if (i < addedEnd) addedEnd--
         index = when {
             queue.isEmpty() -> -1
             wasCurrent && index >= queue.size -> queue.lastIndex
@@ -399,7 +418,6 @@ class PlayerController(private val scope: CoroutineScope) {
         if (queue.isEmpty()) return
         queue = listOfNotNull(queue.getOrNull(index))
         index = queue.lastIndex
-        addedEnd = -1
         natural = if (shuffleEnabled) queue else null
         syncEngineQueue()
         reconcilePreload()
@@ -458,7 +476,6 @@ class PlayerController(private val scope: CoroutineScope) {
         queue = emptyList()
         natural = null
         index = -1
-        addedEnd = -1
         preloadedId = null
         control { Engine.stop() }
         focus?.abandon()
@@ -482,7 +499,6 @@ class PlayerController(private val scope: CoroutineScope) {
     // Reorders the queue for the flag; the poll calls this alone for a remote's change.
     private fun applyShuffle(on: Boolean) {
         shuffleEnabled = on
-        addedEnd = -1
         val cur = queue.getOrNull(index)
         if (on) {
             natural = queue
@@ -528,31 +544,62 @@ class PlayerController(private val scope: CoroutineScope) {
     /** Saves [track] to the download folder; the outcome is an event. */
     fun download(track: Track) {
         if (track.isEpisode) return
-        scope.launch {
-            _events.emit(PlayerEvent.DownloadStarted(track.name))
-            val o = runCatching { JSONObject(Engine.download(track.id, "")) }.getOrNull()
-            val err = o?.optString("error").orEmpty()
-            _events.emit(
-                if (o == null || err.isNotBlank()) PlayerEvent.DownloadFailed(track.name, err)
-                else PlayerEvent.DownloadSaved(track.name, o.optString("path")),
-            )
+        startDownload("track", track.id, track.name) { j ->
+            if (j.state == "done") PlayerEvent.DownloadSaved(track.name, j.path) else PlayerEvent.DownloadFailed(track.name, j.error)
         }
     }
 
     /** Downloads a whole album to the download folder. */
-    fun downloadAlbum(id: String, name: String) = downloadBatch(name) { Engine.downloadAlbum(id) }
+    fun downloadAlbum(id: String, name: String) =
+        startDownload("album", id, name) { j -> PlayerEvent.BatchDone(name, j.saved, j.failed, j.error) }
 
     /** Downloads a whole playlist to the download folder. */
-    fun downloadPlaylist(id: String, name: String) = downloadBatch(name) { Engine.downloadPlaylist(id) }
+    fun downloadPlaylist(id: String, name: String) =
+        startDownload("playlist", id, name) { j -> PlayerEvent.BatchDone(name, j.saved, j.failed, j.error) }
 
-    private fun downloadBatch(name: String, call: suspend () -> String) {
+    private val _downloads = MutableStateFlow<List<DownloadJob>>(emptyList())
+
+    /** The download jobs, newest first; followed while any is queued or running. */
+    val downloads: StateFlow<List<DownloadJob>> = _downloads.asStateFlow()
+    private var downloadWatch: Job? = null
+
+    /** Stops a download (a batch between tracks). */
+    fun cancelDownload(id: Long) {
         scope.launch {
+            Engine.cancelDownload(id)
+            watchDownloads()
+        }
+    }
+
+    // Starts a job and reports its end with [ended]'s event; a canceled job reports that.
+    private fun startDownload(kind: String, id: String, name: String, ended: (DownloadJob) -> PlayerEvent) {
+        scope.launch {
+            val jid = Engine.startDownload(kind, id, name)
+            if (jid == 0L) {
+                _events.emit(PlayerEvent.DownloadFailed(name, ""))
+                return@launch
+            }
             _events.emit(PlayerEvent.DownloadStarted(name))
-            val o = runCatching { JSONObject(call()) }.getOrNull()
-            _events.emit(
-                if (o == null) PlayerEvent.DownloadFailed(name, "")
-                else PlayerEvent.BatchDone(name, o.optInt("saved"), o.optInt("failed"), o.optString("error")),
-            )
+            watchDownloads()
+            val job = downloads.first { list -> list.any { it.id == jid && !it.active } }.first { it.id == jid }
+            _events.emit(if (job.state == "canceled") PlayerEvent.DownloadCanceled(name) else ended(job))
+        }
+    }
+
+    // Reads the jobs when their version moves, until none is left queued or running.
+    private fun watchDownloads() {
+        if (downloadWatch?.isActive == true) return
+        downloadWatch = scope.launch {
+            var seen = Long.MIN_VALUE
+            while (true) {
+                val v = Engine.downloadJobsVersion()
+                if (v != seen) {
+                    seen = v
+                    _downloads.value = Engine.downloadJobs()
+                }
+                if (_downloads.value.none { it.active }) break
+                delay(DOWNLOAD_POLL_MS)
+            }
         }
     }
 
@@ -647,28 +694,35 @@ class PlayerController(private val scope: CoroutineScope) {
 
     // ---- favorites ----
 
-    /** Reads the liked ids (sign-in, and after a toggle). */
-    private fun refreshLikedIds() {
-        scope.launch { Engine.favoriteIds()?.let { _likedIds.value = it } }
+    /**
+     * Don't recommend: Deezer leaves the track out of Flow and mixes, and it is skipped when it
+     * still plays, as Deezer's apps do.
+     */
+    fun dontRecommend(track: Track) {
+        // Deezer takes tracks only out of its recommendations.
+        if (track.kind != "track") return
+        scope.launch {
+            if (Engine.setRecommendationBan("track", track.id, true) && _state.value.current?.id == track.id) next()
+        }
     }
 
     /** Flips the heart at once, then reverts it with an event when Deezer refuses. */
     fun toggleFavorite(track: Track) {
         if (track.isEpisode) return
-        val id = track.id
-        val wasLiked = _likedIds.value.contains(id)
-        _likedIds.value = if (wasLiked) _likedIds.value - id else _likedIds.value + id
-        scope.launch {
-            val ok = if (wasLiked) Engine.removeFavorite(id) else Engine.addFavorite(id)
-            if (ok) {
-                // The kept Liked songs list is stale now.
-                Library.drop("liked:")
-                Engine.favoriteIds()?.let { _likedIds.value = it }
-            } else {
-                _likedIds.value = if (wasLiked) _likedIds.value + id else _likedIds.value - id
-                _favoriteFailures.emit(Unit)
-            }
+        // A station's heart likes the song it plays now (none while the engine knows no track).
+        val key = track.heartKey ?: return
+        scope.launch { Favorites.toggleKey(key) }
+    }
+
+    /** Plays [station], the stations of [list] as the queue so Next and Previous step through them. */
+    fun playStation(station: Station, list: List<Station>) {
+        if (!station.playable) {
+            _events.tryEmit(PlayerEvent.PlayFailed("", skipping = false))
+            return
         }
+        val rows = list.filter { it.id.isNotEmpty() }.distinctBy { it.id }.ifEmpty { listOf(station) }
+        val i = rows.indexOfFirst { it.id == station.id }
+        playQueue(if (i < 0) listOf(station.asTrack()) else rows.map { it.asTrack() }, i.coerceAtLeast(0), ListenContext("livestream", station.id))
     }
 
     // ---- starting a row ----
@@ -687,13 +741,13 @@ class PlayerController(private val scope: CoroutineScope) {
         startInFlight = true
         pauseAfterStart = false
         preloadedId = null
-        val resume = if (entry.uid == resumeUid) resumeMs else 0L
+        val resume = if (entry.uid == resumeUid && !Engine.refuses(entry.track.kind, "seek")) resumeMs else 0L
         resumeUid = -1L
         val context = trackContexts[t] ?: queueContext
         syncEngineIndex()
         scope.launch {
             Engine.setListenContext(context)
-            val r = if (t.isEpisode) Engine.playEpisode(t.id, t.durationMs) else Engine.play(t.id, t.durationMs)
+            val r = Engine.playItem(t.kind, t.id, t.durationMs)
             if (gen != startGen) return@launch
             startInFlight = false
             // Reads begun before this point still show the old stream.
@@ -733,6 +787,12 @@ class PlayerController(private val scope: CoroutineScope) {
             }
             control { Engine.stop() }
             _events.tryEmit(PlayerEvent.NoInternet)
+            return
+        }
+        // A station that does not play is not skipped: the user picks another.
+        if (queue.getOrNull(index)?.track?.let { Engine.refuses(it.kind, "queue") } == true) {
+            control { Engine.stop() }
+            _events.tryEmit(PlayerEvent.PlayFailed(err.error, skipping = false))
             return
         }
         playFailures++
@@ -819,10 +879,12 @@ class PlayerController(private val scope: CoroutineScope) {
         scope.launch(Dispatchers.IO) {
             val text = saved.encode()
             queueWrites.withLock {
-                runCatching {
+                try {
                     val tmp = File(file.path + ".tmp")
                     tmp.writeText(text)
                     tmp.renameTo(file)
+                } catch (e: IOException) {
+                    // a full disk keeps the last saved queue
                 }
             }
         }
@@ -873,10 +935,11 @@ class PlayerController(private val scope: CoroutineScope) {
     // never around episodes or while a Connect device plays.
     private fun nextTrackForPreload(): Track? {
         if (!Engine.gapless() && Engine.crossfadeMs() == 0) return null
-        if (queue.getOrNull(index)?.track?.isEpisode == true) return null
+        // Nothing follows a station gaplessly, nor does one follow: the engine refuses to queue one.
+        if (queue.getOrNull(index)?.track?.let { it.isEpisode || Engine.refuses(it.kind, "queue") } == true) return null
         if (Engine.connectedDevice().isNotBlank()) return null
         val next = queue.getOrNull(deterministicNextIndex() ?: return null)?.track ?: return null
-        return if (next.isEpisode || next.unavailable) null else next
+        return if (next.isEpisode || Engine.refuses(next.kind, "queue") || next.unavailable) null else next
     }
 
     private suspend fun armPreload() {
@@ -884,8 +947,7 @@ class PlayerController(private val scope: CoroutineScope) {
         if (next != null) {
             if (next.id == preloadedId) return
             preloadedId = next.id
-            // A skip meanwhile may arm another id; clear only when this one is still armed.
-            if (!Engine.preload(next.id) && preloadedId == next.id) preloadedId = null
+            Engine.preload(next.id)
         } else if (preloadedId != null) {
             preloadedId = null
             Engine.clearPreload()
@@ -957,7 +1019,6 @@ class PlayerController(private val scope: CoroutineScope) {
         natural = if (shuffleEnabled) queue else null
         index = q.index.coerceIn(0, queue.lastIndex)
         syncedIndex = index
-        addedEnd = -1
         preloadedId = null
         val live = s.state == Engine.PLAYING || s.state == Engine.LOADING
         if (s.nowPlaying?.id == queue[index].track.id && live) {
@@ -981,6 +1042,7 @@ class PlayerController(private val scope: CoroutineScope) {
         val connectedDevice: String = "",
         val volume: Double = 1.0,
         val format: String = "",
+        val formatChip: String = "",
         val repeat: Int = 0,
         val shuffle: Boolean = false,
         val nowPlaying: Track? = null,
@@ -1033,6 +1095,7 @@ class PlayerController(private val scope: CoroutineScope) {
             connectedDevice = Engine.connectedDevice(),
             volume = if (slow) Engine.volume() else prev.volume,
             format = if (slow) Engine.format() else prev.format,
+            formatChip = if (slow) Engine.formatChip() else prev.formatChip,
             repeat = if (slow) Engine.repeatMode() else prev.repeat,
             shuffle = if (slow) Engine.shuffleOn() else prev.shuffle,
             nowPlaying = readNow,
@@ -1151,6 +1214,8 @@ class PlayerController(private val scope: CoroutineScope) {
         val current = when {
             s.connectedDevice.isNotBlank() -> s.nowPlaying
             queueTrack?.isEpisode == true -> s.nowPlaying?.copy(isEpisode = true) ?: queueTrack
+            // A station: what it plays now, as the engine reads it.
+            queueTrack?.isLive == true -> s.nowPlaying?.takeIf { it.id == queueTrack.id && it.isLive } ?: queueTrack
             else -> queueTrack ?: s.nowPlaying
         }
         // While a start resolves, and until a read begun after it, the engine's state is the old stream's.
@@ -1160,6 +1225,7 @@ class PlayerController(private val scope: CoroutineScope) {
             state = if (starting) Engine.LOADING else s.state,
             volume = s.volume,
             format = s.format,
+            formatChip = s.formatChip,
             queue = queue,
             index = index,
             connectedDevice = s.connectedDevice,
@@ -1189,8 +1255,10 @@ class PlayerController(private val scope: CoroutineScope) {
 
     companion object {
         private const val POLL_FAST_MS = 250L
+        private const val DOWNLOAD_POLL_MS = 500L
         private const val POLL_SLOW_MS = 1000L
         private const val POLL_IDLE_MS = 5000L
+        private const val PREV_RESTART_MS = 3000L
         private const val SLOW_EVERY = 4
         private const val OFFLINE_POLL_MS = 2000L
         private const val PLAY_FAILURES_BEFORE_STOP = 3

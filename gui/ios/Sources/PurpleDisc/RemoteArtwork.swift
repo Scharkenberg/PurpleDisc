@@ -34,7 +34,7 @@ actor ImageCache {
 /// (not URLSession) must perform the request.
 struct RemoteArtwork: View {
     let url: String
-    var cornerRadius: CGFloat = 8
+    var cornerRadius: CGFloat = 6
 
     @State private var image: UIImage?
     @State private var displayedURL: String?

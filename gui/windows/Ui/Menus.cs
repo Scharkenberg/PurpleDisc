@@ -28,6 +28,14 @@ internal static class Menus
     public static void Track(IList<MenuFlyoutItemBase> items, Track t, TrackMenu context)
     {
         bool row = !context.Bar;
+        if (t.IsLive)
+        {
+            // A station (the bar, a queue row): the station's menu.
+            var s = new Station { Id = t.Id, Name = t.Station.Length > 0 ? t.Station : t.Name, Picture = t.ArtworkUrl, Playable = !t.Unavailable };
+            Station(items, s, new[] { s });
+            Group(items, context.Queue ? Item("Queue_Remove", Icons.Remove, () => Player.RemoveAt(context.Index)) : null);
+            return;
+        }
         Group(items,
             row ? Item("Menu_PlayNext", Icons.PlayNext, () => QueueTrack(t, next: true)) : null,
             row ? Item("Menu_AddToQueue", Icons.Queue, () => QueueTrack(t, next: false)) : null);
@@ -36,25 +44,28 @@ internal static class Menus
             Episode(items, t, context);
             return;
         }
+        // The order every app uses: queue, playlist and like, download and offline, share, open.
         bool liked = Player.IsLiked(t.Id);
         Group(items,
-            row && !context.Page ? Net(Item(liked ? "Menu_Unlike" : "Menu_Like", liked ? Icons.HeartFill : Icons.Heart, () => Player.Like(t, !liked))) : null,
             Net(AddToPlaylist(t)),
+            row && !context.Page ? Net(Item(liked ? "Menu_Unlike" : "Menu_Like", liked ? Icons.HeartFill : Icons.Heart, () => Player.Like(t, !liked))) : null,
             context.PlaylistId.Length > 0 ? Net(Item("Menu_RemoveFromPlaylist", Icons.Remove, () => RemoveFromPlaylist(context.PlaylistId, t))) : null,
             context.Queue ? Item("Queue_Remove", Icons.Remove, () => Player.RemoveAt(context.Index)) : null);
+        Group(items,
+            Net(Disabled(Item("Menu_Download", Icons.Download, () => Download(t)), !Session.CanDownload, "Menu_DownloadRequiresPremium")),
+            OfflineItem(Offline.TrackKind, t.Id, App.Offline.IsPinned(t.Id)));
+        Group(items,
+            Item("Menu_Share", Icons.Share, () => ShareSheet.Show("track", t.Id, t.Name)),
+            Item("Menu_CopyLink", Icons.Link, () => CopyLink("track", t.Id)),
+            Pin(new SearchItem { Type = "Track", Id = t.Id, Title = t.Name, Subtitle = t.ArtistLine, Picture = t.ArtworkUrl }));
         Group(items,
             context.Page ? null : Net(Item("Menu_TrackDetails", Icons.Info, () => TrackView.Open(t))),
             row && t.ArtistId.Length > 0 ? Net(Item("Menu_GoToArtist", Icons.Person, () => ArtistView.Open(t.ArtistId))) : null,
             t.AlbumId.Length > 0 && t.AlbumId != context.AlbumId ? Net(Item("Menu_GoToAlbum", Icons.Album, () => GoToAlbum(t))) : null,
             context.Page ? null : Net(Item("Menu_StartRadio", Icons.Flow, () => StartRadio(t))));
         Group(items,
-            Pin(new SearchItem { Type = "Track", Id = t.Id, Title = t.Name, Subtitle = t.ArtistLine, Picture = t.ArtworkUrl }),
-            Item("Menu_CopyLink", Icons.Share, () => CopyLink("track", t.Id)),
             Net(Item("Ban_Track", Icons.Remove, () => DontRecommend("track", t.Id))),
             context.Bar && t.ArtistId.Length > 0 ? Net(Item("Ban_Artist", Icons.Remove, () => DontRecommend("artist", t.ArtistId))) : null);
-        Group(items,
-            Net(Disabled(Item("Menu_Download", Icons.Download, () => Download(t)), !Session.CanDownload, "Menu_DownloadRequiresPremium")),
-            OfflineItem(Offline.TrackKind, t.Id, App.Offline.IsPinned(t.Id)));
     }
 
     private static void GoToAlbum(Track t) => CollectionView.Open(PurpleDisc.Collection.Of(new Album
@@ -69,7 +80,8 @@ internal static class Menus
         bool heard = Episodes.Mark(t.Id) is { Heard: true };
         Group(items,
             Net(Item(heard ? "Episode_MarkUnplayed" : "Episode_MarkPlayed", heard ? Icons.Remove : Icons.Check, () => Episodes.SetPlayed(t, !heard))),
-            Item("Menu_CopyLink", Icons.Share, () => CopyLink("episode", t.Id)),
+            Item("Menu_Share", Icons.Share, () => ShareSheet.Show("episode", t.Id, t.Name)),
+            Item("Menu_CopyLink", Icons.Link, () => CopyLink("episode", t.Id)),
             Episodes.Info(t) is { Description.Length: > 0 } ep ? Item("Episode_LearnMore", Icons.Info, () => _ = Dialogs.Message(t.Name, ep.Description)) : null,
             context.Queue ? Item("Queue_Remove", Icons.Remove, () => Player.RemoveAt(context.Index)) : null);
     }
@@ -79,7 +91,7 @@ internal static class Menus
     public static void CopyLink(string kind, string id)
     {
         var data = new Windows.ApplicationModel.DataTransfer.DataPackage();
-        data.SetText($"https://www.deezer.com/{kind}/{id}");
+        data.SetText(Rules.ItemShareUrl(kind, id));
         Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(data);
         Toast.Info(Loc.S("Link_Copied_" + kind), "");
     }
@@ -166,11 +178,43 @@ internal static class Menus
                 Item("Menu_PlayNext", Icons.PlayNext, () => QueueCollection(c, next: true)),
                 Item("Menu_AddToQueue", Icons.Queue, () => QueueCollection(c, next: false)));
         Group(items,
+            kind == "podcast" || trackCount == 0 ? null : Net(AddCollectionToPlaylist(kind, c.Id)),
             own ? null : Favorite(kind, c.Id),
             kind == "podcast" ? null : OfflineItem(kind, c.Id, App.Offline.IsPinned(kind, c.Id)));
+        Group(items, Item("Menu_Share", Icons.Share, () => ShareSheet.Show(kind == "podcast" ? "show" : kind, c.Id, c.Title)),
+            Item("Menu_CopyLink", Icons.Link, () => CopyLink(kind == "podcast" ? "show" : kind, c.Id)),
+            Pin(new SearchItem { Type = c.Kind.ToString(), Id = c.Id, Title = c.Title, Subtitle = c.Owner, Picture = c.ArtUrl }));
         Group(items, c.ArtistId.Length > 0 ? Net(Item("Menu_GoToArtist", Icons.Person, () => ArtistView.Open(c.ArtistId))) : null);
-        Group(items, Pin(new SearchItem { Type = c.Kind.ToString(), Id = c.Id, Title = c.Title, Subtitle = c.Owner, Picture = c.ArtUrl }), Item("Menu_CopyLink", Icons.Share, () => CopyLink(kind == "podcast" ? "show" : kind, c.Id)));
         if (own) Group(items, Net(Item("Playlist_Edit", Icons.Rename, () => EditPlaylist(c.Id))), Net(Item("Menu_Delete", Icons.Delete, () => Delete(c))));
+    }
+
+    // Plays a station; the stations of `list` become the queue, so Next and Previous step through them.
+    public static void PlayStation(Station s, IReadOnlyList<Station> list)
+    {
+        if (!s.Playable)
+        {
+            Toast.Error(Loc.S("Radio_Unplayable"), "");
+            return;
+        }
+        var rows = list.Where(x => x.Id.Length > 0).Select(x => x.AsTrack()).ToList();
+        int i = rows.FindIndex(t => t.Id == s.Id);
+        if (i < 0)
+        {
+            rows = [s.AsTrack()];
+            i = 0;
+        }
+        Player.Play(rows, i, new ListenContext("livestream", s.Id));
+    }
+
+    // A station's menu: play, favorite (kept on this device), share.
+    public static void Station(IList<MenuFlyoutItemBase> items, Station s, IReadOnlyList<Station> list)
+    {
+        Group(items,
+            s.Playable ? Item("Radio_Play", Icons.Play, () => PlayStation(s, list)) : null,
+            Favorite("livestream", s.Id));
+        Group(items,
+            Item("Menu_Share", Icons.Share, () => ShareSheet.Show("livestream", s.Id, s.Name)),
+            Item("Menu_CopyLink", Icons.Link, () => CopyLink("livestream", s.Id)));
     }
 
     // An artist's menu, on its tile and its page.
@@ -179,10 +223,11 @@ internal static class Menus
         string id = a.Id;
         Group(items, Favorite("artist", id));
         Group(items,
+            Item("Menu_Share", Icons.Share, () => ShareSheet.Show("artist", id, a.Name)),
+            Item("Menu_CopyLink", Icons.Link, () => CopyLink("artist", id)),
             // No pin without a name (an artist page whose profile is not read yet).
-            a.Name.Length > 0 ? Pin(new SearchItem { Type = "Artist", Id = id, Title = a.Name, Picture = a.ArtworkUrl }) : null,
-            Item("Menu_CopyLink", Icons.Share, () => CopyLink("artist", id)),
-            Net(Item("Ban_Artist", Icons.Remove, () => DontRecommend("artist", id))));
+            a.Name.Length > 0 ? Pin(new SearchItem { Type = "Artist", Id = id, Title = a.Name, Picture = a.ArtworkUrl }) : null);
+        Group(items, Net(Item("Ban_Artist", Icons.Remove, () => DontRecommend("artist", id))));
     }
 
     // A More button whose menu `fill` makes each time it opens.
@@ -229,16 +274,31 @@ internal static class Menus
         }));
     }
 
+    // An album or playlist is queued by the engine (DZQueueCollection), which the player follows by
+    // the queue's version; a podcast's episodes, which the engine queue does not hold, here.
     private static async void QueueCollection(Collection c, bool next)
     {
-        var tracks = c.TracksOf(await Library.GetAsync<Reply>(c.Key));
-        if (tracks.Count == 0)
+        if (c.Kind == CollectionKind.Podcast)
         {
-            Toast.Error(Loc.S("Queue_AddFailed"), "");
-            return;
+            var tracks = c.TracksOf(await Library.GetAsync<Reply>(c.Key));
+            if (tracks.Count == 0)
+            {
+                Toast.Error(Loc.S("Queue_AddFailed"), "");
+                return;
+            }
+            if (next) Player.PlayNext(tracks, c.Listen);
+            else Player.Enqueue(tracks, c.Listen);
         }
-        if (next) Player.PlayNext(tracks, c.Listen);
-        else Player.Enqueue(tracks, c.Listen);
+        else
+        {
+            string kind = c.Kind == CollectionKind.Album ? "album" : "playlist";
+            if (await Task.Run(() => DeezerCore.DZQueueCollection(kind, c.Id, next ? 1 : 0)) <= 0)
+            {
+                Toast.Error(Loc.S("Queue_AddFailed"), "");
+                return;
+            }
+            Player.PollNow();
+        }
         bool album = c.Kind == CollectionKind.Album;
         string key = "Queue_" + c.Kind + (next ? "Next" : "Added");
         // As Deezer's app: an album offers the queue, a playlist does not.
@@ -297,6 +357,14 @@ internal static class Menus
         return item;
     }
 
+    // An item with the window's keys for the same command shown beside it.
+    public static MenuFlyoutItem Keys(MenuFlyoutItem item, string keys)
+    {
+        item.KeyboardAcceleratorTextOverride = keys;
+        AutomationProperties.SetAcceleratorKey(item, keys);
+        return item;
+    }
+
     // An on/off item: a check after its text while on, and the state for screen readers. A
     // ToggleMenuFlyoutItem would put a check column before the icon of every item in its menu.
     public static MenuFlyoutItem CheckItem(string key, string glyph, bool on, Action<bool> toggled)
@@ -321,6 +389,30 @@ internal static class Menus
             sub.Items.Add(item);
         }
         return sub;
+    }
+
+    // Every track of an album or playlist into one of the account's playlists, in one request.
+    private static MenuFlyoutSubItem AddCollectionToPlaylist(string kind, string id)
+    {
+        var sub = new MenuFlyoutSubItem { Text = Loc.S("Menu_AddToPlaylist"), Icon = Ui.Icon(Icons.Add) };
+        sub.Items.Add(Item("Menu_NewPlaylist", Icons.Add, async () =>
+        {
+            if (await CreatePlaylist() is { } created) AddCollectionTo(created.Id, kind, id);
+        }));
+        var own = Library.Playlists.Where(p => Library.IsOwn(p.OwnerId) && p.Id != id).ToList();
+        if (own.Count > 0) sub.Items.Add(new MenuFlyoutSeparator());
+        foreach (var p in own)
+        {
+            var item = new MenuFlyoutItem { Text = p.Name };
+            item.Click += (_, _) => AddCollectionTo(p.Id, kind, id);
+            sub.Items.Add(item);
+        }
+        return sub;
+    }
+
+    private static async void AddCollectionTo(string playlistId, string kind, string id)
+    {
+        if (!await Library.AddCollectionToPlaylistAsync(playlistId, kind, id)) Toast.Error(Loc.S("Dialog_AddFailTitle"), Loc.S("Dialog_AddFailBody"));
     }
 
     public static async void NewPlaylist() => await CreatePlaylist();
@@ -355,20 +447,23 @@ internal static class Menus
         if (!await Library.DeletePlaylistAsync(c.Id)) Toast.Error(Loc.S("Dialog_DeleteFailTitle"), Loc.S("Dialog_DeleteFailBody"));
     }
 
+    // Downloads run as jobs, listed with their progress and a Cancel on the Offline page.
     private static async void Download(Track t)
     {
-        var reply = await Task.Run(() => DeezerCore.Download(t.Id, ""));
-        if (reply.Path.Length > 0)
-            Toast.Success(Loc.S("Dialog_DownloadDoneTitle"), Loc.Format("Dialog_DownloadDoneBodyFormat", reply.Path));
-        else Toast.Error(Loc.S("Dialog_DownloadFailTitle"), reply.Error.Length > 0 ? reply.Error : Loc.S("Dialog_DownloadFailBody"));
+        var job = await App.Downloads.RunAsync("track", t.Id, t.Name);
+        if (job is { State: "canceled" }) Toast.Info(Loc.Format("Download_CanceledFormat", t.Name), "");
+        else if (job is { Path.Length: > 0 })
+            Toast.Success(Loc.S("Dialog_DownloadDoneTitle"), Loc.Format("Dialog_DownloadDoneBodyFormat", job.Path));
+        else Toast.Error(Loc.S("Dialog_DownloadFailTitle"), job is { Error.Length: > 0 } ? job.Error : Loc.S("Dialog_DownloadFailBody"));
     }
 
     public static async Task DownloadCollection(Collection c)
     {
-        var reply = await Task.Run(() => c.Kind == CollectionKind.Album ? DeezerCore.DownloadAlbum(c.Id) : DeezerCore.DownloadPlaylist(c.Id));
-        if (reply.Saved > 0)
-            Toast.Success(Loc.S("Dialog_DownloadDoneTitle"), Loc.Format("Dialog_DownloadBatchDoneFormat", reply.Saved, reply.Failed, reply.Dir));
-        else Toast.Error(Loc.S("Dialog_DownloadFailTitle"), reply.Error.Length == 0 ? Loc.S("Dialog_DownloadFailBody") : reply.Error);
+        var job = await App.Downloads.RunAsync(c.Kind == CollectionKind.Album ? "album" : "playlist", c.Id, c.Title);
+        if (job is { State: "canceled" }) Toast.Info(Loc.Format("Download_CanceledFormat", c.Title), "");
+        else if (job is { Saved: > 0 })
+            Toast.Success(Loc.S("Dialog_DownloadDoneTitle"), Loc.Format("Dialog_DownloadBatchDoneFormat", job.Saved, job.Failed, job.Dir));
+        else Toast.Error(Loc.S("Dialog_DownloadFailTitle"), job is { Error.Length: > 0 } ? job.Error : Loc.S("Dialog_DownloadFailBody"));
     }
 
     public static async void PlayCollection(Collection c)

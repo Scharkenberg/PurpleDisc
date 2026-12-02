@@ -8,7 +8,6 @@ import (
 
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/config"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/deezer"
-	pdlog "github.com/Scharkenberg/PurpleDisc/v4/internal/log"
 )
 
 // LoadARL resolves the Deezer ARL from, in order: $DEEZER_ARL, then
@@ -45,32 +44,6 @@ func DeleteARL() error {
 	return nil
 }
 
-// loadPlayback returns the playback settings of playback.json, shared with
-// the engine (config.LoadPlayback moves the TUI's older files into it). With
-// neither, the TUI's defaults are written there.
-func loadPlayback() config.Playback {
-	pb, ok := config.LoadPlayback()
-	if ok {
-		return pb
-	}
-	pb = config.Playback{Gapless: true}
-	if err := config.SavePlayback(pb); err != nil {
-		pdlog.Warn("playback.json: %v", err)
-	}
-	return pb
-}
-
-// savePlayback saves playback.json with edit applied (to the values in force,
-// should the file be gone).
-func (m *Model) savePlayback(edit func(*config.Playback)) {
-	current := func() config.Playback {
-		return config.Playback{Quality: m.client.Quality(), Gapless: m.player.Gapless(),
-			CrossfadeMS: m.player.CrossfadeMS(), ReplayGain: m.player.ReplayGain(), GainTarget: m.player.ReplayGainTarget()}
-	}
-	if err := config.UpdatePlayback(current, edit); err != nil {
-		pdlog.Warn("playback.json: %v", err)
-	}
-}
 func saveStringFile(name, v string) error {
 	return config.WriteFile(name, v+"\n")
 }

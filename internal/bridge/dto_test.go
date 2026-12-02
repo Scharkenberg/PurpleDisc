@@ -25,8 +25,8 @@ func TestGoldenWireCompatibility(t *testing.T) {
 				Artists:   []deezer.Artist{artist, {ID: "artist-2", Name: "Guest Artist"}},
 				AlbumName: "Wire Album", ArtworkURL: "https://img.example/track.jpg", Explicit: true,
 			}),
-			wantJSON: `{"id":"track-1","name":"Wire Song","durationMs":123456,"artists":[{"id":"artist-1","name":"First Artist"},{"id":"artist-2","name":"Guest Artist"}],"artistLine":"First Artist, Guest Artist","artistId":"artist-1","albumName":"Wire Album","artworkUrl":"https://img.example/track.jpg","explicit":true}`,
-			wantKeys: []string{"albumName", "artistId", "artistLine", "artists", "artworkUrl", "durationMs", "explicit", "id", "name"},
+			wantJSON: `{"id":"track-1","name":"Wire Song","durationMs":123456,"artists":[{"id":"artist-1","name":"First Artist"},{"id":"artist-2","name":"Guest Artist"}],"artistLine":"First Artist, Guest Artist","artistId":"artist-1","albumName":"Wire Album","artworkUrl":"https://img.example/track.jpg","explicit":true,"kind":"track"}`,
+			wantKeys: []string{"albumName", "artistId", "artistLine", "artists", "artworkUrl", "durationMs", "explicit", "id", "kind", "name"},
 		},
 		{
 			name: "album",
@@ -148,11 +148,11 @@ func TestTrackWireCompatibilityWithoutArtists(t *testing.T) {
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
-	const want = `{"id":"track-empty","name":"","durationMs":0,"artists":[],"artistLine":"","albumName":"","artworkUrl":"","explicit":false}`
+	const want = `{"id":"track-empty","name":"","durationMs":0,"artists":[],"artistLine":"","albumName":"","artworkUrl":"","explicit":false,"kind":"track"}`
 	if string(got) != want {
 		t.Fatalf("empty track wire JSON changed\n got: %s\nwant: %s", got, want)
 	}
-	assertJSONKeys(t, got, []string{"albumName", "artistLine", "artists", "artworkUrl", "durationMs", "explicit", "id", "name"})
+	assertJSONKeys(t, got, []string{"albumName", "artistLine", "artists", "artworkUrl", "durationMs", "explicit", "id", "kind", "name"})
 }
 
 func TestCollectionConvertersPreserveEmptyArrays(t *testing.T) {

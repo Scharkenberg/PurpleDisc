@@ -13,7 +13,6 @@
     <string name="action_play">播放</string>
     <string name="action_next">下一首</string>
     <string name="action_previous">上一首</string>
-    <string name="action_play_all">全部播放</string>
     <string name="action_login">登录</string>
     <string name="common_enable">启用</string>
     <string name="common_off">关闭</string>
@@ -72,6 +71,11 @@
     <string name="setting_replaygain_sub">统一各曲目的响度</string>
     <string name="setting_gapless_title">无缝播放</string>
     <string name="setting_gapless_sub">曲目间无静音间隔</string>
+    <string name="setting_after_search_title">搜索中的歌曲播完后</string>
+    <string name="setting_after_search_sub">从搜索结果中选择的歌曲播完后播放什么</string>
+    <string name="after_search_results">后续搜索结果</string>
+    <string name="after_search_nothing">停止播放</string>
+    <string name="after_search_radio">该歌曲的电台</string>
     <string name="settings_crossfade">淡入淡出</string>
     <string name="crossfade_seconds">%1$d 秒</string>
     <string name="settings_eq_sub">10 段均衡器、预设和单声道</string>
@@ -153,14 +157,11 @@
     <string name="nav_library">音乐库</string>
 
     <string name="tv_load_error">加载失败 — 请检查网络连接。</string>
-    <string name="tv_flow_mix">Flow · 你的专属混音</string>
-    <string name="tv_made_for_you">为你打造</string>
     <string name="tv_your_library">你的音乐库</string>
     <string name="tv_liked_songs">喜欢的歌曲</string>
     <string name="tv_your_playlists">你的歌单</string>
     <string name="tv_nothing_saved">还没有保存任何内容。</string>
     <string name="tv_search_hint">搜索歌曲、专辑、歌单</string>
-    <string name="tv_featured">精选</string>
 
     <string name="tv_login_manual_prompt">粘贴你的 Deezer ARL</string>
     <string name="tv_login_web_prompt">登录 Deezer — 系统会自动获取 ARL</string>
@@ -190,8 +191,32 @@
     <string name="tv_update_failed">无法检查 — 请重试</string>
     <string name="tv_update_available">有可用更新：%1$s</string>
     <string name="tv_up_to_date">已是最新版本（v%1$s）</string>
-    <string name="tv_toggle_on">开</string>
-    <string name="tv_toggle_off">关</string>
+    <string name="playlist_edit">编辑详情</string>
+    <string name="playlist_description">描述</string>
+    <string name="playlist_private">私密</string>
+    <string name="playlist_private_sub">仅你可见</string>
+    <string name="playlist_collaborative">协作</string>
+    <string name="playlist_collaborative_sub">其他人可以添加曲目</string>
+    <string name="sort_default">默认顺序</string>
+    <string name="sort_artist_az">艺人 A–Z</string>
+    <string name="sort_album_az">专辑 A–Z</string>
+    <string name="action_sort">排序</string>
+    <string name="queue_save_playlist">另存为歌单</string>
+    <string name="queue_saved_playlist">已另存为 %1$s</string>
+    <string name="settings_theme">主题</string>
+    <string name="theme_system">跟随系统</string>
+    <string name="theme_light">浅色</string>
+    <string name="theme_dark">深色</string>
+    <string name="pin_home">固定到首页</string>
+    <string name="unpin_home">从首页取消固定</string>
+    <string name="pin_home_full">首页已无法固定更多内容</string>
+    <string name="home_pinned">已固定</string>
+    <string name="tv_more_settings">更多设置</string>
+    <string name="tv_more_settings_sub">淡入淡出、露骨内容、离线模式、下载等</string>
+    <string name="tv_flow_moods">Flow 心情</string>
+    <string name="search_recent_queries">最近搜索</string>
+    <string name="search_recent_picks">最近打开</string>
+    <string name="tv_open_player">打开播放器</string>
 
     <plurals name="n_tracks">
         <item quantity="other">%1$d 首歌曲</item>
@@ -213,6 +238,9 @@
     <string name="download_saved_generic">已下载 %1$s</string>
     <string name="download_failed">下载失败：%1$s</string>
     <string name="download_failed_generic">下载失败</string>
+    <string name="download_canceled">已取消下载：%1$s</string>
+    <string name="downloads_title">下载</string>
+    <string name="download_waiting">等待中…</string>
     <string name="favorite_update_failed">无法更新喜欢，请检查网络连接。</string>
     <string name="preview_chip">试听</string>
     <string name="account_free_hint">免费账户 · 标准音质（128 kbps）</string>
@@ -250,6 +278,8 @@
     <string name="cd_reorder">重新排序</string>
     <string name="settings_material_you">Material You</string>
     <string name="settings_material_you_hint">匹配系统颜色</string>
+    <string name="settings_launch_mark">启动动画</string>
+    <string name="settings_launch_mark_hint">应用启动时绘制标志</string>
     <string name="load_failed">无法加载此页面。</string>
     <string name="lyrics_translation">翻译</string>
     <string name="playback_failed">无法播放这首曲目。</string>
@@ -268,7 +298,7 @@
     <string name="ban_track">不再推荐此曲目</string>
     <string name="ban_artist">不再推荐此艺人</string>
     <string name="ban_done">好的。我们不会再推荐此曲目</string>
-    <string name="offline_keep">可离线播放</string>
+    <string name="offline_keep">离线保存</string>
     <string name="offline_remove">从离线中移除</string>
     <string name="queue_remove">从队列中移除</string>
     <string name="queue_move_up">上移</string>
@@ -324,4 +354,18 @@
     <string name="list_no_match">没有符合搜索的内容。</string>
     <string name="menu_go_to_album">转到专辑</string>
     <string name="charts_all_genres">所有流派</string>
+    <string name="widget_description">正在播放的曲目，带上一首、播放/暂停和下一首</string>
+    <string name="cd_output_switcher">音频输出</string>
+    <string name="no_playable_tracks">没有可播放的曲目。</string>
+    <string name="radio_title">电台直播</string>
+    <string name="radio_live">直播</string>
+    <string name="radio_reconnecting">正在重新连接…</string>
+    <string name="radio_favorites">收藏的电台</string>
+    <string name="radio_stations">电台</string>
+    <string name="radio_empty">暂时没有电台。</string>
+    <string name="radio_unplayable">无法播放此电台。</string>
+    <string name="radio_add_fav">添加到收藏</string>
+    <string name="radio_remove_fav">从收藏中移除</string>
+    <string name="radio_play">播放电台</string>
+    <string name="format_setting">音质设置：%1$s</string>
 </resources>

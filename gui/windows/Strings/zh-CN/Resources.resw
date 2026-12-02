@@ -935,6 +935,21 @@
   <data name="Settings_SingleDeviceOff" xml:space="preserve">
     <value>与账号的其他播放器同时播放</value>
   </data>
+  <data name="Settings_AfterSearch" xml:space="preserve">
+    <value>搜索中的歌曲播完后</value>
+  </data>
+  <data name="Settings_AfterSearchDesc" xml:space="preserve">
+    <value>从搜索结果中选择的歌曲播完后播放什么</value>
+  </data>
+  <data name="Settings_AfterSearchResults" xml:space="preserve">
+    <value>后续搜索结果</value>
+  </data>
+  <data name="Settings_AfterSearchNone" xml:space="preserve">
+    <value>停止播放</value>
+  </data>
+  <data name="Settings_AfterSearchRadio" xml:space="preserve">
+    <value>该歌曲的电台</value>
+  </data>
   <data name="Login_ExpiredTitle" xml:space="preserve">
     <value>会话已过期</value>
   </data>
@@ -1261,5 +1276,56 @@
   </data>
   <data name="Menu_Off" xml:space="preserve">
     <value>关</value>
+  </data>
+  <data name="Downloads_Header" xml:space="preserve">
+    <value>下载到文件夹</value>
+  </data>
+  <data name="Download_Waiting" xml:space="preserve">
+    <value>等待中…</value>
+  </data>
+  <data name="Download_Running" xml:space="preserve">
+    <value>正在下载…</value>
+  </data>
+  <data name="Download_CanceledFormat" xml:space="preserve">
+    <value>已取消下载 {0}</value>
+  </data>
+  <data name="Menu_Share" xml:space="preserve">
+    <value>分享…</value>
+  </data>
+  <data name="Settings_SystemAccent" xml:space="preserve">
+    <value>强调色</value>
+  </data>
+  <data name="Settings_SystemAccentOn" xml:space="preserve">
+    <value>Windows 强调色（下次启动起）</value>
+  </data>
+  <data name="Settings_SystemAccentOff" xml:space="preserve">
+    <value>Purple Disc 紫色</value>
+  </data>
+  <data name="Nav_Radio" xml:space="preserve">
+    <value>电台直播</value>
+  </data>
+  <data name="Radio_Live" xml:space="preserve">
+    <value>直播</value>
+  </data>
+  <data name="Radio_Reconnecting" xml:space="preserve">
+    <value>正在重新连接…</value>
+  </data>
+  <data name="Radio_Favorites" xml:space="preserve">
+    <value>收藏的电台</value>
+  </data>
+  <data name="Section_Stations" xml:space="preserve">
+    <value>电台</value>
+  </data>
+  <data name="Empty_Radio" xml:space="preserve">
+    <value>暂时没有电台。</value>
+  </data>
+  <data name="Radio_Unplayable" xml:space="preserve">
+    <value>无法播放此电台。</value>
+  </data>
+  <data name="Link_Copied_livestream" xml:space="preserve">
+    <value>电台链接已复制。</value>
+  </data>
+  <data name="Radio_Play" xml:space="preserve">
+    <value>播放电台</value>
   </data>
 </root>

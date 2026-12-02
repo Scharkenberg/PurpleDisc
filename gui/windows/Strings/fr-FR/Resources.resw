@@ -953,6 +953,21 @@
   <data name="Settings_SingleDeviceOff" xml:space="preserve">
     <value>Joue en même temps que les autres lecteurs de votre compte</value>
   </data>
+  <data name="Settings_AfterSearch" xml:space="preserve">
+    <value>Après un titre de la recherche</value>
+  </data>
+  <data name="Settings_AfterSearchDesc" xml:space="preserve">
+    <value>Ce qui est lu quand un titre choisi dans les résultats de recherche se termine</value>
+  </data>
+  <data name="Settings_AfterSearchResults" xml:space="preserve">
+    <value>Les résultats suivants</value>
+  </data>
+  <data name="Settings_AfterSearchNone" xml:space="preserve">
+    <value>Rien</value>
+  </data>
+  <data name="Settings_AfterSearchRadio" xml:space="preserve">
+    <value>Radio à partir de ce titre</value>
+  </data>
   <data name="Login_ExpiredTitle" xml:space="preserve">
     <value>Session expirée</value>
   </data>
@@ -1279,5 +1294,56 @@
   </data>
   <data name="Menu_Off" xml:space="preserve">
     <value>Désactivé</value>
+  </data>
+  <data name="Downloads_Header" xml:space="preserve">
+    <value>Téléchargements dans le dossier</value>
+  </data>
+  <data name="Download_Waiting" xml:space="preserve">
+    <value>En attente…</value>
+  </data>
+  <data name="Download_Running" xml:space="preserve">
+    <value>Téléchargement…</value>
+  </data>
+  <data name="Download_CanceledFormat" xml:space="preserve">
+    <value>Téléchargement de {0} annulé</value>
+  </data>
+  <data name="Menu_Share" xml:space="preserve">
+    <value>Partager…</value>
+  </data>
+  <data name="Settings_SystemAccent" xml:space="preserve">
+    <value>Couleur d&apos;accentuation</value>
+  </data>
+  <data name="Settings_SystemAccentOn" xml:space="preserve">
+    <value>Couleur d&apos;accentuation de Windows (au prochain démarrage)</value>
+  </data>
+  <data name="Settings_SystemAccentOff" xml:space="preserve">
+    <value>Violet Purple Disc</value>
+  </data>
+  <data name="Nav_Radio" xml:space="preserve">
+    <value>Radio en direct</value>
+  </data>
+  <data name="Radio_Live" xml:space="preserve">
+    <value>EN DIRECT</value>
+  </data>
+  <data name="Radio_Reconnecting" xml:space="preserve">
+    <value>Reconnexion…</value>
+  </data>
+  <data name="Radio_Favorites" xml:space="preserve">
+    <value>Stations favorites</value>
+  </data>
+  <data name="Section_Stations" xml:space="preserve">
+    <value>Stations</value>
+  </data>
+  <data name="Empty_Radio" xml:space="preserve">
+    <value>Aucune station pour le moment.</value>
+  </data>
+  <data name="Radio_Unplayable" xml:space="preserve">
+    <value>Impossible d&apos;écouter cette station.</value>
+  </data>
+  <data name="Link_Copied_livestream" xml:space="preserve">
+    <value>Lien de la station copié.</value>
+  </data>
+  <data name="Radio_Play" xml:space="preserve">
+    <value>Écouter la station</value>
   </data>
 </root>

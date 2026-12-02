@@ -45,6 +45,54 @@ func TestPlaybackSettingsSaved(t *testing.T) {
 	}
 }
 
+// What follows a search result: saved by name (the default left out), an unknown name
+// taken as the default, and applied from the file to a new start.
+func TestAfterSearchSaved(t *testing.T) {
+	cacheProfile(t)
+	t.Cleanup(func() { afterSearch.Store(AfterSearchResults) })
+	if AfterSearch() != AfterSearchResults {
+		t.Fatalf("default %q, want results", AfterSearch())
+	}
+	SetAfterSearch(AfterSearchRadio)
+	if pb, _ := config.LoadPlayback(); pb.AfterSearch != AfterSearchRadio || AfterSearch() != AfterSearchRadio {
+		t.Fatalf("radio: file %q, engine %q", pb.AfterSearch, AfterSearch())
+	}
+	afterSearch.Store(AfterSearchResults)
+	applyPlayback(nil, nil)
+	if AfterSearch() != AfterSearchRadio {
+		t.Fatalf("applied %q, want radio from playback.json", AfterSearch())
+	}
+	SetAfterSearch(AfterSearchNone)
+	if AfterSearch() != AfterSearchNone {
+		t.Fatalf("none: %q", AfterSearch())
+	}
+	SetAfterSearch("later")
+	if pb, _ := config.LoadPlayback(); pb.AfterSearch != "" || AfterSearch() != AfterSearchResults {
+		t.Fatalf("unknown: file %q, engine %q, want the default", pb.AfterSearch, AfterSearch())
+	}
+}
+
+// A pick from five results: every row, starting at the pick (results), the pick alone
+// (none), or the pick alone under its mix's context (radio).
+func TestSearchPick(t *testing.T) {
+	cacheProfile(t)
+	t.Cleanup(func() { afterSearch.Store(AfterSearchResults) })
+	for _, tc := range []struct {
+		mode     string
+		from, to int
+		radio    bool
+	}{
+		{AfterSearchResults, 0, 5, false},
+		{AfterSearchNone, 2, 3, false},
+		{AfterSearchRadio, 2, 3, true},
+	} {
+		SetAfterSearch(tc.mode)
+		if from, to, radio := SearchPick(2, 5); from != tc.from || to != tc.to || radio != tc.radio {
+			t.Fatalf("%s: %d..%d %v, want %d..%d %v", tc.mode, from, to, radio, tc.from, tc.to, tc.radio)
+		}
+	}
+}
+
 // Until playback.json exists the values in force stand (a host applied its
 // own); the first setter writes them with its change.
 func TestFirstPlaybackSetterMigrates(t *testing.T) {

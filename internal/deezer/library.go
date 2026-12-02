@@ -29,6 +29,13 @@ func (c *Client) AddToPlaylist(playlistID, trackID string) error {
 	return err
 }
 
+// AddTracksToPlaylist appends tracks to a playlist the user can edit, in one request.
+func (c *Client) AddTracksToPlaylist(playlistID string, trackIDs []string) error {
+	_, err := c.gw("playlist.addSongs",
+		fmt.Sprintf(`{"playlist_id":%s,"songs":%s}`, jsonEsc(playlistID), songsArray(trackIDs)))
+	return err
+}
+
 // RemoveFromPlaylist removes a track from a playlist.
 func (c *Client) RemoveFromPlaylist(playlistID, trackID string) error {
 	_, err := c.gw("playlist.deleteSongs",

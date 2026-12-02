@@ -75,13 +75,11 @@ func TestSetQueueJSONRejectsBadPayload(t *testing.T) {
 	}
 }
 
-// TestPreloadRequiresEngine proves Preload surfaces "engine not ready" before
-// Init instead of panicking, and ClearPreload is a safe no-op without a player.
-func TestPreloadRequiresEngine(t *testing.T) {
-	if err := Preload("123"); err == nil {
-		t.Fatal("Preload before Init must return an error")
-	}
-	ClearPreload() // must not panic without a player
+// Preload and ClearPreload without a player record and drop the request without panicking;
+// the engine fetches it once a player plays.
+func TestPreloadWithoutPlayer(t *testing.T) {
+	Preload("123")
+	ClearPreload()
 }
 
 // TestQueueJSONExport proves the QueueJSON app-resync export carries version,
@@ -113,11 +111,11 @@ func TestQueueJSONExport(t *testing.T) {
 	}
 }
 
-// TestFavoriteIDsJSONNoClient: with no client FavoriteIDsJSON answers why,
+// TestFavoritesNoClient: with no client Favorites answers why,
 // as the desktop export does.
-func TestFavoriteIDsJSONNoClient(t *testing.T) {
-	if got := FavoriteIDsJSON(); got != `{"error":"not logged in"}` {
-		t.Fatalf("FavoriteIDsJSON with no client = %q", got)
+func TestFavoritesNoClient(t *testing.T) {
+	if got := Favorites(); got != `{"error":"not logged in"}` {
+		t.Fatalf("Favorites with no client = %q", got)
 	}
 }
 

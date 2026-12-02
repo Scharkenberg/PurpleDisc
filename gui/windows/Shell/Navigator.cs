@@ -12,7 +12,7 @@ internal sealed class Navigator
     private sealed class Entry(View view, object? arg)
     {
         public readonly View View = view;
-        public readonly object? Arg = arg;
+        public object? Arg = arg;
         public double Offset;
     }
 
@@ -75,6 +75,12 @@ internal sealed class Navigator
     {
         if (Current is T v && v.SameArg(_stack[^1].Arg, arg)) return;
         Push<T>(arg);
+    }
+
+    // The page on screen now shows `arg` (a search refined in place): Back to it shows the same.
+    public void Retarget(object? arg)
+    {
+        if (_stack.Count > 0) _stack[^1].Arg = arg;
     }
 
     public bool Back()

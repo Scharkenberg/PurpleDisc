@@ -63,6 +63,8 @@ internal static class Size
     public const double RowButton = 28;
     public const double AlbumColumnMin = 1000;
     public const float HeroElevation = 32;
+    // A tile's cover lifted under the pointer or the focus.
+    public const float TileLift = 16;
     public const double PlayButton = 36;
     public const double PlayRing = 20;
     public const double Avatar = 28;
@@ -113,9 +115,9 @@ internal static class Size
     public const double CardBorder = 1;
     // The now-playing text never gets narrower than this; the bar drops other things first.
     public const double BarText = 140;
-    // On a narrow bar (down to the window's 480 px) the times beside the transport row keep their
-    // room, and the text gives way to here.
-    public const double BarTextNarrow = 88;
+    // On a narrow bar the title keeps this much and the center takes the rest; the times beside the
+    // transport row are measured (PlayerBar.TimeWidth). The harness's bar sweep fits both at 480 px.
+    public const double BarTextNarrow = 84;
     // The column of Like over the codec chip ("FLAC", the widest).
     public const double BarSide = 40;
     // A step above the body and caption styles (15 and 13).
@@ -135,11 +137,13 @@ internal static class Size
     public const double LyricsLineAt = 0.4;
     public const double QrCode = 220;
     public const double EqBand = 160;
-    // A time beside the transport row ("1:02:03" measures 31).
-    public const double TimeText = 36;
     public const double DurationColumn = 56;
     // The bar under an episode's title that shows how far the account got.
     public const double EpisodeProgress = 2;
+    // The now-playing bars of a track row.
+    public const double BarWidth = 3;
+    public const double BarGap = 2;
+    public const double BarHeight = 12;
     // The episode speed button in the player bar ("1.25×").
     public const double SpeedButton = 48;
     public const double FieldMin = 220;
@@ -160,6 +164,8 @@ internal static class Count
     public const int TileRows = 2;
     // Search's All filter shows one row of each kind of tile.
     public const int SearchTileRows = 1;
+    // Stations a search asks for.
+    public const int SearchStations = 30;
     // Typing searches from this many characters on; Enter searches any.
     public const int SearchMinChars = 2;
     public const int BackStack = 50;
@@ -172,6 +178,8 @@ internal static class Count
     public const int History = 100;
     // Recent searches the search box offers.
     public const int SearchHistory = 10;
+    // Recent queries it offers above them.
+    public const int SearchQueries = 5;
     public const int StatsDays = 30;
     public const int RestorePasses = 20;
     public const int SkeletonTiles = 5;
@@ -221,18 +229,17 @@ internal static class Breakpoint
 
 internal static class Timing
 {
-    // The engine poll: playing in view, playing hidden or loading, otherwise (and after repeated failures).
+    // The engine poll: playing in view, playing hidden or loading, otherwise.
     public const int PollFastMs = 250;
     public const int PollSlowMs = 1000;
     public const int PollBackoffMs = 5000;
-    public const int PollFailuresBeforeBackoff = 5;
     // Every Nth poll (every one at PollBackoffMs) also reads the slow fields and now-playing; such a
     // snapshot always reaches the UI thread.
     public const int SlowPollEvery = 4;
     // The position clock; it is re-based only when the engine's position is more than PositionDriftMs away.
     public const int PositionTickMs = 250;
     public const int PositionDriftMs = 250;
-    public const int PrevRestartsAfterMs = 5000;
+    public const int PrevRestartsAfterMs = 3000;
     public const int EngineStopWaitMs = 1500;
     // How often an update's download progress is read.
     public const int UpdateProgressMs = 200;
@@ -247,7 +254,12 @@ internal static class Timing
     public const int CookieCheckMs = 2000;
     public const int DiscoverMs = 700;
     public const int CrossFadeMs = 150;
-    public const int BackdropFadeMs = 400;
+    // Durations every app shares: a small change (a like, a toggle, a lift), a page.
+    public const int SmallChangeMs = 150;
+    public const int PageMs = 300;
+    // A cover's change: the backdrop and the washes behind a page's header and the player bar.
+    public const int BackdropFadeMs = 200;
+    public const int WashFadeMs = 200;
     // Art that grows takes its sharper picture once no art has changed size for this long.
     public const int ArtRestMs = 300;
     public const int ToastInMs = 200;
@@ -286,6 +298,9 @@ internal static class Timing
     public const int LikeMs = 400;
     public const int TurnMs = 350;
     public const int NudgeMs = 240;
+    // The now-playing bars: one bounce of the first bar; the others run a little slower.
+    public const int BarsMs = 900;
+    public const int BarsStepMs = 170;
 }
 
 // Motion amounts: a pressed button's scale and its spring, the like pop and ring, the turns.
@@ -302,12 +317,36 @@ internal static class Moves
     public const float Nudge = 4;
     // Shuffle, repeat and the settings gear turn once around, so they rest upright.
     public const float FullTurn = 360;
+    // A tile's cover grows this much under the pointer; the now-playing bars rest at BarsRest.
+    public const float CoverZoom = 1.04f;
+    public const float BarsRest = 0.45f;
+    public const int BarsBeats = 4;
     // The mark's arcs draw in fast out, slow in (a cubic Bezier's two points), as on Android.
     public static readonly Vector2 FastOutSlowInIn = new(0.4f, 0f);
     public static readonly Vector2 FastOutSlowInOut = new(0.2f, 1f);
     // The mark's disc and triangle grow past their size and settle (a cubic Bezier's two points).
     public static readonly Vector2 OvershootIn = new(0.34f, 1.56f);
     public static readonly Vector2 OvershootOut = new(0.64f, 1f);
+}
+
+// What a cover's wash lies on and the text it must keep readable (CoverTint), per theme: the
+// window's surface and primary text.
+internal static class WashOn
+{
+    public const string DarkSurface = "#202020", DarkText = "#ffffff";
+    public const string LightSurface = "#f3f3f3", LightText = "#1b1b1b";
+    // Where the player bar's wash has faded out, as a share of its width.
+    public const double BarFadeEnd = 0.6;
+}
+
+// The tray icon's menu, drawn by the app (Tray): sizes in pixels at 100 %, colors as GDI's
+// 0x00BBGGRR for the menu, the hovered item, the text and disabled text, dark and light.
+internal static class TrayMenu
+{
+    public const int Font = 14, Item = 32, Pad = 12, Inset = 4, Radius = 6, Separator = 9;
+    public static readonly uint[] Dark = [0x2c2c2c, 0x3d3d3d, 0xffffff, 0x7a7a7a];
+    public static readonly uint[] Light = [0xf9f9f9, 0xebebeb, 0x1b1b1b, 0x9e9e9e];
+    public const uint DarkLine = 0x454545, LightLine = 0xe0e0e0;
 }
 
 // The mark of assets/icon.svg in its 120-unit box: the circle, the outer arc and the faint inner

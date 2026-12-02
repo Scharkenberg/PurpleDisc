@@ -1,8 +1,8 @@
 # Build the classic Win32 GUI as a 32-bit Windows executable. It is not packed: a UPX-packed
 # exe unpacks itself into private memory (measured: 47 MB idle instead of 5 MB).
-# gui\win32\dist receives the exe and nothing else.
+# The exe goes to dist\ at the repository root, beside the other packages.
 [CmdletBinding()]
-param([string]$Out = (Join-Path $PSScriptRoot 'dist\PurpleDisc-win32-x86.exe'))
+param([string]$Out = (Join-Path $PSScriptRoot '..\..\dist\PurpleDisc-win32-x86.exe'))
 $ErrorActionPreference = 'Stop'
 
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path

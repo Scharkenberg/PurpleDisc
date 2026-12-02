@@ -23,7 +23,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -46,13 +45,14 @@ import dev.scharkenberg.purpledisc.ui.components.CoverTheme
 import dev.scharkenberg.purpledisc.ui.components.LoadView
 import dev.scharkenberg.purpledisc.ui.components.rememberLoad
 import dev.scharkenberg.purpledisc.ui.theme.Space
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 // After a scroll by hand the active line is not followed for this long.
 private const val FOLLOW_PAUSE_MS = 5000L
 
 @Composable
 fun LyricsScreen(player: PlayerController, onBack: () -> Unit) {
-    val state = player.state.collectAsState()
+    val state = player.state.collectAsStateWithLifecycle()
     val track by remember { derivedStateOf { state.value.current } }
     var translate by rememberSaveable { mutableStateOf(false) }
     var hasTranslation by remember { mutableStateOf(false) }
@@ -95,8 +95,8 @@ fun LyricsContent(
     translate: Boolean = false,
     onTranslation: (Boolean) -> Unit = {},
 ) {
-    val state = player.state.collectAsState()
-    val progress = player.progress.collectAsState()
+    val state = player.state.collectAsStateWithLifecycle()
+    val progress = player.progress.collectAsStateWithLifecycle()
     val trackId by remember { derivedStateOf { state.value.current?.id.orEmpty() } }
     val (load, retry) = rememberLoad("lyrics:$trackId") { if (trackId.isEmpty()) Lyrics("", emptyList()) else Engine.lyricsOrNull(trackId) }
     LoadView(

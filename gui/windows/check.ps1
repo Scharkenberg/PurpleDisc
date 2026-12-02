@@ -28,11 +28,15 @@ $lanes = [ordered]@{
         param($here)
         dotnet build (Join-Path $here 'PurpleDisc.csproj') -c Debug -p:Platform=x64 --nologo -v q 2>&1 |
             Select-String ' error | warning |Warning\(s\)|Error\(s\)' | Select-Object -Unique | ForEach-Object { $_.Line.Trim() }
-        dotnet test (Join-Path $here '..\windows.tests\PurpleDisc.Tests.csproj') -c Debug -p:Platform=x64 --nologo -v q 2>&1 |
-            Select-String ' error |Passed!|Failed' | ForEach-Object { $_.Line.Trim() }
+        # The repository's global.json selects the Microsoft Testing Platform; it is read from the
+        # working directory.
+        Push-Location (Join-Path $here '..\..')
+        dotnet test --project (Join-Path $here '..\windows.tests\PurpleDisc.Tests.csproj') -c Debug -p:Platform=x64 2>&1 |
+            Select-String ' error |summary|total:|failed' | ForEach-Object { $_.Line.Trim() }
+        Pop-Location
     }
     harness = { param($here) & (Join-Path $here '..\windows.harness\run.ps1') }
-    vet = [scriptblock]::Create("param(`$here, `$root, `$pkgs, `$race) . {$goSetup} `$here `$root; try { go vet @pkgs 2>&1; 'vet exit ' + `$LASTEXITCODE; `$env:GOARCH = '386'; `$env:GO386 = 'sse2'; `$env:CC = 'clang --target=i686-pc-windows-msvc'; `$env:CGO_CFLAGS = '-O2 -fms-runtime-lib=static'; go vet ./gui/win32 ./internal/... 2>&1; '386 vet exit ' + `$LASTEXITCODE } finally { Remove-Item -Recurse -Force `$tmp -ErrorAction SilentlyContinue }")
+    vet = [scriptblock]::Create("param(`$here, `$root, `$pkgs, `$race) . {$goSetup} `$here `$root; try { go vet @pkgs 2>&1; 'vet exit ' + `$LASTEXITCODE; `$env:GOARCH = '386'; `$env:GO386 = 'sse2'; `$env:CC = 'clang --target=i686-pc-windows-msvc'; `$env:CGO_CFLAGS = '-O2 -fms-runtime-lib=static'; go vet ./gui/win32 ./internal/... 2>&1; '386 vet exit ' + `$LASTEXITCODE; & (Join-Path `$root 'scripts\check-text.ps1') } finally { Remove-Item -Recurse -Force `$tmp -ErrorAction SilentlyContinue }")
     go = [scriptblock]::Create("param(`$here, `$root, `$pkgs, `$race) . {$goSetup} `$here `$root; try { `$a = @('test'); if (`$race) { `$a += '-race' }; go @a @pkgs 2>&1 | Where-Object { `$_ -notmatch '^(ok|\?) ' }; 'test exit ' + `$LASTEXITCODE } finally { Remove-Item -Recurse -Force `$tmp -ErrorAction SilentlyContinue }")
 }
 
@@ -45,7 +49,7 @@ $names = $lanes.Keys | Where-Object { -not $Only -or $_ -in $Only }
 $stages = @($names | Where-Object { $_ -in 'app', 'vet' }), @($names | Where-Object { $_ -eq 'harness' }), @($names | Where-Object { $_ -eq 'go' })
 # What a lane prints when it failed: a build error or warning, a failed test, a harness line that
 # misses its mark, a non-zero exit.
-$failure = ' error |[1-9]\d* (Warning|Error)\(s\)|Failed!|Failed: +[1-9]|WRONG|FAILED|FATAL|CLIPPED|DIFFER|REVERTED|SQUARE|HIDDEN|STALE|BLURRED|CUT OFF|STUCK|UNHANDLED|MADE AGAIN|APPLOG bad |timed out|build failed|(vet|test) exit [^0]'
+$failure = ' error |[1-9]\d* (Warning|Error)\(s\)|Failed!|[Ff]ailed: +[1-9]|WRONG|FAILED|FATAL|CLIPPED|DIFFER|REVERTED|SQUARE|HIDDEN|STALE|BLURRED|CUT OFF|STUCK|UNHANDLED|MADE AGAIN|APPLOG bad |timed out|build failed|(vet|test|text) exit [^0]'
 # The line each lane ends with: a lane that lacks it, or whose job did not complete, stopped early.
 $ends = @{ app = 'Passed!|Failed!'; harness = '^=== done'; vet = 'vet exit'; go = 'test exit' }
 $failed = $false

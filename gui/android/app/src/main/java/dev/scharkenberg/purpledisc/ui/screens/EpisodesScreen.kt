@@ -1,5 +1,9 @@
 package dev.scharkenberg.purpledisc.ui.screens
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.filled.Share
+import dev.scharkenberg.purpledisc.ui.components.AppIconButton
+import dev.scharkenberg.purpledisc.ui.components.shareLink
 import dev.scharkenberg.purpledisc.ui.components.listEnd
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -44,6 +48,9 @@ import dev.scharkenberg.purpledisc.ui.components.formatDuration
 import dev.scharkenberg.purpledisc.ui.components.rememberLoad
 import dev.scharkenberg.purpledisc.ui.theme.Size
 import dev.scharkenberg.purpledisc.ui.theme.Space
+import dev.scharkenberg.purpledisc.ui.components.FavoriteHeart
+import dev.scharkenberg.purpledisc.ui.components.LocalOfflineMode
+import androidx.compose.runtime.LaunchedEffect
 
 /** A podcast's episodes; a started one shows how far it got, a heard one a check mark. */
 @Composable
@@ -54,7 +61,12 @@ fun EpisodesScreen(podcastId: String, podcastName: String, player: PlayerControl
     val marks by produceState<Map<String, Bookmark>>(emptyMap(), playingId) { value = Engine.bookmarks() }
     val openSheet = LocalTrackSheet.current
     val context = ListenContext("show_page", podcastId)
-    Scaffold(topBar = { PageBar(podcastName, onBack) }) { padding ->
+    val offlineMode = LocalOfflineMode.current
+    Scaffold(topBar = { PageBar(podcastName, onBack) {
+        if (!offlineMode) FavoriteHeart("podcast", podcastId, tint = MaterialTheme.colorScheme.onSurface)
+        val ctx = LocalContext.current
+        AppIconButton(onClick = { shareLink(ctx, "podcast", podcastId) }) { Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.menu_share)) }
+    } }) { padding ->
         LoadView(load, retry, Icons.Filled.Podcasts, stringResource(R.string.episodes_none), Modifier.padding(padding), isEmpty = { it.isEmpty() }) { list ->
             val tracks = remember(list) { list.map { it.asTrack() } }
             LazyColumn(Modifier.fillMaxSize().padding(padding).readableWidth(), contentPadding = listEnd()) {

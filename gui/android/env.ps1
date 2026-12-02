@@ -34,7 +34,7 @@ function Exit-AndroidEnv {
 function Test-EngineStale {
     if (-not (Test-Path $EngineAar)) { return $true }
     $built = (Get-Item $EngineAar).LastWriteTimeUtc
-    $roots = 'mobile', 'internal', 'third_party' | ForEach-Object { Join-Path $RepoRoot $_ }
+    $roots = 'mobile', 'internal' | ForEach-Object { Join-Path $RepoRoot $_ }
     $sources = @(Get-Item $roots) + @(Get-ChildItem $roots -Recurse) +
         @(Get-Item (Join-Path $RepoRoot 'go.mod'), (Join-Path $RepoRoot 'go.sum'), (Join-Path $AndroidDir 'env.ps1'))
     return [bool]($sources | Where-Object { $_.LastWriteTimeUtc -gt $built } | Select-Object -First 1)

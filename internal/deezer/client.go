@@ -4,6 +4,7 @@
 package deezer
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/json"
@@ -744,6 +745,8 @@ type restTrackDTO struct {
 		Title       string      `json:"title"`
 		CoverMedium string      `json:"cover_medium"`
 	} `json:"album"`
+	// MD5Image is the cover's hash: the only cover an album's track listing carries.
+	MD5Image string `json:"md5_image"`
 }
 
 func (r restTrackDTO) toTrack() Track {
@@ -756,7 +759,7 @@ func (r restTrackDTO) toTrack() Track {
 		Artists:     []Artist{{ID: r.Artist.ID.String(), Name: r.Artist.Name}},
 		AlbumName:   r.Album.Title,
 		AlbumID:     r.Album.ID.String(),
-		ArtworkURL:  r.Album.CoverMedium,
+		ArtworkURL:  cmp.Or(r.Album.CoverMedium, gwImage("cover", r.MD5Image)),
 		Explicit:    r.ExplicitLyric,
 		TrackNumber: int(pos),
 		Year:        yearFromDate(r.ReleaseDate),
@@ -1129,8 +1132,11 @@ func collectTrackPagesStrict(fetch func(start, nb int) ([]Track, error)) ([]Trac
 
 // Track fetches a single track's metadata by id (gw song.getData). Used by the
 // control API / MCP to "play track <id>".
-func (c *Client) Track(id string) (Track, error) {
-	b, err := c.gw("song.getData", fmt.Sprintf(`{"sng_id":%s}`, jsonEsc(id)))
+func (c *Client) Track(id string) (Track, error) { return c.TrackCtx(context.Background(), id) }
+
+// TrackCtx is Track bounded by ctx.
+func (c *Client) TrackCtx(ctx context.Context, id string) (Track, error) {
+	b, err := c.gwCtx(ctx, "song.getData", fmt.Sprintf(`{"sng_id":%s}`, jsonEsc(id)))
 	if err != nil {
 		return Track{}, err
 	}
@@ -1218,8 +1224,8 @@ func playlistImage(pictureType, md5 string) string {
 // songData fetches song.getData once: metadata, the track token for media URLs, the
 // fallback version Deezer serves when the track has no rights in the country (zero
 // when none), and the loudness (GAIN, dB).
-func (c *Client) songData(trackID string) (t Track, token string, fallback gwFallback, gainDB float64, err error) {
-	b, err := c.gw("song.getData", fmt.Sprintf(`{"sng_id":%s}`, jsonEsc(trackID)))
+func (c *Client) songData(ctx context.Context, trackID string) (t Track, token string, fallback gwFallback, gainDB float64, err error) {
+	b, err := c.gwCtx(ctx, "song.getData", fmt.Sprintf(`{"sng_id":%s}`, jsonEsc(trackID)))
 	if err != nil {
 		return Track{}, "", gwFallback{}, 0, err
 	}
@@ -1255,6 +1261,15 @@ type StreamPlan struct {
 	GainDB      float64 // the track's loudness in dB (Deezer's GAIN; 0 if unknown)
 	Encrypted   bool    // false for plain CDN streams (e.g. podcast episodes)
 	Preview     bool    // true when this is Deezer's public 30-second preview
+	// Live marks a radio station's stream: endless, never cached or seeked; a pause
+	// disconnects and a resume reconnects at the live edge.
+	Live bool
+	// Codec is a station stream's codec as the service names it ("mp3", "aac", "hls"); the
+	// player checks it against the stream's first bytes.
+	Codec string `json:"codec,omitempty"`
+	// Quality is the quality setting a live plan was made at: an HLS master playlist's
+	// variant is picked by the same rule as the station's stream (StationStreamFor).
+	Quality int `json:"-"`
 
 	// Track is the track's metadata from the song.getData call that resolved
 	// the plan; zero for a cache-sourced plan and for podcast episodes.
@@ -1325,7 +1340,7 @@ const previewMedia = `{"type":"PREVIEW","formats":[{"cipher":"NONE","format":"MP
 // resolveMediaURL asks the media service for media of trackToken, retrying a busy
 // service or dropped connection. A refused license token is renewed by a login at most
 // once a minute for all calls; other refusals return their *mediaRejection.
-func (c *Client) resolveMediaURL(trackToken, media string) (urls []string, format string, err error) {
+func (c *Client) resolveMediaURL(ctx context.Context, trackToken, media string) (urls []string, format string, err error) {
 	license := c.licTok()
 	if license == "" || trackToken == "" {
 		return nil, "", fmt.Errorf("missing license or track token")
@@ -1333,7 +1348,7 @@ func (c *Client) resolveMediaURL(trackToken, media string) (urls []string, forma
 	const maxAttempts = 3
 	renewed := false
 	for attempt := 1; ; attempt++ {
-		urls, format, err = c.getMediaURL(license, trackToken, media)
+		urls, format, err = c.getMediaURL(ctx, license, trackToken, media)
 		if err == nil {
 			return urls, format, nil
 		}
@@ -1353,7 +1368,11 @@ func (c *Client) resolveMediaURL(trackToken, media string) (urls []string, forma
 		if !busy || attempt == maxAttempts {
 			return nil, "", err
 		}
-		time.Sleep(time.Duration(50*attempt) * time.Millisecond)
+		select {
+		case <-ctx.Done():
+			return nil, "", ctx.Err()
+		case <-time.After(time.Duration(50*attempt) * time.Millisecond):
+		}
 	}
 }
 
@@ -1371,9 +1390,9 @@ func claimRelogin(last *atomic.Int64) bool {
 // getMediaURL performs one get_url call. A refusal is a *mediaRejection (top-level
 // license errors or the track's own); a 5xx or 429 is errMediaBusy; a reply without
 // media or errors is an error. The sources come in the service's order.
-func (c *Client) getMediaURL(licenseToken, trackToken, media string) (urls []string, format string, err error) {
+func (c *Client) getMediaURL(ctx context.Context, licenseToken, trackToken, media string) (urls []string, format string, err error) {
 	body := `{"license_token":` + jsonEsc(licenseToken) + `,"media":[` + media + `],"track_tokens":[` + jsonEsc(trackToken) + `]}`
-	req, err := http.NewRequest(http.MethodPost, c.mediaEndpoint(), strings.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.mediaEndpoint(), strings.NewReader(body))
 	if err != nil {
 		return nil, "", err
 	}
@@ -1442,23 +1461,28 @@ func (c *Client) PrepareStream(trackID string) (*StreamPlan, error) {
 // renewed, an expired track token fetched again once, and an unplayable track (2002,
 // 2004) plays its fallback version or the 30-second preview.
 func (c *Client) PrepareStreamAt(trackID string, q int) (*StreamPlan, error) {
-	t, tok, fb, gain, err := c.songData(trackID)
+	return c.PrepareStreamAtCtx(context.Background(), trackID, q)
+}
+
+// PrepareStreamAtCtx is PrepareStreamAt bounded by ctx (an offline fetch a cancel stops).
+func (c *Client) PrepareStreamAtCtx(ctx context.Context, trackID string, q int) (*StreamPlan, error) {
+	t, tok, fb, gain, err := c.songData(ctx, trackID)
 	if err != nil {
 		return nil, err
 	}
 	asked, media := c.WantedFormat(q), c.fullMedia(q)
-	u, format, err := c.resolveMediaURL(tok, media)
+	u, format, err := c.resolveMediaURL(ctx, tok, media)
 	if r := asRejection(err); r != nil && r.trackToken() {
-		if t, tok, fb, gain, err = c.songData(trackID); err != nil {
+		if t, tok, fb, gain, err = c.songData(ctx, trackID); err != nil {
 			return nil, err
 		}
-		u, format, err = c.resolveMediaURL(tok, media)
+		u, format, err = c.resolveMediaURL(ctx, tok, media)
 	}
 	keyID := ""
 	// A track refused for rights, or answered without a source, plays the version
 	// Deezer names as its fallback, as Deezer's web player does.
 	if (errors.Is(err, ErrNoFullMedia) || errors.Is(err, errNoSource)) && fb.TrackToken != "" {
-		if fu, fformat, fErr := c.resolveMediaURL(fb.TrackToken, media); fErr == nil {
+		if fu, fformat, fErr := c.resolveMediaURL(ctx, fb.TrackToken, media); fErr == nil {
 			u, format, keyID, err = fu, fformat, fb.SngID.String(), nil
 		}
 	}
@@ -1473,7 +1497,7 @@ func (c *Client) PrepareStreamAt(trackID string, q int) (*StreamPlan, error) {
 	if !errors.Is(err, ErrNoFullMedia) {
 		return nil, err
 	}
-	pu, pformat, pErr := c.resolveMediaURL(tok, previewMedia)
+	pu, pformat, pErr := c.resolveMediaURL(ctx, tok, previewMedia)
 	if pErr != nil {
 		return nil, fmt.Errorf("%w; preview: %v", err, pErr)
 	}

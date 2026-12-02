@@ -4,9 +4,10 @@
 package engine
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
+	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -129,7 +130,7 @@ func Init(arl string) bool {
 	// with the old one.
 	dropJobs(func(j *offlineJob) bool { return j.user != c.UserID() })
 	if stopRemote != nil {
-		nowPlayingChanged()
+		npUpdate()
 		close(stopRemote)
 	}
 	resumeJobs() // pins a quit or a failure left half fetched
@@ -144,6 +145,7 @@ func Init(arl string) bool {
 	if online {
 		watchElsewhere(c)
 	}
+	readFavorites()
 	return true
 }
 
@@ -156,6 +158,7 @@ func LoginErrorKind() int { return int(lastLoginKind.Load()) }
 // playback and offline fetches, closes the control server and its advertiser, and
 // forgets the client. The next Init restarts the services.
 func Logout() {
+	forgetFavorites()
 	DisconnectDevice()
 	stopElsewhere()
 	forgetMarks()
@@ -170,6 +173,22 @@ func Logout() {
 	servicesOnce = sync.Once{} // startServices runs again on the next Init
 	mu.Unlock()
 	dropJobs(func(*offlineJob) bool { return true }) // after the client went: none starts again with it
+	cancelDownloads()
+}
+
+// Shutdown ends the services of a host process that exits: the live watch, the control server
+// and its advertiser, Discord's presence. The account stays signed in for the next start.
+func Shutdown() {
+	stopElsewhere()
+	ctrlMu.Lock()
+	rebuildControlServer(control.Config{}, nil)
+	ctrlMu.Unlock()
+	mu.Lock()
+	p := dp
+	mu.Unlock()
+	if p != nil {
+		p.Close()
+	}
 }
 
 // SessionExpired reports that Deezer refused the signed-in account's ARL since
@@ -202,6 +221,18 @@ func withPlayer(fn func(*audio.Player)) {
 
 // Caches is the media cache host (size, folder, maximum age, stats, clear).
 func Caches() *mediacache.Host { return caches }
+
+// DownloadDir is the download folder: the environment's, the saved one, or the default.
+func DownloadDir() string { return config.LoadDownloadDir() }
+
+// SetDownloadDir saves the download folder ("" the default again).
+func SetDownloadDir(path string) error { return config.SaveDownloadDir(path) }
+
+// MediaCacheMB is the stream cache's budget in MB (0: off, the default).
+func MediaCacheMB() int { return config.LoadMedia().MediaCacheMB }
+
+// MediaCacheMaxAgeDays is how many days a cached track may go unplayed (0: any age).
+func MediaCacheMaxAgeDays() int { return config.LoadMedia().MediaCacheMaxAgeDays }
 
 // ---- playback ----
 
@@ -378,6 +409,9 @@ func Stop() {
 
 // Seek jumps to ms in the current track.
 func Seek(ms int64) {
+	if refusedNow(ActSeek) {
+		return // a station has no position
+	}
 	if rc := routedRemote(); rc != nil {
 		if st, err := rc.SeekMS(ms); err == nil {
 			setRemoteState(rc, st)
@@ -453,6 +487,66 @@ func Format() string {
 	return deezer.FormatLabel(f)
 }
 
+// FormatChip is the chip every app shows for the playing stream: its codec ("MP3", "FLAC",
+// "AAC"), "" when nothing plays. Its panel (Details) has the rest.
+func FormatChip() string { return chipOf(Format()) }
+
+// chipOf is a format label's chip: the codec before the first " · ".
+func chipOf(label string) string {
+	c, _, _ := strings.Cut(label, " · ")
+	return c
+}
+
+// FormatDetails is what a host's format panel shows, each fact once: the stream as it plays
+// (its profile where the decoder names one, and its bitrate), what else the decoder found, and
+// the quality setting only where it says something the stream does not: a track below it (one
+// Deezer has in no higher quality). A station's stream is its own, so the setting is not shown
+// for it, nor is LIVE, which the player already shows.
+type FormatDetails struct {
+	Label   string `json:"label"`   // "MP3 · 320 kbps", "HE-AAC v2 · 48 kbps"; "" when nothing plays
+	Codec   string `json:"codec"`   // "MP3", "FLAC", "AAC": what a chip shows
+	Detail  string `json:"detail"`  // "44.1 kHz · 16-bit"; "" before the decoder started or when routed
+	Setting string `json:"setting"` // the quality setting when a track plays below it: "FLAC · lossless"
+	Preview bool   `json:"preview,omitempty"`
+}
+
+// Details reads FormatDetails; hosts call it when their panel opens.
+func Details() FormatDetails {
+	var s audio.StreamInfo
+	live, preview := false, false
+	if routedRemote() == nil {
+		withPlayer(func(p *audio.Player) { s, live, preview = p.Stream(), p.IsLive(), p.IsPreview() })
+	}
+	return detailsOf(Format(), deezer.FormatLabel([]string{"MP3_128", "MP3_320", "FLAC"}[min(max(Quality(), 0), 2)]), s, live, preview)
+}
+
+// detailsOf is FormatDetails of a stream labelled format ("AAC · 48 kbps") at the quality
+// setting, with what its decoder found.
+func detailsOf(format, setting string, s audio.StreamInfo, live, preview bool) FormatDetails {
+	d := FormatDetails{Label: format, Codec: chipOf(format), Detail: streamDetail(s), Preview: preview}
+	// "AAC · 48 kbps" with the profile known reads "HE-AAC v2 · 48 kbps".
+	if s.Profile != "" && d.Codec != "" {
+		d.Label = s.Profile + strings.TrimPrefix(format, d.Codec)
+	}
+	if format != "" && !live && setting != format {
+		d.Setting = setting
+	}
+	return d
+}
+
+// streamDetail is "44.1 kHz · 16-bit" ("48 kHz" for MP3); "" when unknown. The profile is in
+// the label.
+func streamDetail(s audio.StreamInfo) string {
+	if s.SampleRate <= 0 {
+		return ""
+	}
+	out := strconv.FormatFloat(float64(s.SampleRate)/1000, 'f', -1, 64) + " kHz"
+	if s.Bits > 0 {
+		out += " · " + strconv.Itoa(s.Bits) + "-bit"
+	}
+	return out
+}
+
 // SetSleepTimer arms the sleep timer: pause after minutes (with a fade-out),
 // or when the current track ends with endOfTrack (minutes ignored). minutes
 // <= 0 without endOfTrack cancels it.
@@ -474,6 +568,12 @@ func FinishedCount() int {
 	return finished
 }
 
+// FinishedState returns FinishedCount and State, the count read first.
+func FinishedState() (finishedCount, state int) {
+	finishedCount = FinishedCount()
+	return finishedCount, State()
+}
+
 // IsPreview reports whether the current track is Deezer's 30-second preview
 // (the free-account fallback) rather than the full stream.
 func IsPreview() bool {
@@ -485,8 +585,8 @@ func IsPreview() bool {
 // fetched once max(30 s, crossfade + 20 s) remain. A new request replaces it;
 // durationMS 0 takes the queue's length. No-op when routed.
 func Preload(id string, durationMS int64) {
-	if routedRemote() != nil {
-		return // remote playback: nothing to preload locally
+	if routedRemote() != nil || refusedStation(id) || refusedNow(ActQueue) {
+		return // remote playback: nothing to preload locally; a station is never preloaded, nor anything after one
 	}
 	if durationMS == 0 {
 		durationMS = queuedDurationMS(id)
@@ -497,6 +597,20 @@ func Preload(id string, durationMS int64) {
 // ClearPreload discards the recorded and the preloaded next track. Call it when the
 // upcoming track changes, so a stale preload is not swapped in.
 func ClearPreload() { preloads.Clear() }
+
+// PreloadNext records the engine queue's next row to follow the playing song: nothing for a
+// station or an episode, or when the next row depends on chance (shuffle).
+func PreloadNext() {
+	if _, kind := currentTrackSnapshot(); kind != "" {
+		return
+	}
+	queueMu.Lock()
+	t, ok := engineQ.PeekNext()
+	queueMu.Unlock()
+	if ok && !t.Live {
+		Preload(t.ID, t.DurationMS)
+	}
+}
 
 // queuedDurationMS looks a track's duration up in the engine queue (0 when
 // absent).
@@ -509,57 +623,6 @@ func queuedDurationMS(id string) int64 {
 		}
 	}
 	return 0
-}
-
-// ---- downloads (premium-only, full track to disk) ----
-
-// DownloadTrack saves a track to a file in dir ("" = the download folder) and
-// returns its path. Blocking; downloads are premium-only.
-func DownloadTrack(id, dir string) (string, error) {
-	c, err := Online()
-	if err != nil {
-		return "", err
-	}
-	if dir == "" {
-		dir = config.LoadDownloadDir()
-	}
-	return c.SaveTrack(context.Background(), id, dir)
-}
-
-// DownloadAlbum saves every album track not yet in the download folder and returns
-// {"saved":N,"failed":N,"dir":"...","error":""} (error "" on full success). Blocking;
-// premium only.
-func DownloadAlbum(id string) (map[string]any, error) {
-	return downloadBatch(func(c *deezer.Client, dir string, opts deezer.DownloadOptions) ([]string, error) {
-		return c.SaveAlbum(context.Background(), id, dir, opts)
-	})
-}
-
-// DownloadPlaylist is DownloadAlbum for a playlist.
-func DownloadPlaylist(id string) (map[string]any, error) {
-	return downloadBatch(func(c *deezer.Client, dir string, opts deezer.DownloadOptions) ([]string, error) {
-		return c.SavePlaylist(context.Background(), id, dir, opts)
-	})
-}
-
-func downloadBatch(save func(*deezer.Client, string, deezer.DownloadOptions) ([]string, error)) (map[string]any, error) {
-	c, err := Online()
-	if err != nil {
-		return nil, err
-	}
-	dir := config.LoadDownloadDir()
-	var failed int
-	opts := deezer.DownloadOptions{SkipExisting: true, Progress: func(p deezer.DownloadProgress) {
-		if p.Err != nil {
-			failed++
-		}
-	}}
-	saved, err := save(c, dir, opts)
-	msg := ""
-	if err != nil {
-		msg = err.Error()
-	}
-	return map[string]any{"saved": len(saved), "failed": failed, "dir": dir, "error": msg}, nil
 }
 
 // ---- equalizer + mono downmix ----
@@ -635,4 +698,59 @@ func SetEQJSON(js string) bool {
 		ok = false
 	}
 	return ok
+}
+
+// LastError is why the last play stopped, "" when nothing failed (here; a routed device keeps
+// its own).
+func LastError() string {
+	s := ""
+	withPlayer(func(p *audio.Player) { s = p.LastError() })
+	return s
+}
+
+// SleepActive reports a sleep timer set; SleepEndOfTrack that it stops at the track's end;
+// SleepRemainingMS what is left of a timed one.
+func SleepActive() bool {
+	on := false
+	withPlayer(func(p *audio.Player) { on = p.SleepActive() })
+	return on
+}
+
+func SleepEndOfTrack() bool {
+	on := false
+	withPlayer(func(p *audio.Player) { on = p.SleepEndOfTrack() })
+	return on
+}
+
+func SleepRemainingMS() int64 {
+	var ms int64
+	withPlayer(func(p *audio.Player) { ms = p.SleepRemainingMS() })
+	return ms
+}
+
+var errNoOutput = errors.New("no audio output")
+
+// AudioDevices is the output devices this machine has.
+func AudioDevices() ([]audio.Device, error) {
+	p := Player()
+	if p == nil {
+		return nil, errNoOutput
+	}
+	return p.Devices()
+}
+
+// SetAudioDevice moves the output to device id ("" the system's default).
+func SetAudioDevice(id string) error {
+	p := Player()
+	if p == nil {
+		return errNoOutput
+	}
+	return p.SetDevice(id)
+}
+
+// CurrentAudioDevice is the output device in use, "" the system's default.
+func CurrentAudioDevice() string {
+	s := ""
+	withPlayer(func(p *audio.Player) { s = p.CurrentDevice() })
+	return s
 }

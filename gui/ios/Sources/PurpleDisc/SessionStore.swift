@@ -79,6 +79,7 @@ final class SessionStore: ObservableObject {
 
     func logout() {
         KeychainStore.delete(key: arlKey)
+        Spotlight.clear()
         let wasCasting = !PlayerController.shared.connectedDeviceAddr.isEmpty
         PlayerController.shared.stopPlayback()
         // Stop advertising / serving the account over the network — otherwise

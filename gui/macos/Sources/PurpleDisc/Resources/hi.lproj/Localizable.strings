@@ -31,9 +31,7 @@
 "Sign in" = "साइन इन करें";
 
 /* Free-account gate */
-"Premium required" = "Premium आवश्यक है";
 "Purple Disc needs a Deezer Premium subscription to stream. Your account: %@. Subscribe at deezer.com, then restart Purple Disc." = "स्ट्रीम करने के लिए Purple Disc को Deezer Premium सदस्यता चाहिए। आपका खाता: %@। deezer.com पर सदस्यता लें, फिर Purple Disc को पुनः आरंभ करें।";
-"Log in with a different account" = "किसी अन्य खाते से साइन इन करें";
 "Quit Purple Disc" = "Purple Disc बंद करें";
 
 /* Explicit badge */
@@ -50,7 +48,7 @@
 "Audio is decrypted and decoded on this device. Your ARL goes only to Deezer." = "ऑडियो इसी डिवाइस पर डिक्रिप्ट और डिकोड होता है। आपका ARL केवल Deezer को भेजा जाता है।";
 "AGPL-3.0 · Not affiliated with Deezer." = "AGPL-3.0 · Deezer से संबद्ध नहीं।";
 "Checking…" = "जाँच हो रही है…";
-"Check for Updates" = "अपडेट जाँचें";
+"Check for updates" = "अपडेट जाँचें";
 "Download v%@" = "v%@ डाउनलोड करें";
 "Done" = "पूर्ण";
 
@@ -62,11 +60,11 @@
 "Time" = "अवधि";
 "Unlike" = "पसंद हटाएँ";
 "Like" = "पसंद करें";
-"Add to Playlist…" = "प्लेलिस्ट में जोड़ें…";
-"Go to Artist" = "कलाकार पर जाएँ";
+"Add to playlist…" = "प्लेलिस्ट में जोड़ें…";
+"Go to artist" = "कलाकार पर जाएँ";
 
 /* Playlist grid + create/rename/delete */
-"New Playlist" = "नई प्लेलिस्ट";
+"New playlist" = "नई प्लेलिस्ट";
 "Open" = "खोलें";
 "Rename…" = "नाम बदलें…";
 "Delete…" = "मिटाएँ…";
@@ -74,7 +72,7 @@
 "Create" = "बनाएँ";
 "Cancel" = "रद्द करें";
 "Name your new playlist." = "अपनी नई प्लेलिस्ट को नाम दें।";
-"Rename Playlist" = "प्लेलिस्ट का नाम बदलें";
+"Rename playlist" = "प्लेलिस्ट का नाम बदलें";
 "Save" = "सहेजें";
 "Enter a new name." = "नया नाम दर्ज करें।";
 "Delete “%@”?" = "“%@” मिटाएँ?";
@@ -89,13 +87,13 @@
 "Albums" = "एल्बम";
 
 /* Settings — audio */
-"Audio Quality" = "ऑडियो गुणवत्ता";
+"Audio quality" = "ऑडियो गुणवत्ता";
 "Normal · MP3 128" = "सामान्य · MP3 128";
 "High · MP3 320" = "उच्च · MP3 320";
 "HiFi · FLAC lossless" = "HiFi · FLAC लॉसलेस";
 "Applied immediately and on next launch." = "तुरंत और अगली बार शुरू होने पर लागू।";
-"Output Device" = "आउटपुट डिवाइस";
-"System Default" = "सिस्टम डिफ़ॉल्ट";
+"Output device" = "आउटपुट डिवाइस";
+"System default" = "सिस्टम डिफ़ॉल्ट";
 "%@ (System Default)" = "%@ (सिस्टम डिफ़ॉल्ट)";
 "Choose where audio plays. Switching takes effect on the next track or seek." = "चुनें कि ऑडियो कहाँ बजे। बदलाव अगले ट्रैक या सीक पर लागू होगा।";
 "Gapless playback" = "गैपलेस प्लेबैक";
@@ -103,6 +101,11 @@
 "Crossfade" = "क्रॉसफ़ेड";
 "Off" = "बंद";
 "Fades the end of one track into the start of the next." = "एक ट्रैक के अंत को अगले की शुरुआत में मिला देता है।";
+"After a track from search" = "खोज से चुने गाने के बाद";
+"What plays once a track you picked in search results ends" = "खोज परिणामों से चुना गाना खत्म होने पर क्या चले";
+"The next results" = "अगले परिणाम";
+"Nothing" = "कुछ नहीं";
+"Radio from that track" = "उस गाने से रेडियो";
 "Sleep timer" = "स्लीप टाइमर";
 "%d min" = "%d मिनट";
 "End of track" = "ट्रैक के अंत में";
@@ -123,7 +126,7 @@
 "Allow on local network (LAN)" = "लोकल नेटवर्क (LAN) पर अनुमति दें";
 "Access token" = "एक्सेस टोकन";
 "None" = "कोई नहीं";
-"Phone Remote" = "फ़ोन रिमोट";
+"Phone remote" = "फ़ोन रिमोट";
 "Scan with your phone (same Wi-Fi), then enter the code." = "अपने फ़ोन से स्कैन करें (वही Wi-Fi), फिर कोड दर्ज करें।";
 "Stored in %@" = "%@ में संग्रहीत";
 
@@ -141,8 +144,8 @@
 /* Lyrics / artist */
 "No lyrics available" = "कोई बोल उपलब्ध नहीं";
 "Couldn't load this artist." = "यह कलाकार लोड नहीं हो सका।";
-"Top Tracks" = "शीर्ष ट्रैक";
-"Related Artists" = "संबंधित कलाकार";
+"Top tracks" = "शीर्ष ट्रैक";
+"Related artists" = "संबंधित कलाकार";
 
 /* Podcasts */
 "Search podcasts" = "पॉडकास्ट खोजें";
@@ -150,9 +153,9 @@
 "Podcast" = "पॉडकास्ट";
 
 /* Charts */
-"Top Albums" = "शीर्ष एल्बम";
-"Top Artists" = "शीर्ष कलाकार";
-"Top Playlists" = "शीर्ष प्लेलिस्ट";
+"Top albums" = "शीर्ष एल्बम";
+"Top artists" = "शीर्ष कलाकार";
+"Top playlists" = "शीर्ष प्लेलिस्ट";
 
 /* Device picker */
 "Connect to a Device" = "किसी डिवाइस से कनेक्ट करें";
@@ -166,9 +169,9 @@
 "Device" = "डिवाइस";
 
 /* Add to playlist */
-"Add to Playlist" = "प्लेलिस्ट में जोड़ें";
+"Add to playlist" = "प्लेलिस्ट में जोड़ें";
 "New playlist…" = "नई प्लेलिस्ट…";
-"Your Playlists" = "आपकी प्लेलिस्ट";
+"Your playlists" = "आपकी प्लेलिस्ट";
 
 /* Home greeting */
 "Good morning" = "सुप्रभात";
@@ -222,11 +225,12 @@
 "%d MB" = "%d MB";
 "%d in queue" = "कतार में %d";
 "Add to queue" = "कतार में जोड़ें";
+"Added to queue" = "कतार में जोड़ा गया";
 "All" = "सभी";
 "Available offline" = "ऑफ़लाइन उपलब्ध";
 "Clear" = "साफ़ करें";
 "Download album" = "एल्बम डाउनलोड करें";
-"Download for offline" = "ऑफ़लाइन के लिए डाउनलोड करें";
+"Keep offline" = "ऑफ़लाइन रखें";
 "Download playlist" = "प्लेलिस्ट डाउनलोड करें";
 "History" = "इतिहास";
 "Last 30 days" = "पिछले 30 दिन";
@@ -248,6 +252,28 @@
 "Start radio" = "रेडियो शुरू करें";
 "Stream cache" = "स्ट्रीम कैश";
 "Total listening time" = "कुल सुनने का समय";
-"Up Next" = "अगला";
+"Up next" = "अगला";
 "“%@” available offline" = "“%@” ऑफ़लाइन उपलब्ध";
 "“%@” is available offline" = "“%@” ऑफ़लाइन उपलब्ध है";
+"Flow" = "Flow";
+"Share…" = "शेयर करें…";
+"Add to favorites" = "पसंदीदा में जोड़ें";
+"Remove from favorites" = "पसंदीदा से हटाएँ";
+"Top result" = "सबसे अच्छा परिणाम";
+"Couldn't update Like — check your connection." = "पसंद अपडेट नहीं हो सकी — अपना कनेक्शन जांचें।";
+
+/* Queue and item menus */
+"No playable tracks" = "चलाने लायक कोई ट्रैक नहीं";
+"Couldn't load results" = "परिणाम लोड नहीं हो सके";
+"Playing next" = "अगला चलेगा";
+"More" = "और";
+
+/* Live radio */
+"Live radio" = "लाइव रेडियो";
+"LIVE" = "लाइव";
+"Reconnecting…" = "फिर से कनेक्ट हो रहा है…";
+"Favorite stations" = "पसंदीदा स्टेशन";
+"Stations" = "स्टेशन";
+"This station can't be played." = "यह स्टेशन नहीं चलाया जा सकता।";
+"No stations here right now." = "अभी यहाँ कोई स्टेशन नहीं है।";
+"Play station" = "स्टेशन चलाएँ";

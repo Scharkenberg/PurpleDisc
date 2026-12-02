@@ -78,7 +78,7 @@ func pcmOf(t *testing.T, format string, r io.ReadSeeker) []byte {
 		}
 		dec = fs
 	} else {
-		d, err := newMP3Decoder(r)
+		d, err := newMiniMP3(r)
 		if err != nil {
 			t.Fatal(err)
 		}

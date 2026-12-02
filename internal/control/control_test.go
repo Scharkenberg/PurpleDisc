@@ -2605,3 +2605,58 @@ func TestEventsSendQueueOnlyWhenItsVersionChanges(t *testing.T) {
 		t.Fatalf("client kept %d tracks after the queue was cleared", len(got.Queue))
 	}
 }
+
+// /like sets the current track's like through SetLiked, reports "like" as a capability, and
+// answers 501 without the callback, 400 for a bad on and 409 when the host refuses.
+func TestLike(t *testing.T) {
+	var got []bool
+	refuse := false
+	_, base := newTestServer(t, Config{}, func() State { return State{State: "playing"} },
+		Commands{SetLiked: func(on bool) error {
+			if refuse {
+				return errors.New("nothing playing")
+			}
+			got = append(got, on)
+			return nil
+		}})
+	for _, c := range []struct {
+		q    string
+		want int
+	}{{"?on=true", 200}, {"?on=0", 200}, {"?on=maybe", 400}, {"", 400}} {
+		if code := postWith(t, base+"/like"+c.q, nil); code != c.want {
+			t.Errorf("/like%s = %d, want %d", c.q, code, c.want)
+		}
+	}
+	if len(got) != 2 || !got[0] || got[1] {
+		t.Fatalf("SetLiked calls %v", got)
+	}
+	refuse = true
+	if code := postWith(t, base+"/like?on=true", nil); code != http.StatusConflict {
+		t.Fatalf("refused like = %d, want 409", code)
+	}
+	_, bare := newTestServer(t, Config{}, func() State { return State{} }, Commands{})
+	if code := postWith(t, bare+"/like?on=true", nil); code != http.StatusNotImplemented {
+		t.Fatalf("like without SetLiked = %d, want 501", code)
+	}
+}
+
+// A device without a play command answers that it cannot (501), not that it played: a
+// station sent to a Connect device that has no station command fails where it is asked.
+func TestPlayCommandMissingAnswersNotImplemented(t *testing.T) {
+	var played string
+	_, base := newTestServer(t, Config{}, func() State { return State{} }, Commands{PlayTrack: func(id string) { played = id }})
+	for path, want := range map[string]int{"/play/station?id=7": http.StatusNotImplemented,
+		"/play/playlist?id=7": http.StatusNotImplemented, "/play/track?id=7": http.StatusOK} {
+		resp, err := http.Post(base+path, "", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != want {
+			t.Errorf("%s: %d, want %d", path, resp.StatusCode, want)
+		}
+	}
+	if played != "7" {
+		t.Fatalf("track %q played", played)
+	}
+}

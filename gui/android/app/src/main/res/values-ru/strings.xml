@@ -13,7 +13,6 @@
     <string name="action_play">Воспроизвести</string>
     <string name="action_next">Следующий</string>
     <string name="action_previous">Предыдущий</string>
-    <string name="action_play_all">Воспроизвести все</string>
     <string name="action_login">Войти</string>
     <string name="common_enable">Включить</string>
     <string name="common_off">Выкл.</string>
@@ -72,6 +71,11 @@
     <string name="setting_replaygain_sub">Выравнивать громкость между треками</string>
     <string name="setting_gapless_title">Воспроизведение без пауз</string>
     <string name="setting_gapless_sub">Без тишины между треками</string>
+    <string name="setting_after_search_title">После трека из поиска</string>
+    <string name="setting_after_search_sub">Что играет, когда заканчивается трек, выбранный в результатах поиска</string>
+    <string name="after_search_results">Следующие результаты</string>
+    <string name="after_search_nothing">Ничего</string>
+    <string name="after_search_radio">Радио по этому треку</string>
     <string name="settings_crossfade">Кроссфейд</string>
     <string name="crossfade_seconds">%1$d с</string>
     <string name="settings_eq_sub">10-полосный эквалайзер, пресеты и моно</string>
@@ -153,14 +157,11 @@
     <string name="nav_library">Медиатека</string>
 
     <string name="tv_load_error">Не удалось загрузить — проверьте подключение.</string>
-    <string name="tv_flow_mix">Flow · ваш микс</string>
-    <string name="tv_made_for_you">Создано для вас</string>
     <string name="tv_your_library">Ваша медиатека</string>
     <string name="tv_liked_songs">Любимые треки</string>
     <string name="tv_your_playlists">Ваши плейлисты</string>
     <string name="tv_nothing_saved">Пока ничего не сохранено.</string>
     <string name="tv_search_hint">Поиск треков, альбомов, плейлистов</string>
-    <string name="tv_featured">РЕКОМЕНДУЕМ</string>
 
     <string name="tv_login_manual_prompt">Вставьте свой ARL от Deezer</string>
     <string name="tv_login_web_prompt">Войдите в Deezer — ARL будет получен автоматически</string>
@@ -190,8 +191,32 @@
     <string name="tv_update_failed">Не удалось проверить — повторите</string>
     <string name="tv_update_available">Доступно обновление: %1$s</string>
     <string name="tv_up_to_date">Актуальная версия (v%1$s)</string>
-    <string name="tv_toggle_on">ВКЛ</string>
-    <string name="tv_toggle_off">ВЫКЛ</string>
+    <string name="playlist_edit">Изменить сведения</string>
+    <string name="playlist_description">Описание</string>
+    <string name="playlist_private">Личный</string>
+    <string name="playlist_private_sub">Виден только вам</string>
+    <string name="playlist_collaborative">Совместный</string>
+    <string name="playlist_collaborative_sub">Другие могут добавлять треки</string>
+    <string name="sort_default">По умолчанию</string>
+    <string name="sort_artist_az">Исполнитель А–Я</string>
+    <string name="sort_album_az">Альбом А–Я</string>
+    <string name="action_sort">Сортировка</string>
+    <string name="queue_save_playlist">Сохранить как плейлист</string>
+    <string name="queue_saved_playlist">Сохранено как «%1$s»</string>
+    <string name="settings_theme">Тема</string>
+    <string name="theme_system">Как в системе</string>
+    <string name="theme_light">Светлая</string>
+    <string name="theme_dark">Тёмная</string>
+    <string name="pin_home">Закрепить на главной</string>
+    <string name="unpin_home">Открепить с главной</string>
+    <string name="pin_home_full">На главной больше нет места</string>
+    <string name="home_pinned">Закреплённое</string>
+    <string name="tv_more_settings">Другие настройки</string>
+    <string name="tv_more_settings_sub">Плавный переход, откровенный контент, офлайн-режим, загрузки и другое</string>
+    <string name="tv_flow_moods">Настроения Flow</string>
+    <string name="search_recent_queries">Недавние запросы</string>
+    <string name="search_recent_picks">Недавно открытые</string>
+    <string name="tv_open_player">Открыть плеер</string>
 
     <plurals name="n_tracks">
         <item quantity="one">%1$d трек</item>
@@ -225,6 +250,9 @@
     <string name="download_saved_generic">%1$s загружено</string>
     <string name="download_failed">Не удалось загрузить: %1$s</string>
     <string name="download_failed_generic">Не удалось загрузить</string>
+    <string name="download_canceled">Загрузка отменена: %1$s</string>
+    <string name="downloads_title">Загрузки</string>
+    <string name="download_waiting">В очереди…</string>
     <string name="favorite_update_failed">Не удалось обновить «Нравится» — проверьте подключение.</string>
     <string name="preview_chip">Фрагмент</string>
     <string name="account_free_hint">Бесплатный аккаунт · стандартное качество (128 kbps)</string>
@@ -264,6 +292,8 @@
     <string name="cd_reorder">Изменить порядок</string>
     <string name="settings_material_you">Material You</string>
     <string name="settings_material_you_hint">Подстроиться под цвета системы</string>
+    <string name="settings_launch_mark">Анимация запуска</string>
+    <string name="settings_launch_mark_hint">Прорисовывать логотип при запуске</string>
     <string name="load_failed">Не удалось загрузить эту страницу.</string>
     <string name="lyrics_translation">Перевод</string>
     <string name="playback_failed">Не удалось воспроизвести этот трек.</string>
@@ -282,7 +312,7 @@
     <string name="ban_track">Не рекомендовать этот трек</string>
     <string name="ban_artist">Не рекомендовать этого исполнителя</string>
     <string name="ban_done">Понятно. Мы больше не будем рекомендовать этот трек</string>
-    <string name="offline_keep">Доступно офлайн</string>
+    <string name="offline_keep">Сохранить офлайн</string>
     <string name="offline_remove">Убрать из офлайна</string>
     <string name="queue_remove">Удалить из очереди</string>
     <string name="queue_move_up">Переместить вверх</string>
@@ -338,4 +368,18 @@
     <string name="list_no_match">Ничего не найдено.</string>
     <string name="menu_go_to_album">Перейти к альбому</string>
     <string name="charts_all_genres">Все жанры</string>
+    <string name="widget_description">Текущий трек с кнопками «Назад», «Воспроизведение/пауза» и «Далее»</string>
+    <string name="cd_output_switcher">Аудиовыход</string>
+    <string name="no_playable_tracks">Нет доступных треков.</string>
+    <string name="radio_title">Радио в эфире</string>
+    <string name="radio_live">ЭФИР</string>
+    <string name="radio_reconnecting">Переподключение…</string>
+    <string name="radio_favorites">Избранные станции</string>
+    <string name="radio_stations">Станции</string>
+    <string name="radio_empty">Сейчас здесь нет станций.</string>
+    <string name="radio_unplayable">Эту станцию нельзя воспроизвести.</string>
+    <string name="radio_add_fav">Добавить в избранное</string>
+    <string name="radio_remove_fav">Убрать из избранного</string>
+    <string name="radio_play">Слушать станцию</string>
+    <string name="format_setting">Настройка качества: %1$s</string>
 </resources>

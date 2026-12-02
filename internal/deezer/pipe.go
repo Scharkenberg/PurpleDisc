@@ -31,6 +31,16 @@ var errPipeAuth = errors.New("pipe: unauthorized")
 // pipe runs a GraphQL operation and decodes its data into out. A 401 renews
 // the JWT once and retries.
 func (c *Client) pipe(op, query string, vars map[string]any, out any) error {
+	return c.pipeDo(op, query, vars, out, false)
+}
+
+// pipePartial is pipe for a query whose parts may fail on their own (a page's sections):
+// the data that came is decoded and the errors are dropped, unless no data came.
+func (c *Client) pipePartial(op, query string, vars map[string]any, out any) error {
+	return c.pipeDo(op, query, vars, out, true)
+}
+
+func (c *Client) pipeDo(op, query string, vars map[string]any, out any, partial bool) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if vars == nil {
@@ -73,7 +83,7 @@ func (c *Client) pipe(op, query string, vars map[string]any, out any) error {
 		if err := json.Unmarshal(b, &r); err != nil {
 			return fmt.Errorf("pipe %s: HTTP %d: unreadable reply", op, resp.StatusCode)
 		}
-		if len(r.Errors) > 0 {
+		if len(r.Errors) > 0 && !(partial && len(r.Data) > 0 && string(r.Data) != "null") {
 			msgs := make([]string, len(r.Errors))
 			for i, e := range r.Errors {
 				msgs[i] = e.Message

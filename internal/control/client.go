@@ -366,6 +366,9 @@ func (c *Client) PlayTrack(id string) (State, error) {
 func (c *Client) PlayPlaylist(id string) (State, error) {
 	return c.state(http.MethodPost, "/play/playlist?id="+url.QueryEscape(id))
 }
+func (c *Client) PlayStation(id string) (State, error) {
+	return c.state(http.MethodPost, "/play/station?id="+url.QueryEscape(id))
+}
 func (c *Client) PlayAlbum(id string) (State, error) {
 	return c.state(http.MethodPost, "/play/album?id="+url.QueryEscape(id))
 }

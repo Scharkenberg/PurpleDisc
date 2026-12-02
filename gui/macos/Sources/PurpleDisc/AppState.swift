@@ -4,7 +4,7 @@ import AppKit
 
 // Section is the sidebar selection.
 enum Section: Hashable {
-    case home, liked, playlists, search, charts, flow, podcasts, history
+    case home, liked, playlists, search, charts, flow, podcasts, radio, history
 }
 
 enum RepeatMode: Int {
@@ -47,7 +47,7 @@ final class AppState: ObservableObject {
     // Update check (GitHub releases) — silent + non-intrusive: checked once in
     // the background on launch (see start()); a small dismissible banner
     // appears only when a newer version exists. `updateCheckStatus` +
-    // `checkingUpdate` back the manual "Check for Updates" button in About.
+    // `checkingUpdate` back the manual "Check for updates" button in About.
     @Published var updateInfo: UpdateInfo?
     @Published var showUpdateBanner = false
     @Published var updateCheckStatus: String?
@@ -79,18 +79,27 @@ final class AppState: ObservableObject {
     // its kind + id so the hero's "Download album/playlist" action targets it.
     // Cleared (nil) for Liked / Flow / Charts / radio.
     @Published var listDownloadKind: ListKind?
+    @Published var listIsOwn = false               // the account's own playlist: no heart
     @Published var listDownloadID = ""
     @Published var playlists: [Playlist] = []
     @Published var searchTracks: [Track] = []
+    @Published var searchBest: SearchItem?
     @Published var searchAlbums: [Album] = []
     @Published var searchArtists: [ArtistInfo] = []
     @Published var searchPlaylists: [Playlist] = []
+    // Stations a search found (live radio), listed last.
+    @Published var searchStations: [Station] = []
+    // The Radio page: favorite stations (kept on this device), then Deezer's rows.
+    @Published var radioPage: RadioPage?
+    @Published var radioLoading = false
     @Published var searchFocusRequest = 0
     @Published var query = ""
 
     // Liked-track ids — seeded from favorites, toggled locally for the heart UI.
     // (No is-liked query exists; this is a best-effort local mirror.)
     @Published var likedIDs: Set<String> = []
+    // Favorite albums, artists, others' playlists and podcasts, as "kind:id".
+    @Published var favoriteKeys: Set<String> = []
 
     // Charts (DZChartsJSON): tracks drive the shared hero/track-list, the rest
     // render as rails below.
@@ -101,6 +110,7 @@ final class AppState: ObservableObject {
     // Add-to-playlist picker (track action).
     @Published var showAddToPlaylist = false
     @Published var addTarget: Track?
+    var addCollectionKind: String?   // "album" or "playlist" when addTarget is a whole list
     @Published var pickerPlaylists: [Playlist] = []
     @Published var pickerLoading = false
 
@@ -147,6 +157,7 @@ final class AppState: ObservableObject {
     @Published var current: Track?
     @Published var state: PlayerState = .stopped
     @Published var outputFormat = "" // human label of the current stream format
+    @Published var outputChip = ""   // its chip, the engine's text
     @Published var positionMs: Int64 = 0
     @Published var durationMs: Int64 = 0
     @Published var volume: Double = 1
@@ -183,10 +194,13 @@ final class AppState: ObservableObject {
     // back into queueIndex. Stays false until the first play(_:in:), so an app
     // that never plays keeps the original app-owned advance behavior.
     private var queueSynced = false
+    private var radioSeed: String?          // a search pick whose song radio the engine appends (play)
+    private var lastQueueVersion: Int64 = -1 // the engine queue's version as last adopted (tick)
     private var lastFinished = 0
     private var lastState: PlayerState = .stopped
     private var timer: Timer?
     private var lastEngineTruthID = ""  // engine now-playing id seen last tick (adoption gate)
+    private var lastNowPlayingVersion: Int64 = -1 // DZNowPlayingVersion as last read
     private var preloadedID: String?    // track id armed for a gapless/crossfade swap
     // Coalesced volume sender — remote-routed DZSetVolume is a blocking HTTP
     // round-trip, so a slider drag must never queue one call per pixel.
@@ -311,18 +325,11 @@ final class AppState: ObservableObject {
         tray.attach(app: self)
         startTimer()
         loadHome()
-        // Seed the truthful heart state from the account's favorites up front, so
-        // the like button is accurate on every track — even ones played from
-        // Search / Charts / a shared link before the Liked view is ever opened.
-        // Off the main thread (it hits the network); toggleLike reconciles later.
-        // The offline badges likewise, from the tracks this account keeps offline.
+        // The offline badges, from the tracks this account keeps offline (the hearts come
+        // from the engine's favorites set, followed by the tick).
         Task.detached {
-            let ids = Core.favoriteIDs()
             let offline = Core.offlineIDs()
-            await MainActor.run {
-                self.likedIDs = Set(ids)
-                self.offlineIDs = Set(offline)
-            }
+            await MainActor.run { self.offlineIDs = Set(offline) }
         }
     }
 
@@ -355,7 +362,7 @@ final class AppState: ObservableObject {
     // Checks GitHub for a newer Purple Disc release off the main thread. Called
     // once, silently, on launch (start()) — a dismissible banner then appears
     // only when a newer version exists. `manual` additionally drives the
-    // About "Check for Updates" button, which reports "You're up to date."
+    // About "Check for updates" button, which reports "You're up to date."
     // when there's nothing new. Never downloads or installs anything itself.
     func checkForUpdates(manual: Bool = false) {
         if manual {
@@ -436,13 +443,8 @@ final class AppState: ObservableObject {
         busy = true
         Task.detached {
             let ts = Core.favorites()
-            // Re-seed the heart UI from the authoritative favorite-id set rather
-            // than only the displayed rows, so it stays complete (and correct for
-            // tracks played elsewhere) after favorites (re)load.
-            let ids = Core.favoriteIDs()
             await MainActor.run {
                 self.tracks = ts
-                self.likedIDs = Set(ids)
                 self.busy = false
             }
         }
@@ -463,10 +465,24 @@ final class AppState: ObservableObject {
         listSubtitle = p.owner.isEmpty ? L("Playlist") : Lf("Playlist · %@", p.owner)
         listDownloadKind = .playlist    // enables the hero's "Download playlist"
         listDownloadID = p.id
+        listIsOwn = favoriteKeys.contains("own:" + p.id)
         runList { Core.playlistTracks(p.id) }
     }
     // Global charts: tracks drive the shared hero/track-list; albums, artists and
     // playlists render as rails below (see ChartsView).
+    /// The Radio page, read again on each visit (favorites may have changed).
+    func loadRadio() {
+        section = .radio
+        radioLoading = radioPage == nil
+        Task.detached {
+            let page = Core.radio()
+            await MainActor.run {
+                if let page { self.radioPage = page }
+                self.radioLoading = false
+            }
+        }
+    }
+
     func loadCharts() {
         section = .charts
         listTitle = L("Charts")
@@ -519,10 +535,11 @@ final class AppState: ObservableObject {
         listSubtitle = a.artistLine.isEmpty ? L("Album") : Lf("Album · %@", a.artistLine)
         listDownloadKind = .album       // enables the hero's "Download album"
         listDownloadID = a.id
+        listIsOwn = false
         runList { Core.albumTracks(a.id) }
     }
 
-    // MARK: radio (v2.2)
+    // MARK: radio
 
     // Start radio: fetch a track/artist "mix" (same {tracks:[…]} wire shape as
     // Flow) then load + play it through the EXACT Flow code path (surface the
@@ -531,6 +548,21 @@ final class AppState: ObservableObject {
         beginRadio(title: Lf("%@ Radio", track.name), symbol: "dot.radiowaves.left.and.right",
                    fetch: { [id = track.id] in Core.trackMix(id) })
     }
+
+    // Play a track picked in search results. What follows it is the after-search
+    // setting: the results after it, nothing, or the track's song radio, which plays the
+    // track at once under its mix's listen context: the engine appends the mix behind it
+    // and tick() follows the engine queue.
+    func playFromSearch(_ track: Track, in results: [Track], at index: Int) {
+        switch Core.afterSearch {
+        case "none": play(track, in: [track], at: 0)
+        case "radio":
+            radioSeed = track.id
+            play(track, in: [track], at: 0)
+        default: play(track, in: results, at: index)
+        }
+    }
+
     func startArtistRadio(id: String, name: String) {
         guard !id.isEmpty else { return }
         beginRadio(title: Lf("%@ Radio", name), symbol: "dot.radiowaves.left.and.right",
@@ -563,7 +595,7 @@ final class AppState: ObservableObject {
         }
     }
 
-    // MARK: recently played + stats (v2.2)
+    // MARK: recently played + stats
 
     // Load the machine-local listening history (newest first) plus the 30-day
     // stats summary off the main thread; both back the Recently-played screen.
@@ -582,12 +614,11 @@ final class AppState: ObservableObject {
         }
     }
 
-    // Play a recently-played row. Podcast episodes (kind == "episode") replay
-    // through the plain-stream episode path — the encrypted music-track resolver
-    // would fail on an episode id — and stay standalone. Music tracks walk a
-    // lightweight queue built from the history's track rows (episodes excluded so
-    // next/prev never land on one); the engine reports the real duration/format
-    // via tick() once playback starts.
+    // Play a recently-played row. Podcast episodes (kind "episode") replay through
+    // the episode path and stay standalone. Songs and stations walk a lightweight
+    // queue built from the history's other rows (episodes excluded so next/prev never
+    // land on one), each as its kind: a station stays a station, under its name. The
+    // engine reports the real duration and format via tick() once playback starts.
     func playHistory(_ entry: HistoryEntry) {
         if entry.isEpisode {
             playHistoryEpisode(entry)
@@ -596,16 +627,19 @@ final class AppState: ObservableObject {
         let list = historyEntries
             .filter { !$0.isEpisode }
             .map { h in
-                Track(id: h.trackId, name: h.title, durationMs: 0, artists: [],
-                      artistLine: h.artist, albumName: h.album ?? "",
-                      artworkUrl: "", explicit: false)
+                h.kind == "live"
+                    ? Track(id: h.trackId, name: h.title, durationMs: 0, artists: [], artistLine: "",
+                            albumName: "", artworkUrl: "", explicit: false, live: true, station: h.title)
+                    : Track(id: h.trackId, name: h.title, durationMs: 0, artists: [],
+                            artistLine: h.artist, albumName: h.album ?? "",
+                            artworkUrl: "", explicit: false)
             }
         guard let t = list.first(where: { $0.id == entry.trackId }) else { return }
         play(t, in: list)
     }
 
-    // Replay a podcast-episode history row via the episode play path (mirrors
-    // playEpisode(_:), but sourced from a HistoryEntry rather than an Episode).
+    // Replay a podcast-episode history row as an episode (as playEpisode(_:), from a
+    // HistoryEntry rather than an Episode).
     private func playHistoryEpisode(_ entry: HistoryEntry) {
         playingEpisode = true
         let t = Track(id: entry.trackId, name: entry.title, durationMs: 0, artists: [],
@@ -617,7 +651,7 @@ final class AppState: ObservableObject {
         lastState = .loading
         nowPlaying.update(track: t, state: .loading, positionMs: 0, durationMs: 0)
         let id = entry.trackId
-        Task.detached { Core.playEpisode(id, durationMs: 0) }
+        Task.detached { Core.playItem("episode", id, durationMs: 0); await self.pollSoon() }
     }
 
     // Play a top-track stat row by track id (single-track queue).
@@ -645,7 +679,11 @@ final class AppState: ObservableObject {
         busy = true
         Task.detached {
             let r = Core.search(q)
+            let best = Core.bestResult(q)
+            let stations = Core.searchStations(q)
             await MainActor.run {
+                self.searchStations = stations
+                self.searchBest = best
                 self.searchTracks = r?.tracks ?? []
                 self.searchAlbums = r?.albums ?? []
                 self.searchArtists = r?.artists ?? []
@@ -732,17 +770,30 @@ final class AppState: ObservableObject {
 
     // MARK: likes
 
-    func isLiked(_ track: Track) -> Bool { likedIDs.contains(track.id) }
     var isCurrentLiked: Bool {
         guard let c = current, !playingEpisode else { return false }
-        return likedIDs.contains(c.id)
+        return isLiked(c)
     }
 
     // Like/unlike with optimistic local state, reconciled against the engine:
     // flip the heart immediately, then revert if the add/remove call fails so the
     // UI never claims a like the account doesn't actually have.
-    func toggleLike(_ track: Track) {
-        let id = track.id
+    // A playing station's heart likes the song it plays (Core.heartKey); none while that is not
+    // known. A station's own favorite is in its menu.
+    func toggleLike(_ track: Track) { toggleItem(track.kind, track.id) }
+    func isLiked(_ track: Track) -> Bool { isItemLiked(track.kind, track.id) }
+    func hasHeart(_ track: Track) -> Bool { !Core.heartKey(track.kind, track.id).isEmpty }
+    /// The heart of a row of the engine's kind ("track", "live", ...).
+    func isItemLiked(_ kind: String, _ id: String) -> Bool {
+        let key = Core.heartKey(kind, id)
+        return key.hasPrefix("track:") ? likedIDs.contains(String(key.dropFirst(6))) : favoriteKeys.contains(key)
+    }
+    func toggleItem(_ kind: String, _ id: String) {
+        let key = Core.heartKey(kind, id)
+        if key.hasPrefix("track:") { toggleLike(id: String(key.dropFirst(6))) }
+        else if !key.isEmpty { toggleFavorite(String(key.prefix { $0 != ":" }), id) }
+    }
+    func toggleLike(id: String) {
         let wasLiked = likedIDs.contains(id)
         if wasLiked { likedIDs.remove(id) } else { likedIDs.insert(id) }
         Task.detached {
@@ -750,10 +801,43 @@ final class AppState: ObservableObject {
             if !ok {
                 await MainActor.run {
                     if wasLiked { self.likedIDs.insert(id) } else { self.likedIDs.remove(id) }
+                    self.setDownloadStatus(L("Couldn't update Like — check your connection."))
                 }
             }
         }
     }
+    // MARK: favorites (albums, artists, playlists, podcasts)
+
+    private var favoritesVersion: Int64 = -1
+
+    // Takes the engine's set when its version moved: liked tracks into likedIDs, the rest into
+    // favoriteKeys.
+    func followFavorites() {
+        let v = Core.favoritesVersion()
+        guard v != favoritesVersion else { return }
+        favoritesVersion = v
+        let keys = Core.favoriteKeys() ?? []
+        likedIDs = Set(keys.filter { $0.hasPrefix("track:") }.map { String($0.dropFirst(6)) })
+        favoriteKeys = Set(keys.filter { !$0.hasPrefix("track:") })
+    }
+
+    func isFavorite(_ kind: String, _ id: String) -> Bool { favoriteKeys.contains(kind + ":" + id) }
+
+    // Shown at once; put back when Deezer refuses it.
+    func toggleFavorite(_ kind: String, _ id: String) {
+        let key = kind + ":" + id
+        let on = !favoriteKeys.contains(key)
+        if on { favoriteKeys.insert(key) } else { favoriteKeys.remove(key) }
+        Task.detached {
+            if !Core.setFavorite(kind, id, on) {
+                await MainActor.run {
+                    if on { self.favoriteKeys.remove(key) } else { self.favoriteKeys.insert(key) }
+                    self.setDownloadStatus(L("Couldn't update Like — check your connection."))
+                }
+            }
+        }
+    }
+
     func toggleLikeCurrent() {
         guard let c = current, !playingEpisode else { return }
         toggleLike(c)
@@ -875,7 +959,15 @@ final class AppState: ObservableObject {
 
     // MARK: add-to-playlist
 
+    // A whole album or playlist into a playlist: addTarget carries its id, name and cover.
+    func beginAddToPlaylist(kind: String, id: String, name: String, artworkUrl: String) {
+        beginAddToPlaylist(Track(id: id, name: name, durationMs: 0, artists: [], artistLine: "",
+                                 albumName: "", artworkUrl: artworkUrl, explicit: false))
+        addCollectionKind = kind
+    }
+
     func beginAddToPlaylist(_ track: Track) {
+        addCollectionKind = nil
         addTarget = track
         pickerPlaylists = []
         pickerLoading = true
@@ -891,18 +983,23 @@ final class AppState: ObservableObject {
     func addTargetTrack(toPlaylist playlistID: String) {
         guard let t = addTarget else { return }
         let tid = t.id
+        let kind = addCollectionKind
         showAddToPlaylist = false
         addTarget = nil
-        Task.detached { Core.addToPlaylist(playlistID, tid) }
+        Task.detached {
+            if let kind { _ = Core.addCollectionToPlaylist(kind, tid, playlistID) } else { Core.addToPlaylist(playlistID, tid) }
+        }
     }
     func createPlaylistAndAddTarget(title: String) {
         let name = title.trimmingCharacters(in: .whitespaces)
         guard !name.isEmpty, let t = addTarget else { return }
         let tid = t.id
+        let kind = addCollectionKind
         showAddToPlaylist = false
         addTarget = nil
         Task.detached {
-            if let pid = Core.createPlaylist(name) { Core.addToPlaylist(pid, tid) }
+            guard let pid = Core.createPlaylist(name) else { return }
+            if let kind { _ = Core.addCollectionToPlaylist(kind, tid, pid) } else { Core.addToPlaylist(pid, tid) }
         }
     }
 
@@ -984,7 +1081,7 @@ final class AppState: ObservableObject {
         lastState = .loading
         nowPlaying.update(track: t, state: .loading, positionMs: 0, durationMs: e.durationMs)
         let id = e.id, dur = e.durationMs
-        Task.detached { Core.playEpisode(id, durationMs: dur) }
+        Task.detached { Core.playItem("episode", id, durationMs: dur); await self.pollSoon() }
     }
 
     // MARK: audio output devices
@@ -1087,11 +1184,47 @@ final class AppState: ObservableObject {
         } else {
             queueIndex = list.firstIndex(of: track) ?? 0
         }
+        // A new list: a search pick's song radio under its mix's context (the engine tops it
+        // up), any other list under none, so the engine appends nothing behind it.
+        // Set here, before the queue reaches the engine: a store, not a request.
+        // A station is logged under its own context.
+        if track.isLive {
+            Core.setListenContext("livestream", track.id)
+        } else {
+            Core.setListenContext(radioSeed == nil ? "" : "track_mix_contextual", radioSeed ?? "")
+        }
+        radioSeed = nil
         syncQueueToEngine()   // queue (re)built — mirror the whole queue + cursor
         playCurrent()
     }
 
-    // MARK: engine queue sync (v2.2)
+    // A whole album or playlist queued by the engine (DZQueueCollection); the play queue
+    // then takes the engine's.
+    func queueCollection(_ kind: String, _ id: String, next: Bool) {
+        Task.detached {
+            let n = Core.queueCollection(kind, id, next: next)
+            let snap = Core.queueJSON()
+            await MainActor.run {
+                if n < 0 { self.setDownloadStatus(L("Couldn't load results")); return }
+                if n == 0 { self.setDownloadStatus(L("No playable tracks")); return }
+                if let snap { self.adoptEngineQueue(snap) }
+                self.setDownloadStatus(next ? L("Playing next") : L("Added to queue"))
+            }
+        }
+    }
+
+    // The engine queue as the play queue: an engine-side edit (a queued album, a song
+    // radio's top-up, a remote's change), keeping the playing row.
+    private func adoptEngineQueue(_ snap: Core.QueueSnapshot) {
+        lastQueueVersion = snap.version
+        guard !snap.tracks.isEmpty else { return }
+        queue = snap.tracks
+        if snap.index >= 0, snap.index < snap.tracks.count { queueIndex = snap.index }
+        queueSynced = true
+        reconcilePreload()
+    }
+
+    // MARK: engine queue sync
 
     // Mirror the local play queue + cursor into the engine so remote /status
     // shows the real queue, /next + /prev walk it, and the engine's gapless
@@ -1126,12 +1259,14 @@ final class AppState: ObservableObject {
         lastState = .loading
         // Push the new track to the OS Now Playing surface immediately.
         nowPlaying.update(track: t, state: .loading, positionMs: 0, durationMs: t.durationMs)
-        // Preload the deterministic next track so the engine can swap seamlessly.
-        // (DZPlay discards any previously armed preload before this one lands.)
+        // Played as its kind (a station from the live edge); the deterministic next track is
+        // preloaded so the engine can swap seamlessly (a play discards any armed preload first,
+        // and nothing is preloaded around a station).
         let next = nextTrackForPreload()
         preloadedID = next?.id
         Task.detached {
-            Core.play(t.id, durationMs: t.durationMs)
+            Core.playItem(t.kind, t.id, durationMs: t.durationMs)
+            await self.pollSoon()
             if let n = next { Core.preload(n.id, durationMs: n.durationMs) }
         }
     }
@@ -1149,9 +1284,18 @@ final class AppState: ObservableObject {
     // Never preload while routed to a remote device: the remote streams its own
     // audio, and a local preload would download a duplicate stream for nothing.
     private func nextTrackForPreload() -> Track? {
-        guard seamless, !playingEpisode, !isConnectedRemote,
-              let n = deterministicNextIndex() else { return nil }
+        // Nothing follows a station seamlessly, nor does one follow: the engine refuses to queue one.
+        guard seamless, !playingEpisode, !isConnectedRemote, current.map({ Core.allows($0.kind, "queue") }) ?? true,
+              let n = deterministicNextIndex(), Core.allows(queue[n].kind, "queue") else { return nil }
         return queue[n]
+    }
+
+    /// Plays a station, the stations of `list` as the queue so Next and Previous step through them.
+    func playStation(_ s: Station, in list: [Station]) {
+        guard s.canPlay else { setDownloadStatus(L("This station can't be played.")); return }
+        let rows = list.map(\.asTrack)
+        let i = list.firstIndex(where: { $0.id == s.id })
+        if let i { play(rows[i], in: rows, at: i) } else { play(s.asTrack, in: [s.asTrack], at: 0) }
     }
 
     // A shuffle/repeat change can invalidate an armed linear-next preload:
@@ -1176,12 +1320,12 @@ final class AppState: ObservableObject {
     func togglePause() {
         if state == .playing { state = .paused }
         else if state == .paused { state = .playing }
-        Task.detached { Core.togglePause() }
+        Task.detached { Core.togglePause(); await self.pollSoon() }
     }
 
     func next() {
         guard !queue.isEmpty else { return }
-        if shuffle && queue.count > 1 {
+        if shuffle && queue.count > 1 && current.map({ Core.allows($0.kind, "shuffle") }) ?? true {
             var n = queueIndex
             while n == queueIndex { n = Int.random(in: 0..<queue.count) }
             queueIndex = n
@@ -1196,8 +1340,9 @@ final class AppState: ObservableObject {
 
     func prev() {
         guard !queue.isEmpty else { return }
-        // From 5 s in, restart the track instead, as the engine does.
-        if Core.positionMs >= 5000 {
+        // From 3 s in, restart the track instead, as the engine does (not an item the engine
+        // refuses a seek, a station).
+        if Core.positionMs >= 3000 && current.map({ Core.allows($0.kind, "seek") }) ?? true {
             seek(toMs: 0)
             return
         }
@@ -1249,7 +1394,7 @@ final class AppState: ObservableObject {
     func playNext(_ track: Track) {
         guard !queue.isEmpty else { play(track, in: [track]); return }
         queue.insert(track, at: min(queueIndex + 1, queue.count))
-        syncQueueToEngine()
+        Core.queueInsertNext(track) // the engine's row, not the whole queue again
         reconcilePreload()
     }
 
@@ -1257,7 +1402,7 @@ final class AppState: ObservableObject {
     func addToQueue(_ track: Track) {
         guard !queue.isEmpty else { play(track, in: [track]); return }
         queue.append(track)
-        syncQueueToEngine()
+        Core.queueAppend(track)
         reconcilePreload()
     }
 
@@ -1302,9 +1447,10 @@ final class AppState: ObservableObject {
     // seek(toMs:) is the absolute-position seek used by the scrubber and by the
     // OS "change playback position" remote command.
     func seek(toMs ms: Int64) {
+        if let c = current, !Core.allows(c.kind, "seek") { return }
         let clamped = max(0, min(ms, durationMs))
         positionMs = clamped          // optimistic; the timer reconciles
-        Task.detached { Core.seek(clamped) }
+        Task.detached { Core.seek(clamped); await self.pollSoon() }
         nowPlaying.updatePlayback(state: state, positionMs: clamped, durationMs: durationMs)
     }
 
@@ -1334,7 +1480,7 @@ final class AppState: ObservableObject {
     // client) or on the connected remote always shows correctly, even while
     // casting. (reconcilePreload runs in tick when the reconciled value changes.)
     func setShuffle(_ on: Bool) {
-        Task.detached { Core.setShuffle(on) }
+        Task.detached { Core.setShuffle(on); await self.pollSoon() }
     }
 
     // Advance the repeat cycle (off → all → one → off). Like setShuffle this only
@@ -1342,7 +1488,7 @@ final class AppState: ObservableObject {
     // local and remote changes both show the truth.
     func cycleRepeat() {
         let mode = (repeatMode.rawValue + 1) % 3
-        Task.detached { Core.setRepeat(mode) }
+        Task.detached { Core.setRepeat(mode); await self.pollSoon() }
     }
 
     // Set shuffle locally AND forward it to the engine (the truth tick()
@@ -1351,35 +1497,66 @@ final class AppState: ObservableObject {
     // it. The transport toggle above stays command-only by contrast.
     private func applyShuffle(_ on: Bool) {
         shuffle = on
-        Task.detached { Core.setShuffle(on) }
+        Task.detached { Core.setShuffle(on); await self.pollSoon() }
     }
 
     // MARK: polling
 
     private func startTimer() {
-        // Idempotent: finishLogin() runs on every successful login, including a
-        // "Switch account" re-login, so drop any existing timer before scheduling
-        // a new one — otherwise each re-login stacks another live 0.4s timer.
-        timer?.invalidate()
+        // finishLogin() runs on every successful login, including a "Switch account"
+        // re-login; pollSoon replaces any poll already scheduled.
         lastFinished = Core.finishedCount
-        timer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.tick() }
+        pollSoon()
+    }
+
+    /// The poll's schedule: 250 ms while playing with a window shown, a second while loading,
+    /// playing behind other windows or driving a Connect device, 5 s otherwise.
+    private var pollDelay: TimeInterval {
+        let routed = !connectedDeviceAddr.isEmpty
+        if state == .playing && !routed {
+            let shown = NSApp.isActive || NSApp.windows.contains { $0.isVisible && !$0.isMiniaturized && $0.occlusionState.contains(.visible) }
+            return shown ? 0.25 : 1
+        }
+        return state == .loading || state == .playing || routed ? 1 : 5
+    }
+
+    /// Polls at once (a command was sent), then on the schedule.
+    func pollSoon() { schedulePoll(after: 0.03) }
+
+    private func schedulePoll(after delay: TimeInterval) {
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                self.tick()
+                self.schedulePoll(after: self.pollDelay)
+            }
         }
     }
 
+    /// Assigns a published value only when it changed, so an unchanged poll redraws nothing.
+    private func assign<T: Equatable>(_ path: ReferenceWritableKeyPath<AppState, T>, _ value: T) {
+        if self[keyPath: path] != value { self[keyPath: path] = value }
+    }
+
     private func tick() {
+        followFavorites()
+        // The play queue follows what the engine added to its queue (a song radio's mix, a
+        // remote's edit) when the queue's version moves.
+        if queueSynced, Core.queueVersion != lastQueueVersion, let snap = Core.queueJSON() {
+            adoptEngineQueue(snap)
+        }
         let s = Core.state
-        positionMs = Core.positionMs
-        durationMs = Core.durationMs
+        assign(\.positionMs, Core.positionMs)
+        assign(\.durationMs, Core.durationMs)
         // Only re-publish to the OS when the playback state actually changes —
         // the system extrapolates elapsed time from the rate between pushes.
         if s != lastState {
             lastState = s
             nowPlaying.updatePlayback(state: s, positionMs: positionMs, durationMs: durationMs)
         }
-        state = s
-        outputFormat = Core.format
-        isPreview = Core.isPreview()
+        assign(\.state, s)
+        assign(\.isPreview, Core.isPreview())
         // Mirror volume changed externally (phone remote / control API / remote
         // device) while no local send is pending, so the slider tracks reality
         // and the next local nudge can't snap audio to a stale value.
@@ -1387,7 +1564,7 @@ final class AppState: ObservableObject {
             let v = Core.volume
             if abs(v - volume) > 0.001 { volume = v }
         }
-        // Repeat / shuffle truth (B1): the engine owns the real mode — changed
+        // Repeat / shuffle truth: the engine owns the real mode — changed
         // here, by another local client (phone remote / control API), or on the
         // connected remote device — so drive the displayed controls from
         // Core.getShuffle / Core.getRepeat. A change can also invalidate an armed
@@ -1413,31 +1590,44 @@ final class AppState: ObservableObject {
         // routed through Purple Disc Connect, the REMOTE device's current track.
         // Adopt it only when the engine's truth itself CHANGED to a track other
         // than what's shown: the engine never updates its current track on a
-        // seamless gapless/crossfade swap, and a just-clicked track's DZPlay may
+        // seamless gapless/crossfade swap, and a just-clicked track's DZPlayItem may
         // not have landed yet — in both cases the unchanged engine id is stale
         // and the local queue is authoritative. Keep the last display when it
         // reports nothing (nil).
-        let np = Core.nowPlaying()
-        let npID = np?.id ?? ""
-        if let np, npID != lastEngineTruthID, npID != current?.id {
-            current = np
-            durationMs = np.durationMs
-            lastState = s
-            nowPlaying.update(track: np, state: s, positionMs: positionMs, durationMs: np.durationMs)
-            // Queue-sync follow: once the queue is mirrored, the engine owns
-            // auto-advance for natural finishes (DZFinishedCount won't bump for
-            // them). When it advances — a natural finish, gapless promote, or a
-            // remote next/prev — realign our cursor to the engine's now-playing
-            // track so Next/Prev + preload stay correct without the app also
-            // advancing. Keyed off the now-playing id (not the raw cursor) so it
-            // never fights an app-driven advance already reflected in `current`.
-            if queueSynced, !playingEpisode,
-               let idx = queue.firstIndex(where: { $0.id == npID }) {
-                queueIndex = idx
-                reconcilePreload()
+        // Read (and its JSON made) only when the engine's version of it moved.
+        let npVersion = Core.nowPlayingVersion
+        if npVersion != lastNowPlayingVersion {
+            lastNowPlayingVersion = npVersion
+            // the format moves only with the now-playing version
+            assign(\.outputFormat, Core.format)
+            assign(\.outputChip, Core.formatChip)
+            let np = Core.nowPlaying()
+            let npID = np?.id ?? ""
+            // A station's title follows what it plays now, under the same id.
+            if let np, np.isLive, npID == current?.id, np != current {
+                current = np
+                nowPlaying.update(track: np, state: s, positionMs: 0, durationMs: 0)
             }
+            if let np, npID != lastEngineTruthID, npID != current?.id {
+                current = np
+                durationMs = np.durationMs
+                lastState = s
+                nowPlaying.update(track: np, state: s, positionMs: positionMs, durationMs: np.durationMs)
+                // Queue-sync follow: once the queue is mirrored, the engine owns
+                // auto-advance for natural finishes (DZFinishedCount won't bump for
+                // them). When it advances — a natural finish, gapless promote, or a
+                // remote next/prev — realign our cursor to the engine's now-playing
+                // track so Next/Prev + preload stay correct without the app also
+                // advancing. Keyed off the now-playing id (not the raw cursor) so it
+                // never fights an app-driven advance already reflected in `current`.
+                if queueSynced, !playingEpisode,
+                   let idx = queue.firstIndex(where: { $0.id == npID }) {
+                    queueIndex = idx
+                    reconcilePreload()
+                }
+            }
+            lastEngineTruthID = npID
         }
-        lastEngineTruthID = npID
         let f = Core.finishedCount
         if f != lastFinished {
             lastFinished = f
@@ -1458,7 +1648,7 @@ final class AppState: ObservableObject {
         if repeatMode == .one { playCurrent(); return }
         // If a seamless transition was armed and the engine is STILL playing, it
         // already swapped to the preloaded next track. Advance the UI's queue
-        // pointer WITHOUT re-issuing DZPlay, refresh now-playing, and preload the
+        // pointer WITHOUT re-issuing DZPlayItem, refresh now-playing, and preload the
         // new next. Otherwise fall back to an explicit play of the next track.
         if seamless, let n = deterministicNextIndex(), Core.state == .playing {
             queueIndex = n

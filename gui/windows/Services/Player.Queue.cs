@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -19,7 +20,7 @@ internal sealed partial class Player
     // keeps it: the next addition goes there, ahead of the rest of the list. -1 for none.
     private int _addedEnd = -1;
 
-    // DZPlay calls run on one ordered chain; a newer play supersedes a queued one.
+    // DZPlayItem calls run on one ordered chain; a newer play supersedes a queued one.
     internal Task _playChain = Task.CompletedTask;
     internal int _playDispatchGen;
     private int _playFailures;
@@ -45,7 +46,8 @@ internal sealed partial class Player
         if (index < 0 || index >= list.Count) return;
         foreach (var t in list) _listens.AddOrUpdate(t, listen);
         var start = list[index];
-        if (Shuffle)
+        // A row of stations keeps its order: the engine refuses a station shuffle.
+        if (Shuffle && Rules.Refusal(start.Kind, "shuffle") == "")
         {
             _natural = new List<Track>(list);
             _queue = ShuffledWithFirst(_natural, start);
@@ -88,7 +90,7 @@ internal sealed partial class Player
     public void Prev()
     {
         if (_queue.Count == 0) return;
-        if (HasCurrent && PositionMs >= Timing.PrevRestartsAfterMs && !IsStoppedOrErrored)
+        if (HasCurrent && PositionMs >= Timing.PrevRestartsAfterMs && !IsStoppedOrErrored && !Refuses("seek"))
         {
             Seek(0);
             return;
@@ -140,7 +142,7 @@ internal sealed partial class Player
             SetPositionBase(resumeMs, Environment.TickCount64);
         }
         var next = PlaybackOptions.Gapless && !t.IsEpisode && HasDeterministicNext(out int n) ? _queue[n] : null;
-        DispatchPlay(t, next, resumeMs);
+        DispatchPlay(t, next, Rules.Refusal(t.Kind, "seek") != "" ? 0 : resumeMs);
         // Loading at once: the poll shows the engine's own state once the play is under way.
         if (State == PlayState.Loading) return;
         State = PlayState.Loading;
@@ -174,7 +176,7 @@ internal sealed partial class Player
                 Wake();
                 var listen = ContextOf(t);
                 DeezerCore.DZSetListenContext(listen.Type, listen.Id);
-                int r = t.IsEpisode ? DeezerCore.DZPlayEpisode(t.Id, t.DurationMs) : DeezerCore.DZPlay(t.Id, t.DurationMs);
+                int r = DeezerCore.DZPlayItem(t.Kind, t.Id, t.DurationMs);
                 // Any finish counted up to now belongs to the replaced track.
                 Volatile.Write(ref _finishedAtPlay, DeezerCore.DZFinishedCount());
                 if (gen != Volatile.Read(ref _playDispatchGen)) return;
@@ -271,8 +273,15 @@ internal sealed partial class Player
             Failed?.Invoke(new(Loc.S("NoInternet_Title"), Loc.S("NoInternet_Body")));
             return;
         }
-        _playFailures++;
         string reason = err.Length > 0 ? err : Loc.S("Playback_FailBody");
+        // A station that does not play is not skipped: the user picks another.
+        if (Refuses("queue"))
+        {
+            StopPlayback();
+            Failed?.Invoke(new(Loc.S("Radio_Unplayable"), reason));
+            return;
+        }
+        _playFailures++;
         bool canSkip = _queueIndex + 1 < _queue.Count || (Repeat == RepeatMode.All && _queue.Count > 1);
         if (_playFailures >= Count.PlayFailuresBeforeStop || !canSkip)
         {
@@ -359,6 +368,9 @@ internal sealed partial class Player
         else if (Repeat == RepeatMode.All) n = 0;
         else return false;
         if (_queue[n].IsEpisode || _queue[n].Unavailable) return false;
+        // Nothing follows a station gaplessly, nor does one follow a track: the engine refuses to
+        // queue a station (its "queue" rule) and preloads none.
+        if (Rules.Refusal(_queue[n].Kind, "queue") != "" || Refuses("queue")) return false;
         next = n;
         return true;
     }
@@ -514,9 +526,11 @@ internal sealed partial class Player
         _queue.InsertRange(at, tracks);
         _natural?.InsertRange(Math.Clamp(naturalAt, 0, _natural.Count), tracks);
         bool one = tracks.Count == 1 && !tracks[0].IsEpisode;
-        // One track crosses to the engine alone; more, or an episode, resend the queue.
-        if (one && _queueSynced && at == _queueIndex + 1) _mirror.InsertNext(tracks[0], _queue, _queueIndex, _queueIndex);
-        else if (one && _queueSynced && at == _queue.Count - 1) _mirror.Append(tracks[0], () => _dq.TryEnqueue(UpdatePreload));
+        // The tracks cross to the engine by its insert-next or append; an episode, which the
+        // engine queue does not hold, sends the queue whole.
+        bool granular = _queueSynced && tracks.Count > 0 && !tracks.Any(t => t.IsEpisode);
+        if (granular && at == _queueIndex + 1) _mirror.InsertNext(tracks, _queue, _queueIndex, _queueIndex);
+        else if (granular && at == _queue.Count - tracks.Count) _mirror.Append(tracks, () => _dq.TryEnqueue(UpdatePreload));
         else SyncEngineQueue();
         UpdatePreload();
         QueueChanged?.Invoke(one ? new(QueueChangeKind.Insert, at) : new(QueueChangeKind.Reset));

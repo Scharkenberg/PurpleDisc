@@ -11,7 +11,7 @@
 // (DZControlConfigJSON / DZSetControlConfig / DZWebRemote*) and applies on
 // every change rather than waiting for OK, since it's toggling a live server.
 //
-// The Equalizer group (v1.7) works the same way: DSP, persistence (the
+// The Equalizer group works the same way: DSP, persistence (the
 // engine's eq.json) and preset tables all live in the core, so the dialog
 // just mirrors DZEQJSON and pushes edits live through DZSetEQJSON.
 #pragma once
@@ -60,6 +60,7 @@ public:
     static int     loadQuality(const QString &iniPath); // 0=Normal,1=High,2=HiFi
     static bool    loadReplayGain(const QString &iniPath);
     static bool    loadCloseToTray(const QString &iniPath);
+    static bool    loadTrackNotify(const QString &iniPath);
     static QString loadOutputDevice(const QString &iniPath); // "" = default
     static bool    loadGapless(const QString &iniPath);
     static int     loadCrossfadeMs(const QString &iniPath);  // 0/3000/6000/12000
@@ -68,6 +69,7 @@ signals:
     void qualityChanged(int level);       // 0=MP3_128, 1=MP3_320, 2=FLAC
     void replayGainChanged(bool on);      // loudness normalization toggle
     void closeToTrayChanged(bool on);
+    void trackNotifyChanged(bool on);
     void outputDeviceChanged(const QString &deviceId); // "" = default
     void gaplessChanged(bool on);
     void crossfadeChanged(int ms);
@@ -86,15 +88,17 @@ private:
     QComboBox *m_quality     = nullptr;
     QCheckBox *m_replayGain  = nullptr;
     QCheckBox *m_tray        = nullptr;
+    QCheckBox *m_trackNotify = nullptr;
     QComboBox *m_device      = nullptr;
     QCheckBox *m_gapless     = nullptr;
     QComboBox *m_crossfade   = nullptr;
+    QComboBox *m_afterSearch = nullptr;    // engine-owned (DZAfterSearch/DZSetAfterSearch), applied live
     QComboBox *m_sleepTimer  = nullptr;    // Off / 15 / 30 / 45 / 60 min / End of track
     QSpinBox  *m_mediaCache  = nullptr;    // engine-owned raw-stream cache MB (DZMediaCacheMB); 0 = off, applies next launch
     QLineEdit *m_downloadDir = nullptr;    // engine-owned (DZDownloadDir/DZSetDownloadDir)
     QCheckBox *m_disableAds  = nullptr;    // Free-only; engine-owned (DZAdsDisabled/DZSetAdsDisabled)
 
-    // ---- Equalizer (v1.7) ----
+    // ---- Equalizer ----
     // Engine-owned state (DZEQJSON / DZSetEQJSON), applied live like the
     // remote-control group — nothing here is persisted through m_iniPath.
     static constexpr int kEQBands = 10;
@@ -109,7 +113,7 @@ private:
     bool       m_eqLoading            = false;   // guard: widgets are being seeded from the engine
     int        m_eqCustomIdx          = -1;      // combo index of the "Custom" entry
 
-    // ---- About / manual update check (v1.5.1) ----
+    // ---- About / manual update check ----
     QPushButton *m_checkUpdatesBtn   = nullptr;
     QLabel      *m_updateResult      = nullptr;
     QPushButton *m_updateDownloadBtn = nullptr;

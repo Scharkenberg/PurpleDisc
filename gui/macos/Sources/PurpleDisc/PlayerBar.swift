@@ -6,6 +6,8 @@ struct PlayerBar: View {
     @EnvironmentObject var app: AppState
     @State private var scrubbing = false
     @State private var scrub = 0.0
+    // The playing cover's dominant color, tinting the bar's glass.
+    @State private var wash: Color?
 
     private var isPlaying: Bool { app.state == .playing }
     private var progress: Double {
@@ -27,22 +29,27 @@ struct PlayerBar: View {
             }
             .padding(.horizontal, 18)
             .frame(height: 66)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22))
+            .glassEffect(.regular.tint(wash), in: RoundedRectangle(cornerRadius: 8))
             // Swallow clicks so they don't fall through to the track list behind.
-            .contentShape(RoundedRectangle(cornerRadius: 22))
+            .contentShape(RoundedRectangle(cornerRadius: 8))
+            .animation(.easeInOut(duration: Motion.cover), value: wash)
         }
+        .task(id: app.current?.artworkUrl ?? "") { wash = await coverWash(app.current?.artworkUrl ?? "") }
     }
 
     private var transport: some View {
         HStack(spacing: 18) {
             iconButton(app.shuffle ? "shuffle.circle.fill" : "shuffle",
                        tint: app.shuffle ? DZ.accent : DZ.textSec) { app.setShuffle(!app.shuffle) }
+                .symbolEffect(.bounce, value: app.shuffle)
+                .disabled(!allows("shuffle"))
                 .accessibilityLabel(L("Shuffle"))
                 .accessibilityValue(app.shuffle ? L("On") : L("Off"))
             iconButton("backward.fill", size: 16, tint: DZ.textPri) { app.prev() }
                 .accessibilityLabel(L("Previous"))
             Button { app.togglePause() } label: {
                 Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                    .contentTransition(.symbolEffect(.replace))
                     .font(.inter(size: 18, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(width: 40, height: 40)
@@ -58,6 +65,7 @@ struct PlayerBar: View {
             }
             .accessibilityLabel(L("Repeat"))
             .accessibilityValue(repeatValueLabel)
+            .disabled(!allows("repeat"))
         }
         .frame(width: 230, alignment: .leading)
     }
@@ -98,7 +106,13 @@ struct PlayerBar: View {
 
     private var nowPlaying: some View {
         HStack(spacing: 10) {
-            Artwork(url: app.current?.artworkUrl ?? "", size: 40, radius: 5)
+            // The cover crossfades into the next track's.
+            ZStack {
+                Artwork(url: app.current?.artworkUrl ?? "", size: 40, radius: 5)
+                    .id(app.current?.artworkUrl ?? "")
+                    .transition(.opacity)
+            }
+            .animation(.easeInOut(duration: Motion.cover), value: app.current?.artworkUrl)
             VStack(spacing: 3) {
                 HStack(spacing: 5) {
                     if app.current?.explicit == true { ExplicitBadge() }
@@ -107,15 +121,17 @@ struct PlayerBar: View {
                         .lineLimit(1)
                     if let c = app.current, app.isOffline(c) { OfflineBadge() }
                 }
+                // A playing station's own menu: play, favorite, share.
+                .contextMenu {
+                    if let c = app.current, c.isLive {
+                        ItemMenu(kind: "livestream", id: c.id, name: c.station ?? c.name, artworkUrl: c.artworkUrl)
+                    }
+                }
                 HStack(spacing: 6) {
                     Text(subtitleText)
                         .font(.inter(size: 11)).foregroundStyle(DZ.textSec).lineLimit(1)
                     if app.current != nil && !app.outputFormat.isEmpty {
-                        Text(app.outputFormat)
-                            .font(.inter(size: 9, weight: .semibold))
-                            .foregroundStyle(DZ.accent)
-                            .padding(.horizontal, 5).padding(.vertical, 1)
-                            .background(DZ.accent.opacity(0.15), in: Capsule())
+                        FormatChip(label: app.outputFormat, chip: app.outputChip)
                     }
                     // 30-second preview fallback (see Core.isPreview / AppState).
                     if app.current != nil && app.isPreview {
@@ -134,27 +150,59 @@ struct PlayerBar: View {
         // gated like the download action) and jump to the Up-Next editor.
         .contextMenu {
             if let c = app.current, !app.playingEpisode {
-                Button { app.downloadForOffline(c) } label: {
-                    Label(L("Download for offline"), systemImage: "arrow.down.circle.dotted")
+                // What the item allows is the engine's: a station keeps nothing offline.
+                if allows("offline") {
+                    Button { app.downloadForOffline(c) } label: {
+                        Label(L("Keep offline"), systemImage: "arrow.down.circle.dotted")
+                    }
+                    .disabled(!app.isPremium)
+                    .help(app.isPremium ? L("Keep offline") : L("Requires a paid Deezer plan"))
                 }
-                .disabled(!app.isPremium)
-                .help(app.isPremium ? L("Download for offline") : L("Requires a paid Deezer plan"))
+                if let link = deezerLink(c.kind, c.id) {
+                    ShareLink(item: link, subject: Text(c.isLive ? (c.station ?? c.name) : c.name)) {
+                        Label(L("Share…"), systemImage: "square.and.arrow.up")
+                    }
+                }
             }
             Button { app.showQueue = true } label: {
-                Label(L("Up Next"), systemImage: "list.bullet")
+                Label(L("Up next"), systemImage: "list.bullet")
             }
         }
     }
 
+    /// The playing item's kind, and whether the engine allows it action.
+    private var kind: String { app.current?.kind ?? "track" }
+    private func allows(_ action: String) -> Bool { Core.allows(kind, action) }
+
     private var subtitleText: String {
         guard let c = app.current else { return "" }
+        if c.isLive {
+            // A station: its song's artist and the station's name.
+            let station = c.station ?? ""
+            if c.name == station { return "" }
+            return c.artistLine.isEmpty ? station : "\(c.artistLine) — \(station)"
+        }
         return c.albumName.isEmpty ? c.artistLine : "\(c.artistLine) — \(c.albumName)"
     }
 
-    private var scrubber: some View {
+    @ViewBuilder private var scrubber: some View {
+        if !allows("seek") {
+            // An item with no position (a station): LIVE where the scrubber would be; what the
+            // engine refuses it (seek, shuffle, repeat, lyrics) shows disabled.
+            Text(app.current?.reconnecting == true ? L("Reconnecting…") : L("LIVE"))
+                .font(.inter(size: 9, weight: .bold))
+                .foregroundStyle(DZ.accent)
+                .padding(.horizontal, 6).padding(.vertical, 1)
+                .background(DZ.accent.opacity(0.15), in: Capsule())
+        } else {
+            timedScrubber
+        }
+    }
+
+    private var timedScrubber: some View {
         HStack(spacing: 6) {
             Text(Track.timeText(scrubbing ? Int64(scrub * Double(app.durationMs)) : app.positionMs))
-                .font(.inter(size: 9)).monospacedDigit().foregroundStyle(DZ.textSec)
+                .font(.inter(size: 9)).foregroundStyle(DZ.textSec)
             Slider(value: Binding(
                 get: { scrubbing ? scrub : progress },
                 set: { scrub = $0 }),
@@ -167,7 +215,7 @@ struct PlayerBar: View {
             .tint(DZ.accent)
             .disabled(app.current == nil)
             Text(Track.timeText(app.durationMs))
-                .font(.inter(size: 9)).monospacedDigit().foregroundStyle(DZ.textSec)
+                .font(.inter(size: 9)).foregroundStyle(DZ.textSec)
         }
     }
 
@@ -178,7 +226,8 @@ struct PlayerBar: View {
                        tint: app.isCurrentLiked ? DZ.accent : DZ.textSec) {
                 app.toggleLikeCurrent()
             }
-            .disabled(app.current == nil || app.playingEpisode)
+            .symbolEffect(.bounce, value: app.isCurrentLiked)
+            .disabled(app.current.map { !app.hasHeart($0) } ?? true || app.playingEpisode)
             .help(app.isCurrentLiked ? L("Unlike") : L("Like"))
             .accessibilityLabel(L("Like"))
             .accessibilityValue(app.isCurrentLiked ? L("On") : L("Off"))
@@ -186,14 +235,14 @@ struct PlayerBar: View {
             iconButton("quote.bubble", tint: app.showLyrics ? DZ.accent : DZ.textSec) {
                 app.showLyrics = true
             }
-            .disabled(app.current == nil)
+            .disabled(app.current == nil || !allows("lyrics"))
             .help(L("Lyrics"))
             // Jump to the now-playing track's artist.
             iconButton("music.mic", tint: DZ.textSec) {
                 app.openArtistForCurrent()
             }
             .disabled(app.current?.artists.first == nil)
-            .help(L("Go to Artist"))
+            .help(L("Go to artist"))
             // Purple Disc Connect: pick a device to play on (Spotify-Connect style).
             iconButton("rectangle.connected.to.line.below",
                        tint: app.isConnectedRemote ? DZ.accent : DZ.textSec) {
@@ -205,8 +254,8 @@ struct PlayerBar: View {
             iconButton("list.bullet", tint: app.showQueue ? DZ.accent : DZ.textSec) {
                 app.showQueue = true
             }
-            .help(L("Up Next"))
-            .accessibilityLabel(L("Up Next"))
+            .help(L("Up next"))
+            .accessibilityLabel(L("Up next"))
             HStack(spacing: 6) {
                 Image(systemName: "speaker.fill").font(.inter(size: 11)).foregroundStyle(DZ.textSec)
                 Slider(value: Binding(get: { app.volume }, set: { app.setVolume($0) }), in: 0...1)
@@ -220,7 +269,41 @@ struct PlayerBar: View {
                             tint: Color, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.inter(size: size)).foregroundStyle(tint)
+                .contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// The stream's codec as a chip ("MP3", "FLAC"), so it never takes the subtitle's room; a click
+/// opens a menu with the rest, read from the engine as it opens: the format as it plays, what its
+/// decoder found, LIVE or a preview, and the quality setting.
+struct FormatChip: View {
+    let label: String
+    let chip: String // the engine's chip text
+    @State private var details: FormatDetails?
+
+    var body: some View {
+        Menu {
+            Text(details?.label.isEmpty == false ? details!.label : label)
+            if let d = details {
+                let facts = d.facts(preview: L("Preview"))
+                if !facts.isEmpty { Text(facts) }
+                if !d.setting.isEmpty { Text("\(L("Audio quality")): \(d.setting)") }
+            }
+        } label: {
+            Text(chip)
+                .help("\(L("Audio quality")): \(label)")
+                .font(.inter(size: 9, weight: .semibold))
+                .foregroundStyle(DZ.accent)
+                .padding(.horizontal, 5).padding(.vertical, 1)
+                .background(DZ.accent.opacity(0.15), in: Capsule())
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("\(L("Audio quality")): \(label)")
+        .onAppear { details = Core.formatDetails }
+        .onChange(of: label) { _, _ in details = Core.formatDetails }
     }
 }

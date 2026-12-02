@@ -211,6 +211,9 @@ val interFont = tasks.register<Copy>("interFont") {
 }
 val interLicense = tasks.register<Copy>("interLicense") {
     from(rootProject.file("../../assets/fonts/Inter-OFL.txt"))
+    // The AAC decoder's licenses: FAAD2's API (GPL) over FAAC's decoder and resampler (LGPL).
+    from(rootProject.file("../../internal/audio/cdec/faad2/COPYING")) { rename { "FAAD2-COPYING.txt" } }
+    from(rootProject.file("../../internal/audio/cdec/faac/COPYING")) { rename { "FAAC-COPYING.txt" } }
     into(layout.projectDirectory.dir("src/main/assets/fonts"))
 }
 tasks.named("preBuild") { dependsOn(interFont, interLicense) }

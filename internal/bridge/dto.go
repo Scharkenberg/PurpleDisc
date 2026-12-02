@@ -4,7 +4,6 @@
 package bridge
 
 import (
-	"fmt"
 
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/deezer"
 )
@@ -29,6 +28,16 @@ type Track struct {
 	Explicit   bool     `json:"explicit"`
 	// Unavailable: Deezer streams the track nowhere (see deezer.Track).
 	Unavailable bool `json:"unavailable,omitempty"`
+	// Kind is the row's kind: "track", "episode" or "live" (a radio station). A playing station's Name is what it
+	// plays now (else the station's name), ArtistLine that song's artist, Station the
+	// station's name; Reconnecting says it lost its stream and connects again.
+	Kind         string `json:"kind,omitempty"`
+	Live         bool   `json:"live,omitempty"`
+	Station      string `json:"station,omitempty"`
+	Reconnecting bool   `json:"reconnecting,omitempty"`
+	// SongID is the Deezer track a playing station plays now, "" when none is known: the heart
+	// of a station's now-playing likes it.
+	SongID string `json:"songId,omitempty"`
 }
 
 // Album is an album on the native JSON wire.
@@ -148,7 +157,7 @@ func FromTrack(track deezer.Track) Track {
 	if len(track.Artists) > 0 {
 		artistID = track.Artists[0].ID
 	}
-	return Track{
+	t := Track{
 		ID:          track.ID,
 		Name:        track.Name,
 		DurationMS:  track.DurationMS,
@@ -160,7 +169,12 @@ func FromTrack(track deezer.Track) Track {
 		ArtworkURL:  track.ArtworkURL,
 		Explicit:    track.Explicit,
 		Unavailable: track.Unavailable,
+		Kind:        "track",
 	}
+	if track.Live {
+		t.Kind, t.Live, t.Station = "live", true, track.Name
+	}
+	return t
 }
 
 // FromTracks converts Deezer tracks to their native wire representation.
@@ -259,23 +273,6 @@ func FromPodcast(podcast deezer.Podcast) Podcast {
 
 // FromPodcasts converts Deezer podcasts to their native wire representation.
 func FromPodcasts(podcasts []deezer.Podcast) []Podcast { return mapSlice(podcasts, FromPodcast) }
-
-// Library reads the account's favorite albums, artists or podcasts by kind ("album",
-// "artist", "podcast") as {"albums":[...]}, {"artists":[...]} or {"podcasts":[...]}.
-func Library(c *deezer.Client, kind string) (any, error) {
-	switch kind {
-	case "album":
-		v, err := c.FavoriteAlbums()
-		return map[string]any{"albums": FromAlbums(v)}, err
-	case "artist":
-		v, err := c.FavoriteArtists()
-		return map[string]any{"artists": FromArtistInfos(v)}, err
-	case "podcast":
-		v, err := c.FavoritePodcasts()
-		return map[string]any{"podcasts": FromPodcasts(v)}, err
-	}
-	return nil, fmt.Errorf("library: unknown kind %q", kind)
-}
 
 // FromEpisode converts a Deezer podcast episode to its native wire
 // representation.

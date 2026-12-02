@@ -236,7 +236,7 @@ msgid "Look for a newer Purple Disc release on GitHub"
 msgstr "Rechercher une version plus récente de Purple Disc sur GitHub"
 
 #: src/main.c:1759
-msgid "Check Now"
+msgid "Check now"
 msgstr "Vérifier maintenant"
 
 #: src/main.c:1775 src/main.c:5749
@@ -327,10 +327,6 @@ msgstr ""
 "À la fermeture de la fenêtre, continue la lecture et reste dans les "
 "contrôles multimédias du système au lieu de quitter"
 
-#: src/main.c:1866
-msgid "15 minutes"
-msgstr "15 minutes"
-
 msgid "5 minutes"
 msgstr "5 minutes"
 
@@ -365,11 +361,11 @@ msgid "Pause playback after a delay or when the track ends"
 msgstr "Met la lecture en pause après un délai ou à la fin du titre"
 
 #: src/main.c:2018 src/main.c:2099
-msgid "Phone Remote"
+msgid "Phone remote"
 msgstr "Télécommande mobile"
 
 #: src/main.c:2038
-msgid "Enable Phone Remote"
+msgid "Enable phone remote"
 msgstr "Activer la télécommande mobile"
 
 #: src/main.c:2040
@@ -408,17 +404,9 @@ msgstr "Lisez d'abord un titre"
 msgid "No artist for this track"
 msgstr "Aucun artiste pour ce titre"
 
-#: src/main.c:2281
-msgid "Add to Liked Songs"
-msgstr "Ajouter aux Titres favoris"
-
 #: src/main.c:2282
-msgid "Add to Playlist…"
+msgid "Add to playlist…"
 msgstr "Ajouter à une playlist…"
-
-#: src/main.c:2283
-msgid "Go to Artist"
-msgstr "Aller à l'artiste"
 
 #: src/main.c:2318
 #, c-format
@@ -459,15 +447,11 @@ msgid "Couldn't delete the playlist"
 msgstr "Impossible de supprimer la playlist"
 
 #: src/main.c:2430 src/main.c:2498
-msgid "New Playlist"
-msgstr "Nouvelle playlist"
-
-#: src/main.c:2430 src/main.c:2498
 msgid "Create"
 msgstr "Créer"
 
 #: src/main.c:2440
-msgid "Rename Playlist"
+msgid "Rename playlist"
 msgstr "Renommer la playlist"
 
 #: src/main.c:2440
@@ -480,7 +464,7 @@ msgid "“%s” will be permanently deleted."
 msgstr "« %s » sera supprimée définitivement."
 
 #: src/main.c:2449
-msgid "Delete Playlist?"
+msgid "Delete playlist?"
 msgstr "Supprimer la playlist ?"
 
 #: src/main.c:2449
@@ -500,11 +484,11 @@ msgid "No track to add"
 msgstr "Aucun titre à ajouter"
 
 #: src/main.c:2552 src/main.c:2581
-msgid "Add to Playlist"
+msgid "Add to playlist"
 msgstr "Ajouter à une playlist"
 
 #: src/main.c:2571
-msgid "New Playlist…"
+msgid "New playlist…"
 msgstr "Nouvelle playlist…"
 
 #: src/main.c:2904
@@ -555,7 +539,7 @@ msgstr[0] "%lld fan"
 msgstr[1] "%lld fans"
 
 #: src/main.c:3458 src/main.c:4173
-msgid "Top Tracks"
+msgid "Top tracks"
 msgstr "Titres populaires"
 
 #: src/main.c:3488 src/main.c:3859
@@ -563,7 +547,7 @@ msgid "Albums"
 msgstr "Albums"
 
 #: src/main.c:3528
-msgid "Related Artists"
+msgid "Related artists"
 msgstr "Artistes similaires"
 
 #: src/main.c:3601 src/main.c:3618 src/main.c:5662
@@ -619,7 +603,7 @@ msgid "Good evening"
 msgstr "Bonsoir"
 
 #: src/main.c:4146
-msgid "Quick Picks"
+msgid "Quick picks"
 msgstr "Accès rapide"
 
 #: src/main.c:4151 src/main.c:5634
@@ -635,7 +619,7 @@ msgid "Podcasts"
 msgstr "Podcasts"
 
 #: src/main.c:4197
-msgid "Your Playlists"
+msgid "Your playlists"
 msgstr "Vos playlists"
 
 #: src/main.c:4278
@@ -712,31 +696,6 @@ msgstr "Utiliser"
 #: src/main.c:4895
 msgid "Back"
 msgstr "Retour"
-
-#: src/main.c:4941
-msgid "Sorry — your account isn't supported"
-msgstr "Désolé — votre compte n'est pas pris en charge"
-
-#: src/main.c:4944
-#, c-format
-msgid ""
-"Purple Disc needs a Deezer Premium subscription to stream. Your account: %s. "
-"Subscribe at deezer.com, then restart Purple Disc."
-msgstr ""
-"Purple Disc nécessite un abonnement Deezer Premium pour lire la musique. "
-"Votre compte : %s. Abonnez-vous sur deezer.com, puis redémarrez Purple Disc."
-
-#: src/main.c:4946
-msgid "Deezer Free"
-msgstr "Deezer Free"
-
-#: src/main.c:4953
-msgid "Sign in with a different account"
-msgstr "Se connecter avec un autre compte"
-
-#: src/main.c:4958
-msgid "Quit Purple Disc"
-msgstr "Quitter Purple Disc"
 
 #: src/main.c:4986
 msgid "No Internet Connection"
@@ -830,10 +789,6 @@ msgstr "Aucun appareil trouvé"
 msgid "Searching for devices…"
 msgstr "Recherche d'appareils…"
 
-#: src/main.c:5533
-msgid "Like / unlike"
-msgstr "J'aime / je n'aime plus"
-
 #: src/main.c:5547
 msgid "Go to artist"
 msgstr "Aller à l'artiste"
@@ -871,7 +826,7 @@ msgid "Log in / Switch account…"
 msgstr "Se connecter / Changer de compte…"
 
 #: src/main.c:5750
-msgid "Phone Remote…"
+msgid "Phone remote…"
 msgstr "Télécommande mobile…"
 
 #: src/main.c:5751
@@ -959,8 +914,8 @@ msgid "%s · Free · standard quality (128 kbps)"
 msgstr "%s · Free · qualité standard (128 kbps)"
 
 #: src/main.c:5662
-msgid "PREVIEW"
-msgstr "EXTRAIT"
+msgid "Preview"
+msgstr "Extrait"
 
 #: src/main.c:5665
 msgid "Preview only — a 30-second clip"
@@ -1047,7 +1002,7 @@ msgid "Total listening time"
 msgstr "Temps d'écoute total"
 
 #: src/main.c
-msgid "Top Artists"
+msgid "Top artists"
 msgstr "Meilleurs artistes"
 
 #: src/main.c
@@ -1074,9 +1029,8 @@ msgid_plural "%lld plays"
 msgstr[0] "%lld écoute"
 msgstr[1] "%lld écoutes"
 
-
 #: src/main.c
-msgid "Up Next"
+msgid "Up next"
 msgstr "À suivre"
 
 #: src/main.c
@@ -1116,8 +1070,8 @@ msgid "Remove from queue"
 msgstr "Retirer de la file"
 
 #: src/main.c
-msgid "Download for offline"
-msgstr "Télécharger hors connexion"
+msgid "Keep offline"
+msgstr "Garder hors ligne"
 
 #: src/main.c
 msgid "Available offline"
@@ -1144,3 +1098,60 @@ msgstr "Échec du téléchargement hors connexion : %s"
 #: src/main.c
 msgid "Couldn't save that track offline"
 msgstr "Impossible d'enregistrer ce titre hors connexion"
+
+msgid "Like"
+msgstr "J’aime"
+
+msgid "Unlike"
+msgstr "Je n’aime plus"
+
+msgid "Add to favorites"
+msgstr "Ajouter aux favoris"
+
+msgid "Remove from favorites"
+msgstr "Retirer des favoris"
+
+msgid "Top result"
+msgstr "Meilleur résultat"
+
+msgid "After a track from search"
+msgstr "Après un titre de la recherche"
+
+msgid "What plays once a track you picked in search results ends"
+msgstr "Ce qui est lu quand un titre choisi dans les résultats de recherche se termine"
+
+msgid "The next results"
+msgstr "Les résultats suivants"
+
+msgid "Nothing"
+msgstr "Rien"
+
+msgid "Radio from that track"
+msgstr "Radio à partir de ce titre"
+
+msgid "Copy link"
+msgstr "Copier le lien"
+
+msgid "Link copied"
+msgstr "Lien copié"
+
+msgid "No playable tracks"
+msgstr "Aucun titre lisible"
+
+msgid "Live radio"
+msgstr "Radio en direct"
+
+msgid "LIVE"
+msgstr "EN DIRECT"
+
+msgid "Reconnecting…"
+msgstr "Reconnexion…"
+
+msgid "Favorite stations"
+msgstr "Stations favorites"
+
+msgid "Stations"
+msgstr "Stations"
+
+msgid "This station can't be played."
+msgstr "Impossible d'écouter cette station."

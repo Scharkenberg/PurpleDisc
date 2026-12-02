@@ -13,7 +13,6 @@
     <string name="action_play">चलाएँ</string>
     <string name="action_next">अगला</string>
     <string name="action_previous">पिछला</string>
-    <string name="action_play_all">सभी चलाएँ</string>
     <string name="action_login">लॉग इन करें</string>
     <string name="common_enable">सक्षम करें</string>
     <string name="common_off">बंद</string>
@@ -72,6 +71,11 @@
     <string name="setting_replaygain_sub">सभी ट्रैक में लाउडनेस को एक समान करें</string>
     <string name="setting_gapless_title">गैपलेस प्लेबैक</string>
     <string name="setting_gapless_sub">ट्रैक के बीच कोई खामोशी नहीं</string>
+    <string name="setting_after_search_title">खोज से चुने गाने के बाद</string>
+    <string name="setting_after_search_sub">खोज परिणामों से चुना गाना खत्म होने पर क्या चले</string>
+    <string name="after_search_results">अगले परिणाम</string>
+    <string name="after_search_nothing">कुछ नहीं</string>
+    <string name="after_search_radio">उस गाने से रेडियो</string>
     <string name="settings_crossfade">क्रॉसफ़ेड</string>
     <string name="crossfade_seconds">%1$d सेकंड</string>
     <string name="settings_eq_sub">10-बैंड EQ, प्रीसेट और मोनो ऑडियो</string>
@@ -153,14 +157,11 @@
     <string name="nav_library">लाइब्रेरी</string>
 
     <string name="tv_load_error">लोड नहीं हो सका — अपना कनेक्शन जाँचें।</string>
-    <string name="tv_flow_mix">Flow · आपका मिक्स</string>
-    <string name="tv_made_for_you">आपके लिए बनाया गया</string>
     <string name="tv_your_library">आपकी लाइब्रेरी</string>
     <string name="tv_liked_songs">पसंदीदा गाने</string>
     <string name="tv_your_playlists">आपकी प्लेलिस्ट</string>
     <string name="tv_nothing_saved">अभी कुछ भी सहेजा नहीं गया।</string>
     <string name="tv_search_hint">ट्रैक, एल्बम, प्लेलिस्ट खोजें</string>
-    <string name="tv_featured">फ़ीचर्ड</string>
 
     <string name="tv_login_manual_prompt">अपना Deezer ARL पेस्ट करें</string>
     <string name="tv_login_web_prompt">Deezer में साइन इन करें — ARL अपने आप कैप्चर हो जाता है</string>
@@ -190,8 +191,32 @@
     <string name="tv_update_failed">जाँच नहीं सका — फिर से प्रयास करें</string>
     <string name="tv_update_available">अपडेट उपलब्ध: %1$s</string>
     <string name="tv_up_to_date">अपडेटेड (v%1$s)</string>
-    <string name="tv_toggle_on">चालू</string>
-    <string name="tv_toggle_off">बंद</string>
+    <string name="playlist_edit">विवरण बदलें</string>
+    <string name="playlist_description">विवरण</string>
+    <string name="playlist_private">निजी</string>
+    <string name="playlist_private_sub">केवल आप इसे देख सकते हैं</string>
+    <string name="playlist_collaborative">सहयोगी</string>
+    <string name="playlist_collaborative_sub">दूसरे ट्रैक जोड़ सकते हैं</string>
+    <string name="sort_default">डिफ़ॉल्ट क्रम</string>
+    <string name="sort_artist_az">कलाकार A–Z</string>
+    <string name="sort_album_az">एल्बम A–Z</string>
+    <string name="action_sort">क्रमबद्ध करें</string>
+    <string name="queue_save_playlist">प्लेलिस्ट के रूप में सहेजें</string>
+    <string name="queue_saved_playlist">%1$s के रूप में सहेजा गया</string>
+    <string name="settings_theme">थीम</string>
+    <string name="theme_system">सिस्टम</string>
+    <string name="theme_light">हल्की</string>
+    <string name="theme_dark">गहरी</string>
+    <string name="pin_home">होम पर पिन करें</string>
+    <string name="unpin_home">होम से अनपिन करें</string>
+    <string name="pin_home_full">होम पर और पिन नहीं हो सकते</string>
+    <string name="home_pinned">पिन किए गए</string>
+    <string name="tv_more_settings">और सेटिंग्स</string>
+    <string name="tv_more_settings_sub">क्रॉसफ़ेड, अश्लील सामग्री, ऑफ़लाइन मोड, डाउनलोड और बहुत कुछ</string>
+    <string name="tv_flow_moods">Flow मूड</string>
+    <string name="search_recent_queries">हाल की खोजें</string>
+    <string name="search_recent_picks">हाल ही में खोले गए</string>
+    <string name="tv_open_player">प्लेयर खोलें</string>
 
     <plurals name="n_tracks">
         <item quantity="one">%1$d ट्रैक</item>
@@ -217,6 +242,9 @@
     <string name="download_saved_generic">%1$s डाउनलोड हो गया</string>
     <string name="download_failed">डाउनलोड विफल: %1$s</string>
     <string name="download_failed_generic">डाउनलोड विफल</string>
+    <string name="download_canceled">डाउनलोड रद्द किया गया: %1$s</string>
+    <string name="downloads_title">डाउनलोड</string>
+    <string name="download_waiting">प्रतीक्षा में…</string>
     <string name="favorite_update_failed">पसंद अपडेट नहीं हो सकी — अपना कनेक्शन जांचें।</string>
     <string name="preview_chip">झलक</string>
     <string name="account_free_hint">मुफ़्त खाता · मानक गुणवत्ता (128 kbps)</string>
@@ -254,6 +282,8 @@
     <string name="cd_reorder">क्रम बदलें</string>
     <string name="settings_material_you">Material You</string>
     <string name="settings_material_you_hint">अपने सिस्टम के रंगों से मिलाएँ</string>
+    <string name="settings_launch_mark">स्टार्टअप ऐनिमेशन</string>
+    <string name="settings_launch_mark_hint">ऐप शुरू होते समय लोगो बनाएँ</string>
     <string name="load_failed">यह पेज लोड नहीं हो सका।</string>
     <string name="lyrics_translation">अनुवाद</string>
     <string name="playback_failed">यह ट्रैक चलाया नहीं जा सका।</string>
@@ -272,7 +302,7 @@
     <string name="ban_track">यह ट्रैक सुझाएँ नहीं</string>
     <string name="ban_artist">यह कलाकार सुझाएँ नहीं</string>
     <string name="ban_done">ठीक है। हम यह ट्रैक दोबारा नहीं सुझाएँगे</string>
-    <string name="offline_keep">ऑफ़लाइन उपलब्ध</string>
+    <string name="offline_keep">ऑफ़लाइन रखें</string>
     <string name="offline_remove">ऑफ़लाइन से हटाएँ</string>
     <string name="queue_remove">कतार से हटाएँ</string>
     <string name="queue_move_up">ऊपर ले जाएँ</string>
@@ -328,4 +358,18 @@
     <string name="list_no_match">आपकी खोज से कुछ मेल नहीं खाता।</string>
     <string name="menu_go_to_album">एल्बम पर जाएं</string>
     <string name="charts_all_genres">सभी शैलियां</string>
+    <string name="widget_description">चल रहा ट्रैक, पिछला, चलाएँ/रोकें और अगला के साथ</string>
+    <string name="cd_output_switcher">ऑडियो आउटपुट</string>
+    <string name="no_playable_tracks">चलाने लायक कोई ट्रैक नहीं।</string>
+    <string name="radio_title">लाइव रेडियो</string>
+    <string name="radio_live">लाइव</string>
+    <string name="radio_reconnecting">फिर से कनेक्ट हो रहा है…</string>
+    <string name="radio_favorites">पसंदीदा स्टेशन</string>
+    <string name="radio_stations">स्टेशन</string>
+    <string name="radio_empty">अभी यहाँ कोई स्टेशन नहीं है।</string>
+    <string name="radio_unplayable">यह स्टेशन नहीं चलाया जा सकता।</string>
+    <string name="radio_add_fav">पसंदीदा में जोड़ें</string>
+    <string name="radio_remove_fav">पसंदीदा से हटाएँ</string>
+    <string name="radio_play">स्टेशन चलाएँ</string>
+    <string name="format_setting">गुणवत्ता सेटिंग: %1$s</string>
 </resources>

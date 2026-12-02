@@ -41,9 +41,9 @@ import dev.scharkenberg.purpledisc.ui.components.Load
 import dev.scharkenberg.purpledisc.ui.components.LoadView
 import dev.scharkenberg.purpledisc.ui.components.TrackRow
 import dev.scharkenberg.purpledisc.ui.components.formatTotal
+import dev.scharkenberg.purpledisc.ui.components.historyTrack
+import dev.scharkenberg.purpledisc.ui.components.rememberHistory
 import dev.scharkenberg.purpledisc.ui.theme.Space
-
-private class History(val recent: List<HistoryEntry>, val stats: HistoryStats)
 
 /**
  * The tracks played on this device: the last 30 days' listening time, then one list at a time,
@@ -51,7 +51,7 @@ private class History(val recent: List<HistoryEntry>, val stats: HistoryStats)
  */
 @Composable
 fun HistoryScreen(player: PlayerController, onBack: () -> Unit) {
-    val load by produceState<Load<History>>(Load.Loading) { value = Load.Ready(History(Engine.historyRecent(50), Engine.historyStats(30))) }
+    val load = rememberHistory()
     val context = ListenContext("history_song", "")
     var shown by rememberSaveable { mutableIntStateOf(0) }
     Scaffold(topBar = { PageBar(stringResource(R.string.section_recently_played), onBack) }) { padding ->
@@ -72,12 +72,12 @@ fun HistoryScreen(player: PlayerController, onBack: () -> Unit) {
                 }
                 when (shown) {
                     0 -> items(h.recent, key = { "h-${it.trackId}-${it.startedAt}" }) { e ->
-                        val t = track(e.trackId, e.title, e.artist, e.album, e.artworkUrl, e.durationMs, e.kind == "episode")
+                        val t = historyTrack(e.trackId, e.title, e.artist, e.album, e.artworkUrl, e.durationMs, e.kind)
                         TrackRow(t, player, context, onClick = { player.playSingle(t, context) })
                     }
                     1 -> items(stats.topTracks, key = { "st-${it.trackId}" }) { s ->
                         val plays = pluralStringResource(R.plurals.n_plays, s.plays, s.plays)
-                        val t = track(s.trackId, s.title, listOf(s.artist, plays).filter { it.isNotBlank() }.joinToString(" · "), "", s.artworkUrl, s.durationMs, false)
+                        val t = historyTrack(s.trackId, s.title, listOf(s.artist, plays).filter { it.isNotBlank() }.joinToString(" · "), "", s.artworkUrl, s.durationMs, "track")
                         TrackRow(t, player, context, onClick = { player.playSingle(t, context) })
                     }
                     else -> items(stats.topArtists, key = { "sa-${it.artist}" }) { a ->
@@ -93,7 +93,3 @@ fun HistoryScreen(player: PlayerController, onBack: () -> Unit) {
         }
     }
 }
-
-// History keeps no album id or explicit flag; the engine reads the rest when it plays.
-private fun track(id: String, title: String, artistLine: String, album: String, artwork: String, durationMs: Long, episode: Boolean) =
-    Track(id, title, durationMs, emptyList(), artistLine, album, artwork, false, isEpisode = episode)
