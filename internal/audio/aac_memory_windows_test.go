@@ -1,4 +1,4 @@
-//go:build cgo && windows
+//go:build cgo && windows && !race
 
 package audio
 
@@ -15,7 +15,9 @@ import (
 // FAAD2's state is C memory the Go heap does not see, so a decoder left to the collector is
 // held until a collection the Go heap may never call for. With the collector off, 300 changes
 // of a stream's form (each a new decoder) and 300 M4A streams opened and closed leave the
-// process's private memory where it was, give or take 4 MB: each decoder was closed.
+// process's private memory where it was, give or take 4 MB: each decoder was closed. Not in a race
+// build: the detector's own memory grows with every Go allocation; robust_test.go counts the
+// decoders left open there.
 func TestAACDecoderMemory(t *testing.T) {
 	var stream []byte
 	for i := range 300 {

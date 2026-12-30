@@ -2208,11 +2208,10 @@ internal static partial class Harness
         list.SetItems(tracks);
         await Settle(600);
         var bitmaps = new HashSet<BitmapImage>();
-        var sources = new HashSet<string>();
         void Collect()
         {
             foreach (var b in Descendants<Border>(page))
-                if (b.Background is ImageBrush { ImageSource: BitmapImage bmp } && bitmaps.Add(bmp)) sources.Add(bmp.UriSource?.AbsoluteUri ?? "");
+                if (b.Background is ImageBrush { ImageSource: BitmapImage bmp }) bitmaps.Add(bmp);
         }
         // About 136 rows down and back: within the 200 pictures Ui.Bitmap keeps.
         double step = 600, end = Math.Min(page.ScrollableHeight, 6000);
@@ -2230,6 +2229,8 @@ internal static partial class Harness
             Collect();
         }
         await Settle(500);
+        // Read at the end: a picture gets its address a moment after it is made.
+        var sources = bitmaps.Select(b => b.UriSource?.AbsoluteUri ?? "").ToHashSet();
         Log($"3 000-row list, 6 000 px down and back: {sources.Count} pictures, {down} bitmaps going down, {bitmaps.Count} after coming back -> " +
             (bitmaps.Count > sources.Count ? "pictures are MADE AGAIN" : "each picture made once"));
 

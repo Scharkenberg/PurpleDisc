@@ -168,6 +168,8 @@ providers.gradleProperty("upx").orNull?.let { upx ->
                 if (packed) run("-q", "-d", so.absolutePath)
                 // --android-shlib keeps the section headers: without them Android's linker refuses
                 // the library ("has invalid e_shstrndx", measured on Android 16).
+                // On Linux, UPX packs only a file with the executable bit.
+                so.setExecutable(true)
                 run("-q", "--best", "--lzma", "--android-shlib", so.absolutePath)
                 run("-q", "-t", so.absolutePath)
             }

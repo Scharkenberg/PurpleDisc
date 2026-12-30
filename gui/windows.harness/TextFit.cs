@@ -198,7 +198,7 @@ internal static partial class Harness
     private static IEnumerable<string> Check(FrameworkElement root, double w, double h, string tag, Dictionary<string, string> en, HashSet<string> enValues, HashSet<string> mine)
     {
         bool english = tag == "en-US";
-        var all = Descendants<FrameworkElement>(root).Prepend(root).Where(e => Shown(e) == "visible" && e.ActualWidth > 0).ToList();
+        var all = Descendants<FrameworkElement>(root).Prepend(root).Where(e => Shown(e) == "visible" && e.ActualWidth > 0 && !Parked(e, root)).ToList();
         foreach (var e in all)
         {
             string what = Describe(e);
@@ -240,6 +240,9 @@ internal static partial class Harness
             if (root.DesiredSize.Height > h + 1) yield return $"{Describe(root)} {root.DesiredSize.Height:0} tall in {h:0} and nothing scrolls";
         }
     }
+
+    // A tile a list keeps for reuse waits 10,000 px off the page, laid out no more.
+    private static bool Parked(FrameworkElement e, FrameworkElement root) => e.TransformToVisual(root).TransformPoint(default).X < -5000;
 
     // Where an element sits, for a finding with no text to know it by (an icon's glyph by its code).
     private static string Around(TextBlock t)

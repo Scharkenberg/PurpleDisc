@@ -88,11 +88,9 @@ func (d *pausingOutput) setDevice(id string) error {
 // A device that pauses itself stays paused through a pause (it costs nothing) and plays on from
 // what it queued at the resume, opened by nothing; a seek while paused or a stop lets it go.
 func TestPausedDeviceKeptForResume(t *testing.T) {
-	prev := idleRelease
-	idleRelease = 0
-	t.Cleanup(func() { idleRelease = prev })
 	out := &pausingOutput{}
 	p := newPlayer(out)
+	p.idleRelease = 0
 	go p.manage()
 	t.Cleanup(p.Close)
 	waitFor(t, "the release at creation", func() bool { _, r, down := out.counts(); return r == 1 && down })
@@ -105,6 +103,7 @@ func TestPausedDeviceKeptForResume(t *testing.T) {
 	if p.State() != Paused || !out.paused() {
 		t.Fatalf("state %v, device paused %v", p.State(), out.paused())
 	}
+	p.releaseIdle() // a release that came due before the resume
 	time.Sleep(50 * time.Millisecond)
 	if _, r, _ := out.counts(); r != 1 {
 		t.Fatalf("a paused device was let go (releases=%d)", r)
@@ -131,12 +130,9 @@ func TestPausedDeviceKeptForResume(t *testing.T) {
 
 // An idle player lets its output go: at creation, and again after a pause. A resume opens it.
 func TestIdlePlayerReleasesOutput(t *testing.T) {
-	prev := idleRelease
-	idleRelease = 0
-	t.Cleanup(func() { idleRelease = prev })
-
 	out := &deviceOutput{}
 	p := newPlayer(out)
+	p.idleRelease = 0
 	go p.manage()
 	t.Cleanup(p.Close)
 

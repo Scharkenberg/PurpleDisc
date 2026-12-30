@@ -333,6 +333,10 @@ type Player struct {
 	// outMu holds a start's device open and its move to Loading or Playing together, so the
 	// manager's release of an idle device never lands in between.
 	outMu sync.Mutex
+	// idleRelease is how long an idle player keeps its output open. An open stream pulls silence
+	// and keeps the audio path and the CPU awake, so phones let it go at once; desktops wait a
+	// little, so a quick pause and resume opens nothing. Set before manage runs.
+	idleRelease time.Duration
 
 	// Equalizer + mono downmix (core-owned DSP; see eq.go). eqCfg is rebuilt and
 	// swapped whole by the setters; eqPrev/eqZ are filter memory touched only
@@ -595,7 +599,10 @@ func NewPlayer() (*Player, error) {
 // device the backend loses for good fails the player, so clients stop showing
 // a frozen Playing state.
 func newPlayer(out output) *Player {
-	p := &Player{out: out, stopMgr: make(chan struct{})}
+	p := &Player{out: out, stopMgr: make(chan struct{}), idleRelease: 10 * time.Second}
+	if runtime.GOOS == "android" || runtime.GOOS == "ios" {
+		p.idleRelease = 0
+	}
 	p.state.wake = make(chan struct{}, 1)
 	p.aheadWake = make(chan struct{}, 1)
 	p.state.feed = p.aheadWake
@@ -1371,21 +1378,12 @@ func (p *Player) ClearPreload() {
 	}
 }
 
-// idleRelease is how long an idle player keeps its output open. An open stream pulls silence
-// and keeps the audio path and the CPU awake, so phones let it go at once; desktops wait a
-// little, so a quick pause and resume opens nothing.
-var idleRelease = func() time.Duration {
-	if runtime.GOOS == "android" || runtime.GOOS == "ios" {
-		return 0
-	}
-	return 10 * time.Second
-}()
-
-// releaseIdle lets the output go unless a play started meanwhile.
+// releaseIdle lets the output go unless a play started meanwhile, or started and was paused
+// with the device keeping what it queued.
 func (p *Player) releaseIdle() {
 	p.outMu.Lock()
 	defer p.outMu.Unlock()
-	if st := p.State(); st != Loading && st != Playing {
+	if st := p.State(); st != Loading && st != Playing && (st != Paused || !p.out.paused()) {
 		p.out.release()
 	}
 }
@@ -1412,7 +1410,7 @@ func (p *Player) manage() {
 			// A device paused with what it queued asks for nothing and costs nothing: it stays for
 			// the resume. Anything else leaves the player (a stop, an error) lets it go.
 			if !p.out.deviceDown() && (st != Paused || !p.out.paused()) {
-				releaseTimer = time.NewTimer(idleRelease)
+				releaseTimer = time.NewTimer(p.idleRelease)
 				release = releaseTimer.C
 			}
 			select {

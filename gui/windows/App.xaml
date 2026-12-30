@@ -536,7 +536,7 @@
                 <Setter Property="Foreground" Value="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
             </Style>
             <!-- The navigation pane's surface runs to the player bar when it slides over the page. -->
-            <Thickness x:Key="NavigationViewPaneContentGridMargin">-1,0</Thickness>
+            <Thickness x:Key="NavigationViewPaneContentGridMargin">0</Thickness>
             <Thickness x:Key="NavigationViewBorderThickness">0,0,1,0</Thickness>
             <!-- The title-bar search box fits the 32-px bar with room above and below. -->
             <Style x:Key="TitleBarSearchTextBox" TargetType="TextBox" BasedOn="{StaticResource AutoSuggestBoxTextBoxStyle}">
