@@ -37,7 +37,11 @@ func New(cmds Commands) Controller {
 	c := &linuxController{conn: conn, cmds: cmds, lastStatus: "Stopped"}
 
 	conn.Export(rootObj{c}, objPath, rootIff)
-	conn.Export(playerObj{c}, objPath, playIff)
+	// SeekBy is exported as MPRIS Seek (a Go method named Seek reads as io.Seeker to vet).
+	if err := conn.ExportWithMap(playerObj{c}, map[string]string{"SeekBy": "Seek"}, objPath, playIff); err != nil {
+		_ = conn.Close()
+		return noop{}
+	}
 
 	props, err := prop.Export(conn, objPath, c.spec())
 	if err != nil {
@@ -116,23 +120,23 @@ func (c *linuxController) Update(s State) {
 	}
 	trackChanged := trackID != c.trackID
 
-	meta := map[string]dbus.Variant{
-		"mpris:trackid": dbus.MakeVariant(trackID),
-		"mpris:length":  dbus.MakeVariant(s.LengthUS),
-		"xesam:title":   dbus.MakeVariant(s.Title),
-		"xesam:artist":  dbus.MakeVariant([]string{s.Artist}),
-		"xesam:album":   dbus.MakeVariant(s.Album),
-	}
-	if s.ArtURL != "" {
-		meta["mpris:artUrl"] = dbus.MakeVariant(s.ArtURL)
-	}
-
 	// Emit Metadata/PlaybackStatus only when they actually change: both are
 	// EmitTrue and godbus emits PropertiesChanged on every SetMust regardless of
-	// whether the value differs, which would spam clients once per tick.
+	// whether the value differs, which would spam clients once per tick. The
+	// metadata map is built only then.
 	metaKey := string(trackID) + "\x00" + s.Title + "\x00" + s.Artist + "\x00" +
 		s.Album + "\x00" + s.ArtURL + "\x00" + strconv.FormatInt(s.LengthUS, 10)
 	if metaKey != c.lastMetaKey {
+		meta := map[string]dbus.Variant{
+			"mpris:trackid": dbus.MakeVariant(trackID),
+			"mpris:length":  dbus.MakeVariant(s.LengthUS),
+			"xesam:title":   dbus.MakeVariant(s.Title),
+			"xesam:artist":  dbus.MakeVariant([]string{s.Artist}),
+			"xesam:album":   dbus.MakeVariant(s.Album),
+		}
+		if s.ArtURL != "" {
+			meta["mpris:artUrl"] = dbus.MakeVariant(s.ArtURL)
+		}
 		c.setProp(playIff, "Metadata", meta)
 		c.lastMetaKey = metaKey
 	}
@@ -224,6 +228,9 @@ type rootObj struct{ c *linuxController }
 
 func (rootObj) Raise() *dbus.Error { return nil }
 
+// Quit is listed in the introspection (CanQuit is false): it answers, and does nothing.
+func (rootObj) Quit() *dbus.Error { return nil }
+
 type playerObj struct{ c *linuxController }
 
 func call(fn func()) *dbus.Error {
@@ -252,7 +259,7 @@ func (o playerObj) Pause() *dbus.Error {
 func (o playerObj) Next() *dbus.Error     { return call(o.c.cmds.Next) }
 func (o playerObj) Previous() *dbus.Error { return call(o.c.cmds.Prev) }
 func (o playerObj) Stop() *dbus.Error     { return call(o.c.cmds.Stop) }
-func (o playerObj) Seek(offsetUS int64) *dbus.Error {
+func (o playerObj) SeekBy(offsetUS int64) *dbus.Error {
 	if o.c.cmds.Seek != nil {
 		o.c.cmds.Seek(offsetUS)
 	}

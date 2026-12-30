@@ -1,31 +1,79 @@
 import Foundation
 
-/// Drives the premium-only "Download track" action and its transient status
-/// toast (rendered by `MainTabView`). Downloads save the full track to the
-/// engine's shared folder off the main thread; the result — the saved path or
-/// an error — is surfaced as a self-dismissing note.
+/// Drives the premium-only downloads, offline pins and the transient status toast (rendered by
+/// `MainTabView`). A download is an engine job with progress and Cancel; files go to
+/// Documents/PurpleDisc, which the Files app shows.
 @MainActor
 final class DownloadStore: ObservableObject {
     static let shared = DownloadStore()
 
-    /// Transient status: the in-flight "Downloading…" note, the saved path on
-    /// success, or an error on failure. `nil` hides the toast.
+    /// Transient status: the saved folder on success, or an error on failure. `nil` hides the toast.
     @Published var status: String?
 
-    /// Track ids cached for offline playback this session (populated as
-    /// `downloadForOffline` succeeds), so rows can show a "downloaded" checkmark.
+    /// Track ids available offline, the engine's set (pins, Smart downloads), so rows can show
+    /// a "downloaded" checkmark; read again when the engine's offline version moves.
     @Published private(set) var offlineTrackIDs: Set<String> = []
+    /// The engine's download jobs, newest first: read again when their version moves.
+    @Published private(set) var jobs: [DownloadJob] = []
+    private var offlineVersion: Int64 = -1
+    private var downloadsVersion: Int64 = -1
+    /// Tracks pinned here whose fetch was not seen finished yet: their note waits for the engine.
+    private var pending: [String: String] = [:]
+    /// Jobs started here whose end was not told yet.
+    private var started: Set<Int64> = []
+
+    /// The player's tick: the engine's offline set and the jobs read when their versions moved.
+    func follow(offlineVersion v: Int64, downloadsVersion d: Int64) {
+        if v != offlineVersion {
+            offlineVersion = v
+            Task {
+                let ids = await Engine.offlineIDs()
+                if ids != offlineTrackIDs { offlineTrackIDs = ids }
+                for (id, name) in pending where ids.contains(id) {
+                    pending[id] = nil
+                    setStatus(String(localized: "“\(name)” is available offline"))
+                }
+            }
+        }
+        if d != downloadsVersion {
+            downloadsVersion = d
+            Task {
+                let all = await Engine.downloadJobs()
+                if all != jobs { jobs = all }
+                for j in all where started.contains(j.id) && !j.active {
+                    started.remove(j.id)
+                    report(j)
+                }
+            }
+        }
+    }
 
     private var token = 0
 
     private init() {}
 
-    /// Whether `id` has been cached for offline playback this session.
+    /// The download folder: Documents/PurpleDisc, shown in the Files app. Set before any download.
+    func applyFolder() {
+        guard let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+        Engine.setDownloadDir(docs.appendingPathComponent("PurpleDisc", isDirectory: true).path)
+    }
+
+    /// At sign-out: nothing of this account shows for the next one.
+    func reset() {
+        offlineTrackIDs = []
+        jobs = []
+        pending = [:]
+        started = []
+        offlineVersion = -1
+        downloadsVersion = -1
+        setStatus(nil)
+    }
+
+    /// Whether `id` is available offline.
     func isOffline(_ id: String) -> Bool { offlineTrackIDs.contains(id) }
 
-    /// Pin `track` for offline playback (premium-only; the engine fetches it in
-    /// the background and reports a refusal as an error). On success the track
-    /// id is remembered so its row shows a downloaded check.
+    /// Pin `track` for offline playback (premium-only; the engine fetches it in the background).
+    /// It shows as available offline once the engine has it.
     func downloadForOffline(_ track: Track, isPremium: Bool) {
         guard isPremium else {
             setStatus(String(localized: "Requires a paid Deezer plan"))
@@ -39,77 +87,84 @@ final class DownloadStore: ObservableObject {
         let id = track.id
         setStatus(String(localized: "Saving “\(name)” for offline…"), autoDismiss: false)
         Task {
-            let result = await Engine.downloadForOffline(id: id)
-            if let error = result.error, !error.isEmpty {
+            let error = await Engine.pinOffline("track", id)
+            if !error.isEmpty {
                 setStatus(error)
                 return
             }
-            offlineTrackIDs.insert(id)
-            setStatus(String(localized: "“\(name)” is available offline"))
+            pending[id] = name
         }
     }
 
-    /// Download `track` into the shared default folder. Premium-only: Free
-    /// accounts stream (standard 128 kbps) but can't download, so we guard here
-    /// as well as hiding the menu item.
-    func download(_ track: Track, isPremium: Bool) {
+    /// Keeps a whole album or playlist offline (kind "album", "playlist"); the engine fetches it.
+    func keepOffline(_ kind: String, id: String, name: String, isPremium: Bool) {
         guard isPremium else {
             setStatus(String(localized: "Requires a paid Deezer plan"))
             return
         }
-        let name = track.name
-        setStatus(String(localized: "Downloading “\(name)”…"), autoDismiss: false)
         Task {
-            let result = await Engine.download(id: track.id)
-            if let path = result.path, !path.isEmpty {
-                setStatus(String(localized: "Saved to \(path)"))
-            } else if let error = result.error, !error.isEmpty {
-                setStatus(error)
-            } else {
+            let error = await Engine.pinOffline(kind, id)
+            setStatus(error.isEmpty ? String(localized: "Saving “\(name)” for offline…") : error)
+        }
+    }
+
+    /// Removes a pin (kind "album", "playlist", or "track").
+    func removeOffline(_ kind: String, id: String) {
+        Task {
+            let error = await Engine.unpinOffline(kind, id)
+            if !error.isEmpty { setStatus(error) }
+        }
+    }
+
+    /// Downloads a track, album or playlist (kind "track", "album", "playlist") as an engine job
+    /// that shows its progress and can be canceled. Premium-only.
+    func download(_ kind: String, id: String, name: String, isPremium: Bool) {
+        guard isPremium else {
+            setStatus(String(localized: "Requires a paid Deezer plan"))
+            return
+        }
+        applyFolder()
+        Task {
+            let job = await Engine.downloadStart(kind, id, title: name)
+            guard job > 0 else {
                 setStatus(String(localized: "Download failed."))
+                return
             }
+            started.insert(job)
+            setStatus(String(localized: "Downloading “\(name)”…"))
         }
     }
 
-    /// Download every track of `album` into the shared folder. Premium-only, the
-    /// same gate as single-track downloads; the batch summary replaces the
-    /// in-flight note when it finishes.
-    func downloadAlbum(id: String, name: String, isPremium: Bool) {
-        downloadBatch(name: name, isPremium: isPremium) { await Engine.downloadAlbum(id: id) }
+    func download(_ track: Track, isPremium: Bool) { download("track", id: track.id, name: track.name, isPremium: isPremium) }
+
+    func cancel(_ job: DownloadJob) {
+        Task { _ = await Engine.downloadCancel(job.id) }
     }
 
-    /// Download every track of `playlist` into the shared folder (premium-only).
-    func downloadPlaylist(id: String, name: String, isPremium: Bool) {
-        downloadBatch(name: name, isPremium: isPremium) { await Engine.downloadPlaylist(id: id) }
-    }
-
-    private func downloadBatch(name: String, isPremium: Bool,
-                               _ run: @escaping () async -> Engine.BatchDownloadResult) {
-        guard isPremium else {
-            setStatus(String(localized: "Requires a paid Deezer plan"))
-            return
-        }
-        setStatus(String(localized: "Downloading “\(name)”…"), autoDismiss: false)
-        Task {
-            let result = await run()
-            setStatus(Self.batchSummary(result))
+    /// A job started here ended: where its files went, or why not.
+    private func report(_ j: DownloadJob) {
+        switch j.state {
+        case "done":
+            setStatus(Self.outcome(j))
+        case "failed":
+            setStatus(j.error?.isEmpty == false ? j.error : String(localized: "Download failed."))
+        default:
+            break // canceled: the user knows
         }
     }
 
-    /// Human summary of a batch download: the engine error when nothing saved
-    /// (e.g. the premium gate on a Free account), else a saved/failed tally.
-    private static func batchSummary(_ r: Engine.BatchDownloadResult) -> String {
-        if r.saved == 0 && r.failed == 0 && !r.error.isEmpty { return r.error }
-        if r.failed > 0 {
-            return String(localized: "Saved \(r.saved), \(r.failed) failed")
-        }
-        return String(localized: "Saved \(r.saved) tracks")
+    /// What a finished job did: its title downloaded (to the Files app), or the counts when some
+    /// tracks failed.
+    static func outcome(_ j: DownloadJob) -> String {
+        let saved = j.saved ?? 0, failed = j.failed ?? 0
+        if failed == 0 { return String(localized: "Downloaded \(j.title ?? "")") }
+        if saved == 0 { return j.error?.isEmpty == false ? j.error! : String(localized: "Download failed.") }
+        return String(localized: "Downloaded: \(saved), failed: \(failed)")
     }
 
-    /// Show a status note. `autoDismiss` (default) clears it after a few seconds;
-    /// the in-flight "Downloading…" note passes `false` so it stays until the
-    /// result replaces it. A token guards against a stale timer clearing a newer
-    /// message.
+    /// Show a status note. `autoDismiss` (default) clears it after a few seconds; the in-flight
+    /// note passes `false` so it stays until the result replaces it. A token guards against a
+    /// stale timer clearing a newer message.
     func setStatus(_ message: String?, autoDismiss: Bool = true) {
         status = message
         token += 1

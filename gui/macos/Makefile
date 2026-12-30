@@ -3,9 +3,9 @@ ROOT    := ../..
 CONFIG  := release
 APP     := PurpleDisc.app
 BIN     := PurpleDisc
-BUILDIR := .build/$(CONFIG)
-# Match the SDK so the Go archive and Swift link target agree.
-export MACOSX_DEPLOYMENT_TARGET := 26.0
+SWIFT_FLAGS := -c $(CONFIG) --arch arm64 --arch x86_64
+# As Package.swift and Info.plist, so the Go archive and the Swift link target agree.
+export MACOSX_DEPLOYMENT_TARGET := 13.0
 
 .PHONY: all corelib fonts build app run clean
 
@@ -32,22 +32,31 @@ fonts:
 	cp $(ROOT)/internal/audio/cdec/faad2/COPYING Sources/PurpleDisc/Resources/Fonts/FAAD2-COPYING.txt
 	cp $(ROOT)/internal/audio/cdec/faac/COPYING Sources/PurpleDisc/Resources/Fonts/FAAC-COPYING.txt
 
+# The signing identity: - signs ad hoc; a "Developer ID Application: …" name signs for distribution.
+SIGN_ID ?= -
+
 build: corelib fonts
-	swift build -c $(CONFIG) --arch arm64 --arch x86_64
+	swift build $(SWIFT_FLAGS)
 
 # Assemble a double-clickable universal .app bundle.
 app: build
 	rm -rf $(APP)
 	mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources
 	cp Info.plist $(APP)/Contents/Info.plist
-	cp .build/apple/Products/$(CONFIG)/$(BIN) $(APP)/Contents/MacOS/$(BIN)
+	# SwiftPM names its products folder, which differs between its build systems.
+	cp "$$(swift build $(SWIFT_FLAGS) --show-bin-path)/$(BIN)" $(APP)/Contents/MacOS/$(BIN)
+	lipo $(APP)/Contents/MacOS/$(BIN) -verify_arch arm64 x86_64
 	cp $(ROOT)/assets/PurpleDisc.icns $(APP)/Contents/Resources/PurpleDisc.icns
 	# Localized resources (Bundle.module). Its generated accessor searches
 	# Bundle.main.resourceURL, so the .bundle must sit in Contents/Resources —
 	# without this copy Bundle.module fatalErrors at runtime.
-	cp -R .build/apple/Products/$(CONFIG)/PurpleDisc_PurpleDisc.bundle \
+	cp -R "$$(swift build $(SWIFT_FLAGS) --show-bin-path)/PurpleDisc_PurpleDisc.bundle" \
 		$(APP)/Contents/Resources/
-	@echo "built $(APP) (universal)"
+	# Signed with the hardened runtime (ad hoc unless SIGN_ID names a Developer ID), so
+	# Gatekeeper and `codesign --verify` accept the bundle; notarize a Developer ID build.
+	codesign --force --deep --options runtime --entitlements PurpleDisc.entitlements -s "$(SIGN_ID)" $(APP)
+	codesign --verify --strict $(APP)
+	@echo "built $(APP) (universal, signed as $(SIGN_ID))"
 
 run: app
 	open $(APP)

@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home-screen widget's text and buttons (PlayerWidget). -->
+<resources>
+
+    <style name="WidgetTitle">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:fontFamily">@font/inter_semibold</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">@color/widget_text</item>
+        <item name="android:textAlignment">textStart</item>
+    </style>
+
+    <style name="WidgetArtist">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:fontFamily">@font/inter_regular</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/widget_text_secondary</item>
+        <item name="android:textAlignment">textStart</item>
+    </style>
+
+    <!-- Previous, Next and the heart: plain glyphs in a 48 dp touch target. -->
+    <style name="WidgetGlyph">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">@android:color/transparent</item>
+        <item name="android:scaleType">center</item>
+        <item name="android:tint">@color/widget_text</item>
+    </style>
+
+    <!-- The two-row widgets' larger title and artist. -->
+    <style name="WidgetTitle.Large">
+        <item name="android:textSize">17sp</item>
+    </style>
+
+    <style name="WidgetArtist.Large">
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <!-- A glyph of the two-row widgets: 28 dp drawn, 56 dp tall to touch, as wide as its cell. -->
+    <style name="WidgetControl" parent="WidgetGlyph">
+        <item name="android:layout_height">56dp</item>
+        <item name="android:padding">14dp</item>
+        <item name="android:scaleType">fitCenter</item>
+    </style>
+
+    <!-- The top row's glyphs of the two-row widgets: 26 dp drawn in a 48 dp target. -->
+    <style name="WidgetGlyph.Large">
+        <item name="android:padding">11dp</item>
+        <item name="android:scaleType">fitCenter</item>
+    </style>
+
+    <!-- The two-row widgets' Play/Pause: a 56 dp circle with a 28 dp glyph. -->
+    <style name="WidgetPlay.Large">
+        <item name="android:layout_width">56dp</item>
+        <item name="android:layout_height">56dp</item>
+        <item name="android:padding">14dp</item>
+        <item name="android:scaleType">fitCenter</item>
+    </style>
+
+    <!-- Play/Pause: the purple circle with a white glyph, 48 dp to touch. -->
+    <style name="WidgetPlay">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">@drawable/widget_play_circle</item>
+        <item name="android:scaleType">center</item>
+        <item name="android:src">@drawable/ic_widget_play</item>
+        <item name="android:contentDescription">@string/cd_play_pause</item>
+    </style>
+</resources>

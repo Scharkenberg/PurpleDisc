@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Narrow (2x1): the title and artist, and Play/Pause; the cover would leave the text no room.
+     Nothing here moves on its own: no progress bar, no clock, no animation, since each would
+     need the widget drawn again and again (PlayerWidget draws it on a change only). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:clipToOutline="true">
+
+    <ImageView
+        android:id="@+id/widget_wash"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_wash"
+        android:tint="#00000000"
+        android:tintMode="src_in" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="4dp"
+        android:paddingEnd="6dp">
+        <include
+            layout="@layout/widget_text"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1" />
+            <ImageButton
+                android:id="@+id/widget_toggle"
+                style="@style/WidgetPlay" />
+
+    </LinearLayout>
+</FrameLayout>

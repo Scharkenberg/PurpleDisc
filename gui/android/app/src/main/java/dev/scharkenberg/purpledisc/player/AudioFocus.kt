@@ -5,7 +5,10 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import dev.scharkenberg.purpledisc.engine.Engine
+import java.util.concurrent.Executors
 
 /**
  * Audio focus for local playback: asked before a start or resume, given up on pause and
@@ -19,8 +22,24 @@ class AudioFocus(context: Context, private val player: () -> PlayerController) {
     private var pausedByLoss = false
     private var losing = false
     private var duckedFrom: Double? = null
+    private var suspended = false
+
+    // Opening or closing the audio device takes long: off the main thread, in order.
+    private val device = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+
+    private fun suspendOutput(on: Boolean, then: () -> Unit = {}) {
+        if (suspended == on) return then()
+        suspended = on
+        device.execute {
+            Engine.setOutputSuspended(on)
+            main.post(then)
+        }
+    }
 
     private val listener = AudioManager.OnAudioFocusChangeListener { change ->
+        // Playback on a Connect device is not this phone's output: a call here leaves it be.
+        if (!player().playsHere) return@OnAudioFocusChangeListener
         when (change) {
             AudioManager.AUDIOFOCUS_LOSS -> {
                 held = false
@@ -37,7 +56,7 @@ class AudioFocus(context: Context, private val player: () -> PlayerController) {
                     player().pause()
                     losing = false
                     pausedByLoss = true
-                    Engine.setOutputSuspended(true)
+                    suspendOutput(true)
                 }
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> if (Build.VERSION.SDK_INT < 26 && duckedFrom == null) {
@@ -49,10 +68,11 @@ class AudioFocus(context: Context, private val player: () -> PlayerController) {
                 held = true
                 duckedFrom?.let(Engine::setVolume)
                 duckedFrom = null
-                Engine.setOutputSuspended(false)
-                if (pausedByLoss) {
-                    pausedByLoss = false
-                    player().resume()
+                suspendOutput(false) {
+                    if (pausedByLoss) {
+                        pausedByLoss = false
+                        player().resume()
+                    }
                 }
             }
         }
@@ -84,7 +104,11 @@ class AudioFocus(context: Context, private val player: () -> PlayerController) {
             am.requestAudioFocus(listener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
         }
         held = granted == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-        if (held) Engine.setOutputSuspended(false)
+        // After a transient loss the device opens before the play (rare: a play during a call).
+        if (held && suspended) {
+            suspended = false
+            device.submit { Engine.setOutputSuspended(false) }.get()
+        }
         return held
     }
 

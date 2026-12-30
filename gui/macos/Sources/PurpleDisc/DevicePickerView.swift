@@ -7,6 +7,7 @@ import SwiftUI
 // device, so no other player UI changes are needed.
 struct DevicePickerView: View {
     @EnvironmentObject var app: AppState
+    @State private var code = ""
 
     var body: some View {
         VStack(spacing: 0) {
@@ -16,6 +17,19 @@ struct DevicePickerView: View {
         }
         .frame(width: 420, height: 480)
         .background(DZ.windowBG)
+        .alert(app.pairing.map { $0.name.isEmpty ? $0.addr : $0.name } ?? "",
+               isPresented: Binding(get: { app.pairing != nil }, set: { if !$0 { app.pairing = nil } }),
+               presenting: app.pairing) { d in
+            TextField("", text: $code)
+            Button(Core.text("pair")) {
+                let typed = code.trimmingCharacters(in: .whitespaces)
+                code = ""
+                if !typed.isEmpty { app.connectDevice(d, code: typed) }
+            }
+            Button(L("Cancel"), role: .cancel) { code = "" }
+        } message: { _ in
+            Text((app.pairWrong ? Core.text("pairWrong") + "\n" : "") + Core.text("pairAsk"))
+        }
     }
 
     private var header: some View {
@@ -24,9 +38,13 @@ struct DevicePickerView: View {
                 .font(.inter(size: 22)).foregroundStyle(DZ.accent)
             VStack(alignment: .leading, spacing: 2) {
                 Text(L("Connect to a Device"))
-                    .font(.inter(size: 16, weight: .bold)).foregroundStyle(DZ.textPri)
+                    .font(.sectionTitle).foregroundStyle(DZ.textPri)
                 Text(L("Play on another device on your network"))
                     .font(.inter(size: 12)).foregroundStyle(DZ.textSec).lineLimit(1)
+                // A device that refused: said here, over the list (the window's alerts wait under the sheet).
+                if let e = app.connectError {
+                    Text(e).font(.inter(size: 12)).foregroundStyle(.red).lineLimit(2)
+                }
             }
             Spacer()
             // Re-run discovery.
@@ -35,7 +53,7 @@ struct DevicePickerView: View {
             }
             .buttonStyle(.plain).help(L("Refresh")).disabled(app.devicesLoading)
             Button(L("Done")) { app.showDevicePicker = false }
-                .buttonStyle(.glass).tint(DZ.accent)
+                .glassButton().tint(DZ.accent)
         }
         .padding(16)
     }

@@ -8,6 +8,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -150,13 +152,37 @@ func (r *rollingFile) Write(p []byte) (int, error) {
 	return n, err
 }
 
+// secrets matches a credential by the name it travels under (Go's network errors quote the
+// whole request URL, so api_token reaches a log line nobody passed it to), and a bare ARL by
+// its length. After a colon, which prose has too ("session: ended"), the value must be
+// quoted, follow a scheme or be 9 characters or longer.
+var secrets = regexp.MustCompile(
+	`(?i)\b((?:arl|sid|jwt|[a-z_-]*(?:token|session)|authorization)(?:=|"?\s*:\s*(?:"|(?:Bearer|Token|Basic)\s+)))[^&\s"';,}\])]+` +
+		`|\b((?:arl|sid|jwt|[a-z_-]*(?:token|session)|authorization)\s*:\s*)[^&\s"';,}\])]{9,}` +
+		`|\b[0-9a-f]{128,}\b`)
+
+// secretNames are what every match holds, so that a line with none of them (nearly all) needs
+// no pass of the expression.
+var secretNames = [...]string{"arl", "sid", "jwt", "token", "session", "authorization"}
+
+func redact(s string) string {
+	if low := strings.ToLower(s); len(s) < 128 && !slices.ContainsFunc(secretNames[:], func(n string) bool { return strings.Contains(low, n) }) {
+		return s
+	}
+	return secrets.ReplaceAllString(s, "${1}${2}[redacted]")
+}
+
 func logf(l Level, format string, args ...any) {
 	mu.Lock()
-	defer mu.Unlock()
-	if l < level || level == LevelOff {
+	skip := l < level || level == LevelOff
+	mu.Unlock()
+	if skip {
 		return
 	}
-	fmt.Fprintf(out, "[%s] %s\n", l, fmt.Sprintf(format, args...))
+	line := fmt.Sprintf("[%s] %s\n", l, redact(fmt.Sprintf(format, args...)))
+	mu.Lock()
+	defer mu.Unlock()
+	_, _ = io.WriteString(out, line)
 }
 
 // Debug / Info / Warn / Error emit at their level.

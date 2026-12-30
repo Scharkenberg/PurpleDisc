@@ -183,7 +183,8 @@ func hlsLoopback() *httptest.Server {
 		return nil
 	}
 	var segs [][]byte
-	for start, i, n := 0, 0, 0; i+7 < len(data); {
+	start := 0
+	for i, n := 0, 0; i+7 < len(data); {
 		if data[i] != 0xff || data[i+1]&0xf6 != 0xf0 {
 			i++
 			continue
@@ -197,6 +198,13 @@ func hlsLoopback() *httptest.Server {
 			segs = append(segs, data[start:i])
 			start, n = i, 0
 		}
+	}
+	if start < len(data) {
+		segs = append(segs, data[start:])
+	}
+	if len(segs) == 0 {
+		fmt.Println("PD_HLS_ADTS holds no ADTS frames")
+		return nil
 	}
 	begin := time.Now()
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

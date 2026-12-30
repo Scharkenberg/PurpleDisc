@@ -61,10 +61,6 @@ func RemoveTempFiles() {
 			_ = os.Remove(filepath.Join(dir, de.Name()))
 		}
 	}
-	old, _ := filepath.Glob(filepath.Join(os.TempDir(), "opdeezer-podcast-*.tmp"))
-	for _, p := range old {
-		_ = os.Remove(p)
-	}
 }
 
 // write appends p at the end of the stream, creating the backing file in

@@ -65,9 +65,7 @@ class EnginePlayer(private val c: PlayerController) : SimpleBasePlayer(Looper.ge
                     invalidateState()
                 }
                 // Against the last reading, so a long play builds up no drift.
-                val now = android.os.SystemClock.elapsedRealtime()
-                val expected = expectedPos + if (c.state.value.isPlaying) now - expectedAt else 0L
-                val jumped = kotlin.math.abs(p.positionMs - expected) > SEEK_JUMP_MS
+                val jumped = kotlin.math.abs(p.positionMs - position()) > SEEK_JUMP_MS
                 mark(p.positionMs)
                 if (jumped) {
                     jumpTo = p.positionMs
@@ -80,6 +78,16 @@ class EnginePlayer(private val c: PlayerController) : SimpleBasePlayer(Looper.ge
     private fun mark(positionMs: Long) {
         expectedPos = positionMs
         expectedAt = android.os.SystemClock.elapsedRealtime()
+    }
+
+    // Where playback is now: the last reading and the time since at the episode's speed. Out of sight
+    // the readings are up to a minute apart, and the session's controllers (the lock screen, a car,
+    // a watch) ask in between.
+    private fun position(): Long {
+        if (!c.state.value.isPlaying) return expectedPos
+        val at = expectedPos + ((android.os.SystemClock.elapsedRealtime() - expectedAt) * shownSpeed).toLong()
+        val end = c.progress.value.durationMs
+        return if (end > 0) at.coerceAtMost(end) else at
     }
 
     override fun getState(): State {
@@ -124,7 +132,7 @@ class EnginePlayer(private val c: PlayerController) : SimpleBasePlayer(Looper.ge
             .setPlaybackParameters(PlaybackParameters(shownSpeed))
             .setPlaylist(rows)
         if (rows.isNotEmpty()) {
-            b.setCurrentMediaItemIndex(at).setContentPositionMs { c.progress.value.positionMs }
+            b.setCurrentMediaItemIndex(at).setContentPositionMs { position() }
         }
         jumpTo?.let {
             b.setPositionDiscontinuity(Player.DISCONTINUITY_REASON_SEEK, it)

@@ -9,6 +9,8 @@
     <uses-feature
         android:name="android.hardware.touchscreen"
         android:required="false" />
+    <!-- Purple Disc's row on the home screen (TvChannel). -->
+    <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
 
     <application android:banner="@drawable/tv_banner">
         <activity
@@ -21,6 +23,17 @@
                 <action android:name="android.intent.action.MAIN" />
                 <!-- LEANBACK_LAUNCHER puts the app on the Android TV home row. -->
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <!-- The home screen row's programs (TvChannel). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="purpledisc" android:host="play" />
+            </intent-filter>
+            <!-- "Play ... on Purple Disc" from the Assistant (VoicePlay). -->
+            <intent-filter>
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
     </application>

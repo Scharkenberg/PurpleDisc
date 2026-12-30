@@ -59,8 +59,12 @@ internal sealed class WebSignInView : View
             // A stale or previous account's session must never be captured: its cookies go. The
             // device's stay, so Deezer sees the device it knows sign in again.
             var cookies = s.CoreWebView2.CookieManager;
-            foreach (var c in await cookies.GetCookiesAsync("https://www.deezer.com"))
+            var jar = await cookies.GetCookiesAsync("https://www.deezer.com");
+            // Back during the read closed this view: nothing more for it.
+            if (!ReferenceEquals(_web, s) || ct.IsCancellationRequested) return;
+            foreach (var c in jar)
                 if (c.Name is "arl" or "sid" or "refresh-token" or "account_id") cookies.DeleteCookie(c);
+            PageTrackers.Attach(s.CoreWebView2);
             s.CoreWebView2.NavigationCompleted += (_, _) => CheckCookie();
             s.CoreWebView2.SourceChanged += (_, _) => CheckCookie();
             s.CoreWebView2.Navigate("https://www.deezer.com/login");

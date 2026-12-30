@@ -19,14 +19,13 @@ echo "==> [1/5] system deps (apt) + flathub remote"
 sudo apt-get update
 sudo apt-get install -y flatpak flatpak-builder appstream golang-go git build-essential
 flatpak remote-add --if-not-exists --user flathub https://flathub.org/repo/flathub.flatpakrepo
-# KDE 6.8 is built on freedesktop 24.08 -> the golang extension is //24.08.
-flatpak install -y --user flathub \
-  org.kde.Platform//6.8 org.kde.Sdk//6.8 org.freedesktop.Sdk.Extension.golang//24.08
+# The runtime, SDK and golang extension are the ones the manifest names: flatpak-builder
+# installs them itself (--install-deps-from), so no version is repeated here.
 
 echo "==> [2/5] generate offline Go module sources (go.mod.yml + vendor/)"
 # flatpak-go-mod reads go.mod/go.sum, downloads each module to hash it, and writes
 # go.mod.yml (a flatpak sources list) plus a vendor/ tree the build uses offline.
-go install github.com/dennwc/flatpak-go-mod@latest
+go install github.com/dennwc/flatpak-go-mod@v0.1.0 # its newest release, pinned
 "$(go env GOPATH)/bin/flatpak-go-mod" "$ROOT"
 # flatpak-go-mod drops go.mod.yml in CWD; keep it beside the manifest.
 mv -f go.mod.yml "$HERE/go.mod.yml"
@@ -37,7 +36,7 @@ appstreamcli validate --explain "$HERE/$APP.metainfo.xml" || {
   echo "!! metainfo validation failed — fix before submitting"; exit 1; }
 
 echo "==> [4/5] flatpak-builder (offline: --disable-download proves no build-net)"
-flatpak-builder --user --install --force-clean --disable-download \
+flatpak-builder --user --install --force-clean --disable-download --install-deps-from=flathub \
   "$HERE/build" "$HERE/$APP.yaml"
 
 echo "==> [5/5] done. Test it:"

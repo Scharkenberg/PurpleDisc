@@ -25,6 +25,45 @@ func usePlayer(t *testing.T, p *audio.Player) {
 	})
 }
 
+// The player's own volume is written a second after the last change and set again on the
+// next start, the same in every app.
+func TestVolumeKeptAcrossStarts(t *testing.T) {
+	cacheProfile(t)
+	usePlayer(t, &audio.Player{})
+	SetVolume(0.3)
+	SetVolume(0.6) // a drag: one write, of the last value
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if pb, _ := config.LoadPlayback(); pb.Volume != nil && *pb.Volume == 0.6 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("volume not saved")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	next := &audio.Player{}
+	applyPlayback(next, nil)
+	if v := next.Volume(); v != 0.6 {
+		t.Fatalf("volume after a restart %v, want 0.6", v)
+	}
+}
+
+// The control API (the web remote's Settings card) reads and sets Autoplay like the other apps.
+func TestAutoplayOverControl(t *testing.T) {
+	cacheProfile(t)
+	t.Cleanup(func() { SetAutoplay(true) })
+	if err := engineSetSetting("autoplay", []byte(`false`)); err != nil || Autoplay() {
+		t.Fatalf("set off: %v, autoplay %v", err, Autoplay())
+	}
+	if s := engineSettings(); s["autoplay"] != false || s["autoplayLabel"] != "Autoplay" || s["autoplayLine"] == "" {
+		t.Fatalf("settings %v", s)
+	}
+	if err := engineCheckSetting("autoplay", []byte(`"yes"`)); err == nil {
+		t.Fatal("a string taken for a switch")
+	}
+}
+
 // The playback setters apply and save quality, gapless, crossfade and
 // normalization in playback.json; the getters read them back.
 func TestPlaybackSettingsSaved(t *testing.T) {
@@ -220,5 +259,27 @@ func TestLoginKeepsPlaybackFileAsIs(t *testing.T) {
 	applyPlayback(nil, deezer.New("arl"))
 	if fi, err := os.Stat(path); err != nil || !fi.ModTime().Equal(old) {
 		t.Fatalf("a login with the same target rewrote playback.json (%v)", err)
+	}
+}
+
+// A list's sort is kept across runs: read again from playback.json it is the one set; an
+// unknown sort or the list's own order is not kept.
+func TestListSortKept(t *testing.T) {
+	cacheProfile(t)
+	SetListSort("playlist:7", "added")
+	SetListSort(ListLiked, "artist")
+	SetListSort(ListLiked, "")
+	SetListSort("album:1", "nonsense")
+	sortsMu.Lock()
+	sortsRead, sorts = false, nil // as at the next run
+	sortsMu.Unlock()
+	if got := ListSort("playlist:7"); got != "added" {
+		t.Fatalf("playlist sort = %q, want added", got)
+	}
+	if got := ListSort(ListLiked) + ListSort("album:1"); got != "" {
+		t.Fatalf("liked and album sorts = %q, want none", got)
+	}
+	if pb, _ := config.LoadPlayback(); pb.ListSorts != "playlist:7=added" {
+		t.Fatalf("saved = %q", pb.ListSorts)
 	}
 }

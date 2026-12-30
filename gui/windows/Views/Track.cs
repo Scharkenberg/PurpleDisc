@@ -72,7 +72,7 @@ internal sealed class TrackView : View
         if (ct.IsCancellationRequested) return;
         if (info.Error.Length > 0)
         {
-            _state.ShowFailed(info.Error, () => Load(t));
+            _state.ShowFailed(info, () => Load(t));
             return;
         }
         Fill(info);
@@ -116,6 +116,9 @@ internal sealed class TrackView : View
         if (i.Bpm > 0) Row(_details, "Track_Bpm", i.Bpm.ToString("0"));
         Row(_details, "Track_Isrc", i.Isrc);
         Row(_details, "Track_Copyright", i.Copyright);
+        // The engine's two lines: the loudness and what ReplayGain does to it, the player's volume.
+        Line(_details, i.LoudnessLine);
+        Line(_details, i.VolumeLine);
         _detailsSection.Visible = _details.Children.Count > 0;
 
         _credits.Children.Clear();
@@ -138,6 +141,17 @@ internal sealed class TrackView : View
     {
         if (value.Length == 0) return;
         Row(g, label, Ui.Text(value, wrap: true));
+    }
+
+    // A line across both columns.
+    private static void Line(Grid g, string text)
+    {
+        if (text.Length == 0) return;
+        var line = Ui.Text(text, TextKind.SecondaryBody, wrap: true);
+        Grid.SetRow(line, g.RowDefinitions.Count);
+        Grid.SetColumnSpan(line, 2);
+        g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        g.Children.Add(line);
     }
 
     private static void Row(Grid g, string label, UIElement value)

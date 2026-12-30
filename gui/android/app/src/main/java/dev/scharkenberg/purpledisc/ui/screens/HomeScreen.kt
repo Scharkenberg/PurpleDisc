@@ -27,7 +27,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PageSize
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Cast
@@ -35,14 +39,14 @@ import androidx.compose.material.icons.filled.CastConnected
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stream
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -62,7 +66,6 @@ import dev.scharkenberg.purpledisc.ui.components.LogoMark
 import dev.scharkenberg.purpledisc.ui.components.rememberDrawIn
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -92,8 +95,13 @@ import java.util.Calendar
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.scharkenberg.purpledisc.ui.components.favoriteOf
 import dev.scharkenberg.purpledisc.data.Favorites
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import dev.scharkenberg.purpledisc.ui.components.historyTrack
 
-private const val TOP_ROWS = 5
+private const val TOP_COLUMN = 4
+private const val TOP_COLUMNS = 5
+private const val HOME_RECENT = 12
 private const val HOME_WASH = 0.12f
 private const val HOME_WASH_END = 0.35f
 
@@ -108,6 +116,14 @@ fun HomeScreen(player: PlayerController, connected: Boolean, onNavigate: (String
     val moods = rememberFlowMoods()
     // What the account pinned to Home, first under Flow.
     val pinned = rememberPinned(offline)
+    val releases = rememberLoad("newReleases") { Engine.newReleases() }.first.let { (it as? Load.Ready)?.value.orEmpty() }
+    // The last plays on this device (episodes play from their podcast page), as on every app's Home.
+    val recent = rememberLoad("homeRecent") { Engine.historyRecent(HOME_RECENT).filter { it.kind != "episode" } }.first.let { (it as? Load.Ready)?.value.orEmpty() }
+    var tuning by remember { mutableStateOf(false) }
+    if (tuning) {
+        val playingMood = moods.firstOrNull { from == player.flowContext(it.first) }?.first.orEmpty()
+        FlowTuneSheet(moods, playingMood) { tuning = false }
+    }
     // The title's slide, mirrored in a right-to-left layout.
     val slideSign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     // A faint wash of the primary color at the top, behind the bar and the greeting.
@@ -133,6 +149,7 @@ fun HomeScreen(player: PlayerController, connected: Boolean, onNavigate: (String
                     }
                 },
                 actions = {
+                    if (!offline) InboxButton(onNavigate)
                     AppIconButton(onClick = onCast) {
                         Icon(
                             if (connected) Icons.Filled.CastConnected else Icons.Filled.Cast,
@@ -153,28 +170,42 @@ fun HomeScreen(player: PlayerController, connected: Boolean, onNavigate: (String
             }
             item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = Space.l), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                    val c = MaterialTheme.colorScheme
-                    CompositionLocalProvider(LocalContentColor provides c.onPrimaryContainer) {
-                        // Flow plays at once, endlessly; while it plays, the tile pauses it.
-                        val flowing = from == player.flowContext()
-                        QuickButton("Flow", if (flowing) Icons.Filled.Pause else Icons.Filled.Stream, c.primaryContainer, c.tertiaryContainer, Modifier.weight(1f), enabled = !offline) { player.playFlow() }
-                        QuickButton(stringResource(R.string.charts_title), Icons.Filled.BarChart, c.secondaryContainer, c.primaryContainer, Modifier.weight(1f)) { onNavigate(Routes.CHARTS) }
-                    }
+                    // Flow plays at once, endlessly; while it plays, the tile pauses it.
+                    val flowing = from == player.flowContext()
+                    val flowState = stringResource(if (flowing) R.string.cd_flow_playing else R.string.cd_flow_play)
+                    QuickButton("Flow", if (flowing) Icons.Filled.Pause else Icons.Filled.Stream, Modifier.weight(1f).semantics { stateDescription = flowState }, enabled = !offline) { player.playFlow() }
+                    QuickButton(stringResource(R.string.charts_title), Icons.Filled.BarChart, Modifier.weight(1f)) { onNavigate(Routes.CHARTS) }
                 }
             }
-            // Flow's moods, each one tap as Flow; the one playing is marked.
+            // Flow's moods and genres, each one tap as Flow; the one playing is marked. The tuner
+            // at the end picks each Flow's genres.
             if (moods.isNotEmpty()) item {
-                LazyRow(contentPadding = PaddingValues(horizontal = Space.l, vertical = Space.s), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                LazyRow(contentPadding = PaddingValues(horizontal = Space.l, vertical = Space.s), horizontalArrangement = Arrangement.spacedBy(Space.s),
+                    verticalAlignment = Alignment.CenterVertically) {
                     items(moods, key = { it.first }) { (id, title) ->
                         AppChip(selected = from == player.flowContext(id), onClick = { player.playFlow(id) }, label = { Text(title) }, enabled = !offline)
                     }
+                    if (!offline) item(key = "tune") {
+                        AppIconButton(onClick = { tuning = true }) { Icon(Icons.Filled.Tune, contentDescription = stringResource(R.string.flow_tune)) }
+                    }
                 }
             }
+            if (!offline) item(key = "web") { WebFeatureTiles(onNavigate) }
+            if (!offline) item(key = "releases") { AlbumShelf(stringResource(R.string.new_releases), releases, onNavigate) }
             if (pinned.isNotEmpty()) {
                 item { SectionHeader(stringResource(R.string.home_pinned)) }
                 item {
                     CardRow(pinned, { "${it.type}:${it.id}" }) { p ->
                         MediaCard(p.title, p.subtitle, p.picture, { openPinned(p, player, onNavigate) }, round = p.type == "Artist", favorite = favoriteOf(p), menu = menuOf(p.type, p.id, p.title))
+                    }
+                }
+            }
+            if (recent.isNotEmpty()) {
+                item { SectionHeader(stringResource(R.string.section_recently_played)) }
+                item {
+                    val tracks = remember(recent) { recent.map { historyTrack(it.trackId, it.title, it.artist, it.album, it.artworkUrl, 0L, it.kind) } }
+                    CardRow(tracks, { it.id }) { t ->
+                        MediaCard(t.name, t.artistLine, t.artworkUrl, { player.playQueue(tracks, tracks.indexOf(t), ListenContext("history_song", "")) })
                     }
                 }
             }
@@ -211,36 +242,47 @@ private fun LazyListScope.sections(data: HomeData, player: PlayerController, onN
         }
     }
     if (data.topTracks.isNotEmpty()) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SectionHeader(stringResource(R.string.section_top_tracks), Modifier.weight(1f))
-                TextButton(onClick = { onNavigate(Routes.CHARTS) }, modifier = Modifier.padding(end = Space.s)) {
-                    Text(stringResource(R.string.action_show_all))
+        item { SectionHeader(stringResource(R.string.section_top_tracks), action = stringResource(R.string.action_show_all)) { onNavigate(Routes.CHARTS) } }
+        item(key = "tops") { TrackColumns(data.topTracks, player, context) }
+    }
+}
+
+// Track rows in columns of four, swiped sideways a column at a time; the next column's edge shows.
+@Composable
+private fun TrackColumns(tracks: List<Track>, player: PlayerController, context: ListenContext) {
+    val columns = remember(tracks) { tracks.take(TOP_COLUMN * TOP_COLUMNS).chunked(TOP_COLUMN) }
+    val pager = rememberPagerState { columns.size }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        HorizontalPager(
+            pager,
+            pageSize = PageSize.Fixed(minOf(maxWidth - Space.xl - Space.l, Size.trackColumn)),
+            contentPadding = PaddingValues(end = Space.xl + Space.l),
+            verticalAlignment = Alignment.Top,
+        ) { page ->
+            Column {
+                columns[page].forEachIndexed { i, t ->
+                    TrackRow(t, player, context, onClick = { player.playQueue(tracks, page * TOP_COLUMN + i, context) })
                 }
             }
-        }
-        itemsIndexed(data.topTracks.take(TOP_ROWS), key = { _, t -> "t-${t.id}" }) { i, t ->
-            TrackRow(t, player, context, onClick = { player.playQueue(data.topTracks, i, context) })
         }
     }
 }
 
-
-// A tile washed from one container color into another, the label and its glyph on it.
+// A quiet tile, its glyph in the accent.
 @Composable
-private fun QuickButton(label: String, icon: ImageVector, from: Color, to: Color, modifier: Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+private fun QuickButton(label: String, icon: ImageVector, modifier: Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val shape = MaterialTheme.shapes.large
     Row(
         modifier
             .heightIn(min = Size.quickTile)
             .alpha(if (enabled) 1f else DISABLED_ALPHA)
             .clip(shape)
-            .background(Brush.linearGradient(listOf(from, to)))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(enabled = enabled, onClick = onClick, role = Role.Button)
             .padding(horizontal = Space.l),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.padding(end = Space.s).size(ButtonDefaults.IconSize))
+        Icon(icon, contentDescription = null, modifier = Modifier.padding(end = Space.m).size(Space.xl), tint = MaterialTheme.colorScheme.primary)
         Text(label, style = MaterialTheme.typography.titleSmall)
     }
 }

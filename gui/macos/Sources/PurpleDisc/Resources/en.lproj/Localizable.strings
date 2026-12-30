@@ -31,7 +31,6 @@
 "Sign in" = "Sign in";
 
 /* Free-account gate */
-"Purple Disc needs a Deezer Premium subscription to stream. Your account: %@. Subscribe at deezer.com, then restart Purple Disc." = "Purple Disc needs a Deezer Premium subscription to stream. Your account: %@. Subscribe at deezer.com, then restart Purple Disc.";
 "Quit Purple Disc" = "Quit Purple Disc";
 
 /* Explicit badge */
@@ -92,10 +91,6 @@
 "High · MP3 320" = "High · MP3 320";
 "HiFi · FLAC lossless" = "HiFi · FLAC lossless";
 "Applied immediately and on next launch." = "Applied immediately and on next launch.";
-"Output device" = "Output device";
-"System default" = "System default";
-"%@ (System Default)" = "%@ (System Default)";
-"Choose where audio plays. Switching takes effect on the next track or seek." = "Choose where audio plays. Switching takes effect on the next track or seek.";
 "Gapless playback" = "Gapless playback";
 "Preloads the next track so albums play with no silence between songs." = "Preloads the next track so albums play with no silence between songs.";
 "Crossfade" = "Crossfade";
@@ -110,7 +105,6 @@
 "%d min" = "%d min";
 "End of track" = "End of track";
 "Volume normalization" = "Volume normalization";
-"Evens out loudness differences between tracks (ReplayGain)." = "Evens out loudness differences between tracks (ReplayGain).";
 "Equalizer" = "Equalizer";
 "Custom" = "Custom";
 "Preamp" = "Preamp";
@@ -150,7 +144,6 @@
 "One" = "One";
 
 /* Lyrics / artist */
-"No lyrics available" = "No lyrics available";
 "Couldn't load this artist." = "Couldn't load this artist.";
 "Top tracks" = "Top tracks";
 "Related artists" = "Related artists";
@@ -221,12 +214,10 @@
 "Choose" = "Choose";
 "Requires a paid Deezer plan" = "Requires a paid Deezer plan";
 "Downloading “%@”…" = "Downloading “%@”…";
-"Saved “%@”" = "Saved “%@”";
 "Download failed." = "Download failed.";
 "Preview" = "Preview";
 "Free account · standard quality (128 kbps)" = "Free account · standard quality (128 kbps)";
 "Don't report my plays" = "Don't report my plays";
-"Purple Disc plays no ads. It reports your plays to Deezer as Deezer's own player does, which credits the artists. Turning this on stops that: artists get no credit for those plays, and it breaks Deezer's terms of use. Use at your own risk." = "Purple Disc plays no ads. It reports your plays to Deezer as Deezer's own player does, which credits the artists. Turning this on stops that: artists get no credit for those plays, and it breaks Deezer's terms of use. Use at your own risk.";
 
 /* Radio / mixes */
 "Start radio" = "Start radio";
@@ -234,16 +225,12 @@
 
 /* Recently played + stats */
 "Recently played" = "Recently played";
-"History" = "History";
-"Last 30 days" = "Last 30 days";
-"Total listening time" = "Total listening time";
 "No listening history yet" = "No listening history yet";
 "Play something and it'll show up here." = "Play something and it'll show up here.";
 
 /* Album / playlist download */
 "Download album" = "Download album";
 "Download playlist" = "Download playlist";
-"Saved %1$d, %2$d failed" = "Saved %1$d, %2$d failed";
 
 /* Stream cache setting */
 "Stream cache" = "Stream cache";
@@ -265,9 +252,7 @@
 "Keep offline" = "Keep offline";
 "Available offline" = "Available offline";
 "Saving “%@” for offline…" = "Saving “%@” for offline…";
-"“%@” available offline" = "“%@” available offline";
 "“%@” is available offline" = "“%@” is available offline";
-"Offline download failed." = "Offline download failed.";
 "Flow" = "Flow";
 "Share…" = "Share…";
 "Add to favorites" = "Add to favorites";
@@ -290,3 +275,164 @@
 "This station can't be played." = "This station can't be played.";
 "No stations here right now." = "No stations here right now.";
 "Play station" = "Play station";
+"Private session" = "Private session";
+"Private session: nothing is recorded" = "Private session: nothing is recorded";
+"Keep my newest liked tracks offline" = "Keep my newest liked tracks offline";
+"Scrobbling" = "Scrobbling";
+"User token" = "User token";
+"Connected as %@" = "Connected as %@";
+"Disconnect" = "Disconnect";
+"Connect" = "Connect";
+"Stats" = "Stats";
+"Listening time" = "Listening time";
+"By day of the week" = "By day of the week";
+"By hour of the day" = "By hour of the day";
+"Last 4 weeks" = "Last 4 weeks";
+"Last 6 months" = "Last 6 months";
+"This year" = "This year";
+"All time" = "All time";
+"Default order" = "Default order";
+"Title A–Z" = "Title A–Z";
+"Artist A–Z" = "Artist A–Z";
+"Album A–Z" = "Album A–Z";
+"Recently added" = "Recently added";
+"Length" = "Length";
+"Sort" = "Sort";
+"Search in this list" = "Search in this list";
+"Clear queue" = "Clear queue";
+"My Deezer Year" = "My Deezer Year";
+"Close" = "Close";
+"Curious to know which favorites made it into your recap?" = "Curious to know which favorites made it into your recap?";
+"My Deezer Year %@" = "My Deezer Year %@";
+"Dive into your highlight reel" = "Dive into your highlight reel";
+"Clear queue?" = "Clear queue?";
+"This will clear all upcoming tracks from your queue." = "This will clear all upcoming tracks from your queue.";
+"That user token was not accepted." = "That user token was not accepted.";
+"Play something and your stats show up here." = "Play something and your stats show up here.";
+"Nothing matches \"%@\"." = "Nothing matches \"%@\".";
+"Go to album" = "Go to album";
+"All genres" = "All genres";
+"Episode speed" = "Episode speed";
+"Open Deezer settings" = "Open Deezer settings";
+"Not available right now." = "Not available right now.";
+"Sign out" = "Sign out";
+"Sign out this device?" = "Sign out this device?";
+
+/* Discover: My Deezer Month, notifications, Deezer's web pages, Flow's tuner, Music Together */
+"My Deezer Month" = "My Deezer Month";
+"%@ recap unlocked!" = "%@ recap unlocked!";
+"Dive into your full recap" = "Dive into your full recap";
+"Notifications" = "Notifications";
+"You currently have no notifications." = "You currently have no notifications.";
+"New notifications: %d" = "New notifications: %d";
+"Music quizzes" = "Music quizzes";
+"Test your music knowledge!" = "Test your music knowledge!";
+"Launch a music quiz" = "Launch a music quiz";
+"Playlist with AI" = "Playlist with AI";
+"Generate a playlist with words" = "Generate a playlist with words";
+"New releases" = "New releases";
+"Other versions" = "Other versions";
+"Biography" = "Biography";
+"Concerts" = "Concerts";
+"Manage AI content" = "Manage AI content";
+"Hide AI-generated music from search results" = "Hide AI-generated music from search results";
+"AI-generated music is excluded from Flow, mixes, and Deezer playlists." = "AI-generated music is excluded from Flow, mixes, and Deezer playlists.";
+"Report a problem" = "Report a problem";
+"This track wasn't recorded by the artist shown." = "This track wasn't recorded by the artist shown.";
+"There's an audio problem." = "There's an audio problem.";
+"Undesirable content." = "Undesirable content.";
+"The lyrics are missing." = "The lyrics are missing.";
+"Other" = "Other";
+"Thanks for your feedback!" = "Thanks for your feedback!";
+"Tune this Flow" = "Tune this Flow";
+"Select genres for Flow %@" = "Select genres for Flow %@";
+"Reset" = "Reset";
+"Music Together" = "Music Together";
+"Create a group" = "Create a group";
+"Join group" = "Join group";
+"A group's link" = "A group's link";
+"Invite friends" = "Invite friends";
+"Leave the group" = "Leave the group";
+"Group mix" = "Group mix";
+"Group playlist" = "Group playlist";
+"New mix" = "New mix";
+"The group mix comes once a friend joins." = "The group mix comes once a friend joins.";
+"Create your first group" = "Create your first group";
+"Couldn't load this page." = "Couldn't load this page.";
+"Try again later." = "Try again later.";
+"Remove from playlist" = "Remove from playlist";
+"Discover" = "Discover";
+"%@ left" = "%@ left";
+"%@ of %@" = "%@ of %@";
+"Albums, playlists and tracks you make available offline appear here." = "Albums, playlists and tracks you make available offline appear here.";
+"Any age" = "Any age";
+"Author" = "Author";
+"Clear cache" = "Clear cache";
+"Clear recent searches" = "Clear recent searches";
+"Composer" = "Composer";
+"Copyright" = "Copyright";
+"Dark" = "Dark";
+"Deezer refused this ARL. You are still signed in as before." = "Deezer refused this ARL. You are still signed in as before.";
+"Don't recommend explicit content" = "Don't recommend explicit content";
+"Don't recommend this artist" = "Don't recommend this artist";
+"Don't recommend this track" = "Don't recommend this track";
+"Downloaded %@" = "Downloaded %@";
+"Explicit content" = "Explicit content";
+"Got it. We won't recommend this track again" = "Got it. We won't recommend this track again";
+"Hide explicit content" = "Hide explicit content";
+"Home holds no more pins" = "Home holds no more pins";
+"Language" = "Language";
+"Light" = "Light";
+"Liked on %@" = "Liked on %@";
+"Mark as played" = "Mark as played";
+"Mark as unplayed" = "Mark as unplayed";
+"Offline mode" = "Offline mode";
+"One player at a time" = "One player at a time";
+"Other contributors" = "Other contributors";
+"Pin to Home" = "Pin to Home";
+"Playing in another player" = "Playing in another player";
+"Recent searches" = "Recent searches";
+"Recently picked" = "Recently picked";
+"Released" = "Released";
+"Remove" = "Remove";
+"Remove from offline" = "Remove from offline";
+"Remove unplayed tracks after" = "Remove unplayed tracks after";
+"Save as playlist" = "Save as playlist";
+"Saved as %@" = "Saved as %@";
+"Show explicit content" = "Show explicit content";
+"System" = "System";
+"Theme" = "Theme";
+"Track" = "Track";
+"Track details" = "Track details";
+"Unpin from Home" = "Unpin from Home";
+"Waiting…" = "Waiting…";
+"Move up" = "Move up";
+"Move down" = "Move down";
+"Volume" = "Volume";
+"Terminal" = "Terminal";
+"Description" = "Description";
+"Private" = "Private";
+"Collaborative" = "Collaborative";
+"Pinned" = "Pinned";
+"Albums you add to your favorites show up here." = "Albums you add to your favorites show up here.";
+"Artists you add to your favorites show up here." = "Artists you add to your favorites show up here.";
+"Canceled" = "Canceled";
+"Edit details" = "Edit details";
+"Offline" = "Offline";
+"Played" = "Played";
+"Your podcasts" = "Your podcasts";
+"Name" = "Name";
+"Downloaded: %1$d, failed: %2$d" = "Downloaded: %1$d, failed: %2$d";
+"Added to playlist" = "Added to playlist";
+"Cache folder" = "Cache folder";
+"Controls" = "Controls";
+"Couldn't connect to %@." = "Couldn't connect to %@.";
+"Filter" = "Filter";
+"Pause" = "Pause";
+"Position" = "Position";
+"Volume up" = "Volume up";
+"Volume down" = "Volume down";
+"iPhone/iPad" = "iPhone/iPad";
+"Copy link" = "Copy link";
+"Who's listening?" = "Who's listening?";
+"Could not switch to this profile. You are still in the previous one." = "Could not switch to this profile. You are still in the previous one.";

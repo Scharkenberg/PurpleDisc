@@ -1,0 +1,29 @@
+name: Report build errors
+description: After a failed build, lists the compiler's error lines in the run summary and keeps the whole log as an artifact.
+inputs:
+  log:
+    description: The build's log file
+    required: true
+  name:
+    description: The artifact's name
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        LOG: ${{ inputs.log }}
+      run: |
+        [ -f "$LOG" ] || { echo "No build log: the build did not start."; exit 0; }
+        {
+          echo '### Compiler errors'
+          echo '```'
+          { grep -E '(error|fatal error):' "$LOG" || echo 'none found in the log'; } |
+            sed "s#$GITHUB_WORKSPACE/##g" | sort -u | head -n 500 || true
+          echo '```'
+        } | tee -a "$GITHUB_STEP_SUMMARY"
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.name }}
+        path: ${{ inputs.log }}
+        if-no-files-found: ignore

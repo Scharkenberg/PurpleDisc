@@ -55,16 +55,20 @@ func flakyServer(t *testing.T, body []byte, dropAt int) *httptest.Server {
 	}))
 }
 
+// parseRangeStart runs in a server handler's goroutine: it reports with Errorf (never Fatalf,
+// which must not leave a handler) and answers 0.
 func parseRangeStart(t *testing.T, rng string) int {
 	t.Helper()
 	rng = strings.TrimPrefix(rng, "bytes=")
 	dash := strings.IndexByte(rng, '-')
 	if dash < 0 {
-		t.Fatalf("bad Range header %q", rng)
+		t.Errorf("bad Range header %q", rng)
+		return 0
 	}
 	n, err := strconv.Atoi(rng[:dash])
 	if err != nil {
-		t.Fatalf("bad Range start in %q: %v", rng, err)
+		t.Errorf("bad Range start in %q: %v", rng, err)
+		return 0
 	}
 	return n
 }

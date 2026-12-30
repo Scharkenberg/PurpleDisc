@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import dev.scharkenberg.purpledisc.AppViewModel
 import dev.scharkenberg.purpledisc.AuthStage
 import dev.scharkenberg.purpledisc.R
+import dev.scharkenberg.purpledisc.engine.Engine
 
 /**
  * Android TV root. Switches on the shared [AppViewModel.stage] just like the
@@ -35,8 +36,9 @@ fun TvApp(vm: AppViewModel) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text(stringResource(R.string.no_internet_title), style = MaterialTheme.typography.headlineSmall)
-                    Text(
+                    // No audio output (the sign-in itself worked): the engine's sentence instead.
+                    Text(if (vm.noAudio) Engine.text("errornoaudio") else stringResource(R.string.no_internet_title), style = MaterialTheme.typography.headlineSmall)
+                    if (!vm.noAudio) Text(
                         stringResource(R.string.no_internet_body),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -1,6 +1,6 @@
 # Purple Disc Privacy Policy
 
-Effective date: July 15, 2026
+Effective date: December 10, 2026
 
 This policy applies to Purple Disc applications and command-line tools published
 from the official Purple Disc repository. Purple Disc is an independent,
@@ -40,9 +40,12 @@ Purple Disc may store the following on your device:
 
 - your Deezer session credential;
 - application preferences and optional remote-control credentials;
-- listening history, logs, artwork, and an encrypted media cache;
+- listening history, one file for each account or Family profile
+  (`history/<user id>.jsonl`), logs, artwork, and an encrypted media cache;
 - tracks or episodes that you explicitly download; and
-- local device-discovery and connection settings.
+- local device-discovery and connection settings: whether other devices must pair
+  (`control-require-pairing.txt`) and the sessions other devices gave this one
+  (`peer-sessions.json`, emptied at sign-out).
 
 These files remain on your device unless you place them in a synchronized
 folder, back them up, or share them yourself. Desktop and terminal clients store
@@ -63,15 +66,51 @@ IP address and user agent, under GitHub's privacy policy.
   such as track title, artist, playback state, and timestamps to the Discord
   client running on your device. Discord then processes that information under
   its own privacy policy.
+- If you connect ListenBrainz (Settings › Scrobbling, off until you enter a user
+  token), Purple Disc sends the title, artist, album and length of each song that
+  starts (now playing) and of each song played long enough to count (a listen),
+  with the time it played, to ListenBrainz (listenbrainz.org) together with your
+  user token. Podcast episodes and radio stations are not sent, and a private
+  session sends nothing. The token and any listens waiting to be sent are stored
+  in the application's configuration directory (`scrobble.json`, or the app's
+  secure storage where the app keeps its credentials itself) until you
+  disconnect. ListenBrainz processes that
+  information under its own terms and privacy policy.
+- If you turn on lyrics from another source (Settings, off by default), the
+  title, artist, album and length of a track Deezer has no lyrics for are sent
+  to LRCLIB (lrclib.net) to look them up. LRCLIB processes that request under
+  its own terms; no account or session data is sent.
 - If you enable Purple Disc Connect, the web remote, or LAN control, playback
   state and commands can be exchanged with devices on your local network. The
   feature may use an account proof, pairing code, or locally configured access
-  token. It is disabled or restricted to the local device unless you enable
+  token. The account proof is your Deezer user id, which is public: while
+  "Require pairing" is off, anyone on the network who knows it can see what plays
+  and control it. A device you pair sends its name (such as "Purple Disc for
+  Android"), kept in memory until the app closes. The feature is disabled or restricted to the local device unless you enable
   broader access.
 - Your operating system, app store, package manager, or distribution platform
   may independently collect download, installation, or crash information under
   its own settings and privacy policy. Purple Disc does not automatically send
   that information to the project maintainers.
+
+### Hosts the application contacts
+
+These are all the internet hosts the Purple Disc engine connects to; a test fails when the
+engine's code names or contacts any other (`TestEngineHostsArePublished`). Deezer's own sign-in
+page, shown in a web view, loads what Deezer and the provider you sign in with load.
+
+<!-- hosts: one per line, "*." matches any subdomain -->
+- `www.deezer.com`, `api.deezer.com`, `auth.deezer.com`, `pipe.deezer.com`, `media.deezer.com`,
+  `live.deezer.com`: Deezer's service (your session, library, catalog, streams, the live socket).
+- `*.dzcdn.net`: Deezer's content network (covers, pictures, audio).
+- `api.github.com`, `github.com`, `objects.githubusercontent.com`: the update check and an
+  update's download (`github.com/Scharkenberg/PurpleDisc` releases).
+- `lrclib.net`: lyrics from another source, only when you turn it on.
+- `api.listenbrainz.org`: scrobbling, only when you connect ListenBrainz.
+<!-- /hosts -->
+
+Besides these, a podcast episode streams from the host its feed names, and Purple Disc
+Connect, the web remote and LAN control talk to devices on your local network.
 
 ## Retention and deletion
 

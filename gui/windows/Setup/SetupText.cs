@@ -1,5 +1,5 @@
 // The installer's messages. They show before the app's resources can load (MRT is part of the
-// Windows App SDK), so they live here in the app's seven languages, in Windows' display language.
+// Windows App SDK), so they live here in the app's ten languages, in Windows' display language.
 
 using System;
 using System.Globalization;
@@ -49,6 +49,21 @@ internal static partial class SetupText
             "Не удалось обновить Purple Disc: её папка используется.\n{0}\n\nЗакройте Purple Disc и все окна, открытые в этой папке, и снова запустите установщик.",
             "Не удалось установить Purple Disc.\n\n{0}",
             "Удалить также ваши настройки и загрузки?\n\nВы выйдете из аккаунта, а музыка, сохранённая для прослушивания офлайн, будет удалена. Терминальное приложение Purple Disc использует те же настройки и тоже их потеряет."),
+        "he" => (
+            "Purple Disc {0} מותקן, גרסה חדשה יותר מהמתקין הזה ({1}).\n\nלהחליף אותה בגרסה {1} בכל זאת?",
+            "לא ניתן לעדכן את Purple Disc כי התיקייה שלו בשימוש:\n{0}\n\nיש לסגור את Purple Disc ואת כל החלונות שפתוחים בתיקייה הזו, ולהריץ שוב את המתקין.",
+            "לא ניתן להתקין את Purple Disc.\n\n{0}",
+            "למחוק גם את ההגדרות וההורדות?\n\nהפעולה מנתקת אותך מהחשבון ומסירה את המוזיקה שנשמרה להאזנה אופליין. אפליקציית הטרמינל של Purple Disc משתמשת באותן הגדרות ותאבד גם אותן."),
+        "sq" => (
+            "Purple Disc {0} është i instaluar, version më i ri se ky instalues ({1}).\n\nTa zëvendësoni gjithsesi me {1}?",
+            "Purple Disc nuk u përditësua, sepse dosja e tij është në përdorim:\n{0}\n\nMbyllni Purple Disc dhe çdo dritare të hapur në atë dosje, pastaj nisni sërish instaluesin.",
+            "Purple Disc nuk u instalua.\n\n{0}",
+            "Të fshihen edhe cilësimet dhe shkarkimet tuaja?\n\nKjo ju nxjerr nga llogaria dhe heq muzikën e ruajtur për dëgjim jashtë linje. Aplikacioni i terminalit Purple Disc përdor të njëjtat cilësime dhe do t'i humbasë edhe ai."),
+        "de" => (
+            "Purple Disc {0} ist installiert und damit neuer als dieses Installationsprogramm ({1}).\n\nTrotzdem durch {1} ersetzen?",
+            "Purple Disc konnte nicht aktualisiert werden, weil sein Ordner verwendet wird:\n{0}\n\nSchließe Purple Disc und alle Fenster, die diesen Ordner geöffnet haben, und starte das Installationsprogramm erneut.",
+            "Purple Disc konnte nicht installiert werden.\n\n{0}",
+            "Auch deine Einstellungen und Downloads löschen?\n\nDadurch wirst du abgemeldet, und die für das Offline-Hören gespeicherte Musik wird entfernt. Die Terminal-App von Purple Disc nutzt dieselben Einstellungen und verliert sie ebenfalls."),
         _ => (
             "Purple Disc {0} is installed, which is newer than this installer ({1}).\n\nReplace it with {1} anyway?",
             "Purple Disc couldn't be updated because its folder is in use:\n{0}\n\nClose Purple Disc and any window open on that folder, then run the installer again.",
@@ -71,11 +86,17 @@ internal static partial class SetupText
             "تطبيق سطح المكتب\nالتطبيق الكامل بنافذته الخاصة.", "تطبيق الطرفية\nمشغّل لسطر الأوامر.", "كلاهما"),
         "ru" => ("Установка Purple Disc {0}", "Выберите одно приложение или оба. У них общие вход, настройки и загрузки.",
             "Приложение для рабочего стола\nПолное приложение в собственном окне.", "Терминальное приложение\nПлеер для командной строки.", "Оба"),
+        "he" => ("התקנת Purple Disc {0}", "אפשר לבחור אחת מהן או את שתיהן. הן חולקות את ההתחברות, ההגדרות וההורדות.",
+            "אפליקציית שולחן העבודה\nהאפליקציה המלאה, בחלון משלה.", "אפליקציית טרמינל\nנגן לשורת הפקודה.", "שתיהן"),
+        "sq" => ("Instaloni Purple Disc {0}", "Zgjidhni njërin ose të dy. Ndajnë hyrjen, cilësimet dhe shkarkimet.",
+            "Aplikacioni për desktop\nAplikacioni i plotë, në dritaren e vet.", "Aplikacioni i terminalit\nNjë luajtës për rreshtin e komandave.", "Të dy"),
+        "de" => ("Purple Disc {0} installieren", "Wähle eine oder beide. Sie teilen sich Anmeldung, Einstellungen und Downloads.",
+            "Desktop-App\nDie vollständige App in einem eigenen Fenster.", "Terminal-App\nEin Player für die Befehlszeile.", "Beide"),
         _ => ("Install Purple Disc {0}", "Pick one or both. They share your sign-in, settings and downloads.",
             "Desktop app\nThe full app, in its own window.", "Terminal app\nA player for the command line.", "Both"),
     };
 
-    private static uint Rtl => s_lang == "ar" ? MB_RIGHT | MB_RTLREADING : 0;
+    private static uint Rtl => s_lang is "ar" or "he" ? MB_RIGHT | MB_RTLREADING : 0;
 
     // Which apps to install, as Installer's flags (1 desktop, 2 terminal, 3 both), or 0 when the
     // dialog was cancelled. `preset` is the default button: what is installed now.
@@ -87,7 +108,7 @@ internal static partial class SetupText
             var config = new TASKDIALOGCONFIG
             {
                 cbSize = (uint)sizeof(TASKDIALOGCONFIG),
-                dwFlags = TDF_USE_HICON_MAIN | TDF_ALLOW_DIALOG_CANCELLATION | TDF_USE_COMMAND_LINKS | (s_lang == "ar" ? TDF_RTL_LAYOUT : 0),
+                dwFlags = TDF_USE_HICON_MAIN | TDF_ALLOW_DIALOG_CANCELLATION | TDF_USE_COMMAND_LINKS | (s_lang is "ar" or "he" ? TDF_RTL_LAYOUT : 0),
                 dwCommonButtons = TDCBF_CANCEL_BUTTON,
                 pszWindowTitle = title,
                 hMainIcon = NativeMethods.ExtractIconW(NativeMethods.GetModuleHandleW(null), Environment.ProcessPath!, 0),

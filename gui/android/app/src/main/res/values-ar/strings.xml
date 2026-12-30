@@ -24,7 +24,6 @@
     <string name="cd_like">إعجاب</string>
     <string name="cd_play_pause">تشغيل/إيقاف مؤقت</string>
     <string name="cd_shuffle">تشغيل عشوائي</string>
-    <string name="cd_repeat">تكرار</string>
     <string name="cd_volume">مستوى الصوت</string>
     <string name="cd_connected">متصل</string>
     <string name="cd_now_playing">قيد التشغيل</string>
@@ -33,12 +32,11 @@
     <string name="cd_qr_code">رمز QR</string>
     <string name="cd_remote_qr">رمز QR للتحكم عن بُعد</string>
 
-
     <string name="login_error_empty_arl">ARL فارغ</string>
     <string name="login_error_failed">فشل تسجيل الدخول — تحقق من ARL والاتصال.</string>
     <string name="login_error_account">تعذّر تحميل الحساب.</string>
-    <string name="login_error_secure_storage">تعذّر حفظ تسجيل دخولك بأمان. تحقّق من إعدادات أمان الجهاز وحاول مرة أخرى.</string>
-    <string name="login_error_secure_clear">تعذّر حذف بيانات تسجيل الدخول المحفوظة. لمنع تسجيل الدخول تلقائيًا بعد إعادة التشغيل، امسح بيانات تخزين Purple Disc من إعدادات Android.</string>
+    <string name="login_error_secure_storage">تعذّر حفظ تسجيل الدخول بأمان. تحقق من إعدادات أمان الجهاز.</string>
+    <string name="login_error_secure_clear">تعذّرت إزالة تسجيل الدخول المحفوظ. امسح بيانات التطبيق من إعدادات Android.</string>
 
     <!-- No internet (retry reuses action_retry) -->
     <string name="no_internet_title">لا يوجد اتصال بالإنترنت</string>
@@ -59,7 +57,7 @@
     <string name="greeting_morning">صباح الخير</string>
     <string name="greeting_afternoon">طاب يومك</string>
     <string name="greeting_evening">مساء الخير</string>
-    <string name="home_liked">الأغاني المفضلة</string>
+    <string name="home_liked">الأغاني التي أعجبتني</string>
     <string name="section_top_tracks">أبرز الأغاني</string>
     <string name="section_your_playlists">قوائم التشغيل الخاصة بك</string>
 
@@ -68,7 +66,6 @@
     <string name="quality_desc_flac">FLAC · بلا فقدان</string>
     <string name="quality_desc_high">MP3 · 320 kbps</string>
     <string name="quality_desc_normal">MP3 · 128 kbps</string>
-    <string name="setting_replaygain_sub">توحيد مستوى الصوت بين الأغاني</string>
     <string name="setting_gapless_title">تشغيل دون فواصل</string>
     <string name="setting_gapless_sub">بلا صمت بين الأغاني</string>
     <string name="setting_after_search_title">بعد مقطع من البحث</string>
@@ -115,8 +112,6 @@
 
     <string name="queue_empty">قائمة الانتظار فارغة.</string>
 
-    <string name="lyrics_none">لا تتوفر كلمات.</string>
-
     <string name="charts_unavailable">الأكثر رواجًا غير متوفر.</string>
 
     <string name="episodes_none">لا توجد حلقات.</string>
@@ -133,7 +128,6 @@
 
     <string name="podcasts_no_results">لم يُعثر على برامج.</string>
 
-
     <string name="search_hint">أغانٍ، ألبومات، فنانون، قوائم تشغيل</string>
     <string name="search_empty_prompt">ابحث في كتالوج Deezer.</string>
     <string name="search_no_results">لا نتائج.</string>
@@ -146,7 +140,7 @@
     <string name="tracklist_empty">لا شيء هنا بعد.</string>
 
     <string name="section_related_artists">فنانون مشابهون</string>
-    <string name="artist_load_error">Couldn\'t load this artist — check your connection.</string>
+    <string name="artist_load_error">تعذّر تحميل هذا الفنان — تحقّق من اتصالك.</string>
 
     <string name="update_release_notes">ملاحظات الإصدار</string>
 
@@ -158,7 +152,7 @@
 
     <string name="tv_load_error">تعذّر التحميل — تحقق من اتصالك.</string>
     <string name="tv_your_library">مكتبتك</string>
-    <string name="tv_liked_songs">الأغاني المفضلة</string>
+    <string name="tv_liked_songs">الأغاني التي أعجبتني</string>
     <string name="tv_your_playlists">قوائم التشغيل الخاصة بك</string>
     <string name="tv_nothing_saved">لا شيء محفوظ بعد.</string>
     <string name="tv_search_hint">ابحث عن أغانٍ وألبومات وقوائم تشغيل</string>
@@ -168,7 +162,7 @@
     <string name="tv_login_paste_instead">الصق ARL بدلاً من ذلك</string>
     <string name="tv_login_signing_in">جارٍ تسجيل الدخول…</string>
     <string name="tv_login_use_web">استخدم تسجيل الدخول عبر الويب</string>
-    <string name="tv_login_manual_help">يقرأ تسجيل الدخول عبر الويب ARL تلقائيًا — لا تلصقه هنا إلا إذا كان لديك الرمز بالفعل.</string>
+    <string name="tv_login_manual_help">تسجيل الدخول عبر الويب يجد ARL. الصقه هنا فقط إن كان لديك.</string>
 
     <string name="tv_section_audio">الصوت</string>
     <string name="tv_quality">الجودة</string>
@@ -265,26 +259,28 @@
     <string name="preview_chip">معاينة</string>
     <string name="account_free_hint">حساب مجاني · جودة قياسية (128 kbps)</string>
     <string name="setting_disable_ads_title">لا تبلّغ عن استماعي</string>
-    <string name="setting_disable_ads_disclaimer">لا يعرض Purple Disc أي إعلانات. يبلّغ Deezer عن استماعك كما يفعل مشغّل Deezer نفسه، فيُنسب الاستماع إلى الفنانين. تفعيل هذا الخيار يوقف ذلك: لا يُنسب هذا الاستماع إلى الفنانين، ويخالف شروط استخدام Deezer. على مسؤوليتك.</string>
-
-    <!-- v2.2 features (English placeholders) -->
-    <string name="action_start_radio">Start radio</string>
-    <string name="action_download_album">Download album</string>
-    <string name="action_download_playlist">Download playlist</string>
-    <string name="cd_more">More options</string>
-    <string name="cd_decrease">Decrease</string>
-    <string name="cd_increase">Increase</string>
-    <string name="download_batch_saved">Downloaded %1$d tracks</string>
-    <string name="download_batch_partial">Downloaded %1$d tracks, %2$d failed</string>
-    <string name="history_title">Recently played</string>
-    <string name="history_empty">No listening history yet.</string>
-    <string name="history_stats_section">Last 30 days</string>
+    <string name="action_start_radio">تشغيل راديو</string>
+    <string name="action_download_album">تنزيل الألبوم</string>
+    <string name="action_download_playlist">تنزيل قائمة التشغيل</string>
+    <string name="cd_more">خيارات أخرى</string>
+    <string name="cd_decrease">تقليل</string>
+    <string name="cd_increase">زيادة</string>
+    <plurals name="download_batch_saved">
+        <item quantity="zero">لم يُنزَّل أي مقطع</item>
+        <item quantity="one">نُزِّل مقطع واحد</item>
+        <item quantity="two">نُزِّل مقطعان</item>
+        <item quantity="few">نُزِّلت %1$d مقاطع</item>
+        <item quantity="many">نُزِّل %1$d مقطعًا</item>
+        <item quantity="other">نُزِّل %1$d مقطع</item>
+    </plurals>
+    <string name="download_batch_partial">نُزِّل: %1$d، فشل: %2$d</string>
+    <string name="history_title">تم تشغيلها مؤخرًا</string>
+    <string name="history_empty">لا يوجد سجل استماع بعد.</string>
     <string name="history_top_artists">أكثر الفنانين استماعًا</string>
-    <string name="history_total">%1$s listened</string>
-    <string name="dur_hm">%1$dh %2$dm</string>
-    <string name="dur_m">%1$dm</string>
-    <string name="settings_stream_cache">Stream cache</string>
-    <string name="stream_cache_mb">%1$d MB</string>
+    <string name="dur_hm">%1$d س %2$d د</string>
+    <string name="dur_m">%1$d د</string>
+    <string name="settings_stream_cache">ذاكرة البث المؤقتة</string>
+    <string name="stream_cache_mb">%1$d ميغابايت</string>
     <plurals name="n_plays">
         <item quantity="zero">%1$d مرة تشغيل</item>
         <item quantity="one">%1$d مرة تشغيل</item>
@@ -357,10 +353,7 @@
     <string name="cache_used">المستخدم %1$s</string>
     <string name="cache_used_offline">المستخدم %1$s، دون اتصال %2$s</string>
     <string name="settings_single_device">مشغّل واحد في كل مرة</string>
-    <string name="single_device_on">يتوقف مؤقتًا عندما يبدأ مشغّل آخر على حسابك؛ والتشغيل هنا يوقف المشغّلات الأخرى مؤقتًا</string>
-    <string name="single_device_off">يعمل بالتزامن مع المشغّلات الأخرى على حسابك</string>
     <string name="offline_mode">وضع عدم الاتصال</string>
-    <string name="offline_mode_hint">شغّل ما هو محفوظ على هذا الجهاز فقط، دون اتصال بالشبكة.</string>
     <string name="offline_empty">تظهر هنا الألبومات وقوائم التشغيل والمقاطع التي تجعلها متاحة بلا اتصال.</string>
     <string name="offline_progress">%1$s من %2$s</string>
     <string name="cd_speed">سرعة التشغيل</string>
@@ -378,7 +371,26 @@
     <string name="list_no_match">لا شيء يطابق بحثك.</string>
     <string name="menu_go_to_album">الانتقال إلى الألبوم</string>
     <string name="charts_all_genres">كل الأنواع</string>
-    <string name="widget_description">المقطع قيد التشغيل مع السابق والتشغيل/الإيقاف المؤقت والتالي</string>
+    <string name="widget_description">ما يُشغَّل الآن مع أزرار التحكم، بأي حجم تختاره</string>
+    <string name="widget_sign_in">تسجيل الدخول</string>
+    <string name="widget_settings_title">الأداة</string>
+    <string name="widget_text_size">حجم النص</string>
+    <string name="widget_text_small">صغير</string>
+    <string name="widget_text_default">افتراضي</string>
+    <string name="widget_text_large">كبير</string>
+    <string name="widget_text_largest">الأكبر</string>
+    <string name="widget_show">إظهار</string>
+    <string name="widget_show_cover">الغلاف</string>
+    <string name="widget_show_artist">الفنان</string>
+    <string name="widget_show_wash">لون الغلاف</string>
+    <string name="widget_show_heart">إعجاب</string>
+    <string name="widget_show_steps">السابق والتالي</string>
+    <string name="widget_show_shuffle">ترتيب عشوائي</string>
+    <string name="widget_show_repeat">تكرار</string>
+    <string name="widget_show_ban">عدم الاقتراح</string>
+    <string name="widget_show_radio">راديو الأغنية</string>
+    <string name="widget_show_hint">يبقى التشغيل/الإيقاف والعنوان دائمًا، ويتقارب الباقي مكان ما تخفيه. تظهر التغييرات على الشاشة الرئيسية فورًا.</string>
+    <string name="widget_reset">إعادة الضبط</string>
     <string name="cd_output_switcher">مخرج الصوت</string>
     <string name="no_playable_tracks">لا توجد مقاطع قابلة للتشغيل.</string>
     <string name="radio_title">الراديو المباشر</string>
@@ -392,4 +404,172 @@
     <string name="radio_remove_fav">إزالة من المفضلة</string>
     <string name="radio_play">تشغيل المحطة</string>
     <string name="format_setting">إعداد الجودة: %1$s</string>
+    <string name="private_title">جلسة خاصة</string>
+    <string name="private_mark">جلسة خاصة: لا يُسجَّل شيء</string>
+    <string name="stats_title">إحصاءات</string>
+    <string name="stats_period_4w">آخر 4 أسابيع</string>
+    <string name="stats_period_6m">آخر 6 أشهر</string>
+    <string name="stats_period_year">هذا العام</string>
+    <string name="stats_period_all">كل الأوقات</string>
+    <string name="stats_time">وقت الاستماع</string>
+    <string name="stats_top_albums">أبرز الألبومات</string>
+    <string name="stats_by_weekday">حسب يوم الأسبوع</string>
+    <string name="stats_by_hour">حسب ساعة اليوم</string>
+    <string name="sort_length">المدة</string>
+    <string name="smart_title">الاحتفاظ بأحدث المقاطع المعجَب بها دون اتصال</string>
+    <string name="smart_wifi_only">عبر Wi-Fi فقط</string>
+    <string name="smart_wifi_only_sub">تنزيلها عبر شبكة غير محدودة فقط</string>
+    <string name="smart_collection">المقاطع المعجَب بها (ذكية)</string>
+    <string name="settings_group_listening">الاستماع</string>
+    <string name="scrobble_title">Scrobbling</string>
+    <string name="scrobble_token_field">رمز المستخدم</string>
+    <string name="scrobble_connect">اتصال</string>
+    <string name="scrobble_disconnect">قطع الاتصال</string>
+    <string name="scrobble_connected_as">متصل باسم %1$s</string>
+    <string name="recap_title">My Deezer Year</string>
+    <string name="recap_banner">هل تودّ معرفة المفضّلات التي دخلت ملخّص عامك؟</string>
+    <string name="recap_entry_title">My Deezer Year %1$s</string>
+    <string name="recap_entry_text">استكشف أبرز لحظاتك</string>
+    <string name="clear_queue_title">مسح قائمة الانتظار؟</string>
+    <string name="clear_queue_body">سيؤدي هذا إلى مسح كل المقاطع التالية من قائمة الانتظار.</string>
+    <string name="scrobble_bad_token">لم يُقبل رمز المستخدم هذا.</string>
+    <string name="stats_empty">شغّل شيئًا وستظهر إحصاءاتك هنا.</string>
+    <string name="smart_progress">%1$d من %2$d</string>
+    <string name="list_no_match_format">لا شيء يطابق \"%1$s\".</string>
+    <string name="clear_queue_confirm">مسح</string>
+    <string name="scrobble_open_deezer">فتح إعدادات Deezer</string>
+    <string name="recap_unavailable">غير متاح حاليًا.</string>
+    <string name="month_title">My Deezer Month</string>
+    <string name="month_unlocked">تم فتح ملخص %1$s!</string>
+    <string name="month_banner">اكتشف ملخصك الكامل</string>
+    <string name="inbox_title">الإشعارات</string>
+    <string name="inbox_empty">ليس لديك أي إشعارات حاليًا.</string>
+    <string name="inbox_new">إشعارات جديدة: %1$d</string>
+    <string name="quiz_title">اختبارات موسيقية</string>
+    <string name="quiz_text">اختبر معرفتك الموسيقية!</string>
+    <string name="quiz_playlist">ابدأ اختبارًا موسيقيًا</string>
+    <string name="ai_playlist_title">قائمة تشغيل بالذكاء الاصطناعي</string>
+    <string name="ai_playlist_text">أنشئ قائمة تشغيل بالكلمات</string>
+    <string name="web_none">غير متاح حاليًا.</string>
+    <string name="new_releases">إصدارات جديدة</string>
+    <string name="album_versions">إصدارات أخرى</string>
+    <string name="artist_bio">السيرة الذاتية</string>
+    <string name="artist_concerts">الحفلات</string>
+    <string name="ai_filter">إخفاء الموسيقى المولّدة بالذكاء الاصطناعي من نتائج البحث</string>
+    <string name="ai_filter_text">تُستبعد الموسيقى المولّدة بالذكاء الاصطناعي من Flow والمزيجات وقوائم تشغيل Deezer.</string>
+    <string name="report_title">الإبلاغ عن مشكلة</string>
+    <string name="report_sent">شكرًا على ملاحظاتك!</string>
+    <string name="flow_tune">اضبط هذا Flow</string>
+    <string name="flow_tune_text">اختر الأنواع لـ Flow %1$s</string>
+    <string name="action_reset">إعادة تعيين</string>
+    <string name="together_title">Music Together</string>
+    <string name="together_create">إنشاء مجموعة</string>
+    <string name="together_join">انضم إلى المجموعة</string>
+    <string name="together_join_hint">رابط مجموعة</string>
+    <string name="together_invite">ادعُ الأصدقاء</string>
+    <string name="together_leave">مغادرة المجموعة</string>
+    <string name="together_mix">مزيج المجموعة</string>
+    <string name="together_playlist">قائمة تشغيل المجموعة</string>
+    <string name="together_refresh">مزيج جديد</string>
+    <string name="together_waiting">يظهر مزيج المجموعة بعد انضمام صديق.</string>
+    <string name="together_empty">أنشئ مجموعتك الأولى</string>
+    <string name="recaps_title">ملخصاتي على Deezer</string>
+    <string name="library_your_music">موسيقاك</string>
+    <string name="library_more">اكتشف</string>
+    <string name="liked_on">أُعجبت بها في %1$s</string>
+    <string name="switch_account">تبديل الحساب</string>
+    <string name="switch_account_line">سجّل الدخول باستخدام ARL لحساب آخر</string>
+    <string name="switch_account_action">تبديل</string>
+    <string name="switch_account_refused">رفضت Deezer هذا الـ ARL. ما زلت مسجّلًا كما كنت.</string>
+    <string name="profile_who">من يستمع؟</string>
+    <string name="profile_current">يستمع الآن</string>
+    <string name="profile_failed">تعذّر التبديل إلى هذا الملف الشخصي. ما زلت على الملف السابق.</string>
+    <string name="cd_repeat_off">التكرار: متوقف</string>
+    <string name="cd_repeat_all">التكرار: الكل</string>
+    <string name="cd_repeat_one">التكرار: واحد</string>
+    <string name="cd_flow_playing">قيد التشغيل، انقر للإيقاف المؤقت</string>
+    <string name="cd_flow_play">لا يعمل</string>
+    <string name="phone_remote_failed">تعذّر تشغيل التحكم عن بُعد من الهاتف. قد يكون العنوان مستخدمًا من تطبيق آخر.</string>
+    <string name="control_api_title">واجهة التحكم البرمجية</string>
+    <string name="control_api_sub">يتيح لتطبيقات أخرى على هذا الجهاز التحكم في التشغيل</string>
+    <string name="cache_age_title">إزالة المقاطع غير المشغّلة بعد</string>
+    <string name="cache_age_any">أي عمر</string>
+    <string name="download_folder_phone">هذا الهاتف</string>
+    <string name="download_folder_card">بطاقة الذاكرة</string>
+    <plurals name="n_days">
+        <item quantity="zero">%1$d يوم</item>
+        <item quantity="one">يوم واحد</item>
+        <item quantity="two">يومان</item>
+        <item quantity="few">%1$d أيام</item>
+        <item quantity="many">%1$d يومًا</item>
+        <item quantity="other">%1$d يوم</item>
+    </plurals>
+    <string name="login_other_sites">المتابعة باستخدام Google أو Apple تفتح المتصفح ولا يمكنها تسجيل الدخول هنا: الصق الـ ARL بدلًا من ذلك.</string>
+    <string name="track_details">تفاصيل المقطع</string>
+    <string name="td_artists">الفنانون</string>
+    <string name="td_album">الألبوم</string>
+    <string name="td_released">تاريخ الإصدار</string>
+    <string name="td_number">المقطع</string>
+    <string name="td_length">المدة</string>
+    <string name="td_copyright">حقوق النشر</string>
+    <string name="credit_author">المؤلف</string>
+    <string name="credit_composer">الملحن</string>
+    <string name="credit_other">مساهمون آخرون</string>
+    <string name="td_credits">المشاركون</string>
+    <string name="playlist_reorder">تغيير الترتيب</string>
+    <string name="move_up">نقل %1$s لأعلى</string>
+    <string name="move_down">نقل %1$s لأسفل</string>
+    <string name="settings_language">اللغة</string>
+    <string name="search_query_remove">إزالة من سجل البحث</string>
+    <string name="setting_autoplay_title">تشغيل تلقائي</string>
+    <string name="setting_autoplay_sub">عندما تنتهي موسيقاك، تستمر أغانٍ مشابهة في التشغيل</string>
+    <string name="playlist_import">استيراد قائمة تشغيل</string>
+    <string name="playlist_importing">جارٍ الاستيراد…</string>
+    <string name="playlist_import_missing">غير موجودة على Deezer:</string>
+    <string name="playlist_import_failed">لم يُعثر على أي شيء من هذا الملف على Deezer.</string>
+    <string name="playlist_cleanup">تنظيف</string>
+    <string name="playlist_cleanup_nothing">لا شيء لتنظيفه.</string>
+    <string name="storage_line">مستخدم %1$s · متاح %2$s على هذا الجهاز</string>
+    <string name="storage_low">أقل من 1 غيغابايت متاح على هذا الجهاز</string>
+    <string name="history_export">تصدير السجل</string>
+    <string name="share_card">مشاركة كصورة</string>
+    <string name="voice_search">البحث الصوتي</string>
+    <string name="alarm_title">منبّه</string>
+    <string name="alarm_sub">استيقظ على موسيقاك</string>
+    <string name="alarm_every_day">كل يوم</string>
+    <string name="alarm_wake_to">الاستيقاظ على</string>
+    <string name="alarm_turn_off">إيقاف</string>
+    <string name="alarm_set">ضبط المنبّه</string>
+    <plurals name="playlist_imported">
+        <item quantity="zero">تم استيراد %1$d أغنية</item>
+        <item quantity="one">تم استيراد أغنية واحدة</item>
+        <item quantity="two">تم استيراد أغنيتين</item>
+        <item quantity="few">تم استيراد %1$d أغانٍ</item>
+        <item quantity="many">تم استيراد %1$d أغنية</item>
+        <item quantity="other">تم استيراد %1$d أغنية</item>
+    </plurals>
+    <plurals name="playlist_cleanup_duplicates">
+        <item quantity="zero">%1$d نسخة مكررة</item>
+        <item quantity="one">نسخة مكررة واحدة</item>
+        <item quantity="two">نسختان مكررتان</item>
+        <item quantity="few">%1$d نسخ مكررة</item>
+        <item quantity="many">%1$d نسخة مكررة</item>
+        <item quantity="other">%1$d نسخة مكررة</item>
+    </plurals>
+    <plurals name="playlist_cleanup_unavailable">
+        <item quantity="zero">%1$d أغنية لم تعد متاحة</item>
+        <item quantity="one">أغنية واحدة لم تعد متاحة</item>
+        <item quantity="two">أغنيتان لم تعودا متاحتين</item>
+        <item quantity="few">%1$d أغانٍ لم تعد متاحة</item>
+        <item quantity="many">%1$d أغنية لم تعد متاحة</item>
+        <item quantity="other">%1$d أغنية لم تعد متاحة</item>
+    </plurals>
+    <plurals name="playlist_cleanup_removed">
+        <item quantity="zero">تمت إزالة %1$d أغنية</item>
+        <item quantity="one">تمت إزالة أغنية واحدة</item>
+        <item quantity="two">تمت إزالة أغنيتين</item>
+        <item quantity="few">تمت إزالة %1$d أغانٍ</item>
+        <item quantity="many">تمت إزالة %1$d أغنية</item>
+        <item quantity="other">تمت إزالة %1$d أغنية</item>
+    </plurals>
 </resources>

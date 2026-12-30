@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,7 +26,10 @@ import androidx.compose.ui.util.lerp
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -96,9 +100,11 @@ fun Artwork(
     Box(modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceVariant)) {
         if (!url.isNullOrBlank()) {
             val px = with(LocalDensity.current) { shown.roundToPx() }
-            val blank = ColorPainter(MaterialTheme.colorScheme.surfaceVariant)
+            val surface = MaterialTheme.colorScheme.surfaceVariant
+            val blank = remember(surface) { ColorPainter(surface) }
+            val model = remember(url, px) { sizedArt(url, px) }
             AsyncImage(
-                model = sizedArt(url, px),
+                model = model,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -225,13 +231,17 @@ fun MediaCard(
     onLongClick: (() -> Unit)? = null,
     favorite: Pair<String, String>? = null,
     menu: CollectionSheetRequest? = null,
+    // A ⋮ beside the title for what the long press offers (an own playlist's rename and delete).
+    more: Boolean = false,
 ) {
     val openMenu = LocalCollectionSheet.current
     val onLongClick = onLongClick ?: menu?.let { { openMenu(it) } }
     val interaction = remember { MutableInteractionSource() }
     val shown = remember { Animatable(CARD_IN_FROM) }
     LaunchedEffect(Unit) { shown.animateTo(1f, tween(Motion.CARD_IN)) }
-    Column(Modifier.width(Size.card).then(modifier).combinedClickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick, onLongClick = onLongClick)) {
+    // TalkBack names the long press ("More options"), not a generic one.
+    val longLabel = if (onLongClick != null) stringResource(R.string.cd_more) else null
+    Column(Modifier.width(Size.card).then(modifier).combinedClickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick, onLongClick = onLongClick, onLongClickLabel = longLabel)) {
         Artwork(
             artworkUrl,
             Modifier.fillMaxWidth().aspectRatio(1f).pressScale(interaction).graphicsLayer {
@@ -260,6 +270,7 @@ fun MediaCard(
                 )
             }
             favorite?.let { (kind, id) -> FavoriteHeart(kind, id) }
+            if (more && onLongClick != null) MoreButton(onLongClick)
         }
     }
 }
@@ -322,7 +333,7 @@ fun AppIconButton(
             }
             onClick()
         },
-        modifier = modifier.pressScale(interaction).graphicsLayer {
+        modifier = modifier.tvFocusRing(androidx.compose.foundation.shape.CircleShape).pressScale(interaction).graphicsLayer {
             rotationZ = rotation.value
             translationX = shift.value
         },
@@ -353,19 +364,26 @@ fun PlayPauseIcon(playing: Boolean, description: String, modifier: Modifier = Mo
     }
 }
 
+/** A section's title on the page's edge, over the covers and rows it names, with an optional [action] at its end. */
 @Composable
-fun SectionHeader(text: String, modifier: Modifier = Modifier) {
-    // A short accent bar leads the title.
+fun SectionHeader(text: String, modifier: Modifier = Modifier, action: String? = null, onAction: () -> Unit = {}) {
     Row(
-        modifier.padding(start = Space.l, end = Space.l, top = Space.l, bottom = Space.s),
+        modifier.fillMaxWidth().padding(start = Space.l, end = Space.l, top = Space.l, bottom = Space.s),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier.size(width = Space.xs, height = Space.l)
-                .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(Space.xs / 2)),
-        )
-        Spacer(Modifier.width(Space.s))
-        Text(text, style = MaterialTheme.typography.titleMedium)
+        // A heading for TalkBack.
+        Text(text, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        if (action != null) {
+            Surface(
+                onClick = onAction,
+                modifier = Modifier.semantics { role = Role.Button },
+                shape = MaterialTheme.shapes.small,
+                color = Color.Transparent,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            ) {
+                Text(action, Modifier.padding(horizontal = Space.m, vertical = Space.xs), style = MaterialTheme.typography.labelMedium)
+            }
+        }
     }
 }
 
@@ -384,6 +402,7 @@ fun deviceTypeLabel(device: ConnectDevice): String = when (device.client.lowerca
     "windows" -> "Windows"
     "linux", "gnome", "kde" -> "Linux"
     "android" -> "Android"
+    "ios" -> "iOS"
     "" -> stringResource(R.string.device_type_generic)
     else -> device.client
 }

@@ -6,11 +6,11 @@ package ui
 // comes from the engine's now-playing.
 
 import (
+	"charm.land/bubbles/v2/list"
+	tea "charm.land/bubbletea/v2"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/deezer"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/engine"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/i18n"
-	"github.com/charmbracelet/bubbles/list"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 // radioMsg is the Radio page as read.

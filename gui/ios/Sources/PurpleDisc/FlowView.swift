@@ -38,7 +38,7 @@ struct FlowView: View {
             }
         }
         .navigationTitle("Flow")
-        .task { await load() }
+        .task { if tracks.isEmpty { await load() } } // the mix shown stays; pull to refresh
         .refreshable { await load() }
     }
 

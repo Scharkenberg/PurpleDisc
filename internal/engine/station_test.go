@@ -110,7 +110,7 @@ func TestStationFavorites(t *testing.T) {
 	if len(favs) != 1 || favs[0].ID != "s7" || favs[0].Name != "Station s7" {
 		t.Fatalf("favorites %+v", favs)
 	}
-	if IsFavorite("livestream", "s7") != 1 || !accountdata.HasStation("1001", "s7") {
+	if !stationFavorite("s7") || !accountdata.HasStation("1001", "s7") {
 		t.Fatal("the favorite is not known")
 	}
 	// One not seen before is read from Deezer for its name.
@@ -123,7 +123,7 @@ func TestStationFavorites(t *testing.T) {
 	if err := SetFavorite("livestream", "s7", false); err != nil {
 		t.Fatal(err)
 	}
-	if IsFavorite("livestream", "s7") != 0 || len(FavoriteStations()) != 1 {
+	if stationFavorite("s7") || len(FavoriteStations()) != 1 {
 		t.Fatalf("s7 still a favorite: %+v", FavoriteStations())
 	}
 	// The remote's heart on a playing station is its favorite.
@@ -133,8 +133,8 @@ func TestStationFavorites(t *testing.T) {
 	if st := engineState(); st.Liked == nil || !*st.Liked {
 		t.Fatalf("liked %v, want the favorite", st.Liked)
 	}
-	if err := likeCurrent(false); err != nil || IsFavorite("livestream", "s9") != 0 {
-		t.Fatalf("likeCurrent(false): %v, favorite %d", err, IsFavorite("livestream", "s9"))
+	if err := likeCurrent(false); err != nil || stationFavorite("s9") {
+		t.Fatalf("likeCurrent(false): %v, still a favorite", err)
 	}
 	// Another account sees none of them.
 	if accountdata.HasStation("1002", "s9") || len(accountdata.Stations("1002")) != 0 {
@@ -216,20 +216,20 @@ func TestStationRefusalsAndRowCalls(t *testing.T) {
 			t.Fatalf("%s of the station: %v", name, err)
 		}
 	}
-	if got := RowShareURL(ListQueue, 1, "s2"); !strings.Contains(got, "/livestream/s2") {
+	if got := ItemShareURL("live", "s2"); !strings.Contains(got, "/livestream/s2") {
 		t.Fatalf("share of the station row %q", got)
 	}
 	if got := RowCapabilities(ListQueue, 1, "s2"); got == nil || len(got) != 0 {
 		t.Fatalf("the station row can %v", got)
 	}
-	if err := RowSetFavorite(ListQueue, 1, "s2", true); err != nil || RowFavorite(ListQueue, 1, "s2") != 1 {
-		t.Fatalf("the station row's heart: %v, %d", err, RowFavorite(ListQueue, 1, "s2"))
+	if err := SetItemFavorite("live", "s2", true); err != nil || !stationFavorite("s2") {
+		t.Fatalf("the station's heart: %v", err)
 	}
 	// A row the host shows that is another by now is no row.
 	if RowCapabilities(ListQueue, 1, "s1") != nil || RowPlay(ListQueue, 1, "s1") != PlayFailed {
 		t.Fatal("a stale row was taken")
 	}
-	if got := NowCapabilities(); len(got) != 0 || NowRefusal(ActLyrics) != ReasonLive {
+	if got := Capabilities(playingKind()); len(got) != 0 || NowRefusal(ActLyrics) != ReasonLive {
 		t.Fatalf("the playing station can %v", got)
 	}
 	if RefusalText(ReasonLive, "fr") == RefusalText(ReasonLive, "en") || RefusalText(ReasonLive, "en") != "Not for a radio station" {
@@ -237,14 +237,12 @@ func TestStationRefusalsAndRowCalls(t *testing.T) {
 	}
 }
 
-// A station in the listening history is a station: its row says so, plays it from the live
-// edge, hearts it as a favorite station and shares its link.
+// A station in the listening history is a station: its entry says so.
 func TestStationHistoryRow(t *testing.T) {
 	stationEngine(t)
 	rememberStations(stations("s3"))
 	st := history.New(filepath.Join(t.TempDir(), "history.jsonl"))
-	setHistoryStore(st)
-	t.Cleanup(func() { setHistoryStore(nil) })
+	useHistoryStore(t, st)
 	e, _ := listenEntry(deezer.Track{ID: "s3", Name: "Station s3", Live: true}, history.KindLive, 90000)
 	if err := st.Record(e); err != nil {
 		t.Fatal(err)
@@ -252,18 +250,6 @@ func TestStationHistoryRow(t *testing.T) {
 	es, err := HistoryRecent(1)
 	if err != nil || len(es) != 1 || es[0].Kind != "live" {
 		t.Fatalf("history %+v, %v", es, err)
-	}
-	if got := RowCapabilities(ListHistory, 0, "s3"); got == nil || len(got) != 0 {
-		t.Fatalf("the history station can %v", got)
-	}
-	if !strings.Contains(RowShareURL(ListHistory, 0, "s3"), "/livestream/s3") {
-		t.Fatalf("share %q", RowShareURL(ListHistory, 0, "s3"))
-	}
-	if err := RowSetFavorite(ListHistory, 0, "s3", true); err != nil || !stationFavorite("s3") {
-		t.Fatalf("heart: %v", err)
-	}
-	if RowPlay(ListHistory, 0, "s3") != PlayStarted || playingKind() != "live" {
-		t.Fatalf("the history row played as %q", playingKind())
 	}
 }
 

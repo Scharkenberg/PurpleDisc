@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"charm.land/bubbles/v2/list"
 	"fmt"
 	"image"
 	"image/color"
@@ -8,9 +9,10 @@ import (
 	"strings"
 	"testing"
 
+	"charm.land/lipgloss/v2"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/deezer"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/i18n"
-	"github.com/charmbracelet/lipgloss"
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/pictures"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -93,19 +95,20 @@ func TestHelpFitsWithoutScrolling(t *testing.T) {
 	}
 }
 
-// The progress bar keeps its row whatever the status; from 30 rows a rule is under
-// the header; under 8 rows the footer is progress and now playing only.
+// The progress keeps its row whatever the status: framed, the row above the keys, the
+// panels' top edge first and the status in the bar's top edge (covering no rows); under 8
+// rows the footer is progress and now playing only.
 func TestBarRowFixed(t *testing.T) {
 	m := interactionModel(screenList)
-	m.ready = true
 	m.width, m.height = 126, 30
 	m.status = strings.Repeat("long status ", 30)
-	rows := strings.Split(m.View(), "\n")
-	if len(rows) != 30 || !strings.Contains(rows[27], "●") || !strings.Contains(rows[1], "───") {
-		t.Fatalf("%d rows, rule %q, bar row %q", len(rows), rows[1], rows[27])
+	rows := strings.Split(ansi.Strip(m.render()), "\n")
+	if len(rows) != 30 || !strings.Contains(rows[28], "0:00") || !strings.HasPrefix(rows[0], "╭") ||
+		!strings.HasPrefix(rows[29], "╰") || !strings.Contains(rows[29], "enter") || !strings.Contains(rows[27], "long status") || !strings.HasPrefix(rows[27], "├") {
+		t.Fatalf("%d rows, top %q, bar row %q, keys %q", len(rows), rows[0], rows[28], rows[29])
 	}
 	m.height = 6
-	rows = strings.Split(m.View(), "\n")
+	rows = strings.Split(m.render(), "\n")
 	if len(rows) != 6 || !strings.Contains(rows[4], "●") || m.layout().footer != 2 {
 		t.Fatalf("%d rows at height 6, row 4 %q", len(rows), rows[4])
 	}
@@ -133,7 +136,6 @@ func TestStatusExpires(t *testing.T) {
 // playing adds a queue, shuffle and repeat, synced lyrics and a cover.
 func frameModel(w, h int, playing bool) *Model {
 	m := interactionModel(screenList)
-	m.ready = true
 	m.width, m.height = w, h
 	m.acct = deezer.Account{Name: "listener", Offer: "Deezer Free"}
 	ts := testTracks(14)
@@ -154,7 +156,7 @@ func frameModel(w, h int, playing bool) *Model {
 	m.ev.durMS = ts[2].DurationMS
 	m.ev.shuffle, m.ev.repeat = true, "all"
 	m.lyrics = &deezer.Lyrics{Synced: []deezer.LyricLine{
-		{TimeMS: 0, Text: "First line of the song"}, {TimeMS: 4000, Text: "Second line"},
+		{TimeMS: 0, Text: "First line of the song"}, {TimeMS: 4000, Text: "Second line", Latin: "Second line, in Latin letters"},
 		{TimeMS: 8000, Text: "Third line, a little longer than the others"}, {TimeMS: 12000, Text: "Fourth"},
 	}}
 	m.lyricsTrack = "c"
@@ -184,7 +186,7 @@ func frames(check func(name string, w, h int, frame string)) {
 						m.showSettings(0)
 					}
 					m.screen, m.status = s, status
-					check(fmt.Sprintf("screen %v at %dx%d playing %v", s, size[0], size[1], playing), size[0], size[1], m.View())
+					check(fmt.Sprintf("screen %v at %dx%d playing %v", s, size[0], size[1], playing), size[0], size[1], m.render())
 				}
 			}
 		}
@@ -193,7 +195,7 @@ func frames(check func(name string, w, h int, frame string)) {
 
 // glyphs are the only non-ASCII characters a frame may show: those every terminal
 // font carries as text (WGL4: box drawing, block elements and a few symbols).
-const glyphs = "─━│▀▄▌▁▃▅▇▮▯►◄▲▼■●○♥♪♫≡•·…→←↑↓‖—−"
+const glyphs = "⌂◷◇▏▎▍▋▊▉█┃░◉╭╮╰╯├┤┴─━│▀▄▌▁▃▅▇▮▯►◄▲▼■●○♥♪♫≡•·…→←↑↓‖—−"
 
 // Every frame is exactly the terminal's height, no line is wider than it, and every
 // non-ASCII character in the English frames is in glyphs.
@@ -225,9 +227,10 @@ func TestMarkAndCoverAveraging(t *testing.T) {
 	}
 	for _, rows := range []int{6, 8} {
 		mark, n := markImage{color.RGBA{0xA2, 0x38, 0xFF, 0xFF}, 16 * rows}, 2*rows
+		at := pictures.Pixels(mark)
 		for y := 0; y < n; y++ {
 			for x := 0; x < n; x++ {
-				a, h, v := boxMean(mark, x, y, n, n).A, boxMean(mark, n-1-x, y, n, n).A, boxMean(mark, x, n-1-y, n, n).A
+				a, h, v := boxMean(mark, at, x, y, n, n).A, boxMean(mark, at, n-1-x, y, n, n).A, boxMean(mark, at, x, n-1-y, n, n).A
 				if (a >= 128) != (h >= 128) || (a >= 128) != (v >= 128) {
 					t.Fatalf("%d rows: disc not symmetric at cell %d,%d", rows, x, y)
 				}
@@ -239,7 +242,7 @@ func TestMarkAndCoverAveraging(t *testing.T) {
 	img.Set(1, 0, color.RGBA{0xFF, 0xFF, 0xFF, 0xFF})
 	img.Set(0, 1, color.RGBA{0, 0, 0, 0xFF})
 	img.Set(1, 1, color.RGBA{0xFF, 0xFF, 0xFF, 0xFF})
-	if c := boxMean(img, 0, 0, 1, 1); c.R != 0x7F || c.A != 0xFF {
+	if c := boxMean(img, pictures.Pixels(img), 0, 0, 1, 1); c.R != 0x7F || c.A != 0xFF {
 		t.Fatalf("mean of black and white = %+v", c)
 	}
 }
@@ -248,7 +251,7 @@ func TestMarkAndCoverAveraging(t *testing.T) {
 // playlists have none, and a track's heart is its like.
 func TestFavoriteRowsShowHeart(t *testing.T) {
 	m := &Model{}
-	m.ev.favs = map[string]bool{"album:1": true, "artist:2": true, "playlist:3": true, "playlist:4": true, "own:4": true}
+	m.ev.favs = map[string]bool{"album:1": true, "artist:2": true, "playlist:3": true, "playlist:4": true, "own:4": true, "podcast:5": true}
 	cases := []struct {
 		r    row
 		want bool
@@ -257,7 +260,8 @@ func TestFavoriteRowsShowHeart(t *testing.T) {
 		{artistRow(deezer.ArtistInfo{ID: "2", Name: "B"}), true},
 		{playlistRow(deezer.Playlist{ID: "3", Name: "C"}), true},
 		{playlistRow(deezer.Playlist{ID: "4", Name: "Own"}), false},
-		{podcastRow(deezer.Podcast{ID: "5", Name: "D"}), false},
+		{podcastRow(deezer.Podcast{ID: "5", Name: "D"}), true},
+		{podcastRow(deezer.Podcast{ID: "6", Name: "E"}), false},
 	}
 	for _, c := range cases {
 		if got := strings.Contains(m.rowLine(c.r, 0, false, false, 60, 0), "♥"); got != c.want {
@@ -285,5 +289,32 @@ func TestBestRow(t *testing.T) {
 	}
 	if _, ok := bestRow(nil, r); ok {
 		t.Fatal("no top result made a row")
+	}
+}
+
+// BenchmarkMenuFrame is a Home-like frame of menu rows, which align their second column.
+func BenchmarkMenuFrame(b *testing.B) {
+	m := interactionModel(screenList)
+	m.width, m.height = 120, 40
+	items := make([]list.Item, 40)
+	for i := range items {
+		items[i] = row{kind: rowMenu, title: strings.Repeat("x", 5+i%17)}
+	}
+	m.list.SetItems(items)
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		_ = m.render()
+	}
+}
+
+// Lines in another script show their Latin spelling under them, synced and plain alike.
+func TestLyricsShowLatinUnderLines(t *testing.T) {
+	m := frameModel(100, 30, true)
+	if v := m.lyricsView(20, 100); !strings.Contains(v, "in Latin letters") || strings.Index(v, "Second line") > strings.Index(v, "in Latin letters") {
+		t.Errorf("synced: Latin line missing or above its line:\n%s", v)
+	}
+	m.lyrics = &deezer.Lyrics{Plain: "Привет\nHello", PlainLatin: []string{"Privet", ""}}
+	if v := m.lyricsView(20, 100); !strings.Contains(v, "Privet") || strings.Index(v, "Privet") > strings.Index(v, "Hello") {
+		t.Errorf("plain: Latin line missing or out of order:\n%s", v)
 	}
 }

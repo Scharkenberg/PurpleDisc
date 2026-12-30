@@ -12,7 +12,7 @@ import (
 
 func TestCheckInstallerAsset(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(`{"tag_name":"v4.1.0","html_url":"https://example.test/r","assets":[
+		_, _ = w.Write([]byte(`{"tag_name":"v4.1.0","html_url":"https://example.test/r","assets":[
 			{"name":"PurpleDisc-windows-x64.zip","browser_download_url":"https://example.test/zip","digest":"sha256:00"},
 			{"name":"PurpleDisc-4.1.0-windows-x64.exe","browser_download_url":"https://example.test/exe","digest":"sha256:ABCDEF"},
 			{"name":"SHA256SUMS.txt","browser_download_url":"https://example.test/sums","digest":"sha256:11"}]}`))
@@ -30,9 +30,23 @@ func TestCheckInstallerAsset(t *testing.T) {
 	}
 }
 
+func TestCheckRefusesAPathInTheTag(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"tag_name":"v99.0.0-/../../x","assets":[{"name":"PurpleDisc-99.0.0-windows-x64.exe","browser_download_url":"https://example.test/exe","digest":"sha256:ab"}]}`))
+	}))
+	defer srv.Close()
+	defer func(u string) { latestURL = u }(latestURL)
+	latestURL = srv.URL
+
+	info, _ := Check("4.0.0")
+	if info.HasUpdate || info.Latest != "" {
+		t.Fatalf("a tag with a path was offered: %+v", info)
+	}
+}
+
 func TestCheckInstallerNeedsDigest(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(`{"tag_name":"v4.1.0","assets":[{"name":"PurpleDisc-4.1.0-windows-x64.exe","browser_download_url":"https://example.test/exe"}]}`))
+		_, _ = w.Write([]byte(`{"tag_name":"v4.1.0","assets":[{"name":"PurpleDisc-4.1.0-windows-x64.exe","browser_download_url":"https://example.test/exe"}]}`))
 	}))
 	defer srv.Close()
 	defer func(u string) { latestURL = u }(latestURL)
@@ -49,7 +63,7 @@ func TestCheckInstallerNeedsDigest(t *testing.T) {
 
 func TestDownload(t *testing.T) {
 	body := []byte("installer bytes")
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(body) }))
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write(body) }))
 	defer srv.Close()
 	sum := sha256.Sum256(body)
 	path := filepath.Join(t.TempDir(), "PurpleDisc-4.1.0-windows-x64.exe")
@@ -105,7 +119,7 @@ func TestCheckKeepsOnlyThisRepositorysURL(t *testing.T) {
 		{"file:///C:/Windows/System32/calc.exe", "https://github.com/" + Repo + "/releases"},
 	} {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.Write([]byte(`{"tag_name":"v4.1.0","html_url":"` + c.html + `"}`))
+			_, _ = w.Write([]byte(`{"tag_name":"v4.1.0","html_url":"` + c.html + `"}`))
 		}))
 		latestURL = srv.URL
 		info, err := Check("4.0.0")

@@ -27,6 +27,7 @@ import dev.scharkenberg.purpledisc.ui.theme.LocalMaterialYou
 import dev.scharkenberg.purpledisc.ui.theme.MaterialYouState
 import dev.scharkenberg.purpledisc.ui.theme.PurpleDiscTheme
 import dev.scharkenberg.purpledisc.engine.Engine
+import dev.scharkenberg.purpledisc.player.VoicePlay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import androidx.lifecycle.lifecycleScope
@@ -47,13 +48,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (VoicePlay.handle(this, intent)) return
         ViewModelProvider(this)[AppViewModel::class.java].shortcut = intent.action
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // The system bars follow the theme, which follows the system.
+        // The system bars follow the theme (set again below when the Settings choose one).
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // A per-app language picked in the system settings recreates this Activity with it.
+        PurpleDiscApplication.followLanguage(resources.configuration.locales[0].toLanguageTag())
         // The theme's circle is for the starting window only, never behind a page.
         window.setBackgroundDrawable(ColorDrawable(getColor(R.color.window_background)))
         val prefs = Prefs(this)
@@ -63,7 +67,7 @@ class MainActivity : ComponentActivity() {
             splashScreen.setSplashScreenTheme(if (launchMark) R.style.Theme_PurpleDisc else R.style.Theme_PurpleDisc_NoSplash)
         }
         val player = (application as PurpleDiscApplication).player
-        if (savedInstanceState == null) ViewModelProvider(this)[AppViewModel::class.java].shortcut = intent?.action
+        if (savedInstanceState == null && !VoicePlay.handle(this, intent)) ViewModelProvider(this)[AppViewModel::class.java].shortcut = intent?.action
         lifecycleScope.launch {
             player.state.first { it.isPlaying }
             ask(Manifest.permission.POST_NOTIFICATIONS)
@@ -78,7 +82,17 @@ class MainActivity : ComponentActivity() {
             var dynamicColor by remember { mutableStateOf(prefs.materialYou) }
             var theme by remember { mutableStateOf(prefs.theme) }
             val systemDark = isSystemInDarkTheme()
-            PurpleDiscTheme(dynamicColor = dynamicColor, dark = when (theme) { 1 -> false; 2 -> true; else -> systemDark }) {
+            val dark = when (theme) { 1 -> false; 2 -> true; else -> systemDark }
+            // The bars' icons follow the app's theme, which may differ from the system's: dark
+            // icons on a light app under a dark system, and the other way round.
+            androidx.compose.runtime.LaunchedEffect(dark) {
+                enableEdgeToEdge(
+                    statusBarStyle = androidx.activity.SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT) { dark },
+                    navigationBarStyle = androidx.activity.SystemBarStyle.auto(
+                        android.graphics.Color.argb(0xe6, 0xFF, 0xFF, 0xFF), android.graphics.Color.argb(0x80, 0x1b, 0x1b, 0x1b)) { dark },
+                )
+            }
+            PurpleDiscTheme(dynamicColor = dynamicColor, dark = dark) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,

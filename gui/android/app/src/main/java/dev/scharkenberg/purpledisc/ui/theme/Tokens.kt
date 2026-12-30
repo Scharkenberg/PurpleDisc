@@ -16,7 +16,13 @@ object Space {
 object Size {
     val row = 64.dp
     val rowArt = 48.dp
+    // The Stats page's bar rows (weekday, hour): the tallest bar.
+    val statsBars = 96.dp
+    // A mark beside a title (the private session's in the mini player).
+    val markIcon = 18.dp
     val card = 148.dp
+    // Home's top tracks: the widest a column of rows gets.
+    val trackColumn = 400.dp
     val miniBar = 64.dp
     // Home's Flow and Charts tiles.
     val quickTile = 56.dp
@@ -41,13 +47,10 @@ object Move {
 }
 
 /**
- * Durations in ms, the same in every app: a press, a small change (a like, a toggle), a page or
- * sheet, a cover's crossfade. The system's animator scale applies (0 turns them off).
+ * Durations in ms: a small change (a like, a toggle), a cover's crossfade. The system's animator scale applies (0 turns them off).
  */
 object Motion {
-    const val PRESS = 100
     const val SMALL = 150
-    const val PAGE = 300
     const val COVER = 200
     // A like's pop and ring; one bounce of the first now-playing bar (the others run slower).
     const val LIKE = 400

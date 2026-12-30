@@ -51,7 +51,7 @@ public static class Program
                 try { d(state); }
                 // No engine here, by design; any other exception is a failure.
                 catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { Harness.Log("  (async void threw " + ex.GetType().Name + ")"); }
-                catch (Exception ex) { Harness.Log("  UNHANDLED " + ex.GetType().Name + ": " + ex.Message); }
+                catch (Exception ex) { Harness.Unhandled++; Harness.Log("  UNHANDLED " + ex.GetType().Name + ": " + ex.Message + " at " + ex.StackTrace?.Split('\n').FirstOrDefault()?.Trim()); }
             });
 
         public override SynchronizationContext CreateCopy() => new SafeContext(dq);
@@ -60,6 +60,9 @@ public static class Program
 
 internal static partial class Harness
 {
+    // Exceptions an async void raised (SafeContext): textfit counts a page's Show among its WRONG.
+    internal static int Unhandled;
+
     [System.Runtime.InteropServices.LibraryImport("user32.dll")]
     private static partial IntPtr SendMessageW(IntPtr hWnd, uint msg, nint wParam, IntPtr lParam);
 
@@ -70,6 +73,11 @@ internal static partial class Harness
     private static Grid s_box = new();
 
     public static void Log(string s) => File.AppendAllText(s_out, s + Environment.NewLine);
+
+    // The player's poll period, which reads an offline fetch under way.
+    private const int OfflinePollMs = 1000;
+
+    private static readonly FieldInfo OfflineEngine = typeof(Offline).GetField("_engine", BindingFlags.Instance | BindingFlags.NonPublic)!;
 
     public static async void Run()
     {
@@ -88,15 +96,25 @@ internal static partial class Harness
             if (s_canvas.XamlRoot is { } root) Ui.FollowScale(root);
             string only = Environment.GetEnvironmentVariable("HARNESS_ONLY") ?? "";
             foreach (var (name, test) in new (string, Func<Task>)[]
-                { ("bar", TestBar), ("states", TestStates), ("tiles", TestTiles), ("rows", TestRows), ("fills", TestFills), ("stale", TestStale), ("transport", TestTransport), ("chrome", TestChrome), ("frame", TestFrame), ("resize", TestResize), ("backdrop", TestBackdrop),("layout", TestLayout), ("cards", TestCards), ("pane", TestPane), ("rail", TestRail),("pages", TestPages), ("offline", TestOffline), ("cost", TestCost), ("memory", TestMemory), ("fixes", TestFixes), ("wash", TestWash), ("avatar", TestAvatar), ("hearts", TestHearts), ("fonts", TestFonts), ("back", TestBack), ("tray", TestTray), ("barcost", TestBarCost) })
+                { ("bar", TestBar), ("states", TestStates), ("tiles", TestTiles), ("rows", TestRows), ("fills", TestFills), ("stale", TestStale), ("transport", TestTransport), ("chrome", TestChrome), ("bell", TestBell), ("frame", TestFrame), ("resize", TestResize), ("backdrop", TestBackdrop),("layout", TestLayout), ("cards", TestCards), ("pane", TestPane), ("rail", TestRail),("pages", TestPages), ("offline", TestOffline), ("cost", TestCost), ("memory", TestMemory), ("fixes", TestFixes), ("wash", TestWash), ("avatar", TestAvatar), ("hearts", TestHearts), ("fonts", TestFonts), ("back", TestBack), ("tray", TestTray), ("recap", TestRecap), ("textfit", TestTextFit), ("barcost", TestBarCost), ("slides", TestSlides) })
             {
                 if (only.Length > 0 && !only.Split(',').Contains(name)) continue;
                 // Three minutes of CPU sampling: run only when named.
                 if (only.Length == 0 && name == "barcost") continue;
                 Log("=== " + name);
                 var clock = Stopwatch.StartNew();
+                var offlineEngine = OfflineEngine.GetValue(App.Offline);
                 try { await test(); }
-                catch (Exception ex) { Log("TEST FAILED " + ex); }
+                catch (Exception ex)
+                {
+                    Log("TEST FAILED " + ex);
+                    // A test that threw left its stand-ins: the next starts from the harness's state.
+                    OfflineEngine.SetValue(App.Offline, offlineEngine);
+                    App.Session.SetAccount(new Account());
+                    App.Player.ClearQueue();
+                    App.Player.Current = null;
+                    App.Player.State = PlayState.Stopped;
+                }
                 Log($"--- {name}: {clock.Elapsed.TotalSeconds:0.0} s");
             }
         }
@@ -137,27 +155,12 @@ internal static partial class Harness
             await Host(view.Root, w, 700);
             view.Enter(Collection.Of(new Album { Id = "oa", Name = "Pinned album" }), false, null);
             await Settle(600);
-            double right = view._offlineRow.TransformToVisual(s_box).TransformPoint(new WPoint(view._offlineRow.ActualWidth, 0)).X;
+            double right = view._offlineProgress.TransformToVisual(s_box).TransformPoint(new WPoint(view._offlineProgress.ActualWidth, 0)).X;
             var rows = Descendants<ListViewItem>(view._list.Root).Select(c => c.Tag).OfType<TrackRow>().ToList();
             string marks = string.Join(",", rows.Select(r => r.Track?.Id + ":" + (r._pinned.Visibility == Visibility.Visible ? "mark" : "-")));
-            Log($"w={w}: hero switch {(view._offline.IsOn ? "on" : "off")}, progress '{view._offlineProgress.Text}', switch row ends at {right:0} of {w:0}; rows {marks} -> " +
-                (view._offline.IsOn && view._offlineProgress.Text.Length > 0 && right <= w && marks.Contains("o1:mark") && marks.Contains("o2:-") ? "ok" : "WRONG"));
+            Log($"w={w}: progress '{view._offlineProgress.Text}' in the button row, ends at {right:0} of {w:0}; rows {marks} -> " +
+                (view._offlineProgress.Text.Length > 0 && right <= w && marks.Contains("o1:mark") && marks.Contains("o2:-") ? "ok" : "WRONG"));
             if (w == 480) await Shot(s_box, "offline-hero-480");
-            view.Leave();
-        }
-        {
-            var view = new CollectionView();
-            await Host(view.Root, 1000, 700);
-            view.Enter(Collection.Of(new Album { Id = "oa", Name = "Pinned album" }), false, null);
-            await Settle(600);
-            string key = Library.Key("album", "oa");
-            offline._busy[key] = (false, 1); // an unpin on its way; the album is still pinned
-            view.RenderOffline();
-            bool on = view._offline.IsOn, enabled = view._offline.IsEnabled;
-            offline._busy.Remove(key);
-            view.RenderOffline();
-            Log($"the hero switch of a pinned album while its unpin is on its way: {(on ? "on" : "off")}, {(enabled ? "enabled" : "disabled")} -> " +
-                (!on && !enabled ? "ok" : "WRONG"));
             view.Leave();
         }
         offline.Collections = [];
@@ -207,10 +210,10 @@ internal static partial class Harness
             (still == 1 && moved == 5 && changed == 0 ? "ok" : "WRONG"));
         o.SetVisible(false);
         engine.Calls = 0;
-        await Task.Delay(Timing.OfflineProgressMs * 2 + 200);
+        await Task.Delay(OfflinePollMs * 2 + 200);
         int hidden = engine.Calls;
         o.SetVisible(true);
-        await Task.Delay(300);
+        await Until(() => engine.Calls > 0, 5000); // the reload, not a fixed wait
         int shown = engine.Calls;
         Log($"hidden for two poll periods while a fetch runs: {hidden} engine calls; shown again: {shown} (one reload) -> {(hidden == 0 && shown > 0 ? "ok" : "WRONG")}");
 
@@ -306,6 +309,46 @@ internal static partial class Harness
         Log($"memory, {pages.Length} pages visited with 3 000-track data: managed heap {before.Heap:F1} -> {after.Heap:F1} MB, working set {before.Set:F1} -> {after.Set:F1} MB");
     }
 
+    // My Deezer Year's slides, every layout, laid out as the deck lays them out at three window
+    // sizes, the minimum included: the smallest text, text cut off, whether the slide scrolls.
+    private static async Task TestSlides()
+    {
+        var row = (int i) => new SlideRow { Rank = i + 1, Title = "A rather long track title " + i, Subtitle = "Some Artist", Value = (40 - i) + " plays" };
+        var slides = new (string Name, Slide S)[]
+        {
+            ("text", new Slide { Layout = "text", Lines = ["Your year in music", "Let's look back at 2026 together"] }),
+            ("hero", new Slide { Layout = "hero", Surtitle = "Your first track of the year", Title = "A song with a long title (Remastered 2026)", Subtitle = "The Artist", Caption = "January 1" }),
+            ("list", new Slide { Layout = "list", Title = "Your top 10 tracks", Rows = Enumerable.Range(0, 10).Select(row).ToList() }),
+            ("figures", new Slide { Layout = "figures", Title = "Your routine", Rows = [new() { Title = "Time", Value = "Evening" }, new() { Title = "Day", Value = "Sunday", Place = 7, Of = 7 }, new() { Title = "Month", Value = "August", Place = 8, Of = 12 }] }),
+            ("chips", new Slide { Layout = "chips", Title = "30 genres", Chips = Enumerable.Range(0, 18).Select(i => "Genre number " + i).ToList() }),
+            ("mosaic", new Slide { Layout = "mosaic", Title = "2026", Pictures = Enumerable.Range(0, 12).Select(_ => "").ToList() }),
+            ("calendar", new Slide { Layout = "calendar", Title = "35 days", Caption = "August 23", Months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov"], Days = Enumerable.Range(0, 334).Select(i => i % 9 == 0 ? 1 : 0).ToList() }),
+        };
+        // The deck's slide area at the window's minimum (480 x 400 less the deck's own chrome), a
+        // mid-sized window and a large one.
+        foreach (var (w, h) in new[] { (440.0, 260.0), (780.0, 560.0), (1200.0, 820.0) })
+        {
+            var d = Slides.DensityFor(w, h);
+            foreach (var (name, s) in slides)
+            {
+                var built = Slides.Build(s, large: true, d: d, width: w - 2 * Space.S);
+                var scroll = new ScrollViewer { Content = built, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+                await Host(scroll, w, h);
+                await Settle(150);
+                // The slide's own text: not the glyphs in a scroll bar's template.
+                static bool InScrollBar(DependencyObject e) { for (var p = VisualTreeHelper.GetParent(e); p != null; p = VisualTreeHelper.GetParent(p)) if (p is Microsoft.UI.Xaml.Controls.Primitives.ScrollBar) return true; return false; }
+                var texts = Descendants<TextBlock>(built).Where(t => t.Text.Length > 0 && !InScrollBar(t)).ToList();
+                double smallest = texts.Count > 0 ? texts.Min(t => t.FontSize) : 0;
+                int cut = texts.Count(t => t.IsTextTrimmed && t.TextWrapping == TextWrapping.NoWrap && t.MaxLines == 0 && !(t.Parent is FrameworkElement { Parent: Grid }))
+                    + texts.Count(t => t.ActualWidth > w + 0.5);
+                bool scrolls = scroll.ScrollableHeight > 0.5;
+                string verdict = smallest < 12 ? "ILLEGIBLE" : cut > 0 ? "CUT OFF" : "ok";
+                string small = texts.Count > 0 ? texts.MinBy(t => t.FontSize)!.Text : "";
+                Log($"slide {name} at {w:0} x {h:0} ({d}): smallest text {smallest:0.#} px (\"{small}\"), {texts.Count} texts, cut {cut}, {(scrolls ? "scrolls" : "fits")} -> {verdict}");
+            }
+        }
+    }
+
     // The element alone in a box of exactly this size, whatever the window's size.
     private static async Task Host(FrameworkElement e, double width, double height = 700)
     {
@@ -389,7 +432,8 @@ internal static partial class Harness
                 await Host(page, 1072, 520);
                 await Settle();
                 CoverTint.Apply((LinearGradientBrush)hero.Washed.Background, wash);
-                CoverTint.Apply((LinearGradientBrush)bar.Root.Background, wash);
+                // The bar's wash is a layer of its own under the content (its background is acrylic).
+                CoverTint.Apply((LinearGradientBrush)typeof(PlayerBar).GetField("_wash", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(bar)!, wash);
                 await Settle(Timing.WashFadeMs + 300);
                 var shot = await Shot(page, $"wash-{theme.ToString().ToLowerInvariant()}-{c.Name}");
                 double scale = shot.W / page.ActualWidth;
@@ -404,9 +448,6 @@ internal static partial class Harness
         App.Player.Current = null;
     }
 
-    // The search's top result as its kind's own row or tile (a track row with its heart and More,
-    // an album tile), and the hearts over tiles: shown on a favorite, not on another tile nor on the
-    // account's own playlist.
     // What the now-playing bars cost: the process's CPU over 60 s with a list whose playing row
     // bounces, then paused (the bars at rest), then playing with the window hidden. Not in the
     // default list (three minutes).
@@ -439,6 +480,9 @@ internal static partial class Harness
         App.Player.Current = null;
     }
 
+    // The search's top result as its kind's own row or tile (a track row with its heart and More,
+    // an album tile), and the hearts over tiles: shown on a favorite, not on another tile nor on the
+    // account's own playlist.
     private static async Task TestHearts()
     {
         var tracks = Enumerable.Range(0, 6).Select(i => new Track { Id = "ht" + i, Name = "Song " + i, ArtistLine = "Artist", AlbumName = "Album", DurationMs = 200000 }).ToList();
@@ -466,8 +510,10 @@ internal static partial class Harness
         var heartField = typeof(MediaTile).GetField("_heart", BindingFlags.Instance | BindingFlags.NonPublic)!;
         var grid = TileGrids.Albums();
         grid.SetItems(albums);
+        var account = App.Session.Account;
+        App.Session.SetAccount(account with { UserId = "hu1" }); // the playlist below is this account's own
         var own = TileGrids.Playlists();
-        own.SetItems([new Playlist { Id = "hp", Name = "Mine", OwnerId = App.Session.Account.UserId.Length > 0 ? App.Session.Account.UserId : "nobody" }]);
+        own.SetItems([new Playlist { Id = "hp", Name = "Mine", OwnerId = "hu1" }]);
         var page = new StackPanel { Children = { grid.Root, own.Root } };
         await Host(page, 1000);
         await Settle(500);
@@ -478,6 +524,10 @@ internal static partial class Harness
             bool shown = heart != null && heart.Opacity > 0.5;
             Log($"tile heart {((Album)t.Item!).Id}: favorite {fav}, heart shown {shown} -> {(fav == shown ? "ok" : "WRONG")}");
         }
+        var mine = Descendants<MediaTile>(page).Where(t => t.Item is Playlist { Id: "hp" }).ToList();
+        bool mineHeart = mine.Any(t => heartField.GetValue(t) is Button { Opacity: > 0.5 });
+        Log($"tile heart on the account's own playlist: {mine.Count} tile, heart shown {mineHeart} -> {(mine.Count == 1 && !mineHeart ? "ok" : "WRONG")}");
+        App.Session.SetAccount(account);
         await Shot(page, "tile-hearts");
         // A playing row's bars and a liked row's heart, in both themes.
         Favorites("track:ht1");
@@ -1063,13 +1113,13 @@ internal static partial class Harness
         Log($"lyrics reopened for the same track after a load was left: shown {shown} -> {(shown ? "ok" : "STUCK")}");
         lyrics.Leave();
 
-        // A failed load says so and offers a retry, instead of "no lyrics".
+        // A failed load says so and offers a retry, instead of "no lyrics" (the reason goes to the log).
         App.Library.Store(Library.Key("lyrics", "le"), new Lyrics { Error = "boom" }, DateTime.UtcNow);
         player.Current = new Track { Id = "le", Name = "Song", ArtistLine = "Artist", DurationMs = 200000 };
         lyrics.Enter(null, false, null);
         await Settle();
         var texts = Descendants<TextBlock>(lyrics.Root).Where(b => Shown(b) == "visible").Select(b => b.Text).ToList();
-        bool failed = texts.Any(s => s.Contains("boom")) && Descendants<Button>(lyrics.Root).Any(b => Shown(b) == "visible" && b.Content as string == Loc.S("Action_Retry"));
+        bool failed = texts.Any(s => s.Contains(Loc.S("Page_Error"))) && Descendants<Button>(lyrics.Root).Any(b => Shown(b) == "visible" && b.Content as string == Loc.S("Action_Retry"));
         Log($"lyrics that failed to load: the reason and Retry shown {failed} -> {(failed ? "ok" : "WRONG")}");
         lyrics.Leave();
 
@@ -1085,16 +1135,8 @@ internal static partial class Harness
         App.Session.SetAccount(new Account());
         player.Current = null;
 
-        // Each queued track keeps the list it was played from, for Deezer's listen log; a track
-        // added with Play next keeps the one it had.
-        var first = new Track { Id = "c1", Name = "One", DurationMs = 1000 };
-        var second = new Track { Id = "c2", Name = "Two", DurationMs = 1000 };
-        var fromPlaylist = new ListenContext("playlist_page", "42");
-        player.Play(new[] { first, second }, 0, fromPlaylist);
-        var extra = new Track { Id = "c3", Name = "Three", DurationMs = 1000 };
-        player.PlayNext(extra);
-        bool keeps = player.ContextOf(second) == fromPlaylist && player.ContextOf(extra) == ListenContext.None;
-        Log($"queued tracks keep the list they were played from: {keeps} -> {(keeps ? "ok" : "WRONG")}");
+        // Each queued track keeps the list it was played from: the engine queue holds each row's
+        // context (internal/engine TestRowStartSetsContext); without the engine nothing is queued here.
         player.Reset();
 
         // A collection page plays its rows from its own list.
@@ -1110,6 +1152,19 @@ internal static partial class Harness
         Enumerable.Range(0, n).Select(i => new Track { Id = prefix + i, Name = "Song " + i, ArtistLine = "Artist", AlbumName = "Album", DurationMs = 200000, ArtworkUrl = art == null ? "" : art(i) }).ToList();
 
     private static void Seed(string key, Reply r) => App.Library.Store(key, r, DateTime.UtcNow);
+
+    // Waits until cond holds, checking each frame, for at most timeoutMs (a loaded machine is slower,
+    // not wrong); false when it never held.
+    private static async Task<bool> Until(Func<bool> cond, int timeoutMs)
+    {
+        var clock = Stopwatch.StartNew();
+        while (!cond())
+        {
+            if (clock.ElapsedMilliseconds > timeoutMs) return false;
+            await Task.Delay(16);
+        }
+        return true;
+    }
 
     // The engine's favorites set as the app keeps it ("album:<id>", ...).
     private static void Favorites(params string[] keys) =>
@@ -1160,7 +1215,7 @@ internal static partial class Harness
             (player.PositionMs == 0 && player.DurationMs == 200000 && player.State == PlayState.Loading ? "ok" : "WRONG"));
 
         Log($"poll delay: playing in view {Player.PollDelay(PlayState.Playing, true)}, playing hidden {Player.PollDelay(PlayState.Playing, false)}, loading {Player.PollDelay(PlayState.Loading, true)}, paused {Player.PollDelay(PlayState.Paused, true)} -> " +
-            (Player.PollDelay(PlayState.Playing, true) == Timing.PollFastMs && Player.PollDelay(PlayState.Loading, true) == Timing.PollSlowMs && Player.PollDelay(PlayState.Paused, true) == Timing.PollBackoffMs ? "ok" : "WRONG"));
+            (Player.PollDelay(PlayState.Playing, true) == Timing.PollFastMs && Player.PollDelay(PlayState.Loading, true) == Timing.PollFastMs && Player.PollDelay(PlayState.Loading, false) == Timing.PollSlowMs && Player.PollDelay(PlayState.Paused, true) == Timing.PollBackoffMs ? "ok" : "WRONG"));
 
         bool idleSlow = Enumerable.Range(1, Timing.SlowPollEvery - 1).All(t => Player.ReadsSlow(Timing.PollBackoffMs, t));
         bool fastSlow = Enumerable.Range(1, Timing.SlowPollEvery - 1).Any(t => Player.ReadsSlow(Timing.PollFastMs, t));
@@ -1318,7 +1373,9 @@ internal static partial class Harness
             void On(PlayerFailure f) => raised.Add(f);
             player.Failed += On;
             player.Play(Enumerable.Range(0, 6).Select(i => new Track { Id = "n" + i, DurationMs = 200000 }).ToList(), 1, ListenContext.None);
-            int start = player.QueueIndex;
+            // A skip is the engine's Next (it steps over what Deezer streams nowhere); the cursor
+            // follows when the poll reads the engine's queue, so the skips said (a warning each) are
+            // what is counted.
             for (int i = 0; i < 3; i++)
             {
                 // The engine started each play dispatched since the last failure.
@@ -1327,7 +1384,7 @@ internal static partial class Harness
                 player.Apply(Snap(PlayState.Error, player.Current?.Id ?? "", 95000, 200000) with { PlayOkGen = player._playOkGen, LastError = "no network", LastErrorNetwork = network });
             }
             player.Failed -= On;
-            return (player.QueueIndex - start, raised);
+            return (raised.Count(f => f.Warning), raised);
         }
         var lost = FailThrice(network: true);
         // The network lost, then a phone starts a track: the bar takes its position and length,
@@ -1342,62 +1399,17 @@ internal static partial class Harness
         Log($"the network lost, then the phone plays another track at 0:05: {phoneShown}; a seek sent to the engine {seekSent} -> " +
             (phoneOk && seekSent ? "ok" : "WRONG"));
         var broken = FailThrice(network: false);
-        Log($"three failures in a row: network lost -> cursor moved {lost.Moved} row(s), {lost.Raised.Count} failure(s) \"{lost.Raised.FirstOrDefault()?.Title}\"; track failures -> moved {broken.Moved}, {broken.Raised.Count} failure(s) -> " +
+        Log($"three failures in a row: network lost -> skipped {lost.Moved} time(s), {lost.Raised.Count} failure(s) \"{lost.Raised.FirstOrDefault()?.Title}\"; track failures -> skipped {broken.Moved}, {broken.Raised.Count} failure(s) -> " +
             (lost.Moved == 0 && lost.Raised.Count == 1 && lost.Raised[0].Title == Loc.S("NoInternet_Title") && broken.Moved == 2 && broken.Raised.Count == 3 ? "ok" : "WRONG"));
         player.ClearQueue();
         player.Current = null;
         player.State = PlayState.Stopped;
 
-        var repeatBefore = player.Repeat;
-        player.SetRepeat(RepeatMode.Off);
-        player.Play([new Track { Id = "w0", DurationMs = 200000 }, new Track { Id = "w1", Unavailable = true }, new Track { Id = "w2", Unavailable = true }], 0, ListenContext.None);
-        player.Next();
-        Log($"Next with only unavailable rows ahead: cursor on row {player.QueueIndex} -> {(player.QueueIndex == 0 ? "ok" : "WRONG")}");
-        player.SetRepeat(repeatBefore);
+        // Next over unavailable rows is the engine's rule (QueueNext, internal/engine/poll_test.go):
+        // here Next only dispatches, and the cursor moves when the poll reads the engine.
         player.ClearQueue();
         player.Current = null;
         player.State = PlayState.Stopped;
-
-        // An account switch: the old account's stop still on the chain, a Playing snapshot of its
-        // track read after the stop was dispatched keeps the new account's restored resume point.
-        var queueOwner = typeof(Player).GetField("_queueOwner", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        var resumeMs = typeof(Player).GetField("_resumeMs", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        player.Reset();
-        player.Play([new Track { Id = "rs1", DurationMs = 200000 }], 0, ListenContext.None);
-        queueOwner.SetValue(player, "switch");
-        player.PositionMs = 90000L;
-        player.SaveQueue(wait: true);
-        var stopHeld = Busy();
-        player.Reset();
-        queueOwner.SetValue(player, "");
-        player.Restore("switch");
-        player._playsInFlight = 0;
-        player.Apply(Snap(PlayState.Playing, "old1", 120000, 300000));
-        long kept = (long)resumeMs.GetValue(player)!;
-        stopHeld.SetResult();
-        player.Reset();
-        queueOwner.SetValue(player, "");
-        Log($"account switch, the stop still queued, a Playing snapshot of the old track: resume point {kept} ms -> {(kept == 90000 ? "ok" : "WRONG")}");
-
-        // The same snapshot read while the stop was queued, applied after the stop ran.
-        player.Play([new Track { Id = "rs2", DurationMs = 200000 }], 0, ListenContext.None);
-        queueOwner.SetValue(player, "switch2");
-        player.PositionMs = 90000L;
-        player.SaveQueue(wait: true);
-        await player._playChain.ContinueWith(_ => { });
-        var stopHeld2 = Busy();
-        player.Reset();
-        queueOwner.SetValue(player, "");
-        player.Restore("switch2");
-        player._playsInFlight = 0;
-        var readEarly = Snap(PlayState.Playing, "old2", 120000, 300000);
-        stopHeld2.SetResult();
-        await player._playChain.ContinueWith(_ => { });
-        player.Apply(readEarly);
-        long kept2 = (long)resumeMs.GetValue(player)!;
-        player.Reset();
-        queueOwner.SetValue(player, "");
-        Log($"account switch, a Playing snapshot read before the stop ran, applied after: resume point {kept2} ms -> {(kept2 == 90000 ? "ok" : "WRONG")}");
 
         // Don't recommend on the last track with repeat off: playback stops instead of going on.
         player.SetRepeat(RepeatMode.Off);
@@ -1429,12 +1441,18 @@ internal static partial class Harness
         public int StateNow, LastErrorReads, NowReads, ElsewhereReads;
         public long Version, NowVersion, AwayVersion, PosNow, DurNow;
         public string NowJson = "{\"id\":\"t\"}";
-        public long NowPlayingVersion() => NowVersion;
-        public (int Finished, int State) FinishedState() => (0, StateNow);
-        public long PositionMs() => PosNow;
-        public long DurationMs() => DurNow;
-        public int QueueIndex() => -1;
-        public long QueueVersion() => Version;
+        public void Poll(Span<long> into)
+        {
+            into.Clear();
+            into[(int)PollField.State] = StateNow;
+            into[(int)PollField.Position] = PosNow;
+            into[(int)PollField.Duration] = DurNow;
+            into[(int)PollField.QueueIndex] = -1;
+            into[(int)PollField.QueueVersion] = Version;
+            into[(int)PollField.NowPlayingVersion] = NowVersion;
+            into[(int)PollField.SettingsVersion] = Expired ? 1 : 0;
+            into[(int)PollField.ElsewhereVersion] = AwayVersion;
+        }
         public LastErrorReply LastError() { LastErrorReads++; return new() { Error = "failed" }; }
         public byte[] NowPlayingUtf8() { NowReads++; return System.Text.Encoding.UTF8.GetBytes(NowJson); }
         public string Format() => "";
@@ -1446,8 +1464,7 @@ internal static partial class Harness
         public string Connected() => "";
         public bool Expired;
         public bool SessionExpired() => Expired;
-        public long ElsewhereVersion() => AwayVersion;
-        public long FavoritesVersion() => 0;
+        public bool Private() => false;
         public Elsewhere Elsewhere() { ElsewhereReads++; return new() { Track = new() { Id = "web" }, UntilMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 207000 }; }
     }
 
@@ -1467,7 +1484,8 @@ internal static partial class Harness
         w.AppWindow.IsShownInSwitchers = false;
         w.AppWindow.MoveAndResize(new RectInt32(-28000, -28000, 1200, 800));
         w.AppWindow.Show(false);
-        await Task.Delay(1500);
+        await Until(() => rows.XamlRoot != null && rows.ActualHeight > 0, 10000);
+        await Settle(200);
         var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(w);
         double s = rows.XamlRoot.RasterizationScale;
         var origin = new NativeMethods.POINT();
@@ -1490,6 +1508,29 @@ internal static partial class Harness
         unsafe { SendMessageW(hwnd, NativeMethods.WM_GETMINMAXINFO, 0, (IntPtr)(&info)); }
         Log($"minimum size {info.ptMinTrackSize.X / s:0} x {info.ptMinTrackSize.Y / s:0} -> {(Math.Abs(info.ptMinTrackSize.X / s - Size.WindowMinWidth) <= 1 && Math.Abs(info.ptMinTrackSize.Y / s - Size.WindowMinHeight) <= 1 ? "ok" : "WRONG")}");
         w.Close();
+    }
+
+    // The bell's count: the whole badge, digits included, inside the button (whose template cuts at
+    // its rounded corners), and drawn: the badge's pixels in the shot are as wide and high as laid out.
+    private static async Task TestBell()
+    {
+        var inbox = new InboxButton();
+        var row = new StackPanel { Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0x20, 0x20, 0x20)), RequestedTheme = ElementTheme.Dark, Children = { inbox.Root } };
+        var badge = (Border)typeof(InboxButton).GetField("_badge", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(inbox)!;
+        var show = typeof(InboxButton).GetMethod("Show", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        await Host(row, 48, Size.TitleBar);
+        await Settle(400);
+        foreach (int n in new[] { 3, 25, 140 })
+        {
+            show.Invoke(inbox, [n]);
+            await Settle(300);
+            var at = badge.TransformToVisual(inbox.Root).TransformBounds(new Windows.Foundation.Rect(0, 0, badge.ActualWidth, badge.ActualHeight));
+            var digits = Descendants<TextBlock>(badge).First(t => t.Text.Length > 0);
+            var text = digits.TransformToVisual(badge).TransformBounds(new Windows.Foundation.Rect(0, 0, digits.ActualWidth, digits.ActualHeight));
+            bool inside = text.Left >= 0 && text.Right <= badge.ActualWidth && at.Left >= 0 && at.Top >= 0 && at.Right <= inbox.Root.ActualWidth && at.Bottom <= inbox.Root.ActualHeight;
+            Log($"{n}: button {inbox.Root.ActualWidth}x{inbox.Root.ActualHeight}, badge {at.Left:0.#},{at.Top:0.#} to {at.Right:0.#},{at.Bottom:0.#}, digits {text.Left:0.#},{text.Top:0.#} to {text.Right:0.#},{text.Bottom:0.#} of {badge.ActualWidth:0.#}x{badge.ActualHeight:0.#} -> " + (inside ? "ok" : "WRONG"));
+            await Shot(row, "bell-" + n);
+        }
     }
 
     // The title bar at three widths (height, search width, the gap between the last button and
@@ -1524,8 +1565,14 @@ internal static partial class Harness
                     Log($"  search text center {text.TransformToVisual(search.Root).TransformPoint(new WPoint(0, text.ActualHeight / 2)).Y - search.Root.ActualHeight / 2:+0.0;-0.0;0} from the box's");
             }
         }
-        // The title-bar flyout's panel, with the name and plan its opening fills in.
-        var holder = (StackPanel)((Flyout)account.Flyout).Content;
+        // The title-bar flyout's panel, with the name and plan its opening fills in (built on the
+        // first opening: opened once and closed here).
+        var accountFlyout = (Flyout)account.Flyout;
+        accountFlyout.ShowAt(account);
+        await Settle(300);
+        accountFlyout.Hide();
+        await Settle(200);
+        var holder = (StackPanel)accountFlyout.Content;
         var panel = holder.Children.OfType<Border>().First();
         var flyout = (StackPanel)panel.Child;
         var who = (StackPanel)flyout.Children[0];
@@ -1565,8 +1612,6 @@ internal static partial class Harness
             (logo.ActualWidth == Size.AppIcon && logo.ActualHeight == Size.AppIcon && drawn ? "ok" : "WRONG"));
     }
 
-    // A search refined in the box, then a page opened from it: Back shows the refined search,
-    // not the query the search page was first opened with.
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
     private struct BitmapInfoHeader { public int Size, Width, Height; public short Planes, BitCount; public int Compression, SizeImage, XPels, YPels, ClrUsed, ClrImportant; }
     [System.Runtime.InteropServices.LibraryImport("gdi32.dll")]
@@ -1653,11 +1698,13 @@ internal static partial class Harness
                 }
             }
         }
-        Loc.SetLanguage("");
+        Loc.SetLanguage("en-US"); // the harness's language (HarnessApp), not the machine's
         foreach (var w in wrongs) Log("  WRONG " + w);
-        Log($"tray menu drawn in {variants} variants (7 languages, 100 and 150 %, light and dark) -> {(wrongs.Count == 0 ? "ok" : "WRONG")}");
+        Log($"tray menu drawn in {variants} variants ({Loc.Languages.Length - 1} languages, 100 and 150 %, light and dark) -> {(wrongs.Count == 0 ? "ok" : "WRONG")}");
     }
 
+    // A search refined in the box, then a page opened from it: Back shows the refined search,
+    // not the query the search page was first opened with.
     private static async Task TestBack()
     {
         App.Session.SignedIn = true;
@@ -1700,7 +1747,11 @@ internal static partial class Harness
             Log($"probe {f}: 'a1' {probe.ActualWidth:0.0} wide");
         }
         foreach (var f in probes.Skip(1))
-            Log($"  the app's font draws {(drawn[AppFont].SequenceEqual(drawn[f]) ? "THE SAME as" : "unlike")} {f}");
+        {
+            bool same = drawn[AppFont].SequenceEqual(drawn[f]);
+            // Drawn as the system font, Inter did not load (the census compares only the name asked for).
+            Log($"  the app's font draws {(same ? "THE SAME as" : "unlike")} {f}{(same && f.StartsWith("Segoe") ? " WRONG" : "")}");
+        }
 
         var names = new Dictionary<Style, string>();
         foreach (var kv in Application.Current.Resources)
@@ -1763,7 +1814,7 @@ internal static partial class Harness
         {
             ("Home", () => new HomeView(), null, null),
             ("Charts", () => new ChartsView(), null, null),
-            ("Recent", () => new RecentView(), null, v => { var r = (RecentView)v; r._total.Text = "12 h 5 min"; r._recent.SetItems(tracks); r._state.ShowContent(); }),
+            ("Recent", () => new RecentView(), null, v => { var r = (RecentView)v; r._recent.SetItems(tracks); r._state.ShowContent(); }),
             ("Playlists", () => new PlaylistsView(), null, null),
             ("Search", () => new SearchView(), null, v =>
             {
@@ -1927,7 +1978,6 @@ internal static partial class Harness
             ("Recent", new RecentView(), null, v =>
             {
                 var recent = (RecentView)v;
-                recent._total.Text = "12 h 5 min";
                 recent._recent.SetItems(tracks);
                 recent._state.ShowContent();
             }),
@@ -2026,18 +2076,52 @@ internal static partial class Harness
         Log($"track: {details.RowDefinitions.Count} detail rows, {credits.RowDefinitions.Count} credit rows, title '{track._hero._title.Text}' -> {(details.RowDefinitions.Count == 10 && credits.RowDefinitions.Count == 2 ? "ok" : "WRONG")}");
         await Shot(s_box, "track");
 
+        // Its own artist, so -Only pages does not lean on what layout or fonts seeded.
+        Seed(Library.Key("artist", "hp-artist"), new ArtistProfile { Artist = new ArtistInfo { Id = "hp-artist", Name = "Artist" } });
         foreach (double w in new[] { 1000.0, 600 })
         {
             var artist = new ArtistView();
             await Host(artist.Root, w, 700);
-            artist.Enter("x", false, null);
+            artist.Enter("hp-artist", false, null);
             await Settle(600);
-            var person = Descendants<PersonPicture>(artist.Root).First();
+            var person = Descendants<PersonPicture>(artist.Root).FirstOrDefault();
+            if (person == null)
+            {
+                Log($"artist w={w}: no picture WRONG");
+                artist.Leave();
+                continue;
+            }
             var box = (FrameworkElement)VisualTreeHelper.GetParent(VisualTreeHelper.GetParent(person));
             var shown = person.TransformToVisual(box).TransformBounds(new Windows.Foundation.Rect(0, 0, person.ActualWidth, person.ActualHeight));
-            Log($"artist w={w}: picture box {box.ActualWidth:0}, picture drawn {shown.Width:0} -> {(Math.Abs(shown.Width - box.ActualWidth) < 1 ? "fits" : "CLIPPED")}");
+            bool fits = Shown(person) == "visible" && box.ActualWidth > 0 && Math.Abs(shown.Width - box.ActualWidth) < 1;
+            Log($"artist w={w}: picture {Shown(person)}, box {box.ActualWidth:0}, picture drawn {shown.Width:0} -> {(fits ? "fits" : "CLIPPED")}");
             artist.Leave();
         }
+    }
+
+    // The Library's My Deezer Year banner and Stats' (no Close), with a story and without, build and
+    // lay out (the banner asked for a style the app did not have and threw), with their bounds.
+    private static async Task TestRecap()
+    {
+        PageReads.RecapShown = true;
+        try
+        {
+            var banner = await YearView.Banner();
+            var stats = await YearView.Banner(closable: false);
+            PageReads.RecapShown = false;
+            var noStats = await YearView.Banner(closable: false);
+            var noBanner = await YearView.Banner();
+            var panel = new StackPanel { Spacing = 8, Padding = new Thickness(8), Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["ApplicationPageBackgroundThemeBrush"], Children = { banner!, stats! } };
+            await Host(panel, 700, 260);
+            foreach (var (name, e) in new (string, FrameworkElement?)[] { ("banner", banner), ("Stats banner", stats) })
+            {
+                var at = e!.TransformToVisual(panel).TransformPoint(default);
+                Log($"recap {name}: {at.X:0},{at.Y:0} {e.ActualWidth:0}x{e.ActualHeight:0} {(e.ActualHeight > 0 ? "ok" : "WRONG")}");
+            }
+            Log($"recap banner without a story: {(noBanner == null && noStats == null ? "none, ok" : "WRONG")}");
+            await Shot(panel, "recap");
+        }
+        finally { PageReads.RecapShown = false; }
     }
 
     // Costs, with local pictures (one 64 px PNG copied per URL): bitmaps made while a 3 000-row
@@ -2062,30 +2146,30 @@ internal static partial class Harness
             double single = fitClock.Elapsed.TotalMilliseconds;
             Log($"combo filled with {count} items one by one: {fit:0.00} ms on the UI thread, {unfitted:0.00} ms unfitted, one fit of all {single:0.00} ms; fitted width {fitted.MinWidth:0} = {once.MinWidth:0} -> {(fitted.MinWidth == once.MinWidth ? "ok" : "WRONG")}");
         }
-        var player = App.Player;
-        var owner = typeof(Player).GetField("_queueOwner", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        player.Reset();
-        player.Play(Enumerable.Range(0, 3000).Select(i => new Track { Id = "k" + i, Name = "Song " + i, ArtistLine = "Artist", AlbumName = "Album", DurationMs = 200000, ArtworkUrl = "https://example.invalid/" + i + ".jpg" }).ToList(), 0, new ListenContext("playlist_page", "1"));
-        owner.SetValue(player, "cost");
-        player.SaveQueue();
-        var clock = Stopwatch.StartNew();
-        for (int i = 0; i < 10; i++) player.SaveQueue();
-        double save = clock.Elapsed.TotalMilliseconds / 10;
-        player.SaveQueue(wait: true);
-        player.Reset();
-        owner.SetValue(player, "");
+        var clock = new Stopwatch();
+        // A style looked up in the app's resources, as every row bind, text and icon does.
         clock.Restart();
-        player.Restore("cost");
-        double restore = clock.Elapsed.TotalMilliseconds;
-        Log($"3 000-track queue on the UI thread: save {save:0.0} ms, restore {restore:0.0} ms ({player.Queue.Count} restored)");
-        player.Reset();
-        owner.SetValue(player, "");
+        Style? looked = null;
+        for (int i = 0; i < 10_000; i++) looked = Ui.Styles.RowTitle;
+        double styles = clock.Elapsed.TotalMilliseconds;
+        clock.Restart();
+        for (int i = 0; i < 10_000; i++) looked = Ui.TextStyle(TextKind.SecondaryCaption);
+        Log($"10 000 style lookups: Styles.RowTitle {styles:0.00} ms, TextStyle {clock.Elapsed.TotalMilliseconds:0.00} ms -> {(looked != null ? "ok" : "WRONG")}");
+        // The host's side of one filter of a 3 000-row list: the ids the engine sends ordered over
+        // the rows the page holds.
+        var rows3000 = Enumerable.Range(0, 3000).Select(i => new Track { Id = "f" + i, Name = "Título " + i, ArtistLine = "Artiste " + i % 97, AlbumName = "Album " + i % 301, DurationMs = i, ArtworkUrl = "https://example.invalid/" + i + ".jpg" }).ToArray();
+        byte[] idsJson = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(rows3000.Select(t => t.Id).Reverse().ToArray(), WireJson.Default.StringArray);
+        clock.Restart();
+        IReadOnlyList<Track> ordered = [];
+        for (int i = 0; i < 10; i++) ordered = ListControls<Track>.InOrder(rows3000, System.Text.Json.JsonSerializer.Deserialize(idsJson, WireJson.Default.StringArray)!, t => t.Id);
+        double byIds = clock.Elapsed.TotalMilliseconds / 10;
+        Log($"one filter of 3 000 rows on the host: {idsJson.Length / 1024} KB of ids ordered over the page's rows {byIds:0.00} ms -> {(ordered.Count == 3000 && ordered[0].Id == "f2999" ? "ok" : "WRONG")}");
         // Only pictures up to a tile's size are kept: a widened tile's larger decodes are not.
         var picCache = Ui.s_bitmaps;
         int keptBefore = picCache.Count;
         for (int wider = 1; wider <= 4; wider++)
-            Ui.Bitmap("https://example.invalid/wide.png", Size.Tile + wider * Size.TileDecodeStep, reuse: true);
-        Ui.Bitmap("https://example.invalid/tile.png", Size.Tile, reuse: true);
+            Ui.Bitmap(new Uri(Path.Combine(s_dir, "wide.png")).AbsoluteUri, Size.Tile + wider * Size.TileDecodeStep, reuse: true); // file: URIs: no DNS lookup
+        Ui.Bitmap(new Uri(Path.Combine(s_dir, "tile.png")).AbsoluteUri, Size.Tile, reuse: true);
         int added = picCache.Count - keptBefore;
         Log($"pictures kept after four widened-tile decodes and one tile-size decode: {added} -> {(added == 1 ? "ok" : "WRONG")}");
 
@@ -2148,6 +2232,22 @@ internal static partial class Harness
         await Settle(500);
         Log($"3 000-row list, 6 000 px down and back: {sources.Count} pictures, {down} bitmaps going down, {bitmaps.Count} after coming back -> " +
             (bitmaps.Count > sources.Count ? "pictures are MADE AGAIN" : "each picture made once"));
+
+        // 50 filters on the 3 000 rows: the rows the list keeps (TrackList._rows, each re-rendered on
+        // every change) against the rows realized.
+        var rowsKept = typeof(TrackList).GetField("_rows", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        page.ChangeView(null, 0, null, true);
+        for (int f = 0; f < 50; f++)
+        {
+            int k = 2 + f % 7, r = f % k;
+            list.Update(tracks.Where((_, i) => i % k == r).ToList());
+            await Settle(30);
+        }
+        list.Update(tracks);
+        await Settle(300);
+        int rowsNow = ((System.Collections.ICollection)rowsKept.GetValue(list)!).Count;
+        int realized = Descendants<FrameworkElement>(list.Root).Count(e => e.Tag is TrackRow);
+        Log($"50 filters on 3 000 rows: {rowsNow} rows kept, {realized} realized -> {(rowsNow <= 2 * realized ? "ok" : "ROWS KEPT PAST THEIR CONTAINERS")}");
 
         GC.Collect();
         GC.WaitForPendingFinalizers();
@@ -2423,23 +2523,9 @@ internal static partial class Harness
         Log($"Play on a pinned song queues it: {plays} -> {(plays ? "ok" : "WRONG")}");
         player.Reset();
 
-        static Track T(string id) => new() { Id = id, Name = id, DurationMs = 1000 };
-        if (player.Shuffle) player.SetShuffle(false);
-        player.Play(new[] { T("q0"), T("q1"), T("q2"), T("q3") }, 0, ListenContext.None);
-        player.Enqueue(new[] { T("x") }, ListenContext.None);
-        player.Move(1, 3);
-        player.Enqueue(new[] { T("y") }, ListenContext.None);
-        string moved = string.Join(",", player.Queue.Select(t => t.Id));
-        Log($"added, dragged past the next rows, then another added: {moved} -> {(moved == "q0,y,q1,q2,x,q3" ? "ok" : "WRONG")}");
-        player.Reset();
-        player.Play(new[] { T("q0"), T("q1"), T("q2"), T("q3") }, 0, ListenContext.None);
-        player.Enqueue(new[] { T("x") }, ListenContext.None);
-        player.SetShuffle(true);
-        player.Enqueue(new[] { T("z") }, ListenContext.None);
-        int at = player.Queue.Select(t => t.Id).ToList().IndexOf("z");
-        Log($"added, shuffled, then another added: at row {at} after the playing one at {player.QueueIndex} -> {(at == player.QueueIndex + 1 ? "ok" : "WRONG")}");
-        player.SetShuffle(false);
-        player.Reset();
+        // Where added rows go (after a drag, with shuffle on) is the engine queue's rule now
+        // (internal/engine TestEngineQueueInsertNextAndAppend, internal/queue TestShuffleAppendKeepsPlayedPrefix):
+        // here Enqueue only sends the rows to the engine.
         static List<string> Texts(IEnumerable<MenuFlyoutItemBase> items) => items.Select(i => i switch { MenuFlyoutSubItem s => s.Text, ToggleMenuFlyoutItem g => g.Text, MenuFlyoutItem m => m.Text, _ => "-" }).ToList();
         App.Session.SetAccount(new Account { UserId = "me", Name = "Me", LoggedIn = true });
         App.Library.Store(Library.PlaylistsKey, new PlaylistsReply { Playlists = [new Playlist { Id = "pm", Name = "Mine", OwnerId = "me" }, new Playlist { Id = "po", Name = "Theirs", OwnerId = "other" }] }, DateTime.UtcNow);
@@ -2582,6 +2668,7 @@ internal static partial class Harness
         var row = new TrackRow(new Grid(), new Button(), _ => { });
         row.Bind(new Track { Id = "or", Name = "Row", ArtistLine = "A", DurationMs = 1000 }, 0, new RowOptions(false));
         row.SetHover(true);
+        bool rowBuilt = row._like != null; // a heart never built reads disabled too
         bool rowHeart = row._like?.IsEnabled ?? false;
         var lists = new PlaylistsView();
         await Host(lists.Root, 1000);
@@ -2610,6 +2697,10 @@ internal static partial class Harness
         bool albumArtist = Descendants<TextBlock>(view.Root).Any(tb => tb.Inlines.OfType<Microsoft.UI.Xaml.Documents.Hyperlink>().Any());
         view.Leave();
         await App.Offline.SetModeAsync(false);
+        view.Enter(new Collection(CollectionKind.Album, "oa4", "Album", "Artist", "") { ArtistId = "ar9" }, false, null);
+        await Settle(100);
+        bool albumArtistOnline = Descendants<TextBlock>(view.Root).Any(tb => tb.Inlines.OfType<Microsoft.UI.Xaml.Documents.Hyperlink>().Any());
+        view.Leave();
         var (colHeartShown, colHeartEnabled) = (colHeart.Visibility, colHeart.IsEnabled); // the view is entered again below
         // A mode change while a track plays reaches the bar, the queue pane and Home's Flow moods
         // with no render call: the bar's heart and artist link, the queue's Save as playlist, a mood.
@@ -2623,7 +2714,7 @@ internal static partial class Harness
         var moodsHome = new HomeView();
         moodsHome.Enter(null, false, null);
         var mood = new Button();
-        ((StackPanel)typeof(HomeView).GetField("_moods", Hidden)!.GetValue(moodsHome)!).Children.Add(mood);
+        ((Panel)typeof(HomeView).GetField("_moods", Hidden)!.GetValue(moodsHome)!).Children.Add(mood); // a WrapPanel
         var barLike = (Button)typeof(PlayerBar).GetField("_like", Hidden)!.GetValue(bar)!;
         var barLink = (Control)typeof(PlayerBar).GetField("_artist", Hidden)!.GetValue(bar)!;
         var paneSave = (Button)typeof(QueuePane).GetField("_save", Hidden)!.GetValue(modePane)!;
@@ -2639,9 +2730,9 @@ internal static partial class Harness
             (!modeOn.Any(e => e) && modeOff.All(e => e) ? "ok" : "WRONG"));
         engineField.SetValue(App.Offline, realEngine);
         Log($"offline: bar heart enabled {barHeart}, Track page Like {pageLike}, Radio {pageRadio}, hero Download {heroDownload}; a collection's heart {colHeartShown}, enabled {colHeartEnabled}; " +
-            $"row heart {rowHeart}, New playlist {newPlaylist}, queue Save as playlist {queueSave}, a mix's Save as playlist {mixSave}, bar artist link {barArtist}, album artist link {albumArtist} -> " +
+            $"row heart built {rowBuilt}, enabled {rowHeart}, New playlist {newPlaylist}, queue Save as playlist {queueSave}, a mix's Save as playlist {mixSave}, bar artist link {barArtist}, album artist link {albumArtist} (online {albumArtistOnline}) -> " +
             (!barHeart && !pageLike && !pageRadio && !heroDownload && colHeartShown == Visibility.Visible && !colHeartEnabled
-             && !rowHeart && !newPlaylist && !queueSave && !mixSave && !barArtist && !albumArtist ? "ok" : "WRONG"));
+             && rowBuilt && !rowHeart && !newPlaylist && !queueSave && !mixSave && !barArtist && !albumArtist && albumArtistOnline ? "ok" : "WRONG"));
         // Download clicked during a pin's fetch: the fetch's progress does not enable it again
         // while the download runs.
         var held = new TaskCompletionSource();
@@ -2722,7 +2813,10 @@ internal static partial class Harness
         App.Session.SetAccount(new Account { UserId = "me", Name = "Me", LoggedIn = true, Premium = false });
         await Settle(100);
         bool freeDownload = ((Button)typeof(CollectionView).GetField("_download", Hidden)!.GetValue(view)!).IsEnabled;
-        bool freeOffline = ((ToggleSwitch)typeof(CollectionView).GetField("_offline", Hidden)!.GetValue(view)!).IsEnabled;
+        // Available offline is in the page's More menu (Menus.OfflineItem).
+        var freeItems = new List<MenuFlyoutItemBase>();
+        typeof(CollectionView).GetMethod("FillMore", Hidden)!.Invoke(view, [freeItems]);
+        bool freeOffline = freeItems.OfType<MenuFlyoutItem>().FirstOrDefault(i => i.Text == Loc.S("Offline_Available"))?.IsEnabled ?? true;
         view.Leave();
         Log($"an album shown, then a Free account read: Download enabled {freeDownload}, Available offline enabled {freeOffline} -> {(!freeDownload && !freeOffline ? "ok" : "WRONG")}");
         App.Session.SetAccount(new Account());
@@ -2742,12 +2836,15 @@ internal static partial class Harness
         await Host(button, 100, 80);
         App.Session.SetAccount(new Account { UserId = "1", Picture = url, Name = "Test User", LoggedIn = true });
         var picture = (PersonPicture)button.Content;
+        var ended = new TaskCompletionSource();
         if (picture.ProfilePicture is BitmapImage image)
         {
-            image.ImageOpened += (_, _) => Log($"opened {image.PixelWidth}x{image.PixelHeight} after {sw.ElapsedMilliseconds} ms");
-            image.ImageFailed += (_, e) => Log($"FAILED '{e.ErrorMessage}' after {sw.ElapsedMilliseconds} ms");
+            image.ImageOpened += (_, _) => { Log($"opened {image.PixelWidth}x{image.PixelHeight} after {sw.ElapsedMilliseconds} ms"); ended.TrySetResult(); };
+            image.ImageFailed += (_, e) => { Log($"FAILED '{e.ErrorMessage}' after {sw.ElapsedMilliseconds} ms"); ended.TrySetResult(); };
         }
-        await Settle(8000);
+        else ended.TrySetResult();
+        await Task.WhenAny(ended.Task, Task.Delay(30000)); // the picture's end, not a fixed wait
+        await Settle(200);
         Log("avatar shows " + (picture.ProfilePicture == null ? "initials" : "the picture"));
         await Shot(button, "avatar");
     }

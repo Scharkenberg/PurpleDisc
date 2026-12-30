@@ -31,7 +31,7 @@ struct LoginView: View {
                                     .foregroundStyle(Palette.accent)
                                     .accessibilityHidden(true)
                             }
-                            Text("Purple Disc")
+                            Text(verbatim: "Purple Disc")
                                 .font(.inter(.largeTitle).bold())
                                 .foregroundStyle(.white)
                             Text("Sign in with your Deezer account to stream your library, playlists and Flow.")
@@ -197,7 +197,9 @@ final class WebLoginViewController: UIViewController {
         ) { [weak self] in
             DispatchQueue.main.async {
                 guard let self, self.isActive else { return }
-                self.webView.load(URLRequest(url: URL(string: "https://www.deezer.com/login")!))
+                PageTrackers.attach(self.webView) { [weak self] in
+                    self?.webView.load(URLRequest(url: URL(string: "https://www.deezer.com/login")!))
+                }
                 self.pollTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
                     self?.checkCookie()
                 }
@@ -208,7 +210,7 @@ final class WebLoginViewController: UIViewController {
     private func checkCookie() {
         guard isActive, !resolved else { return }
         webView.configuration.websiteDataStore.httpCookieStore.getAllCookies { [weak self] cookies in
-            guard let arl = cookies.first(where: { $0.name == "arl" && $0.domain.contains("deezer.com") }) else { return }
+            guard let arl = cookies.first(where: { $0.name == "arl" && ($0.domain == "deezer.com" || $0.domain.hasSuffix(".deezer.com")) }) else { return }
             DispatchQueue.main.async {
                 guard let self, self.isActive, !self.resolved else { return }
                 self.resolved = true

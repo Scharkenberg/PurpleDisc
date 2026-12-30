@@ -1,0 +1,118 @@
+name: build terminal app
+
+# The decoders and the audio output are C (cgo) on every OS, so each target builds on its own
+# system; macOS x86_64 is cross-built on the arm64 runner.
+on:
+  workflow_dispatch:
+    inputs:
+      os:
+        description: Which systems to build for
+        type: choice
+        options: [all, linux, macos, windows]
+        default: all
+  workflow_call:
+    inputs:
+      os:
+        type: string
+        default: all
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: linux/${{ matrix.goarch }}
+    if: contains(fromJSON('["all", "linux"]'), inputs.os)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { goarch: amd64, runner: ubuntu-24.04 }
+          - { goarch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    env:
+      OUT: purpledisc-tui-linux-${{ matrix.goarch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5"
+      - name: Install ALSA
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+      - name: Build
+        run: go build -trimpath -pgo=corelib/default.pgo -ldflags "-s -w -X main.version=$GITHUB_REF_NAME" -o "$OUT" ./cmd/purpledisc
+      - uses: ./.github/actions/setup-upx
+      - name: Pack with UPX and start the packed app
+        run: |
+          "$UPX_EXE" -q --ultra-brute --lzma "$OUT"
+          "$UPX_EXE" -q -t "$OUT"
+          "./$OUT" -version
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.OUT }}
+          path: ${{ env.OUT }}
+          if-no-files-found: error
+
+  # Not packed: UPX has no macOS support, and a packed Mach-O cannot be signed.
+  macos:
+    name: darwin/${{ matrix.goarch }}
+    if: contains(fromJSON('["all", "macos"]'), inputs.os)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { goarch: arm64, clang: arm64 }
+          - { goarch: amd64, clang: x86_64 }
+    runs-on: macos-latest
+    env:
+      OUT: purpledisc-tui-darwin-${{ matrix.goarch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5"
+      - name: Build
+        env:
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: "1"
+          CGO_CFLAGS: -O2 -g -arch ${{ matrix.clang }}
+          CGO_LDFLAGS: -arch ${{ matrix.clang }}
+        run: |
+          go build -trimpath -pgo=corelib/default.pgo -ldflags "-s -w -X main.version=$GITHUB_REF_NAME" -o "$OUT" ./cmd/purpledisc
+          lipo "$OUT" -verify_arch ${{ matrix.clang }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.OUT }}
+          path: ${{ env.OUT }}
+          if-no-files-found: error
+
+  windows:
+    name: windows/amd64
+    if: contains(fromJSON('["all", "windows"]'), inputs.os)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      OUT: purpledisc-tui-windows-amd64.exe
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5"
+      - name: Build
+        env:
+          CGO_ENABLED: "1"
+          CC: x86_64-w64-mingw32-gcc # preinstalled on the runner
+        run: go build -trimpath -pgo=corelib/default.pgo -ldflags "-s -w -X main.version=$GITHUB_REF_NAME -extldflags=-static" -o "$OUT" ./cmd/purpledisc
+      - uses: ./.github/actions/setup-upx
+      - name: Pack with UPX and start the packed app
+        run: |
+          "$UPX_EXE" -q --ultra-brute --lzma "$OUT"
+          "$UPX_EXE" -q -t "$OUT"
+          "./$OUT" -version
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.OUT }}
+          path: ${{ env.OUT }}
+          if-no-files-found: error

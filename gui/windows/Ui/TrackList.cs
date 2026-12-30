@@ -54,6 +54,9 @@ internal sealed class TrackList
         }
     }
 
+    // The liked list: each row says on hover when it was liked.
+    public bool LikedDates { get; set; }
+
     public bool ShowAlbum
     {
         get => _showAlbum;
@@ -126,15 +129,15 @@ internal sealed class TrackList
         Root.Loaded += (_, _) =>
         {
             Refresh();
-            App.Player.TrackChanged += Refresh;
-            App.Player.LikeChanged += Refresh;
+            App.Player.TrackChanged += Marks;
+            App.Player.LikeChanged += Marks;
             App.Offline.Changed += Refresh;
             Episodes.Changed += Refresh;
         };
         Root.Unloaded += (_, _) =>
         {
-            App.Player.TrackChanged -= Refresh;
-            App.Player.LikeChanged -= Refresh;
+            App.Player.TrackChanged -= Marks;
+            App.Player.LikeChanged -= Marks;
             App.Offline.Changed -= Refresh;
             Episodes.Changed -= Refresh;
         };
@@ -143,6 +146,11 @@ internal sealed class TrackList
     public object? Header
     {
         set => _list!.Header = value;
+    }
+
+    public object? Footer
+    {
+        set => _list!.Footer = value;
     }
 
     public Thickness Padding
@@ -248,7 +256,7 @@ internal sealed class TrackList
 
     private void Bind(TrackRow row, Track t, int index)
     {
-        row.Bind(t, index, new RowOptions(_showAlbum && _albumFits, _mode == ListMode.Queue ? App.Player.QueueIndex : -1));
+        row.Bind(t, index, new RowOptions(_showAlbum && _albumFits, _mode == ListMode.Queue ? App.Player.QueueIndex : -1, LikedDates));
         row.Container.ContextFlyout = t.Id.Length == 0 ? null : _menu;
     }
 
@@ -259,6 +267,18 @@ internal sealed class TrackList
     }
 
     public void Refresh() => Refresh("");
+
+    // The playing track or a like moved: each row's marks only (playing, played, heart), not its texts.
+    private void Marks(string id) => Marks();
+
+    // The playing row moved in the queue: marks and state only, no row rebound.
+    public void RefreshMarks() => Marks();
+
+    private void Marks()
+    {
+        int queueIndex = _mode == ListMode.Queue ? App.Player.QueueIndex : -1;
+        foreach (var row in _rows) row.Mark(queueIndex);
+    }
 
     private void Refresh(string id)
     {

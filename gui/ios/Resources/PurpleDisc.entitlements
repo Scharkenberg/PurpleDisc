@@ -9,5 +9,10 @@
 	     Networking); simulator builds don't need it. -->
 	<key>com.apple.developer.networking.multicast</key>
 	<true/>
+	<!-- Shared with the widget extension: what the widget shows (docs/IOS_WIDGET.md). -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.dev.scharkenberg.PurpleDisc</string>
+	</array>
 </dict>
 </plist>

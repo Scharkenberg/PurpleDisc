@@ -10,6 +10,12 @@
             "value": "يكتشف Purple Disc أجهزة Purple Disc Connect الأخرى ويستضيف التحكم بالهاتف عن بُعد عبر شبكتك المحلية."
           }
         },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Purple Disc findet andere Purple Disc Connect-Geräte und stellt die Smartphone-Fernbedienung in deinem lokalen Netzwerk bereit."
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
@@ -22,6 +28,12 @@
             "value": "Purple Disc détecte les autres appareils Purple Disc Connect et héberge la télécommande du téléphone sur votre réseau local."
           }
         },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Purple Disc מאתר מכשירי Purple Disc Connect אחרים ומארח את השלט מהטלפון ברשת המקומית שלך."
+          }
+        },
         "hi": {
           "stringUnit": {
             "state": "translated",
@@ -32,6 +44,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Purple Disc обнаруживает другие устройства Purple Disc Connect и запускает пульт для телефона в вашей локальной сети."
+          }
+        },
+        "sq": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Purple Disc zbulon pajisje të tjera Purple Disc Connect dhe ofron telekomandën e telefonit në rrjetin tuaj lokal."
           }
         },
         "zh-Hans": {

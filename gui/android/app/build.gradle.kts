@@ -48,17 +48,19 @@ android {
         versionCode = 27
         versionName = "4.0.0"
         buildConfigField("boolean", "ENABLE_UPSTREAM_UPDATES", upstreamUpdatesEnabled.toString())
+        // The widget's off-screen renders (src/androidTest: WidgetRenderTest).
+        testInstrumentationRunner = "dev.scharkenberg.purpledisc.PlainRunner"
         // -Pabi=<ABI> (release.ps1): an APK with the engine for that one CPU type.
         providers.gradleProperty("abi").orNull?.let { ndk { abiFilters += it } }
     }
 
-    // The app's seven languages; the libraries' other translations stay out.
+    // The app's ten languages; the libraries' other translations stay out.
     androidResources {
-        localeFilters += listOf("en", "ar", "es", "fr", "hi", "ru", "zh-rCN")
+        localeFilters += listOf("en", "ar", "es", "fr", "hi", "ru", "zh-rCN", "iw", "sq", "de")
     }
 
     // Release signing is driven by env vars set by CI from repo secrets (see
-    // .github/workflows/release.yml + docs/ANDROID_SIGNING.md). The keystore is
+    // .github/workflows/android-apk.yml + docs/ANDROID_SIGNING.md). The keystore is
     // PKCS12; its single password is used for both store and key. CI verifies all
     // inputs before Gradle starts. When absent locally, a plain release build is
     // unsigned so developers can still compile without access to the project key.
@@ -148,6 +150,31 @@ android {
     }
 }
 
+// Packs the arm64 engine library with UPX when -Pupx names upx.exe (release.ps1, the release
+// workflow): after AGP strips the native libraries, before they go into the APK, then upx -t.
+// arm64 only: UPX 5.3.1's unpacker crashes as libgojni.so loads on x86_64 (Android 7: SIGSEGV,
+// 16: SIGTRAP), while arm64 starts and plays (docs/UPX.md).
+providers.gradleProperty("upx").orNull?.let { upx ->
+    tasks.matching { it.name.startsWith("strip") && it.name.endsWith("ReleaseDebugSymbols") }.configureEach {
+        doLast {
+            fun run(vararg args: String) {
+                val p = ProcessBuilder(upx, *args).redirectErrorStream(true).start()
+                val text = p.inputStream.bufferedReader().readText()
+                if (p.waitFor() != 0) throw GradleException("upx ${args.joinToString(" ")} failed: $text")
+            }
+            outputs.files.asFileTree.matching { include("**/arm64-v8a/libgojni.so") }.forEach { so ->
+                // An output packed by an earlier run is unpacked first, so the options below hold.
+                val packed = ProcessBuilder(upx, "-q", "-l", so.absolutePath).redirectErrorStream(true).start().waitFor() == 0
+                if (packed) run("-q", "-d", so.absolutePath)
+                // --android-shlib keeps the section headers: without them Android's linker refuses
+                // the library ("has invalid e_shstrndx", measured on Android 16).
+                run("-q", "--best", "--lzma", "--android-shlib", so.absolutePath)
+                run("-q", "-t", so.absolutePath)
+            }
+        }
+    }
+}
+
 if (abiSplitsEnabled) {
     val baseVersionCode = android.defaultConfig.versionCode
         ?: throw GradleException("Android versionCode must be configured")
@@ -172,13 +199,13 @@ dependencies {
     // Purple Disc Go engine, bound by gomobile (built by CI into libs/pdmobile.aar).
     implementation(files("libs/pdmobile.aar"))
 
-    val composeBom = platform("androidx.compose:compose-bom:2026.11.01")
+    val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
     implementation(composeBom)
 
-    implementation("androidx.core:core-ktx:1.19.1")
+    implementation("androidx.core:core-ktx:1.20.0")
     // The media session, its notification and the media button receiver (Media3).
-    implementation("androidx.media3:media3-session:1.11.1")
-    implementation("androidx.activity:activity-compose:1.13.0")
+    implementation("androidx.media3:media3-session:1.11.2")
+    implementation("androidx.activity:activity-compose:1.13.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.1")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
     implementation("androidx.lifecycle:lifecycle-process:2.11.1")
@@ -195,16 +222,18 @@ dependencies {
     // Foldable posture (FoldingFeature: tabletop/book) for the split layouts.
     implementation("androidx.window:window:1.5.1")
 
-    implementation("io.coil-kt.coil3:coil-compose:3.6.3")
+    implementation("io.coil-kt.coil3:coil-compose:3.7.0")
     // Coil's network fetcher without a client of its own: covers download through the engine.
-    implementation("io.coil-kt.coil3:coil-network-core:3.6.3")
+    implementation("io.coil-kt.coil3:coil-network-core:3.7.0")
 
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
 }
 // Inter is kept once, in the repository's assets/fonts: res/font takes it under a lower-case
 // name, and its license goes with the app's assets. Both copies are git-ignored.
+// The static weights only: the variable file's weights, set through variationSettings, drew as
+// Regular on devices, so titles and headings lost their weight.
 val interFont = tasks.register<Copy>("interFont") {
-    from(rootProject.file("../../assets/fonts/InterVariable.ttf")) { rename { "inter.ttf" } }
-    // Static weights for Android 7, which cannot open the variable file.
     from(rootProject.file("../../assets/fonts/Inter-Regular.ttf")) { rename { "inter_regular.ttf" } }
     from(rootProject.file("../../assets/fonts/Inter-SemiBold.ttf")) { rename { "inter_semibold.ttf" } }
     into(layout.projectDirectory.dir("src/main/res/font"))

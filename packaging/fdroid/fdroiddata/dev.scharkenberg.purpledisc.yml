@@ -34,10 +34,7 @@ Builds:
     gradle:
       - mobile
     srclibs:
-      - go@go1.27.4
-    rm:
-      - gui/macos/Clib/libdeezercore-amd64.a
-      - gui/macos/Clib/libdeezercore-arm64.a
+      - go@go1.27.5
     prebuild: sdkmanager 'platforms;android-24' 'platforms;android-37.2'
       'build-tools;37.0.0'
     build:
@@ -68,10 +65,7 @@ Builds:
     gradle:
       - mobile
     srclibs:
-      - go@go1.27.4
-    rm:
-      - gui/macos/Clib/libdeezercore-amd64.a
-      - gui/macos/Clib/libdeezercore-arm64.a
+      - go@go1.27.5
     prebuild: sdkmanager 'platforms;android-24' 'platforms;android-37.2'
       'build-tools;37.0.0'
     build:
@@ -102,10 +96,7 @@ Builds:
     gradle:
       - mobile
     srclibs:
-      - go@go1.27.4
-    rm:
-      - gui/macos/Clib/libdeezercore-amd64.a
-      - gui/macos/Clib/libdeezercore-arm64.a
+      - go@go1.27.5
     prebuild: sdkmanager 'platforms;android-24' 'platforms;android-37.2'
       'build-tools;37.0.0'
     build:
@@ -136,10 +127,7 @@ Builds:
     gradle:
       - mobile
     srclibs:
-      - go@go1.27.4
-    rm:
-      - gui/macos/Clib/libdeezercore-amd64.a
-      - gui/macos/Clib/libdeezercore-arm64.a
+      - go@go1.27.5
     prebuild: sdkmanager 'platforms;android-24' 'platforms;android-37.2'
       'build-tools;37.0.0'
     build:

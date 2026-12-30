@@ -1,11 +1,10 @@
 package ui
 
 // A whole album or playlist row queued (e, E) or added to a playlist (a): the engine's
-// QueueCollection and AddCollectionToPlaylist, as in every app.
+// QueueCollection and AddCollectionToPlaylist.
 
 import (
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/muesli/termenv"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/deezer"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/engine"
@@ -73,7 +72,7 @@ func (m *Model) createWithCollectionCmd(title string, r row) tea.Cmd {
 
 // copyLink puts the highlighted row's deezer.com link (else the playing item's) on the
 // clipboard through the terminal (OSC 52), with one status line.
-func (m *Model) copyLink() {
+func (m *Model) copyLink() tea.Cmd {
 	kind, id := "", ""
 	if it, ok := m.list.SelectedItem().(row); ok && m.screen == screenList {
 		kind, id = m.item(it)
@@ -82,8 +81,9 @@ func (m *Model) copyLink() {
 		kind, id = engine.NowKind(), m.ev.np.ID
 	}
 	if id == "" {
-		return
+		return nil
 	}
-	termenv.Copy(engine.ItemShareURL(kind, id))
 	m.status = i18n.T("Link copied.")
+	// OSC 52 through the renderer, never written to the terminal beside a frame.
+	return tea.SetClipboard(engine.ItemShareURL(kind, id))
 }

@@ -58,7 +58,8 @@ fun EpisodesScreen(podcastId: String, podcastName: String, player: PlayerControl
     val (load, retry) = rememberLoad("podcast:$podcastId") { Engine.podcastEpisodesOrNull(podcastId) }
     // Read again when the playing episode changes, so the progress follows the listening.
     val playingId = LocalPlayingId.current
-    val marks by produceState<Map<String, Bookmark>>(emptyMap(), playingId) { value = Engine.bookmarks() }
+    // Also after Mark as played or not played (the sheet drops "bookmarks").
+    val marks by produceState<Map<String, Bookmark>>(emptyMap(), playingId, dev.scharkenberg.purpledisc.data.Library.dropsOf("bookmarks")) { value = Engine.bookmarks() }
     val openSheet = LocalTrackSheet.current
     val context = ListenContext("show_page", podcastId)
     val offlineMode = LocalOfflineMode.current

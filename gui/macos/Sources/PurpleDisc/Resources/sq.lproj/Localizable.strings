@@ -1,0 +1,438 @@
+/* Purple Disc — Shqip */
+
+/* Sidebar / navigation */
+"Home" = "Kreu";
+"Search" = "Kërko";
+"Library" = "Biblioteka";
+"Liked Songs" = "Këngët e pëlqyera";
+"Playlists" = "Lista luajtjeje";
+"Charts" = "Klasifikimet";
+"Podcasts" = "Podkaste";
+
+/* App menu / account row */
+"About Purple Disc" = "Rreth Purple Disc";
+"Settings…" = "Cilësimet…";
+"Log in / Switch account…" = "Hyr / Ndërro llogarinë…";
+"Settings" = "Cilësimet";
+
+/* Update banner */
+"Purple Disc %@ is available" = "Purple Disc %@ është i disponueshëm";
+"Hide notes" = "Fshih shënimet";
+"Release notes" = "Shënimet e versionit";
+"Download" = "Shkarko";
+"Later" = "Më vonë";
+
+/* Login gate */
+"Logging in…" = "Po hyni…";
+"Log in with Deezer" = "Hyr me Deezer";
+"Hide manual ARL" = "Fshih ARL-në manuale";
+"Enter ARL manually" = "Fut ARL manualisht";
+"Paste your ARL cookie" = "Ngjitni cookie-n tuaj ARL";
+"Sign in" = "Hyr";
+
+/* Free-account gate */
+"Quit Purple Disc" = "Dil nga Purple Disc";
+
+/* Explicit badge */
+"Explicit" = "Eksplicite";
+
+/* Account label */
+"user %@" = "përdoruesi %@";
+
+/* Credits / About */
+"v%@ · Unofficial open-source client for Deezer" = "v%@ · Klient jozyrtar me burim të hapur për Deezer";
+"by Scharkenberg, based on OpenDeezer by Cycl0o0" = "nga Scharkenberg, bazuar në OpenDeezer nga Cycl0o0";
+"Signed in as %@" = "Keni hyrë si %@";
+"Built with SwiftUI + a Go engine" = "Ndërtuar me SwiftUI + një motor Go";
+"Audio is decrypted and decoded on this device. Your ARL goes only to Deezer." = "Audio deshifrohet dhe dekodohet në këtë pajisje. ARL-ja juaj shkon vetëm te Deezer.";
+"AGPL-3.0 · Not affiliated with Deezer." = "AGPL-3.0 · Nuk lidhet me Deezer.";
+"Checking…" = "Po kontrollohet…";
+"Check for updates" = "Kontrollo për përditësime";
+"Download v%@" = "Shkarko v%@";
+"Done" = "U krye";
+
+/* Hero header + track table */
+"Play" = "Luaj";
+"Shuffle" = "Përziej";
+"Title" = "Titulli";
+"Album" = "Album";
+"Time" = "Koha";
+"Unlike" = "Hiq pëlqimin";
+"Like" = "Pëlqej";
+"Add to playlist…" = "Shto në listë luajtjeje…";
+"Go to artist" = "Shko te artisti";
+
+/* Playlist grid + create/rename/delete */
+"New playlist" = "Listë e re luajtjeje";
+"Open" = "Hap";
+"Rename…" = "Riemërto…";
+"Delete…" = "Fshi…";
+"Playlist name" = "Emri i listës së luajtjes";
+"Create" = "Krijo";
+"Cancel" = "Anulo";
+"Name your new playlist." = "Emërtoni listën tuaj të re të luajtjes.";
+"Rename playlist" = "Riemërto listën e luajtjes";
+"Save" = "Ruaj";
+"Enter a new name." = "Shkruani një emër të ri.";
+"Delete “%@”?" = "Të fshihet “%@”?";
+"Delete" = "Fshi";
+"This can't be undone." = "Ky veprim nuk mund të zhbëhet.";
+
+/* Search */
+"Search tracks, albums, playlists" = "Kërko këngë, albume, lista luajtjeje";
+"Tracks" = "Këngë";
+"Artists" = "Artistë";
+"Artist" = "Artist";
+"Albums" = "Albume";
+
+/* Settings — audio */
+"Audio quality" = "Cilësia e audios";
+"Normal · MP3 128" = "Normale · MP3 128";
+"High · MP3 320" = "E lartë · MP3 320";
+"HiFi · FLAC lossless" = "HiFi · FLAC pa humbje";
+"Applied immediately and on next launch." = "Zbatohet menjëherë dhe në nisjen e ardhshme.";
+"Gapless playback" = "Luajtje pa ndërprerje";
+"Preloads the next track so albums play with no silence between songs." = "Ngarkon paraprakisht këngën tjetër që albumet të luhen pa heshtje mes këngëve.";
+"Crossfade" = "Kalim i butë";
+"Off" = "Joaktive";
+"Fades the end of one track into the start of the next." = "Shkrin fundin e një kënge me fillimin e tjetrës.";
+"After a track from search" = "Pas një kënge nga kërkimi";
+"What plays once a track you picked in search results ends" = "Çfarë luhet pasi mbaron një këngë që zgjodhët nga rezultatet e kërkimit";
+"The next results" = "Rezultatet e mëtejshme";
+"Nothing" = "Asgjë";
+"Radio from that track" = "Radio nga ajo këngë";
+"Sleep timer" = "Kohëmatësi i gjumit";
+"%d min" = "%d min";
+"End of track" = "Fundi i këngës";
+"Volume normalization" = "Normalizimi i volumit";
+"Equalizer" = "Barazuesi";
+"Custom" = "E personalizuar";
+"Preamp" = "Paraamplifikatori";
+"Mono audio" = "Audio mono";
+"Plays both channels as one — helpful with a single speaker or hearing in one ear." = "Luan të dy kanalet si një — e dobishme me një altoparlant të vetëm ose kur dëgjoni me një vesh.";
+"Keep playing in background" = "Vazhdo luajtjen në sfond";
+"Closing the window hides it to the menu bar instead of quitting." = "Mbyllja e dritares e fsheh atë në shiritin e menusë në vend që të mbyllë aplikacionin.";
+
+/* Settings — remote control */
+"Remote control" = "Kontroll në distancë";
+"Lets other devices control playback over the network." = "Lejon pajisje të tjera të kontrollojnë luajtjen përmes rrjetit.";
+"Enable" = "Aktivizo";
+"Allow on local network (LAN)" = "Lejo në rrjetin lokal (LAN)";
+"Access token" = "Token aksesi";
+"None" = "Asnjë";
+"Phone remote" = "Telekomanda e telefonit";
+"Scan with your phone (same Wi-Fi), then enter the code." = "Skanoni me telefonin tuaj (i njëjti Wi-Fi), pastaj shkruani kodin.";
+"Stored in %@" = "Ruajtur në %@";
+
+/* Settings — sleep timer captions */
+"Playback pauses when the current track ends." = "Luajtja pauzohet kur mbaron kënga aktuale.";
+"Fades out and pauses in %@." = "Zbehet dhe pauzohet pas %@.";
+"Automatically pause playback after a set time." = "Pauzo automatikisht luajtjen pas një kohe të caktuar.";
+
+/* Player bar */
+"Nothing playing" = "Asgjë nuk po luhet";
+"Lyrics" = "Teksti";
+"Connected — choose a device" = "I lidhur — zgjidhni një pajisje";
+"Connect to a device" = "Lidhu me një pajisje";
+/* Casting chip: names the Connect device audio is routed to. */
+"Playing on %@" = "Po luhet në %@";
+
+/* Transport accessibility (VoiceOver labels + current value) */
+"Repeat" = "Përsërit";
+"On" = "Aktive";
+"All" = "Të gjitha";
+"One" = "Një";
+
+/* Lyrics / artist */
+"Couldn't load this artist." = "Ky artist nuk u ngarkua.";
+"Top tracks" = "Këngët kryesore";
+"Related artists" = "Artistë të ngjashëm";
+
+/* Podcasts */
+"Search podcasts" = "Kërko podkaste";
+"Search for podcasts" = "Kërko podkaste";
+"Podcast" = "Podkast";
+
+/* Charts */
+"Top albums" = "Albumet kryesore";
+"Top artists" = "Artistët kryesorë";
+"Top playlists" = "Listat kryesore të luajtjes";
+
+/* Device picker */
+"Connect to a Device" = "Lidhu me një pajisje";
+"Play on another device on your network" = "Luaj në një pajisje tjetër në rrjetin tuaj";
+"Refresh" = "Rifresko";
+"This computer" = "Ky kompjuter";
+"Play here" = "Luaj këtu";
+"Looking for devices…" = "Po kërkohen pajisje…";
+"No devices found on your network." = "Nuk u gjet asnjë pajisje në rrjetin tuaj.";
+"Devices" = "Pajisjet";
+"Device" = "Pajisja";
+
+/* Add to playlist */
+"Add to playlist" = "Shto në listë luajtjeje";
+"New playlist…" = "Listë e re luajtjeje…";
+"Your playlists" = "Listat tuaja të luajtjes";
+
+/* Home greeting */
+"Good morning" = "Mirëmëngjes";
+"Good afternoon" = "Mirëdita";
+"Good evening" = "Mirëmbrëma";
+
+/* Login sheet */
+"Signing in…" = "Po hyni…";
+
+/* Tray menu */
+"Show Purple Disc" = "Shfaq Purple Disc";
+"Play / Pause" = "Luaj / Pauzë";
+"Next" = "Tjetra";
+"Previous" = "E mëparshmja";
+
+/* AppState — status / errors / list subtitles */
+"Login failed — invalid or expired ARL." = "Hyrja dështoi — ARL i pavlefshëm ose i skaduar.";
+"Purple Disc %@ is available." = "Purple Disc %@ është i disponueshëm.";
+"You're up to date." = "Jeni të përditësuar.";
+"plan" = "plani";
+"%@ plan" = "Plani %@";
+"Your %@ doesn't include HiFi (FLAC)." = "%@ juaj nuk përfshin HiFi (FLAC).";
+"Your %@ doesn't include High (MP3 320)." = "%@ juaj nuk përfshin cilësinë e lartë (MP3 320).";
+"Playlist" = "Listë luajtjeje";
+"Playlist · %@" = "Listë luajtjeje · %@";
+"Top worldwide" = "Më të mirat në botë";
+"Album · %@" = "Album · %@";
+
+/* No-Internet gate */
+"No Internet Connection" = "Nuk ka lidhje me internetin";
+"Check your connection and try again." = "Kontrolloni lidhjen dhe provoni përsëri.";
+"Retry" = "Provo përsëri";
+
+/* Downloads + preview + free tier */
+"Downloads" = "Shkarkimet";
+"Where downloaded tracks are saved." = "Ku ruhen këngët e shkarkuara.";
+"Default folder" = "Dosja e parazgjedhur";
+"Choose…" = "Zgjidh…";
+"Choose" = "Zgjidh";
+"Requires a paid Deezer plan" = "Kërkon një plan me pagesë të Deezer";
+"Downloading “%@”…" = "Po shkarkohet “%@”…";
+"Download failed." = "Shkarkimi dështoi.";
+"Preview" = "Pamje paraprake";
+"Free account · standard quality (128 kbps)" = "Llogari falas · cilësi standarde (128 kbps)";
+"Don't report my plays" = "Mos i raporto dëgjimet e mia";
+
+/* Radio / mixes */
+"Start radio" = "Nis radion";
+"%@ Radio" = "Radio %@";
+
+/* Recently played + stats */
+"Recently played" = "Luajtur së fundi";
+"No listening history yet" = "Ende nuk ka historik dëgjimi";
+"Play something and it'll show up here." = "Luani diçka dhe do të shfaqet këtu.";
+
+/* Album / playlist download */
+"Download album" = "Shkarko albumin";
+"Download playlist" = "Shkarko listën e luajtjes";
+
+/* Stream cache setting */
+"Stream cache" = "Memoria e përkohshme e transmetimit";
+"%d MB" = "%d MB";
+"On-disk cache for streamed audio (0 = off). Applies at next launch." = "Memorie e përkohshme në disk për audion e transmetuar (0 = joaktive). Zbatohet në nisjen e ardhshme.";
+
+/* Up-Next editor + queue edits */
+"Up next" = "Në vazhdim";
+"Clear" = "Pastro";
+"%d in queue" = "%d në radhë";
+"Nothing in the queue" = "Asgjë në radhë";
+"Play a track and it'll show up here." = "Luani një këngë dhe ajo do të shfaqet këtu.";
+"Play next" = "Luaj më pas";
+"Add to queue" = "Shto në radhë";
+"Added to queue" = "U shtua në radhë";
+"Remove from queue" = "Hiq nga radha";
+
+/* Download for offline */
+"Keep offline" = "Mbaj jashtë linje";
+"Available offline" = "E disponueshme jashtë linje";
+"Saving “%@” for offline…" = "Po ruhet “%@” për jashtë linje…";
+"“%@” is available offline" = "“%@” është e disponueshme jashtë linje";
+"Flow" = "Flow";
+"Share…" = "Ndaj…";
+"Add to favorites" = "Shto te të preferuarat";
+"Remove from favorites" = "Hiq nga të preferuarat";
+"Top result" = "Rezultati kryesor";
+"Couldn't update Like — check your connection." = "Pëlqimi nuk u përditësua — kontrolloni lidhjen.";
+
+/* Queue and item menus */
+"No playable tracks" = "Nuk ka këngë që mund të luhen";
+"Couldn't load results" = "Rezultatet nuk u ngarkuan";
+"Playing next" = "Luhet më pas";
+"More" = "Më shumë";
+
+/* Live radio */
+"Live radio" = "Radio drejtpërdrejt";
+"LIVE" = "DREJTPËRDREJT";
+"Reconnecting…" = "Po rilidhet…";
+"Favorite stations" = "Stacionet e preferuara";
+"Stations" = "Stacionet";
+"This station can't be played." = "Ky stacion nuk mund të luhet.";
+"No stations here right now." = "Nuk ka stacione këtu tani.";
+"Play station" = "Luaj stacionin";
+"Private session" = "Seancë private";
+"Private session: nothing is recorded" = "Seancë private: asgjë nuk regjistrohet";
+"Keep my newest liked tracks offline" = "Mbaj jashtë linje këngët e mia më të reja të pëlqyera";
+"Scrobbling" = "Scrobbling";
+"User token" = "Token përdoruesi";
+"Connected as %@" = "I lidhur si %@";
+"Disconnect" = "Shkëputu";
+"Connect" = "Lidhu";
+"Stats" = "Statistikat";
+"Listening time" = "Koha e dëgjimit";
+"By day of the week" = "Sipas ditës së javës";
+"By hour of the day" = "Sipas orës së ditës";
+"Last 4 weeks" = "4 javët e fundit";
+"Last 6 months" = "6 muajt e fundit";
+"This year" = "Këtë vit";
+"All time" = "Gjithë kohës";
+"Default order" = "Renditja e parazgjedhur";
+"Title A–Z" = "Titulli A–Z";
+"Artist A–Z" = "Artisti A–Z";
+"Album A–Z" = "Albumi A–Z";
+"Recently added" = "Shtuar së fundi";
+"Length" = "Gjatësia";
+"Sort" = "Rendit";
+"Search in this list" = "Kërko në këtë listë";
+"Clear queue" = "Pastro radhën";
+"My Deezer Year" = "Viti im në Deezer";
+"Close" = "Mbyll";
+"Curious to know which favorites made it into your recap?" = "Jeni kureshtarë të dini cilat nga të preferuarat tuaja janë në përmbledhje?";
+"My Deezer Year %@" = "Viti im në Deezer %@";
+"Dive into your highlight reel" = "Zhytuni në momentet tuaja më të mira";
+"Clear queue?" = "Të pastrohet radha?";
+"This will clear all upcoming tracks from your queue." = "Kjo do të pastrojë të gjitha këngët në vazhdim nga radha juaj.";
+"That user token was not accepted." = "Ai token përdoruesi nuk u pranua.";
+"Play something and your stats show up here." = "Luani diçka dhe statistikat tuaja do të shfaqen këtu.";
+"Nothing matches \"%@\"." = "Asgjë nuk përputhet me \"%@\".";
+"Go to album" = "Shko te albumi";
+"All genres" = "Të gjitha zhanret";
+"Episode speed" = "Shpejtësia e episodit";
+"Open Deezer settings" = "Hap cilësimet e Deezer";
+"Not available right now." = "Nuk është i disponueshëm tani.";
+"Sign out" = "Dil";
+"Sign out this device?" = "Të dilet nga kjo pajisje?";
+
+/* Discover: My Deezer Month, notifications, Deezer's web pages, Flow's tuner, Music Together */
+"My Deezer Month" = "My Deezer Month";
+"%@ recap unlocked!" = "Përmbledhja e %@ u hap!";
+"Dive into your full recap" = "Zbuloni përmbledhjen tuaj të plotë";
+"Notifications" = "Njoftimet";
+"You currently have no notifications." = "Aktualisht nuk keni njoftime.";
+"New notifications: %d" = "Njoftime të reja: %d";
+"Music quizzes" = "Kuize muzikore";
+"Test your music knowledge!" = "Provoni njohuritë tuaja muzikore!";
+"Launch a music quiz" = "Nisni një kuiz muzikor";
+"Playlist with AI" = "Playlist me AI";
+"Generate a playlist with words" = "Krijoni një playlist me fjalë";
+"New releases" = "Publikime të reja";
+"Other versions" = "Versione të tjera";
+"Biography" = "Biografia";
+"Concerts" = "Koncertet";
+"Manage AI content" = "Menaxhoni përmbajtjen AI";
+"Hide AI-generated music from search results" = "Fshihni muzikën e krijuar me AI nga rezultatet e kërkimit";
+"AI-generated music is excluded from Flow, mixes, and Deezer playlists." = "Muzika e krijuar me AI përjashtohet nga Flow, mikset dhe playlistet e Deezer.";
+"Report a problem" = "Raportoni një problem";
+"This track wasn't recorded by the artist shown." = "Kjo këngë nuk është regjistruar nga artisti i shfaqur.";
+"There's an audio problem." = "Ka një problem me audion.";
+"Undesirable content." = "Përmbajtje e padëshirueshme.";
+"The lyrics are missing." = "Mungojnë tekstet.";
+"Other" = "Tjetër";
+"Thanks for your feedback!" = "Faleminderit për komentin!";
+"Tune this Flow" = "Përshtatni këtë Flow";
+"Select genres for Flow %@" = "Zgjidhni zhanret për Flow %@";
+"Reset" = "Rivendos";
+"Music Together" = "Music Together";
+"Create a group" = "Krijoni një grup";
+"Join group" = "Bashkohuni me grupin";
+"A group's link" = "Lidhja e një grupi";
+"Invite friends" = "Ftoni miqtë";
+"Leave the group" = "Largohuni nga grupi";
+"Group mix" = "Miksi i grupit";
+"Group playlist" = "Playlisti i grupit";
+"New mix" = "Mix i ri";
+"The group mix comes once a friend joins." = "Miksi i grupit vjen sapo të bashkohet një mik.";
+"Create your first group" = "Krijoni grupin tuaj të parë";
+"Couldn't load this page." = "Kjo faqe nuk u ngarkua.";
+"Try again later." = "Provoni më vonë.";
+"Remove from playlist" = "Hiq nga playlista";
+"Discover" = "Zbulo";
+"%@ left" = "%@ të mbetura";
+"%@ of %@" = "%1$@ nga %2$@";
+"Albums, playlists and tracks you make available offline appear here." = "Albumet, listat e luajtjes dhe këngët që i bëni të disponueshme jashtë linje shfaqen këtu.";
+"Any age" = "Pa kufi";
+"Author" = "Autori";
+"Clear cache" = "Pastro memorien e përkohshme";
+"Clear recent searches" = "Pastro kërkimet e fundit";
+"Composer" = "Kompozitori";
+"Copyright" = "Të drejtat e autorit";
+"Dark" = "E errët";
+"Deezer refused this ARL. You are still signed in as before." = "Deezer e refuzoi këtë ARL. Je ende i identifikuar si më parë.";
+"Don't recommend explicit content" = "Mos rekomando përmbajtje eksplicite";
+"Don't recommend this artist" = "Mos e rekomando këtë artist";
+"Don't recommend this track" = "Mos e rekomando këtë këngë";
+"Downloaded %@" = "U shkarkua %@";
+"Explicit content" = "Përmbajtje eksplicite";
+"Got it. We won't recommend this track again" = "Në rregull. Nuk do ta rekomandojmë më këtë këngë";
+"Hide explicit content" = "Fshih përmbajtjen eksplicite";
+"Home holds no more pins" = "Kreu nuk ka vend për më shumë fiksime";
+"Language" = "Gjuha";
+"Light" = "E çelët";
+"Liked on %@" = "Pëlqyer më %@";
+"Mark as played" = "Shëno si të luajtur";
+"Mark as unplayed" = "Shëno si të paluajtur";
+"Offline mode" = "Modaliteti jashtë linje";
+"One player at a time" = "Një luajtës në të njëjtën kohë";
+"Other contributors" = "Kontribues të tjerë";
+"Pin to Home" = "Fikso te Kreu";
+"Playing in another player" = "Po luhet në një luajtës tjetër";
+"Recent searches" = "Kërkimet e fundit";
+"Recently picked" = "Hapur së fundi";
+"Released" = "Publikuar";
+"Remove" = "Hiq";
+"Remove from offline" = "Hiq nga muzika jashtë linje";
+"Remove unplayed tracks after" = "Hiq këngët e padëgjuara pas";
+"Save as playlist" = "Ruaj si listë luajtjeje";
+"Saved as %@" = "U ruajt si %@";
+"Show explicit content" = "Shfaq përmbajtjen eksplicite";
+"System" = "Sistemi";
+"Theme" = "Tema";
+"Track" = "Këngë";
+"Track details" = "Detajet e këngës";
+"Unpin from Home" = "Hiq fiksimin nga Kreu";
+"Waiting…" = "Në pritje…";
+"Move up" = "Lëviz lart";
+"Move down" = "Lëviz poshtë";
+"Volume" = "Volumi";
+"Terminal" = "Terminali";
+"Description" = "Përshkrimi";
+"Private" = "Private";
+"Collaborative" = "Bashkëpunuese";
+"Pinned" = "E fiksuar";
+"Albums you add to your favorites show up here." = "Albumet që shton te të preferuarat shfaqen këtu.";
+"Artists you add to your favorites show up here." = "Artistët që shton te të preferuarat shfaqen këtu.";
+"Canceled" = "Anuluar";
+"Edit details" = "Ndrysho detajet";
+"Offline" = "Jashtë linje";
+"Played" = "Dëgjuar";
+"Your podcasts" = "Podkastet e tua";
+"Name" = "Emri";
+"Downloaded: %1$d, failed: %2$d" = "Të shkarkuara: %1$d, dështuan: %2$d";
+"Added to playlist" = "U shtua te lista";
+"Cache folder" = "Dosja e memories";
+"Controls" = "Kontrollet";
+"Couldn't connect to %@." = "Nuk u lidh dot me %@.";
+"Filter" = "Filtri";
+"Pause" = "Pauzë";
+"Position" = "Pozicioni";
+"Volume up" = "Rrit volumin";
+"Volume down" = "Ul volumin";
+"iPhone/iPad" = "iPhone/iPad";
+"Copy link" = "Kopjo lidhjen";
+"Who's listening?" = "Kush po dëgjon?";
+"Could not switch to this profile. You are still in the previous one." = "Nuk u kalua dot në këtë profil. Mbetesh në profilin e mëparshëm.";

@@ -1,3 +1,4 @@
+import AVKit
 import SwiftUI
 
 /// Full-screen Now Playing sheet: big artwork, Liquid-Glass transport,
@@ -10,8 +11,11 @@ struct NowPlayingView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var showLyrics = false
+    @State private var volumeDragging = false
     @State private var showDevices = false
     @State private var showQueue = false
+    @State private var details: String?
+    @State private var reported = false
     @State private var isScrubbing = false
     @State private var scrubValue: Double = 0
     @State private var endTicks = 0
@@ -68,6 +72,15 @@ struct NowPlayingView: View {
                     }
                     .accessibilityLabel("Done")
                 }
+                // The private session's mark.
+                if player.isPrivate {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Image(systemName: "eye.slash")
+                            .foregroundStyle(.secondary)
+                            .accessibilityLabel("Private session: nothing is recorded")
+                            .help("Private session: nothing is recorded")
+                    }
+                }
                 if !player.connectedDeviceAddr.isEmpty {
                     ToolbarItem(placement: .principal) {
                         Label("Connect", systemImage: "hifispeaker.fill")
@@ -82,7 +95,7 @@ struct NowPlayingView: View {
         }
         .sheet(isPresented: $showLyrics) {
             if let track = player.current {
-                LyricsView(track: track)
+                LyricsView(track: track, clock: player.clock)
             }
         }
         .sheet(isPresented: $showDevices) {
@@ -94,8 +107,6 @@ struct NowPlayingView: View {
         .onChange(of: player.hasNowPlaying) { _, hasNowPlaying in
             if !hasNowPlaying { dismiss() }
         }
-        // Re-sync liked ids from server truth when the player opens so the heart
-        // is accurate for the current (and every) track.
     }
 
     /// Explicit "Playing on <device>" indicator with a Play-here shortcut, shown
@@ -192,54 +203,7 @@ struct NowPlayingView: View {
                 .background(Palette.accent.opacity(0.15), in: Capsule())
                 .frame(maxWidth: .infinity)
         } else {
-            timedScrubber
-        }
-    }
-
-    private var timedScrubber: some View {
-        VStack(spacing: 4) {
-            Slider(
-                value: Binding(
-                    get: { isScrubbing ? scrubValue : Double(player.positionMs) },
-                    set: { v in
-                    // A tick as the thumb reaches either end.
-                    let end = max(Double(player.durationMs), 1)
-                    if (v <= 0 || v >= end) && v != scrubValue { endTicks &+= 1 }
-                    scrubValue = v
-                }
-                ),
-                in: 0...max(Double(player.durationMs), 1),
-                onEditingChanged: { editing in
-                    if editing {
-                        isScrubbing = true
-                        scrubValue = Double(player.positionMs)
-                    } else {
-                        player.seek(to: Int64(scrubValue))
-                        isScrubbing = false
-                    }
-                }
-            )
-            .tint(Palette.accent)
-            .accessibilityLabel("Playback position")
-
-            HStack {
-                Text(Track.timeText(isScrubbing ? Int64(scrubValue) : player.positionMs))
-                Spacer()
-                if player.state == .loading {
-                    HStack(spacing: 5) {
-                        ProgressView()
-                            .controlSize(.mini)
-                        Text("Buffering…")
-                    }
-                    .foregroundStyle(Palette.accent)
-                } else if !player.formatLabel.isEmpty {
-                    FormatChip(label: player.formatLabel, chip: player.formatChip)
-                }
-                Spacer()
-                Text(Track.timeText(player.durationMs))
-            }
-            .font(.inter(.caption2))
-            .foregroundStyle(.secondary)
+            TimedScrubber(clock: player.clock, isScrubbing: $isScrubbing, scrubValue: $scrubValue, endTicks: $endTicks)
         }
     }
 
@@ -251,7 +215,7 @@ struct NowPlayingView: View {
                     .foregroundStyle(player.isShuffle ? Palette.accent : .secondary)
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
-            .disabled(player.queue.count < 2 || !allows("shuffle"))
+            .disabled(player.engineQueueCount < 2 || !allows("shuffle"))
             .accessibilityLabel("Shuffle")
             .accessibilityAddTraits(player.isShuffle ? .isSelected : [])
             Button { player.previous() } label: {
@@ -302,13 +266,25 @@ struct NowPlayingView: View {
                 .font(.inter(.caption))
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
-            Slider(value: Binding(get: { player.volume }, set: { player.setVolume($0) }), in: 0...1)
+            Slider(value: Binding(get: { player.volume }, set: { player.setVolume($0) }), in: 0...1) { editing in
+                volumeDragging = editing
+            }
                 .tint(.secondary)
                 .accessibilityLabel("Volume")
-            Image(systemName: "speaker.wave.3.fill")
-                .font(.inter(.caption))
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
+            // The percent while dragged; a double tap on the speaker goes back to 100% (the curve
+            // is cubic: 80% is already -6 dB).
+            Group {
+                if volumeDragging {
+                    Text(player.volume, format: .percent.precision(.fractionLength(0)))
+                        .font(.inter(.caption)).monospacedDigit()
+                } else {
+                    Image(systemName: "speaker.wave.3.fill").font(.inter(.caption))
+                }
+            }
+            .foregroundStyle(.secondary)
+            .frame(minWidth: 36)
+            .onTapGesture(count: 2) { player.setVolume(1) }
+            .accessibilityHidden(true)
         }
     }
 
@@ -329,6 +305,13 @@ struct NowPlayingView: View {
             }
             .accessibilityLabel("Up next")
             Spacer()
+            // The phone's own output (speaker, headphones, AirPlay), the system's picker.
+            if player.connectedDeviceAddr.isEmpty {
+                RoutePicker()
+                    .frame(width: 44, height: 44)
+                    .accessibilityLabel("Output")
+                Spacer()
+            }
             Button { showDevices = true } label: {
                 Image(systemName: player.connectedDeviceAddr.isEmpty ? "hifispeaker" : "hifispeaker.fill")
                     .font(.inter(size: 18))
@@ -345,6 +328,19 @@ struct NowPlayingView: View {
     /// premium-gated like the list rows (Free streams but can't download).
     @ViewBuilder private var trackMenu: some View {
         Menu {
+            Toggle(isOn: Binding(get: { player.isPrivate }, set: { player.setPrivate($0) })) {
+                Label("Private session", systemImage: "eye.slash")
+            }
+            if player.current?.isEpisode == true {
+                Picker(selection: Binding(get: { Engine.playbackSpeed }, set: { Engine.playbackSpeed = $0 })) {
+                    ForEach(Engine.choices("speed"), id: \.self) { s in
+                        Text(s.formatted(.number.precision(.fractionLength(0...2))) + "×").tag(s)
+                    }
+                } label: {
+                    Label("Episode speed", systemImage: "gauge.with.dots.needle.67percent")
+                }
+                .pickerStyle(.menu)
+            }
             // The link and what the item may keep are the engine's (a station's link is the
             // station's; it keeps nothing offline and downloads nothing).
             if let track = player.current, let link = Palette.deezerLink(track.kind, track.id) {
@@ -372,20 +368,26 @@ struct NowPlayingView: View {
                     }
                 }
             }
+            if let track = player.current, !track.isLive, !track.isEpisode {
+                Button { details = track.id } label: { Label("Track details", systemImage: "info.circle") }
+                ReportMenu(trackID: track.id) { reported = true }
+            }
         } label: {
             Image(systemName: "ellipsis.circle").font(.inter(.headline))
         }
         .accessibilityLabel("More")
         .disabled(player.current == nil)
+        .alert("Thanks for your feedback!", isPresented: $reported) { Button("Done", role: .cancel) {} }
+        .sheet(item: Binding(get: { details.map { DetailsID(id: $0) } }, set: { details = $0?.id })) { TrackDetailsView(trackID: $0.id) }
     }
 
     @ViewBuilder private var nowPlayingBackground: some View {
         if let artwork = player.artwork {
+            // One blur: the material's own over the cover (a 60-point blur under it was a second).
             Image(uiImage: artwork)
                 .resizable()
                 .scaledToFill()
-                .blur(radius: 60)
-                .overlay(.ultraThinMaterial)
+                .overlay(.regularMaterial)
                 .ignoresSafeArea()
         } else {
             Color(.systemBackground).ignoresSafeArea()
@@ -449,6 +451,7 @@ struct FormatChip: View {
     var body: some View {
         Menu {
             Text(details?.label.isEmpty == false ? details!.label : label)
+                .task { details = await Engine.formatDetails() } // read as the menu opens
             if let d = details {
                 let facts = d.facts(preview: String(localized: "Preview"))
                 if !facts.isEmpty { Text(facts) }
@@ -461,7 +464,6 @@ struct FormatChip: View {
                 .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
         }
         .accessibilityLabel(Text("\(String(localized: "Audio quality")): \(label)"))
-        .task(id: label) { details = await Engine.formatDetails() }
     }
 }
 
@@ -470,4 +472,73 @@ private extension View {
     @ViewBuilder func stationMenu(_ track: Track?) -> some View {
         if let track, track.isLive { itemMenu("livestream", track.id, track.station.isEmpty ? track.name : track.station) } else { self }
     }
+}
+
+/// The scrubber and its times: the one part of Now Playing that follows the position.
+private struct TimedScrubber: View {
+    @EnvironmentObject private var player: PlayerController
+    @ObservedObject var clock: PlaybackClock
+    @Binding var isScrubbing: Bool
+    @Binding var scrubValue: Double
+    @Binding var endTicks: Int
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Slider(
+                value: Binding(
+                    get: { isScrubbing ? scrubValue : Double(clock.positionMs) },
+                    set: { v in
+                    // A tick as the thumb reaches either end.
+                    let end = max(Double(player.durationMs), 1)
+                    if (v <= 0 || v >= end) && v != scrubValue { endTicks &+= 1 }
+                    scrubValue = v
+                }
+                ),
+                in: 0...max(Double(player.durationMs), 1),
+                onEditingChanged: { editing in
+                    if editing {
+                        isScrubbing = true
+                        scrubValue = Double(clock.positionMs)
+                    } else {
+                        player.seek(to: Int64(scrubValue))
+                        isScrubbing = false
+                    }
+                }
+            )
+            .tint(Palette.accent)
+            .accessibilityLabel("Playback position")
+
+            HStack {
+                Text(Track.timeText(isScrubbing ? Int64(scrubValue) : clock.positionMs))
+                Spacer()
+                if player.state == .loading {
+                    HStack(spacing: 5) {
+                        ProgressView()
+                            .controlSize(.mini)
+                        Text("Buffering…")
+                    }
+                    .foregroundStyle(Palette.accent)
+                } else if !player.formatLabel.isEmpty {
+                    FormatChip(label: player.formatLabel, chip: player.formatChip)
+                }
+                Spacer()
+                Text(Track.timeText(player.durationMs))
+            }
+            .font(.inter(.caption2))
+            .foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct DetailsID: Identifiable { let id: String }
+
+/// The system's audio route picker (AirPlay, Bluetooth, the speaker).
+private struct RoutePicker: UIViewRepresentable {
+    func makeUIView(context: Context) -> AVRoutePickerView {
+        let v = AVRoutePickerView()
+        v.prioritizesVideoDevices = false
+        v.tintColor = .label
+        return v
+    }
+    func updateUIView(_ view: AVRoutePickerView, context: Context) {}
 }

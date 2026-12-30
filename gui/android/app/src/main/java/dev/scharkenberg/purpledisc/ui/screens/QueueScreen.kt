@@ -1,5 +1,6 @@
 package dev.scharkenberg.purpledisc.ui.screens
 
+import dev.scharkenberg.purpledisc.ui.components.BackButton
 import dev.scharkenberg.purpledisc.ui.components.SectionHeader
 import dev.scharkenberg.purpledisc.player.PlayerState
 import dev.scharkenberg.purpledisc.ui.components.formatTotal
@@ -43,6 +44,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,6 +77,8 @@ import dev.scharkenberg.purpledisc.ui.components.LocalOfflineMode
 import dev.scharkenberg.purpledisc.ui.components.NameDialog
 import dev.scharkenberg.purpledisc.data.Library
 import kotlinx.coroutines.launch
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -82,6 +86,8 @@ fun QueueScreen(player: PlayerController, onBack: () -> Unit, onMore: (QueueEntr
     val state by player.state.collectAsStateWithLifecycle()
     val offlineIds by player.offlineIds.collectAsStateWithLifecycle()
     var naming by remember { mutableStateOf(false) }
+    var clearing by remember { mutableStateOf(false) }
+    if (clearing) ClearQueueDialog({ player.clearQueue() }) { clearing = false }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     // The queue as a new playlist of the account, its episodes left out.
@@ -91,7 +97,10 @@ fun QueueScreen(player: PlayerController, onBack: () -> Unit, onMore: (QueueEntr
             val ids = state.queue.map { it.track }.filterNot { it.isEpisode }.map { it.id }
             scope.launch {
                 val ok = Engine.createPlaylistWith(title, ids) != null
-                if (ok) Library.drop("playlists")
+                if (ok) {
+                    Library.drop("playlists")
+                    Library.drop("ownPlaylists")
+                }
                 Toast.makeText(context, if (ok) context.getString(R.string.queue_saved_playlist, title) else context.getString(R.string.load_failed), Toast.LENGTH_SHORT).show()
             }
         }
@@ -106,11 +115,7 @@ fun QueueScreen(player: PlayerController, onBack: () -> Unit, onMore: (QueueEntr
                         QueueLeft(player, state)
                     }
                 },
-                navigationIcon = {
-                    AppIconButton(onClick = onBack) {
-                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.action_back))
-                    }
-                },
+                navigationIcon = { BackButton(onBack, Icons.Filled.KeyboardArrowDown) },
                 actions = {
                     if (state.queue.any { !it.track.isEpisode } && !LocalOfflineMode.current) {
                         AppIconButton(onClick = { naming = true }) {
@@ -118,7 +123,7 @@ fun QueueScreen(player: PlayerController, onBack: () -> Unit, onMore: (QueueEntr
                         }
                     }
                     if (state.queue.size > 1) {
-                        AppIconButton(onClick = { player.clearQueue() }) {
+                        AppIconButton(onClick = { clearing = true }) {
                             Icon(Icons.Filled.DeleteSweep, contentDescription = stringResource(R.string.action_clear_queue))
                         }
                     }
@@ -268,14 +273,28 @@ private fun QueueRow(
 // shows it; alone in following the position, so the screen around it stays still.
 @Composable
 private fun QueueLeft(player: PlayerController, state: PlayerState) {
-    val progress by player.progress.collectAsStateWithLifecycle()
+    val progress = player.progress.collectAsStateWithLifecycle()
     val rest = remember(state.queue, state.index) { state.queue.drop(state.index + 1).sumOf { it.track.durationMs } }
-    val current = (progress.durationMs - progress.positionMs).coerceAtLeast(0L)
-    val minutes = (rest + current) / 60_000L
+    // The position moves four times a second, the line once a minute: it recomposes only then.
+    val minutes by remember(rest) {
+        derivedStateOf { (rest + (progress.value.durationMs - progress.value.positionMs).coerceAtLeast(0L)) / 60_000L }
+    }
     if (state.index < 0 || minutes <= 0L) return
     Text(
-        stringResource(R.string.queue_left, formatTotal((rest + current) / 1000)),
+        stringResource(R.string.queue_left, formatTotal(minutes * 60)),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** Clear queue?: what follows the playing track goes once confirmed (the phone's queue and the TV's). */
+@Composable
+fun ClearQueueDialog(onClear: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.clear_queue_title)) },
+        text = { Text(stringResource(R.string.clear_queue_body)) },
+        confirmButton = { TextButton(onClick = { onDismiss(); onClear() }) { Text(stringResource(R.string.clear_queue_confirm)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }

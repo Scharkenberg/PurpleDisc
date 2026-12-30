@@ -1,0 +1,144 @@
+name: build iOS app
+
+# SwiftUI, an unsigned .ipa: AltStore or Sideloadly sign it with your own Apple ID.
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: Runner image. xcode-27 builds the release; macos-26 (Xcode 26.6) has more free runners and finds the same compiler errors.
+        type: choice
+        options: [xcode-27, macos-26]
+        default: xcode-27
+      force:
+        description: Build even when nothing changed since the last build
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      optional:
+        description: A failure does not fail the calling workflow
+        type: boolean
+        default: false
+      image:
+        type: string
+        default: xcode-27
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  # Xcode 27 runners are scarce: an app whose code did not change is not built again.
+  reuse:
+    name: iOS, already built?
+    if: ${{ !inputs.force && inputs.image != 'macos-26' }}
+    runs-on: ubuntu-latest
+    continue-on-error: true # then it is built
+    outputs:
+      artifact: ${{ steps.reuse.outputs.artifact }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - id: reuse
+        uses: ./.github/actions/reuse-build
+        with:
+          name: PurpleDisc-ios-unsigned
+          paths: |
+            gui/ios
+            mobile
+            scripts/build-mobile-tools.sh
+            internal
+            third_party
+            assets
+            go.mod
+            go.sum
+            .github/workflows/build-ios.yml
+            :(exclude)*.md
+            :(exclude)*_test.go
+
+  build:
+    needs: reuse
+    if: ${{ !cancelled() && !needs.reuse.outputs.artifact }}
+    name: iOS (unsigned)
+    runs-on: ${{ inputs.image || 'xcode-27' }}
+    timeout-minutes: 90
+    continue-on-error: ${{ inputs.optional == true }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Select Xcode
+        # A fixed version, the newest whose iOS platform the image holds. latest-stable is the
+        # newest that is not a beta, which can be a release candidate without its platform.
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+        with:
+          xcode-version: ${{ inputs.image == 'macos-26' && '26.6' || '27.2' }}
+      - name: Install the iOS platform for this Xcode
+        # The image can have the iOS SDK without the platform a device build needs ("iOS ... is not
+        # installed"), and -downloadPlatform fails with "Unable to connect to simulator" (exit 70)
+        # until CoreSimulator is restarted.
+        run: |
+          set +e
+          sudo xcodebuild -runFirstLaunch || true
+          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+          if xcrun simctl list runtimes 2>/dev/null | grep -q "^iOS $sdk "; then
+            echo "The iOS $sdk platform is installed."
+            exit 0
+          fi
+          bounce() {
+            sudo launchctl stop com.apple.CoreSimulator.CoreSimulatorService 2>/dev/null
+            sudo pkill -9 -f CoreSimulator 2>/dev/null
+            xcrun simctl list >/dev/null 2>&1
+          }
+          ok=0
+          for i in 1 2 3 4; do
+            bounce
+            xcodebuild -downloadPlatform iOS && { ok=1; break; }
+            echo "downloadPlatform attempt $i failed; retrying in $((i*15))s"
+            sleep $((i*15))
+          done
+          [ "$ok" -eq 1 ] || echo "::warning::The iOS $sdk platform could not be downloaded; the build says whether it is needed."
+          echo "== installed iOS SDKs =="; xcodebuild -showsdks 2>/dev/null | grep -i iphoneos || true
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5"
+      - name: Build Pdmobile.xcframework (gomobile bind ios)
+        run: |
+          scripts/build-mobile-tools.sh "$RUNNER_TEMP/purpledisc-mobile-tools"
+          export PATH="$RUNNER_TEMP/purpledisc-mobile-tools:$PATH"
+          gomobile bind -trimpath -ldflags="-s -w" -target=ios -o gui/ios/Pdmobile.xcframework ./mobile
+      - name: Generate Xcode project (xcodegen)
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          cd gui/ios && xcodegen generate
+      - name: Build unsigned device app
+        shell: bash # with pipefail: the build's exit code, not tee's
+        run: |
+          cd gui/ios
+          # Use an explicit generic iOS destination — '-sdk iphoneos' alone
+          # intermittently fails with "Found no destinations for the scheme".
+          xcodebuild -project PurpleDisc.xcodeproj -scheme PurpleDisc \
+            -destination 'generic/platform=iOS' -configuration Release -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee "$RUNNER_TEMP/build.log"
+      - name: List the compiler errors
+        if: failure()
+        uses: ./.github/actions/build-errors
+        with:
+          log: ${{ runner.temp }}/build.log
+          name: build-log-ios
+      - name: Package unsigned .ipa
+        run: |
+          cd gui/ios
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/PurpleDisc.app Payload/
+          zip -qry ../../PurpleDisc-ios-unsigned.ipa Payload
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          # A test build is no release build, so it is never used again as one.
+          name: ${{ inputs.image == 'macos-26' && 'test-build-ios' || 'PurpleDisc-ios-unsigned' }}
+          path: PurpleDisc-ios-unsigned.ipa
+          compression-level: 0
+          if-no-files-found: error

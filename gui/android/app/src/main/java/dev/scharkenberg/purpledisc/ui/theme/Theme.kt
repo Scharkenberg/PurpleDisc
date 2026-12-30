@@ -19,8 +19,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -33,7 +31,7 @@ val DeezerPurple = Color(0xFFA238FF)
 // Behind Now Playing until the cover's own color is read.
 val CoverFallback = Color(0xFF2A2433)
 
-private val BrandLight = lightColorScheme(
+internal val BrandLight = lightColorScheme(
     primary = Color(0xFF7F12D6),
     onPrimary = Color(0xFFFFFFFF),
     primaryContainer = Color(0xFFF1DBFF),
@@ -62,7 +60,7 @@ private val BrandLight = lightColorScheme(
     onErrorContainer = Color(0xFF410002),
 )
 
-private val BrandDark = darkColorScheme(
+internal val BrandDark = darkColorScheme(
     primary = Color(0xFFDFB7FF),
     onPrimary = Color(0xFF4B0080),
     primaryContainer = DeezerPurple,
@@ -91,20 +89,11 @@ private val BrandDark = darkColorScheme(
     onErrorContainer = Color(0xFFFFDAD6),
 )
 
-// Inter, the variable font the build copies to res/font from assets/fonts (OFL,
-// assets/fonts/Inter-OFL.txt; weights 400 to 800, scripts/build-inter.py): from Android 8 each
-// weight a named point on its weight axis.
-// Android 7's font loader cannot open the variable file (Minikin: addFont failed): it takes the
-// static Regular and SemiBold, so Medium draws as Regular and Bold or ExtraBold as SemiBold.
-private val Inter = if (Build.VERSION.SDK_INT >= 26) {
-    FontFamily(
-        listOf(400, 500, 600, 700, 800).map { w ->
-            Font(R.font.inter, FontWeight(w), FontStyle.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(w)))
-        },
-    )
-} else {
-    FontFamily(Font(R.font.inter_regular, FontWeight.Normal), Font(R.font.inter_semibold, FontWeight.SemiBold))
-}
+// Inter, static Regular and SemiBold, which the build copies to res/font from assets/fonts (OFL,
+// assets/fonts/Inter-OFL.txt). Every Android version draws both as they are: Medium takes
+// Regular, Bold and ExtraBold take SemiBold. (The variable file's weights, set through
+// variationSettings, drew as Regular on devices.)
+private val Inter = FontFamily(Font(R.font.inter_regular, FontWeight.Normal), Font(R.font.inter_semibold, FontWeight.SemiBold))
 
 // The type scale in Inter: headings semibold and a little tighter, titles semibold; the rest drop
 // Material's tracking, which is set for Roboto and reads loose in Inter. Sizes (sp, with their line
@@ -119,7 +108,8 @@ private val PhoneScale = Scale(
     body = intArrayOf(16, 15, 13), label = intArrayOf(14, 13, 12),
 )
 
-// Read from across a room: every step larger, the small ones most.
+// Read from across a room: the body, label and small title steps larger than the phone's; the
+// display and headline steps a little smaller, so a page title leaves room for the shelves.
 private val TvScale = Scale(
     display = intArrayOf(52, 44, 38), headline = intArrayOf(34, 30, 26), title = intArrayOf(22, 20, 18),
     body = intArrayOf(18, 17, 16), label = intArrayOf(17, 16, 15),

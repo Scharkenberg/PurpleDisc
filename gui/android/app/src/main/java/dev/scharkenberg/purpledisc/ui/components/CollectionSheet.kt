@@ -7,10 +7,13 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.DownloadForOffline
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -37,6 +40,7 @@ import dev.scharkenberg.purpledisc.engine.Track
 import dev.scharkenberg.purpledisc.player.PlayerController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import androidx.compose.material.icons.filled.SwapVert
 
 /**
  * An album's, playlist's or podcast's sheet ([kind] "album", "playlist", "podcast"). [tracks]:
@@ -73,6 +77,7 @@ fun CollectionSheet(
     onMessage: (String) -> Unit,
     onDismiss: () -> Unit,
     onEdit: (() -> Unit)? = null,
+    onReorder: (() -> Unit)? = null,
 ) {
     val (kind, id, title) = request
     val ctx = LocalContext.current
@@ -88,13 +93,15 @@ fun CollectionSheet(
     fun queue(next: Boolean) = scope.launch {
         // The engine queues it in one request, and plays it when nothing is queued.
         if (player.followsEngineQueue || player.queueEmpty) {
-            when (Engine.queueCollection(kind, id, next)) {
+            val result = Engine.queueCollection(kind, id, next)
+            when (result) {
                 -1 -> onMessage(ctx.getString(R.string.load_failed))
                 0 -> onMessage(ctx.getString(R.string.no_playable_tracks))
             }
-            return@launch
+            if (result != -2) return@launch
         }
-        // An episode's queue, which the engine does not hold: the tracks join it here.
+        // An episode's queue, which the engine does not hold (-2: an episode plays): the tracks
+        // join it here.
         val tracks = request.tracks ?: when (kind) {
             "album" -> Engine.albumTracksOrNull(id)
             "playlist" -> Engine.playlistTracksOrNull(id)
@@ -134,6 +141,29 @@ fun CollectionSheet(
         SheetItem(Icons.Filled.Share, stringResource(R.string.menu_share)) { close { shareLink(ctx, kind, id) } }
         if (!list) return@ActionSheet
         if (onEdit != null && !offlineMode) SheetItem(Icons.Filled.Edit, stringResource(R.string.playlist_edit)) { close(onEdit) }
+        if (onReorder != null && !offlineMode) SheetItem(Icons.Filled.SwapVert, stringResource(R.string.playlist_reorder)) { close(onReorder) }
+        // The favorite (not of one's own playlist, nor of what the engine says can't be one) and
+        // Keep offline, from the page's ⋮ too.
+        if (onEdit == null && !offlineMode && remember(kind, id) { Engine.canFavorite(kind, id) }) {
+            val favs by Favorites.ids.collectAsState()
+            val fav = Favorites.key(kind, id) in favs
+            SheetItem(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, stringResource(if (fav) R.string.menu_remove_favorite else R.string.menu_add_favorite)) {
+                close { scope.launch { Favorites.toggle(kind, id) } }
+            }
+        }
+        if (player.premium) {
+            val kept by produceState<Boolean?>(null, kind, id) { value = Engine.offlineCollections()?.any { it.kind == kind && it.id == id } == true }
+            kept?.takeIf { it || !offlineMode }?.let { on ->
+                SheetItem(if (on) Icons.Filled.DownloadDone else Icons.Filled.DownloadForOffline, stringResource(if (on) R.string.offline_remove else R.string.offline_keep)) {
+                    close { scope.launch { player.pinCollection(kind, id, title, !on) } }
+                }
+            }
+        }
+        // Deezer's music quiz on the playlist's tracks.
+        if (kind == "playlist" && !offlineMode) {
+            val navigate = dev.scharkenberg.purpledisc.ui.screens.LocalNavigate.current
+            SheetItem(Icons.Filled.Quiz, stringResource(R.string.quiz_playlist)) { close { navigate(dev.scharkenberg.purpledisc.Routes.web("quiz", id)) } }
+        }
         // Pin to Home, or unpin when it is pinned; the caller's scope outlives the sheet.
         val type = if (kind == "album") "Album" else "Playlist"
         val onHome by produceState<Boolean?>(null) { if (!offlineMode) value = Engine.pinned()?.any { it.type == type && it.id == id } }

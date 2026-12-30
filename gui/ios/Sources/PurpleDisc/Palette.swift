@@ -45,7 +45,7 @@ struct CoverWash: ViewModifier {
                     .animation(.easeInOut(duration: Motion.cover), value: wash)
             }
             .task(id: "\(url)|\(scheme == .dark)") {
-                let w = url.isEmpty ? nil : await Engine.coverWash(url, dark: scheme == .dark)
+                let w = url.isEmpty ? nil : (await Engine.coverWash(url, dark: scheme == .dark))
                 wash = w.map { Color(rgb: $0.rgb, opacity: $0.alpha) }
             }
     }

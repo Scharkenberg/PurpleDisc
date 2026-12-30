@@ -14,14 +14,15 @@ struct NoInternetView: View {
                 Spacer()
                 ZStack {
                     Circle().fill(Palette.accent.opacity(0.15)).frame(width: 96, height: 96)
-                    Image(systemName: "wifi.slash")
+                    Image(systemName: session.noAudio ? "speaker.slash" : "wifi.slash")
                         .font(.inter(size: 36, weight: .semibold))
                         .foregroundStyle(Palette.accent)
                         .accessibilityHidden(true)
                 }
-                Text("No Internet Connection")
+                Text(session.noAudio ? Engine.text("errornoaudio") : String(localized: "No Internet Connection"))
                     .font(.inter(.title2).bold())
-                Text("Check your connection and try again.")
+                    .multilineTextAlignment(.center)
+                Text(session.noAudio ? String(localized: "Try again later.") : String(localized: "Check your connection and try again."))
                     .font(.inter(.subheadline))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)

@@ -1,5 +1,6 @@
 // A thin grip on the navigation pane's edge: drag to resize between Size.PaneMin
-// and Size.PaneMax, never past Size.PaneMaxShare of the window; double-click restores the default.
+// and Size.PaneMax, never past Size.PaneMaxShare of the window; double-click restores the width that
+// fits the labels.
 // Only while the pane is docked open (Expanded); the width is remembered in settings.
 
 using System;
@@ -15,16 +16,18 @@ internal sealed partial class PaneGrip : Grid
     private readonly FrameworkElement _window;
     private readonly Border _line = new() { Style = Ui.Styles.Get("GripLine") };
     private readonly Action<double> _saved;
+    private readonly double _fitted;
     private double _preferred, _startX, _startWidth;
     private bool _dragging;
 
-    // `preferred` 0 = the default width.
-    public PaneGrip(NavigationView nav, FrameworkElement window, double preferred, Action<double> saved)
+    // `preferred` 0 = not dragged: the width that fits the labels, `fitted` (NavPane).
+    public PaneGrip(NavigationView nav, FrameworkElement window, double preferred, double fitted, Action<double> saved)
     {
         _nav = nav;
         _window = window;
         _saved = saved;
-        _preferred = preferred > 0 ? preferred : Size.Pane;
+        _fitted = fitted;
+        _preferred = preferred > 0 ? preferred : fitted;
         Style = Ui.Styles.Get("PaneGrip");
         Width = Size.Grip;
         HorizontalAlignment = HorizontalAlignment.Left;
@@ -60,7 +63,7 @@ internal sealed partial class PaneGrip : Grid
         PointerCaptureLost += (_, _) => EndDrag();
         DoubleTapped += (_, e) =>
         {
-            _preferred = Size.Pane;
+            _preferred = _fitted;
             Apply();
             _saved(0);
             e.Handled = true;
@@ -98,6 +101,6 @@ internal sealed partial class PaneGrip : Grid
         if (!_dragging) return;
         _dragging = false;
         _line.Visibility = Visibility.Collapsed;
-        _saved(_preferred == Size.Pane ? 0 : Math.Round(_preferred));
+        _saved(_preferred == _fitted ? 0 : Math.Round(_preferred));
     }
 }

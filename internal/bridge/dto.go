@@ -4,7 +4,6 @@
 package bridge
 
 import (
-
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/deezer"
 )
 
@@ -38,6 +37,11 @@ type Track struct {
 	// SongID is the Deezer track a playing station plays now, "" when none is known: the heart
 	// of a station's now-playing likes it.
 	SongID string `json:"songId,omitempty"`
+	// AddedAt is when a liked or playlist track was added (unix s), 0 when unknown.
+	AddedAt int64 `json:"addedAt,omitempty"`
+	// CtxType and CtxID are the list a queue row was played from (its listen context).
+	CtxType string `json:"ctxType,omitempty"`
+	CtxID   string `json:"ctxId,omitempty"`
 }
 
 // Album is an album on the native JSON wire.
@@ -111,6 +115,20 @@ type TrackInfo struct {
 	Explicit     bool          `json:"explicit,omitempty"`
 	Copyright    string        `json:"copyright,omitempty"`
 	Contributors []Contributor `json:"contributors,omitempty"`
+	// Loudness: Deezer's GAIN (absent when 0), the account's target, whether ReplayGain is on
+	// and what it changes this track by now (0 when off, at or under the target, or no value).
+	// Zero values are left out.
+	LoudnessDB float64 `json:"loudnessDb,omitempty"`
+	TargetDB   float64 `json:"targetDb,omitempty"`
+	ReplayGain bool    `json:"replayGain,omitempty"`
+	AppliedDB  float64 `json:"appliedDb,omitempty"`
+	// For the playing track: the player's own volume (0 to 1) and its effect in dB (absent at 0).
+	Volume   *float64 `json:"volume,omitempty"`
+	VolumeDB *float64 `json:"volumeDb,omitempty"`
+	// The two lines every host shows, in the engine's language: "Loudness: -8.7 dB · ReplayGain:
+	// -6.3 dB" (or "off", "no change"), and for the playing track "Player volume: 80% (-5.8 dB)".
+	LoudnessLine string `json:"loudnessLine,omitempty"`
+	VolumeLine   string `json:"volumeLine,omitempty"`
 }
 
 // Podcast is a podcast on the native JSON wire.
@@ -170,6 +188,12 @@ func FromTrack(track deezer.Track) Track {
 		Explicit:    track.Explicit,
 		Unavailable: track.Unavailable,
 		Kind:        "track",
+		AddedAt:     track.AddedAt,
+		CtxType:     track.CtxType,
+		CtxID:       track.CtxID,
+	}
+	if track.Episode {
+		t.Kind = "episode"
 	}
 	if track.Live {
 		t.Kind, t.Live, t.Station = "live", true, track.Name

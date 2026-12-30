@@ -4,11 +4,12 @@ import (
 	"strings"
 
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/audio"
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/engine"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/i18n"
 
-	"github.com/charmbracelet/bubbles/list"
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/list"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -28,15 +29,16 @@ func ScreenReaderAtStart() bool {
 // terminal; main picks the matching program options.
 func (m *Model) SetScreenReader(on bool) { m.sr = on }
 
-// toggleScreenReader flips the mode, saves it and switches the terminal: the
-// plain inline frame without mouse reporting, or the full-screen view with it.
+// toggleScreenReader flips the mode and saves it; the view switches the terminal (the plain
+// inline frame without mouse reporting, or the full-screen view with it), and the screen is
+// cleared for the inline frame.
 func (m *Model) toggleScreenReader() tea.Cmd {
 	m.sr = !m.sr
 	_ = SaveScreenReader(m.sr)
 	if m.sr {
-		return tea.Sequence(tea.ExitAltScreen, tea.DisableMouse, tea.ClearScreen)
+		return tea.ClearScreen
 	}
-	return tea.Sequence(tea.EnterAltScreen, tea.EnableMouseCellMotion)
+	return nil
 }
 
 // srView is the screen-reader frame: a focus line saying where the cursor is and
@@ -45,7 +47,7 @@ func (m *Model) toggleScreenReader() tea.Cmd {
 func (m *Model) srView() string {
 	var lines []string
 	switch {
-	case !m.ready || m.screen == screenLoading || m.screen == screenNoInternet:
+	case m.width <= 0 || m.screen == screenLoading || m.screen == screenNoInternet:
 		lines = m.srSplash()
 	case m.screen == screenHelp:
 		lines = m.srHelp()
@@ -145,10 +147,7 @@ func (m *Model) srFocus() string {
 		}
 		return srInput(i18n.T("Search"), m.search)
 	case screenPlaylistPrompt:
-		if m.plPrompt == plRename {
-			return srInput(i18n.T("Rename playlist"), m.search)
-		}
-		return srInput(i18n.T("New playlist"), m.search)
+		return srInput(m.promptLabel(), m.search)
 	case screenNowPlaying:
 		t, ok := m.nowTrack()
 		if !ok {
@@ -232,7 +231,7 @@ func (m *Model) srRow(r row) string {
 		return srJoin(r.title, i18n.T("episode"), playing)
 	case rowSetting:
 		return srJoin(r.title, r.right)
-	case rowDevice:
+	case rowDevice, rowProfile:
 		current := ""
 		if r.desc == i18n.T("current") {
 			current = r.desc
@@ -256,17 +255,17 @@ func (m *Model) srLyric() string {
 		return i18n.T("(loading lyrics…)")
 	case m.lyrics.IsSynced():
 		line := ""
-		for _, ln := range m.lyrics.Synced {
-			if ln.TimeMS <= pos {
-				line = ln.Text
-			}
+		if i := m.lyrics.Active(pos); i >= 0 {
+			line = m.lyrics.Synced[i].Text
 		}
 		if strings.TrimSpace(line) == "" {
 			return i18n.T("Lyrics")
 		}
 		return line
+	case m.lyrics.Plain == "" && m.lyricsNote != "":
+		return m.lyricsNote
 	case m.lyrics.Plain == "":
-		return i18n.T("(no lyrics available)")
+		return engine.Text("lyricsNone", "")
 	}
 	body := strings.Split(m.lyrics.Plain, "\n")
 	m.lyricsOffset = min(max(0, m.lyricsOffset), len(body)-1)
@@ -281,6 +280,9 @@ func (m *Model) srWebRemote() string {
 	if m.ctrlEditToken {
 		return srInput(i18n.T("Token"), m.search)
 	}
+	if m.webRemote.pairText != "" {
+		return srJoin(strings.Fields(m.webRemote.pairText)...)
+	}
 	if !m.webRemote.on {
 		return i18n.T("Web remote is off.")
 	}
@@ -293,10 +295,16 @@ func (m *Model) srEvent() string {
 	switch {
 	case m.signOutConfirm:
 		return signOutQuestion()
+	case m.clearConfirm:
+		return clearQuestion()
+	case m.cleanup != nil:
+		return m.cleanup.question()
+	case m.plConfirm: // the questions before the status, which never expires here
+		return i18n.Tf("Delete playlist %s? (y/n)", m.plTarget.Name)
+	case m.leaveGroup != nil:
+		return leaveQuestion(*m.leaveGroup)
 	case m.status != "":
 		return m.status
-	case m.plConfirm:
-		return i18n.Tf("Delete playlist %s? (y/n)", m.plTarget.Name)
 	}
 	return m.srPlayback()
 }

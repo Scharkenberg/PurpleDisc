@@ -39,6 +39,10 @@ internal sealed class TileGrid<T> where T : class
             (tile, item, _) => tile.Bind(item, map((T)item)));
         Root = recycler.Attach(new ItemsRepeater
         {
+            Margin = Pad.TileGrid,
+            // One Tab stop, arrows between tiles, as the track lists.
+            TabFocusNavigation = Microsoft.UI.Xaml.Input.KeyboardNavigationMode.Once,
+            XYFocusKeyboardNavigation = Microsoft.UI.Xaml.Input.XYFocusKeyboardNavigationMode.Enabled,
             Layout = new UniformGridLayout
             {
                 MinItemWidth = Size.Tile,

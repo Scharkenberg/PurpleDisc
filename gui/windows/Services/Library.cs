@@ -225,6 +225,8 @@ internal sealed class Library
         {
             HomeKey => DeezerCore.Home(),
             PlaylistsKey => DeezerCore.Playlists(),
+            // Smart downloads' pin ("liked:smart"); "liked" alone is the liked songs.
+            LikedKey when id.Length > 0 => DeezerCore.OfflineTracks(kind, id),
             LikedKey => DeezerCore.Favorites(),
             // "charts" is every genre; Key(ChartsKey, id) one genre's.
             ChartsKey => id.Length == 0 ? DeezerCore.Charts() : DeezerCore.GenreCharts(id),
@@ -263,12 +265,12 @@ internal sealed class Library
     private void Touch(string key)
     {
         if (!key.Contains(':')) return;
-        // Lyrics are kept in a list of their own: they never push a collection out.
+        // Lyrics: the engine keeps those it read (a session's worth); here only the ones shown.
         if (_entries[key].Value is Lyrics)
         {
             _recentOther.Remove(key);
             _recentOther.AddFirst(key);
-            while (_recentOther.Count > Count.CachedCollections) Remove(_recentOther.Last!.Value);
+            while (_recentOther.Count > 1) Remove(_recentOther.Last!.Value);
             return;
         }
         _recent.Remove(key);
@@ -323,10 +325,25 @@ internal sealed class Library
         if (tracks == null) return;
         int i = FindById(tracks, t.Id);
         if (liked == (i >= 0)) return;
+        if (!_entries.TryGetValue(LikedKey, out var e)) return;
         var list = new List<Track>(tracks);
+        var removed = liked ? null : list[i];
         if (liked) list.Insert(0, t);
         else list.RemoveAt(i);
-        Edit<TracksReply>(LikedKey, r => r with { Tracks = list });
+        e.Value = ((TracksReply)e.Value) with { Tracks = list };
+        // The index changes by the one track, not by every liked one.
+        if (liked) _known.TryAdd(t.Id, t);
+        else if (_known.TryGetValue(t.Id, out var k) && ReferenceEquals(k, removed))
+        {
+            _known.Remove(t.Id);
+            foreach (var other in _entries.Values)
+                if (FindById(TracksOf(other.Value), t.Id) is int j and >= 0)
+                {
+                    _known[t.Id] = TracksOf(other.Value)[j];
+                    break;
+                }
+        }
+        Changed?.Invoke(LikedKey);
     }
 
     private static int FindById(IReadOnlyList<Track> tracks, string id)

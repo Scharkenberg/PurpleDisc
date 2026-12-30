@@ -42,6 +42,7 @@ import dev.scharkenberg.purpledisc.engine.LyricLine
 import dev.scharkenberg.purpledisc.engine.Lyrics
 import dev.scharkenberg.purpledisc.player.PlayerController
 import dev.scharkenberg.purpledisc.ui.components.CoverTheme
+import dev.scharkenberg.purpledisc.ui.components.Load
 import dev.scharkenberg.purpledisc.ui.components.LoadView
 import dev.scharkenberg.purpledisc.ui.components.rememberLoad
 import dev.scharkenberg.purpledisc.ui.theme.Space
@@ -99,23 +100,52 @@ fun LyricsContent(
     val progress = player.progress.collectAsStateWithLifecycle()
     val trackId by remember { derivedStateOf { state.value.current?.id.orEmpty() } }
     val (load, retry) = rememberLoad("lyrics:$trackId") { if (trackId.isEmpty()) Lyrics("", emptyList()) else Engine.lyricsOrNull(trackId) }
+    // The Translation switch follows every load, a failed or empty one too (not only lyrics shown).
+    LaunchedEffect(load) { onTranslation((load as? Load.Ready)?.value?.lines?.any { it.translated.isNotBlank() } == true) }
+    // None for the track, or none in the offer (then, with the other source off, where to turn it on).
+    val offer = (load as? Load.Ready)?.value?.offer == true
+    val empty = remember(offer) {
+        if (!offer) Engine.text("lyricsNone")
+        else Engine.refusalText("offer") + if (Engine.lyricsOther()) "" else "\n" + Engine.text("lyricsOfferHint")
+    }
     LoadView(
         load,
         onRetry = retry,
         emptyIcon = Icons.Filled.Lyrics,
-        emptyText = stringResource(R.string.lyrics_none),
+        emptyText = empty,
         modifier = modifier,
         isEmpty = { it.lines.isEmpty() && it.plain.isBlank() },
     ) { lyrics ->
-        LaunchedEffect(lyrics) { onTranslation(lyrics.lines.any { it.translated.isNotBlank() }) }
-        if (lyrics.lines.isNotEmpty()) {
-            SyncedLyrics(lyrics.lines, { progress.value.positionMs }, player::seek, translate, modifier)
-        } else {
-            Text(
-                lyrics.plain,
-                modifier = modifier.verticalScroll(rememberScrollState()).padding(Space.l),
-                style = MaterialTheme.typography.bodyLarge,
-            )
+        Column(modifier) {
+            if (lyrics.lines.isNotEmpty()) {
+                SyncedLyrics(lyrics.lines, { progress.value.positionMs }, player::seek, translate, Modifier.weight(1f))
+            } else if (lyrics.plainLatin.isNotEmpty()) {
+                // Line by line, each one in another script followed by its Latin spelling, smaller.
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(Space.l)) {
+                    lyrics.plain.split('\n').forEachIndexed { i, text ->
+                        Text(text, style = MaterialTheme.typography.bodyLarge)
+                        val latin = lyrics.plainLatin.getOrElse(i) { "" }
+                        if (latin.isNotBlank()) {
+                            Text(latin, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            } else {
+                Text(
+                    lyrics.plain,
+                    modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(Space.l),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+            // Lyrics from the second source say so.
+            if (lyrics.source == "lrclib") {
+                Text(
+                    Engine.text("lyricsSource"),
+                    modifier = Modifier.padding(horizontal = Space.l, vertical = Space.s),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -161,6 +191,14 @@ private fun SyncedLyrics(
                         style = MaterialTheme.typography.headlineSmall,
                         color = if (i == active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    // The line in Latin letters under it, smaller, when it is in another script.
+                    if (line.latin.isNotBlank()) {
+                        Text(
+                            line.latin,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (i == active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     if (translate && line.translated.isNotBlank()) {
                         Text(line.translated, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -171,7 +209,7 @@ private fun SyncedLyrics(
 }
 
 // The last line that has started, by binary search; -1 before the first.
-private fun activeLine(lines: List<LyricLine>, positionMs: Long): Int {
+internal fun activeLine(lines: List<LyricLine>, positionMs: Long): Int {
     var lo = 0
     var hi = lines.lastIndex
     var found = -1

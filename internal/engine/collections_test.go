@@ -45,7 +45,8 @@ func TestCollectionToPlaylistAndQueue(t *testing.T) {
 	if n, err := QueueCollection("album", "4", true); err != nil || n != 2 || queueIDs() != "a,5,6,b" {
 		t.Fatalf("album next: %d %v, queue %s", n, err, queueIDs())
 	}
-	if n, err := QueueCollection("playlist", "9", false); err != nil || n != 3 || queueIDs() != "a,5,6,b,1,2,3" {
+	// Add to queue goes after the rows placed after the playing one (Deezer's app).
+	if n, err := QueueCollection("playlist", "9", false); err != nil || n != 3 || queueIDs() != "a,5,6,1,2,3,b" {
 		t.Fatalf("playlist last: %d %v, queue %s", n, err, queueIDs())
 	}
 	if _, err := QueueCollection("artist", "4", false); err == nil {

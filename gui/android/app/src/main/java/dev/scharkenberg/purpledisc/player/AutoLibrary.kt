@@ -22,11 +22,17 @@ import java.util.concurrent.ConcurrentHashMap
 class AutoLibrary(private val context: Context, private val c: PlayerController) {
     // The tracks of each list as last listed, by list id.
     private val lists = ConcurrentHashMap<String, List<Track>>()
+    // The searches kept in lists, oldest first: the newest SEARCHES_KEPT stay.
+    private val searches = ArrayDeque<String>()
 
     fun root(): MediaItem = folder(ROOT, context.getString(R.string.app_name))
 
-    /** The children of [parentId]; null when it is not a list of this tree. */
-    suspend fun children(parentId: String): List<MediaItem>? = when {
+    /**
+     * The children of [parentId]; null when it is not a list of this tree. A list is fetched for
+     * its first page; later pages slice the list kept then (a new Flow each fetch would repeat
+     * or skip songs).
+     */
+    suspend fun children(parentId: String, page: Int = 0): List<MediaItem>? = when {
         parentId == ROOT -> listOf(
             folder(FLOW, "Flow"),
             folder(LIKED, context.getString(R.string.home_liked)),
@@ -37,14 +43,22 @@ class AutoLibrary(private val context: Context, private val c: PlayerController)
         parentId == PLAYLISTS -> Engine.playlistsOrNull()?.map { p ->
             folder("$PLAYLIST_PREFIX${p.id}", p.name, p.owner, p.artworkUrl)
         }
-        else -> tracksOf(parentId)?.let { tracks(parentId, it) }
+        else -> (lists[parentId].takeIf { page > 0 } ?: tracksOf(parentId))?.let { tracks(parentId, it) }
     }
+
+    /** The items of the search for [query] as last kept, null when it was not searched. */
+    fun searched(query: String): List<MediaItem>? = "$SEARCH_PREFIX$query".let { id -> lists[id]?.let { tracks(id, it) } }
 
     /** The tracks a search for [query] finds, kept as the list "search:<query>". */
     suspend fun search(query: String): List<MediaItem> {
         val id = "$SEARCH_PREFIX$query"
         val found = Engine.searchOrNull(query)?.tracks.orEmpty()
         lists[id] = found
+        synchronized(searches) {
+            searches.remove(id)
+            searches.addLast(id)
+            while (searches.size > SEARCHES_KEPT) lists.remove(searches.removeFirst())
+        }
         return tracks(id, found)
     }
 
@@ -56,8 +70,10 @@ class AutoLibrary(private val context: Context, private val c: PlayerController)
         val item = items.firstOrNull() ?: return emptyList()
         val parts = item.mediaId.split('|')
         if (parts.size == 3) {
-            val (list, row) = parts[0] to (parts[1].toIntOrNull() ?: 0)
+            val list = parts[0]
             val tracks = lists[list] ?: tracksOf(list).orEmpty()
+            // The row with the listed id: the list may have been fetched again since.
+            val row = tracks.indexOfFirst { it.id == parts[2] }.takeIf { it >= 0 } ?: (parts[1].toIntOrNull() ?: 0)
             if (row in tracks.indices) {
                 c.playQueue(tracks, row, listenOf(list))
                 return listOf(trackItem(list, row, tracks[row]))
@@ -143,5 +159,6 @@ class AutoLibrary(private val context: Context, private val c: PlayerController)
         private const val PLAYLIST_PREFIX = "playlist:"
         private const val SEARCH_PREFIX = "search:"
         private const val RECENT_COUNT = 50
+        private const val SEARCHES_KEPT = 8
     }
 }

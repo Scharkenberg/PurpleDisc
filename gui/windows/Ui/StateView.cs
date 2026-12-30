@@ -66,12 +66,26 @@ internal sealed class StateView
 
     public void ShowError(string text, Action retry) => ShowMessage(Icons.Error, text, Loc.S("Action_Retry"), retry);
 
-    // A page whose data failed to load.
-    public void ShowFailed(string error, Action retry) => ShowError(Loc.S("Page_Error") + "\n" + error, retry);
-
-    public void ShowResult(bool empty, string error, Action retry, string emptyGlyph, string emptyText)
+    // A page whose data failed to load: the sentence for the error's kind (engine.ErrorKind), the
+    // engine's own text to the log. Retry only where a retry can change it; a refusal (not in the
+    // offer, not for a station) and offline mode are quiet states.
+    public void ShowFailed(string error, Action retry, string kind = "")
     {
-        if (error.Length > 0 && empty) ShowFailed(error, retry);
+        AppLog.Write("page error (" + kind + "): " + error);
+        switch (kind)
+        {
+            case "network": ShowError(Loc.S("NoInternet_Title") + "\n" + Loc.S("NoInternet_Body"), retry); break;
+            case "offline": ShowEmpty(Icons.Offline, Loc.S("Offline_YoureOffline")); break;
+            case "offer" or "live": ShowEmpty(Icons.Info, DeezerCore.RefusalText(kind)); break;
+            default: ShowError(Loc.S("Page_Error"), retry); break;
+        }
+    }
+
+    public void ShowFailed(Reply reply, Action retry) => ShowFailed(reply.Error, retry, reply.Kind);
+
+    public void ShowResult(bool empty, string error, Action retry, string emptyGlyph, string emptyText, string kind = "")
+    {
+        if (error.Length > 0 && empty) ShowFailed(error, retry, kind);
         else if (empty) ShowEmpty(emptyGlyph, emptyText);
         else ShowContent();
     }

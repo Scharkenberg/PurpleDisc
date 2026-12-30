@@ -1,10 +1,13 @@
 package engine
 
-// The JSON replies both native shells give for Home, the charts, a search and a
-// search's best result.
+// The JSON replies both native shells give (corelib and mobile hand them on as they are): Home,
+// the charts, a search and its best result, the library, offline music, the history, list
+// filters, favorites and the format panel.
 
 import (
 	"encoding/json"
+	"errors"
+	"sync"
 
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/audio"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/bridge"
@@ -20,8 +23,47 @@ func ReplyJSON(v any, err error) []byte {
 		}
 		err = e
 	}
-	b, _ := json.Marshal(map[string]string{"error": err.Error()})
+	b, _ := json.Marshal(map[string]string{"error": err.Error(), "kind": ErrorKind(err)})
 	return b
+}
+
+// ErrorText is the sentence a host shows for err (by its kind, ErrorKind) in the language of
+// locale ("" the engine's own); the engine's own text goes to the log, not to a page.
+func ErrorText(err error, locale string) string {
+	switch kind := ErrorKind(err); kind {
+	case "offer", "live":
+		return RefusalText(kind, locale)
+	default:
+		return Text("error"+kind, locale)
+	}
+}
+
+// Retryable reports whether trying err's call again can change the answer (network, server).
+func Retryable(err error) bool {
+	k := ErrorKind(err)
+	return k == "network" || k == "server"
+}
+
+// ErrorKind is the kind of an engine error, for the sentence a host shows (it shows no engine
+// text): "network" (no connection), "offline" (offline mode), "offer" (not in the account's
+// offer), "live" (not for a radio station), "signin" (no sign-in), "none" (no recap: no story,
+// a month not unlocked), "server" (anything else: Deezer refused or did not answer).
+func ErrorKind(err error) string {
+	switch {
+	case deezer.IsNoNetwork(err):
+		return "network"
+	case errors.Is(err, ErrOfflineMode):
+		return "offline"
+	case errors.Is(err, deezer.ErrOffer):
+		return "offer"
+	case errors.Is(err, errLive):
+		return "live"
+	case errors.Is(err, errNotReady):
+		return "signin"
+	case errors.Is(err, deezer.ErrNoRecap):
+		return "none"
+	}
+	return "server"
 }
 
 // OnlineJSON is fn's answer with the signed-in client, or why there is none
@@ -48,10 +90,13 @@ func HomeJSON() []byte {
 	return OnlineJSON(func(c *deezer.Client) (any, error) {
 		var tracks []deezer.Track
 		var albums []deezer.Album
+		var ps []deezer.Playlist
+		var wg sync.WaitGroup
+		wg.Go(func() { ps, _ = c.Playlists() }) // beside the charts
 		if ch, err := c.Charts("0"); err == nil && ch != nil {
 			tracks, albums = ch.Tracks, ch.Albums
 		}
-		ps, _ := c.Playlists()
+		wg.Wait()
 		return map[string]any{
 			"topTracks": bridge.FromTracks(tracks),
 			"topAlbums": bridge.FromAlbums(albums),
@@ -88,7 +133,7 @@ func GenresJSON() []byte {
 // SearchJSON is a search's {tracks, albums, artists, playlists}.
 func SearchJSON(q string) []byte {
 	return OnlineJSON(func(c *deezer.Client) (any, error) {
-		r, err := c.Search(q)
+		r, err := searchAcross(c, q)
 		if err != nil {
 			return nil, err
 		}
@@ -114,3 +159,86 @@ func catalog(tracks []deezer.Track, albums []deezer.Album, artists []deezer.Arti
 		"artists": bridge.FromArtistInfos(artists), "playlists": bridge.FromPlaylists(playlists),
 	}
 }
+
+// ErrorReplyJSON is {"error":""} for nil, else {"error":"reason"}.
+func ErrorReplyJSON(err error) []byte {
+	msg := ""
+	if err != nil {
+		msg = err.Error()
+	}
+	return ReplyJSON(map[string]string{"error": msg}, nil)
+}
+
+// LibraryJSON is the account's albums, artists or podcasts (kind) as the shells list them.
+func LibraryJSON(kind string) []byte {
+	l, err := Library(kind)
+	return ReplyJSON(bridge.Library(kind, l.Albums, l.Artists, l.Podcasts, err))
+}
+
+// OfflineProgressJSON is {"active","jobs":[...],"error":""}.
+func OfflineProgressJSON() []byte {
+	active, jobs := OfflineProgress()
+	return ReplyJSON(map[string]any{"active": active, "jobs": jobs, "error": ""}, nil)
+}
+
+// OfflineCollectionsJSON is {"collections":[...],"error":""}.
+func OfflineCollectionsJSON() []byte {
+	return ReplyJSON(map[string]any{"collections": OfflineCollections(), "error": ""}, nil)
+}
+
+// OfflineTracksJSON is {"tracks":[...],"error":""} for the pin of kind and id, or {"error"}.
+func OfflineTracksJSON(kind, id string) []byte {
+	ts, err := OfflineTracks(kind, id)
+	if err != nil {
+		return ReplyJSON(nil, err)
+	}
+	return ReplyJSON(map[string]any{"tracks": ts, "error": ""}, nil)
+}
+
+// OfflineIDsJSON is {"ids":[...],"error":""}.
+func OfflineIDsJSON() []byte {
+	return ReplyJSON(map[string]any{"ids": OfflineIDs(), "error": ""}, nil)
+}
+
+// DownloadTrackJSON saves trackID into destDir: {"path":"..."} or {"error":"..."}.
+func DownloadTrackJSON(trackID, destDir string) []byte {
+	path, err := DownloadTrack(trackID, destDir)
+	if err != nil {
+		return ReplyJSON(nil, err)
+	}
+	return ReplyJSON(map[string]string{"path": path}, nil)
+}
+
+// HistoryRecentJSON is the newest n history entries (n <= 0: all), [] when none.
+func HistoryRecentJSON(n int) []byte {
+	entries, err := HistoryRecent(n)
+	if err != nil {
+		return []byte("[]")
+	}
+	return ReplyJSON(entries, nil)
+}
+
+// FilterTextsJSON is FilterTexts over textsJSON, a JSON array of strings.
+func FilterTextsJSON(query, textsJSON string) []byte {
+	var texts []string
+	_ = json.Unmarshal([]byte(textsJSON), &texts)
+	return ReplyJSON(FilterTexts(query, texts), nil)
+}
+
+// FilterIDsJSON is FilterIDs as a JSON array, [] when the list was not fetched.
+func FilterIDsJSON(list, text, sort string) []byte {
+	ids := FilterIDs(list, text, sort)
+	if ids == nil {
+		return []byte("[]")
+	}
+	return ReplyJSON(ids, nil)
+}
+
+// FavoriteKeysJSON is the favorites set as one JSON array, null while it is not read.
+func FavoriteKeysJSON() []byte {
+	b, _ := json.Marshal(FavoriteKeys())
+	return b
+}
+
+// DetailsJSON is the format panel's facts (Details).
+func DetailsJSON() []byte { return ReplyJSON(Details(), nil) }

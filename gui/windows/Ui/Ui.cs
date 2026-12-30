@@ -24,15 +24,22 @@ internal static class Ui
 {
     private static readonly HashSet<object> s_quiet = new();
     private static readonly Dictionary<UIElement, Action> s_fading = new();
+    private static readonly Windows.UI.ViewManagement.AccessibilitySettings s_access = new();
+
+    // Whether the system's high contrast is on now (one settings object, read at each ask).
+    public static bool HighContrast => s_access.HighContrast;
 
     internal static class Styles
     {
-        public static Style RowTitle => Get("RowTitleText");
+        public static Style RowTitle => Get("BodyText");
         public static Style RowTitlePlaying => Get("RowTitlePlayingText");
         public static Style RowTitlePlayed => Get("RowTitlePlayedText");
         public static Style LyricsLine => Get("LyricsLineText");
         public static Style LyricsLineInactive => Get("LyricsLineInactiveText");
         public static Style LyricsPlain => Get("LyricsPlainText");
+        public static Style LyricsLatin => Get("LyricsLatinText");
+        public static Style LyricsLatinInactive => Get("LyricsLatinInactiveText");
+        public static Style LyricsPlainLatin => Get("LyricsPlainLatinText");
         public static Style IconButton => Get("IconButtonStyle");
         public static Style IconButtonActive => Get("IconButtonActiveStyle");
         public static Style TrackRow => Get("TrackRowStyle");
@@ -45,7 +52,8 @@ internal static class Ui
         public static Style Play => Get("PlayButtonStyle");
         public static Style PlayRing => Get("PlayRingStyle");
         public static Style Link => Get("LinkButtonStyle");
-        public static Style Skeleton => Get("SkeletonBorder");
+        public static Style Skeleton => Get("SmallArtBorder");
+        public static Style AccentBar => Get("AccentBar");
         public static Style Card => Get("CardBorder");
         public static Style Bar => Get("BarGrid");
 
@@ -60,7 +68,8 @@ internal static class Ui
 
     public static Style TextStyle(TextKind kind) => Styles.Get(s_textStyles[(int)kind]);
 
-    // A one-line label scrolls when it is cut off (Labels.Scrolls); wrapped text never does.
+    // A one-line label scrolls when it is cut off (Labels.Scrolls); wrapped text cut at its last line
+    // (a style's MaxLines) shows its full text in a tooltip.
     public static TextBlock Text(string text, TextKind kind = TextKind.Body, bool wrap = false)
     {
         var tb = new TextBlock
@@ -70,10 +79,35 @@ internal static class Ui
             TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap,
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
-        return wrap ? tb : tb.Scrolls();
+        return wrap ? TrimTip(tb) : tb.Scrolls();
     }
 
     public static TextBlock Time(long ms, TextKind kind = TextKind.SecondaryCaption) => Text(Fmt.Time(ms), kind);
+
+    // An info bar's close button with the catalog's tooltip and name (the framework's are the
+    // system's language).
+    public static Style CloseButtonStyle()
+    {
+        var s = new Style(typeof(Button)) { BasedOn = (Style)Application.Current.Resources["InfoBarCloseButtonStyle"] };
+        s.Setters.Add(new Setter(ToolTipService.ToolTipProperty, Loc.S("Btn_Close")));
+        s.Setters.Add(new Setter(AutomationProperties.NameProperty, Loc.S("Btn_Close")));
+        return s;
+    }
+
+    // A one-line text that ends in "…" shows its full text in a tooltip while it is cut.
+    public static TextBlock TrimTip(TextBlock tb)
+    {
+        tb.IsTextTrimmedChanged += (_, _) => ToolTipService.SetToolTip(tb, tb.IsTextTrimmed ? tb.Text : null);
+        return tb;
+    }
+
+    // How wide text is on one line in the style of kind.
+    public static double TextWidth(string text, TextKind kind)
+    {
+        var tb = new TextBlock { Text = text, Style = TextStyle(kind), TextWrapping = TextWrapping.NoWrap };
+        tb.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+        return tb.DesiredSize.Width;
+    }
 
     public static void SetText(TextBlock tb, string text)
     {
@@ -83,6 +117,8 @@ internal static class Ui
     public static FontIcon Icon(string glyph, IconSize size = IconSize.Normal, bool accent = false) => new()
     {
         Glyph = glyph,
+        // Back and the chevrons point the other way in a right-to-left language.
+        MirroredWhenRightToLeft = glyph is Icons.Back or Icons.ChevronRight,
         Style = Styles.Get((accent ? "Accent" : "") + "Icon" + (size == IconSize.Small ? "12" : size == IconSize.Large ? "20" : "16")),
     };
 
@@ -270,8 +306,11 @@ internal static class Ui
     // A flyout of a fixed width: what it shows (an opened list, a longer name) never resizes it.
     public static Flyout Flyout(string? titleKey, UIElement content)
     {
+        // As wide as its content needs, between FlyoutWidth and FlyoutMax: a long label in another
+        // language widens the flyout before it wraps.
         var panel = Stack(Space.S, titleKey == null ? null : Text(Loc.S(titleKey), TextKind.Strong), content);
-        panel.Width = Size.FlyoutWidth;
+        panel.MinWidth = Size.FlyoutWidth;
+        panel.MaxWidth = Size.FlyoutMax;
         panel.FlowDirection = Loc.FlowDirection;
         return new Flyout { Content = panel };
     }
@@ -320,6 +359,14 @@ internal static class Ui
     public static T Compact<T>(T card) where T : FrameworkElement
     {
         foreach (var (key, value) in s_settingsSizes.Value) card.Resources[key] = value;
+        // One rule for every card: the text wraps beside its control while it keeps CardTextMin;
+        // narrower, the control goes under the text. The toolkit's fixed widths do not decide.
+        if (card is SettingsCard sc)
+        {
+            sc.Resources["SettingsCardWrapThreshold"] = 0.0;
+            sc.Resources["SettingsCardWrapNoIconThreshold"] = 0.0;
+            sc.SizeChanged += (_, e) => { if (e.NewSize.Width != e.PreviousSize.Width) FitCard(sc); };
+        }
         // An expander's header is a card of its template that takes neither: its padding is set here.
         if (card is SettingsExpander) card.Loaded += (_, _) =>
         {
@@ -345,6 +392,41 @@ internal static class Ui
             if (key is string k && k.StartsWith("Settings", StringComparison.Ordinal) && value is not Style) list.Add((key, value));
         return list;
     });
+
+    // A card's control beside its text, or under it when the text would get less than CardTextMin.
+    // A card made vertical on purpose (a field row) stays so.
+    private static void FitCard(SettingsCard card)
+    {
+        if (card.Content is not FrameworkElement control || card.HorizontalContentAlignment == HorizontalAlignment.Stretch) return;
+        control.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+        double text = card.ActualWidth - Size.CardChrome - control.DesiredSize.Width;
+        var want = text < Size.CardTextMin ? ContentAlignment.Vertical : ContentAlignment.Right;
+        if (card.ContentAlignment != want) card.ContentAlignment = want;
+    }
+
+    // Two controls side by side, or one under the other when a label of either would wrap in its
+    // half of the width.
+
+    public static Grid Pair(FrameworkElement a, FrameworkElement b, params string[] labels)
+    {
+        var g = new Grid { ColumnSpacing = Space.S, RowSpacing = Space.S };
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        g.Children.Add(a);
+        g.Children.Add(b);
+        double widest = System.Linq.Enumerable.Max(labels, l => TextWidth(l, TextKind.Body));
+        g.SizeChanged += (_, e) =>
+        {
+            bool stack = widest > (e.NewSize.Width - Space.S) / 2;
+            Microsoft.UI.Xaml.Controls.Grid.SetColumnSpan(a, stack ? 2 : 1);
+            Microsoft.UI.Xaml.Controls.Grid.SetColumnSpan(b, stack ? 2 : 1);
+            Microsoft.UI.Xaml.Controls.Grid.SetColumn(b, stack ? 0 : 1);
+            Microsoft.UI.Xaml.Controls.Grid.SetRow(b, stack ? 1 : 0);
+        };
+        return g;
+    }
 
     public static SettingsCard SettingToggle(string headerKey, string onKey, string offKey, string glyph, bool value, Action<bool> changed)
     {
@@ -406,6 +488,23 @@ internal static class Ui
             if (!s_quiet.Contains(c) && c.SelectedIndex >= 0) changed(c.SelectedIndex);
         };
         return c;
+    }
+
+    // Sets a combo's items and selection quietly. The same labels as shown keep the items (each
+    // new list is a width fit, Ui.FitWidest): only the selection is set.
+    public static void SetItems(ComboBox c, IReadOnlyList<string> labels, int selected)
+    {
+        Quietly(c, () =>
+        {
+            bool same = c.Items.Count == labels.Count;
+            for (int i = 0; same && i < labels.Count; i++) same = c.Items[i] as string == labels[i];
+            if (!same)
+            {
+                c.Items.Clear();
+                foreach (var l in labels) c.Items.Add(l);
+            }
+            if (c.SelectedIndex != selected) c.SelectedIndex = selected;
+        });
     }
 
     // A ComboBox measures only its selected item until its list has been open, then its widest
@@ -556,30 +655,31 @@ internal static class Ui
         return image;
     }
 
+    // A picture's bytes through the engine (its pictures cache, its offline rule), in a stream to
+    // decode; null when the engine has none. The bytes are read off the UI thread.
+    internal static Task<InMemoryRandomAccessStream?> PictureStream(string url) => Task.Run(() => DeezerCore.FetchStream(url));
+
     // Through the engine, as the other apps load covers, so a picture shown once comes from the
     // shared pictures cache (offline too). When the engine has none, the picture loads from its URL,
-    // which reports a failure through ImageFailed.
+    // which reports a failure through ImageFailed; not in offline mode, which fetches nothing.
     private static async Task Load(BitmapImage image, Uri uri)
     {
-        byte[] data = await Task.Run(() => PageReads.Picture(uri.AbsoluteUri));
-        if (data.Length > 0)
+        InMemoryRandomAccessStream? stream;
+        try { stream = await PictureStream(uri.AbsoluteUri); }
+        catch (DllNotFoundException) { stream = null; } // no engine (the harness): the URL
+        if (stream != null)
         {
-            try
+            using (stream)
             {
-                using var stream = new InMemoryRandomAccessStream();
-                using (var writer = new DataWriter(stream))
+                try
                 {
-                    writer.WriteBytes(data);
-                    await writer.StoreAsync();
-                    writer.DetachStream();
+                    await image.SetSourceAsync(stream);
+                    return;
                 }
-                stream.Seek(0);
-                await image.SetSourceAsync(stream);
-                return;
+                catch (System.Runtime.InteropServices.COMException) { } // bytes the decoder refuses: the URL instead
             }
-            catch (System.Runtime.InteropServices.COMException) { } // bytes the decoder refuses: the URL instead
         }
-        image.UriSource = uri;
+        if (!App.Offline.Mode) image.UriSource = uri;
     }
 
     internal static readonly Dictionary<string, LinkedListNode<(string Key, BitmapImage Image)>> s_bitmaps = new();

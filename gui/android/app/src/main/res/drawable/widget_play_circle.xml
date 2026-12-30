@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Play/Pause: a filled circle in the mark's purple, the widget's one accent. The inset keeps a
+     40 dp circle inside the 48 dp touch target. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:inset="4dp">
+    <shape android:shape="oval">
+        <solid android:color="@color/mark" />
+    </shape>
+</inset>

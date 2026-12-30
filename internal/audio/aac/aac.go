@@ -64,7 +64,7 @@ type Decoder struct {
 	pos      [8]byte // each output channel's position, as neaacdec.h numbers them (package audio's pos*)
 	info     C.NeAACDecFrameInfo
 	pin      runtime.Pinner
-	sample   unsafe.Pointer // the output buffer for NeAACDecDecode2, a field so it does not escape per frame
+	sample   *unsafe.Pointer // the output buffer for NeAACDecDecode2, one cell for every frame
 }
 
 // New opens a decoder; the first ADTS frame, or InitConfig, sets it up. FAAD2 fails to open
@@ -75,7 +75,7 @@ func New() *Decoder {
 		panic("aac: out of memory")
 	}
 	x := &handle{h: h}
-	d := &Decoder{x: x}
+	d := &Decoder{x: x, sample: new(unsafe.Pointer)}
 	runtime.AddCleanup(d, func(x *handle) { x.close() }, x)
 	return d
 }
@@ -122,9 +122,9 @@ func (d *Decoder) Decode(frame []byte, out []int16) ([]int16, error) {
 	// FAAD2 writes into out through a pointer to it: pinned, so cgo lets Go memory hold it.
 	d.pin.Pin(&out[0])
 	defer d.pin.Unpin()
-	d.sample = unsafe.Pointer(&out[0])
-	C.NeAACDecDecode2(d.x.h, info, buf, C.ulong(len(frame)), &d.sample, C.ulong(len(out)*2))
-	d.sample = nil
+	*d.sample = unsafe.Pointer(&out[0])
+	C.NeAACDecDecode2(d.x.h, info, buf, C.ulong(len(frame)), d.sample, C.ulong(len(out)*2))
+	*d.sample = nil
 	if info.error != 0 {
 		return nil, errors.New("aac: " + C.GoString(C.NeAACDecGetErrorMessage(info.error)))
 	}

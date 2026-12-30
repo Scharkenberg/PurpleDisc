@@ -3,6 +3,7 @@ package engine
 import (
 	"errors"
 	"sort"
+	"strings"
 	"sync"
 
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/deezer"
@@ -63,6 +64,7 @@ func readFavorites() {
 			} else {
 				favs.keys = keys
 				favs.version++
+				signalChange()
 			}
 		}
 		favs.Unlock()
@@ -77,6 +79,7 @@ func forgetFavorites() {
 	favs.Lock()
 	favs.uid, favs.keys, favs.failed = "", nil, false
 	favs.version++
+	signalChange()
 	favs.Unlock()
 }
 
@@ -123,32 +126,6 @@ func favorite(key string) int {
 	return 0
 }
 
-// IsFavorite is whether an album, artist, playlist or podcast is a favorite: from the set once
-// it is read, else asked of Deezer (1 yes, 0 no, -1 unknown).
-func IsFavorite(kind, id string) int {
-	if v := favorite(kind + ":" + id); v >= 0 {
-		return v
-	}
-	if kind == "livestream" { // kept on this device: known without the set
-		if stationFavorite(id) {
-			return 1
-		}
-		return 0
-	}
-	c, err := Online()
-	if err != nil {
-		return -1
-	}
-	on, err := c.IsFavorite(kind, id)
-	switch {
-	case err != nil:
-		return -1
-	case on:
-		return 1
-	}
-	return 0
-}
-
 // keep records an accepted change in the set.
 func keep(key string, on bool) {
 	favs.Lock()
@@ -160,8 +137,12 @@ func keep(key string, on bool) {
 		}
 	}
 	favs.version++
+	signalChange()
 	favs.Unlock()
 	notifyControlState()
+	if strings.HasPrefix(key, "track:") {
+		syncSmart()
+	}
 }
 
 // SetTrackLiked likes (on) or unlikes a track for the signed-in account.
@@ -191,6 +172,9 @@ func SetTrackLiked(id string, on bool) error {
 func SetFavorite(kind, id string, on bool) error {
 	if kind == "livestream" {
 		return setStationFavorite(id, on)
+	}
+	if !CanFavorite(kind, id) {
+		return errNoFavorite()
 	}
 	c, err := Online()
 	if err != nil {

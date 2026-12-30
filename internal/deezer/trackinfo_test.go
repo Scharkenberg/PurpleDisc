@@ -362,3 +362,13 @@ func TestTrackInfo_CacheIsBounded(t *testing.T) {
 		t.Error("newest entry was evicted")
 	}
 }
+
+// Deezer's "0000-00-00" is no date: the next source's, or none (every app showed "0000").
+func TestReleaseDateSkipsZeroDate(t *testing.T) {
+	if got := releaseDate("0000-00-00", "2019-05-03"); got != "2019-05-03" {
+		t.Errorf("got %q", got)
+	}
+	if got := releaseDate("", "0000-00-00"); got != "" {
+		t.Errorf("got %q, want none", got)
+	}
+}

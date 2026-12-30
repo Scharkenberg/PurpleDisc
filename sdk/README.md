@@ -368,15 +368,21 @@ p.SetReplayGain(true)
 p.SetVolume(0.9)
 
 // Play a track.
-plan, _ := client.PrepareStream(trackID)
-p.Play(plan, track.DurationMS)
+plan, err := client.PrepareStream(trackID)
+if err != nil {
+    log.Fatal(err)
+}
+if err := p.Play(plan, track.DurationMS); err != nil {
+    log.Fatal(err)
+}
 
 // Advance queue when track ends.
 p.SetOnFinish(func() { /* load next */ })
 
 // Gapless: preload the next track before this one ends.
-nextPlan, _ := client.PrepareStream(nextTrackID)
-p.Preload(nextPlan, nextTrack.DurationMS)
+if nextPlan, err := client.PrepareStream(nextTrackID); err == nil {
+    p.Preload(nextPlan, nextTrack.DurationMS)
+}
 ```
 
 ---

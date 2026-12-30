@@ -1,45 +1,35 @@
 import SwiftUI
 import UIKit
 
-/// Sleep-timer choices offered in Settings. Raw value is the minute count;
-/// `.off` cancels and `.endOfTrack` stops when the current track finishes.
-private enum SleepOption: Int, CaseIterable, Identifiable {
-    case off = 0
-    case min5 = 5
-    case min10 = 10
-    case min20 = 20
-    case min30 = 30
-    case min45 = 45
-    case min60 = 60
-    case endOfTrack = -1
-
-    var id: Int { rawValue }
-    var label: String {
-        switch self {
-        case .off: return String(localized: "Off")
-        case .endOfTrack: return String(localized: "End of track")
-        default: return String(localized: "\(rawValue) min")
-        }
-    }
-}
-
 struct SettingsView: View {
     @EnvironmentObject private var session: SessionStore
     @EnvironmentObject private var updates: UpdateStore
     @StateObject private var hosts = RemoteHostStore.shared
     @Environment(\.dismiss) private var dismiss
 
-    @State private var quality = AudioPrefs.quality
-    @State private var gapless = AudioPrefs.gapless
-    @State private var replayGain = AudioPrefs.replayGain
-    @State private var crossfadeMs = Double(AudioPrefs.crossfadeMs)
-    @State private var sleepOption: SleepOption = .off
+    // The engine's (playback.json, applied at each sign-in).
+    @State private var quality = Engine.quality()
+    @State private var gapless = Engine.gapless()
+    @State private var lyricsOther = Engine.lyricsOther
+    @State private var replayGain = Engine.replayGain()
+    @State private var autoplay = Engine.autoplay
+    @State private var crossfadeMs = Engine.crossfadeMS()
+    // The sleep choice: 0 off, minutes, -1 the end of the track (the engine's choices).
+    @State private var sleepOption = 0
+    // The values as last read from or written to the engine: a change to one of them is the
+    // read showing, not the user's (no write-back of what was just loaded).
+    @State private var sleepSaved = 0
+    @State private var cacheSaved = 0
+    @State private var adsSaved = false
     // Engine-owned (playback.json): what follows a track played from search.
     @State private var afterSearch = "results"
+    @State private var afterSearchSaved = "results"
     // Engine-owned (media.json); loaded on appear, applied at the next launch.
     @State private var mediaCacheMB = 0
 
     @State private var remoteInfo: WebRemoteInfo?
+    @State private var requirePairing: Bool?
+    @State private var pairingHost: (text: String, forget: String)?
     @State private var qrImage: UIImage?
     @State private var connectInfo: ConnectHostInfo?
 
@@ -47,6 +37,18 @@ struct SettingsView: View {
     // Free-tier ads / play-reporting opt-out (shown only for a Free account).
     @State private var downloadFolder = ""
     @State private var adsDisabled = false
+    // Smart downloads (engine-owned, playback.json).
+    @State private var smartCount = Engine.smartDownloads
+    @State private var smartWifiOnly = Engine.smartWifiOnly
+    @EnvironmentObject private var player: PlayerController
+
+    private func applySmart() {
+        let (count, wifi) = (smartCount, smartWifiOnly)
+        Task {
+            await Engine.setSmartDownloads(count, wifiOnly: wifi)
+            NetworkWatch.shared.follow()
+        }
+    }
 
     private let qualities: [(Int, LocalizedStringKey, String)] = [
         (0, "Normal", "MP3 · 128 kbps"),
@@ -78,16 +80,18 @@ struct SettingsView: View {
                             }
                             Spacer()
                         }
+                        SwitchAccountRow()
+                        ProfilePickerRow()
                     }
                 }
+                LookSection()
 
                 Section("Audio quality") {
                     ForEach(qualities, id: \.0) { level, name, detail in
                         Button {
                             guard canUseQuality(level) else { return }
-                            quality = level
-                            AudioPrefs.quality = level
                             Engine.setQuality(level)
+                            quality = Engine.quality() // capped at the account's plan
                         } label: {
                             HStack {
                                 VStack(alignment: .leading) {
@@ -115,26 +119,56 @@ struct SettingsView: View {
 
                 Section("Playback") {
                     Toggle("Gapless playback", isOn: $gapless)
-                        .onChange(of: gapless) { _, value in AudioPrefs.gapless = value; Engine.setGapless(value) }
-                    Toggle("ReplayGain", isOn: $replayGain)
-                        .onChange(of: replayGain) { _, value in AudioPrefs.replayGain = value; Engine.setReplayGain(value) }
-                    VStack(alignment: .leading) {
-                        HStack {
-                            Text("Crossfade")
-                            Spacer()
-                            Text(crossfadeMs == 0 ? String(localized: "Off") : String(localized: "\(Int(crossfadeMs / 1000))s"))
-                                .foregroundStyle(.secondary)
+                        .onChange(of: gapless) { _, value in Engine.setGapless(value) }
+                    // Other lyrics source (LRCLIB): its title and line are the engine's.
+                    Toggle(isOn: $lyricsOther) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(Engine.text("lyricsOther"))
+                            Text(Engine.text("lyricsOtherLine")).font(.inter(.caption)).foregroundStyle(.secondary)
                         }
-                        Slider(value: $crossfadeMs, in: 0...12000, step: 1000)
-                            .tint(Palette.accent)
-                            .accessibilityLabel("Crossfade")
-                            .accessibilityValue(crossfadeMs == 0
-                                                ? String(localized: "Off")
-                                                : String(localized: "\(Int(crossfadeMs / 1000))s"))
-                            .onChange(of: crossfadeMs) { _, value in AudioPrefs.crossfadeMs = Int(value); Engine.setCrossfadeMS(Int(value)) }
                     }
+                    .onChange(of: lyricsOther) { _, value in Engine.lyricsOther = value }
+                    Toggle(isOn: $replayGain) {
+                        VStack(alignment: .leading) {
+                            Text(verbatim: "ReplayGain")
+                            Text(verbatim: Engine.text("setReplayGainLine")).font(.inter(.caption)).foregroundStyle(.secondary)
+                        }
+                    }
+                    .onChange(of: replayGain) { _, value in Engine.setReplayGain(value) }
+                    Toggle(isOn: $autoplay) {
+                        VStack(alignment: .leading) {
+                            Text(verbatim: Engine.text("setAutoplay"))
+                            Text(verbatim: Engine.text("setAutoplayLine")).font(.inter(.caption)).foregroundStyle(.secondary)
+                        }
+                    }
+                    .onChange(of: autoplay) { _, value in Engine.autoplay = value }
+                    Picker("Crossfade", selection: $crossfadeMs) {
+                        ForEach(Engine.choices("crossfade").map { Int($0) }, id: \.self) { ms in
+                            Text(ms == 0 ? String(localized: "Off") : String(localized: "\(ms / 1000)s")).tag(ms)
+                        }
+                    }
+                    .onChange(of: crossfadeMs) { _, value in Engine.setCrossfadeMS(value) }
                     NavigationLink("Equalizer") { EqualizerView() }
                 }
+
+                Section("Listening") {
+                    Toggle("Private session", isOn: Binding(get: { player.isPrivate }, set: { player.setPrivate($0) }))
+                    Text(verbatim: Engine.text("setPrivateLine"))
+                        .font(.inter(.caption)).foregroundStyle(.secondary)
+                    Picker("Keep my newest liked tracks offline", selection: $smartCount) {
+                        ForEach(Engine.choices("smart").map { Int($0) }, id: \.self) { n in
+                            Text(n == 0 ? String(localized: "Off") : "\(n)").tag(n)
+                        }
+                    }
+                    Toggle("Only on Wi-Fi", isOn: $smartWifiOnly)
+                }
+                .onChange(of: smartCount) { _, _ in applySmart() }
+                .onChange(of: smartWifiOnly) { _, _ in applySmart() }
+                ScrobbleSection()
+                AIFilterSection()
+                AccountSettingsSection()
+                OfflineSettingsSection()
+                DownloadJobsSection()
 
                 Section {
                     Picker("After a track from search", selection: $afterSearch) {
@@ -142,7 +176,11 @@ struct SettingsView: View {
                         Text("Nothing").tag("none")
                         Text("Radio from that track").tag("radio")
                     }
-                    .onChange(of: afterSearch) { _, value in Engine.setAfterSearch(value) }
+                    .onChange(of: afterSearch) { _, value in
+                        guard value != afterSearchSaved else { return } // the value just loaded
+                        afterSearchSaved = value
+                        Engine.setAfterSearch(value)
+                    }
                 } footer: {
                     Text("What plays once a track you picked in search results ends")
                 }
@@ -154,8 +192,11 @@ struct SettingsView: View {
                         }
                     }
                     .onChange(of: mediaCacheMB) { _, value in
+                        guard value != cacheSaved else { return }
+                        cacheSaved = value
                         Task { await Engine.setMediaCacheMB(value) }
                     }
+                    CacheAgeRows()
                 } header: {
                     Text("Streaming")
                 } footer: {
@@ -168,7 +209,7 @@ struct SettingsView: View {
                 if isPremium {
                     Section {
                         Text(downloadFolder.isEmpty ? String(localized: "Default folder") : downloadFolder)
-                            .font(.footnote.monospaced())
+                            .font(.inter(.footnote).monospacedDigit())
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
                             .truncationMode(.middle)
@@ -176,7 +217,7 @@ struct SettingsView: View {
                     } header: {
                         Text("Downloads")
                     } footer: {
-                        Text("On iOS, tracks are saved inside Purple Disc and available in the Files app. Choosing another folder isn't supported.")
+                        Text("Downloads are in the Files app, under On My iPhone › Purple Disc.")
                     }
                 }
 
@@ -188,20 +229,26 @@ struct SettingsView: View {
                             Label("Don't report my plays", systemImage: "megaphone.slash")
                         }
                         .onChange(of: adsDisabled) { _, value in
+                            guard value != adsSaved else { return }
+                            adsSaved = value
                             Task { await Engine.setAdsDisabled(value) }
                         }
                     } footer: {
-                        Text("Purple Disc plays no ads. It reports your plays to Deezer as Deezer's own player does, which credits the artists. Turning this on stops that: artists get no credit for those plays, and it breaks Deezer's terms of use. Use at your own risk.")
+                        Text(verbatim: Engine.text("setReportOffLine"))
                     }
                 }
 
                 Section {
                     Picker("Sleep timer", selection: $sleepOption) {
-                        ForEach(SleepOption.allCases) { option in
-                            Text(option.label).tag(option)
+                        ForEach(Engine.choices("sleep").map { Int($0) }, id: \.self) { m in
+                            Text(m == 0 ? String(localized: "Off") : m < 0 ? String(localized: "End of track") : String(localized: "\(m) min")).tag(m)
                         }
                     }
-                    .onChange(of: sleepOption) { _, value in applySleep(value) }
+                    .onChange(of: sleepOption) { _, value in
+                        guard value != sleepSaved else { return }
+                        sleepSaved = value
+                        applySleep(value)
+                    }
                 } header: {
                     Text("Sleep timer")
                 } footer: {
@@ -224,7 +271,7 @@ struct SettingsView: View {
                                 .textSelection(.enabled)
                         }
                         Text(info.addr)
-                            .font(.caption.monospaced())
+                            .font(.inter(.caption).monospacedDigit())
                             .foregroundStyle(.secondary)
                             .textSelection(.enabled)
                     }
@@ -249,7 +296,7 @@ struct SettingsView: View {
                                     .accessibilityHidden(true)
                             }
                             Text(info.code)
-                                .font(.title3.monospaced().weight(.bold))
+                                .font(.inter(.title3).monospacedDigit().weight(.bold))
                             Text(info.url)
                                 .font(.inter(.caption))
                                 .foregroundStyle(.secondary)
@@ -258,11 +305,31 @@ struct SettingsView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
                     }
+                    if let required = requirePairing {
+                        Toggle(isOn: Binding(get: { required }, set: { on in Task { requirePairing = await Engine.setRequirePairing(on) } })) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: Engine.text("setPairing"))
+                                Text(verbatim: Engine.text("setPairingLine")).font(.inter(.caption)).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    Button { Task { pairingHost = await Engine.pairingHost() } } label: { Text(verbatim: Engine.text("pairDevice")) }
+                        .alert(Text(verbatim: Engine.text("pairDevice")),
+                               isPresented: Binding(get: { pairingHost != nil }, set: { if !$0 { pairingHost = nil } }),
+                               presenting: pairingHost) { host in
+                            if !host.forget.isEmpty {
+                                Button(role: .destructive) { Task { await Engine.forgetPairedDevices() } } label: { Text(verbatim: host.forget) }
+                            }
+                            Button("Close", role: .cancel) {}
+                        } message: { host in
+                            Text(verbatim: host.text)
+                        }
                 } header: {
                     Text("Phone remote")
                 } footer: {
                     Text("Control playback from a browser on the same network — scan the QR or open the URL.")
                 }
+                ControlAPISection()
 
                 Section {
                     Button {
@@ -275,6 +342,9 @@ struct SettingsView: View {
                                 ProgressView()
                             } else if let info = updates.info {
                                 Text(info.hasUpdate ? String(localized: "\(info.latest) available") : String(localized: "Up to date"))
+                                    .foregroundStyle(.secondary)
+                            } else if updates.failed {
+                                Text(Engine.text("updateFailed"))
                                     .foregroundStyle(.secondary)
                             }
                         }
@@ -297,15 +367,16 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(verbatim: "Purple Disc for Deezer \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
                         Text("By Scharkenberg, based on OpenDeezer by Cycl0o0. Licensed under AGPL-3.0.")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.inter(.footnote)).foregroundStyle(.secondary)
                         Text(verbatim: "Code from FAAD2 is copyright (c) Nero AG, www.nero.com (GPL-2.0-or-later)")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.inter(.footnote)).foregroundStyle(.secondary)
                     }
                     Link(destination: URL(string: "https://github.com/Scharkenberg/PurpleDisc")!) {
                         Text(verbatim: "github.com/Scharkenberg/PurpleDisc")
                     }
                 }
             }
+            .headerProminence(.increased) // section headers in bold, apart from the rows under them
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -315,37 +386,33 @@ struct SettingsView: View {
             }
             .task {
                 syncSleep()
-                afterSearch = Engine.afterSearch()
-                mediaCacheMB = await Engine.mediaCacheMB()
+                afterSearchSaved = Engine.afterSearch()
+                afterSearch = afterSearchSaved
+                cacheSaved = await Engine.mediaCacheMB()
+                mediaCacheMB = cacheSaved
                 if isPremium {
                     downloadFolder = await Engine.downloadDir()
                 } else {
-                    adsDisabled = await Engine.adsDisabled()
+                    adsSaved = await Engine.adsDisabled()
+                    adsDisabled = adsSaved
                 }
                 await refreshRemote()
+                requirePairing = await Engine.requirePairing()
                 await refreshConnect()
             }
         }
     }
 
-    /// Arm or cancel the engine's sleep timer for the chosen preset.
-    private func applySleep(_ option: SleepOption) {
-        switch option {
-        case .off: Engine.cancelSleepTimer()
-        case .endOfTrack: Engine.setSleepTimer(minutes: 0, endOfTrack: true)
-        default: Engine.setSleepTimer(minutes: option.rawValue, endOfTrack: false)
-        }
+    /// Arm or cancel the engine's sleep timer for the chosen minutes (0 off, -1 end of track).
+    private func applySleep(_ minutes: Int) {
+        if minutes == 0 { Engine.cancelSleepTimer() } else { Engine.setSleepTimer(minutes: max(minutes, 0), endOfTrack: minutes < 0) }
     }
 
-    /// Reflect the engine's current sleep state in the picker when Settings
-    /// opens. An active minutes timer can't be mapped back to an exact preset,
-    /// so the current selection is left untouched in that case.
+    /// Reflect the engine's current sleep state in the picker when Settings opens: a running
+    /// timer shows as the engine's choice for it, so Off cancels it.
     private func syncSleep() {
-        if Engine.sleepEndOfTrack() {
-            sleepOption = .endOfTrack
-        } else if !Engine.sleepActive() {
-            sleepOption = .off
-        }
+        sleepSaved = Engine.sleepChoice
+        sleepOption = sleepSaved
     }
 
     private func refreshRemote() async {

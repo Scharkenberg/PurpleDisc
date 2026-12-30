@@ -5,7 +5,7 @@ translation layer. The TUI and the phone web remote live in the Go engine; each
 GUI uses its platform's own string mechanism. So adding or fixing a language means
 touching one set of files per client, all in the same well-defined places.
 
-The product currently ships in seven languages:
+The product currently ships in ten languages:
 
 | Language | TUI / web | macOS `.lproj` | Windows `.resw` | GNOME `.po` | KDE `.ts` | Android `res/` | iOS `.xcstrings` |
 |---|---|---|---|---|---|---|---|
@@ -16,6 +16,9 @@ The product currently ships in seven languages:
 | Français | `fr` | `fr` | `fr-FR` | `fr` | `fr` | `values-fr` | `fr` |
 | العربية | `ar` | `ar` | `ar-SA` | `ar` | `ar` | `values-ar` | `ar` |
 | Русский | `ru` | `ru` | `ru-RU` | `ru` | `ru` | `values-ru` | `ru` |
+| עברית | `he` | `he` | `he-IL` | `he` | `he` | `values-iw` | `he` |
+| Shqip | `sq` | `sq` | `sq-AL` | `sq` | `sq` | `values-sq` | `sq` |
+| Deutsch | `de` | `de` | `de-DE` | `de` | `de` | `values-de` | `de` |
 
 Each client falls back to English for any string a language is missing, and picks
 the language from the OS/system setting (with a per-app override in the GUIs and a
@@ -43,7 +46,7 @@ should read identically in the TUI, the web remote and every GUI. Two parts:
 - **Shared UI nouns get one translation per language, reused everywhere.** Pick a
   wording for terms like Liked Songs, Playlists, Charts, Podcasts, Search, Queue,
   Sleep timer, Crossfade, Gapless, Equalizer, Mono, Home, Settings, Language — and
-  use the *same* translation for that term in all seven files. Before translating
+  use the *same* translation for that term in all ten files. Before translating
   a term in a new client, check what you already used in the others (grep the
   existing `.json` / `.po` / `.resw` / `.ts` / `.strings` / `.xml` / `.xcstrings`).
 
@@ -56,10 +59,11 @@ list:
 
 | Language | CLDR plural categories |
 |---|---|
-| English, हिन्दी | `one`, `other` |
+| English, हिन्दी, Shqip, Deutsch | `one`, `other` |
 | Español, Français | `one`, `other` (some engines also want `many`) |
 | Русский | `one`, `few`, `many`, `other` |
 | العربية | `zero`, `one`, `two`, `few`, `many`, `other` |
+| עברית | `one`, `two`, `other` (Android also `many`, for older ICU) |
 | 简体中文 | `other` only |
 
 Each client below says exactly which counted nouns exist and how its plural forms
@@ -67,7 +71,7 @@ are named.
 
 ## Right-to-left
 
-Arabic (and any future `he`/`fa`/`ur`) is right-to-left. The GUIs flip layout for
+Arabic and Hebrew (and any future `fa`/`ur`) are right-to-left. The GUIs flip layout for
 RTL locales automatically; the only place you touch this when adding an RTL
 language is Windows (`Loc.SetLanguage`, see below). For an LTR language there is
 nothing to do.
@@ -154,10 +158,10 @@ Adding a language (example: Italian `it-IT`):
    verbatim, then translate every `<value>`. Keep every `<data name="…">` key
    unchanged, all `{0}`/`{1}` placeholders intact, and the brand/tech tokens
    verbatim.
-2. **Plurals.** For the five counted nouns (Tracks, Episodes, Fans, Minutes,
-   Seconds), include only the CLDR forms the language uses, named
-   `<data name="Tracks_One">`, `Tracks_Other`, plus `Few`/`Many`/`Two`/`Zero` as
-   needed. If the language needs categories beyond `one`/`other`, add a case to
+2. **Plurals.** For every counted noun (each `<data>` whose name ends in `_One`
+   and `_Other` in `en-US`, such as `Tracks_One`), include only the CLDR forms the
+   language uses, named `<data name="Tracks_One">`, `Tracks_Other`, plus
+   `Few`/`Many`/`Two`/`Zero` as needed. If the language needs categories beyond `one`/`other`, add a case to
    `Loc.PluralCategory(lang, n)` in `Loc.cs` returning the matching suffix names;
    unlisted languages fall back to `one`/`other`.
 3. **Register it in the picker.** Add a tuple to `Loc.Languages` in `Loc.cs`, e.g.
@@ -196,9 +200,9 @@ Adding a language (example: Portuguese `pt`):
    `Language-Team:` / `Plural-Forms:` header lines.
 3. Translate every `msgstr`. Keep printf specifiers exactly (`%s`, `%d`, `%u`,
    `%lld`) and the brand words verbatim. Leave the `PurpleDisc` msgid untranslated
-   (it is the desktop `Name=` brand). For the four plural entries (`msgid_plural`
-   present: `%u track` / `%lld track` / `%lld fan` / `%lld episode`) provide
-   exactly `nplurals` `msgstr[N]` forms, each keeping the number placeholder.
+   (it is the desktop `Name=` brand). For every plural entry (each with a
+   `msgid_plural`) provide exactly `nplurals` `msgstr[N]` forms, each keeping the
+   number placeholder.
 
 No meson edits are needed — `po/meson.build` (the `i18n.gettext` glib preset)
 auto-discovers `LINGUAS`, builds `pt/LC_MESSAGES/purpledisc-gnome.mo`, and the
@@ -234,9 +238,8 @@ Adding a locale (example: `pt_BR`):
    Or copy an existing `i18n/purpledisc_fr.ts` and change the
    `<TS language="…">` attribute.
 2. Open it in Qt Linguist (or edit the XML) and fill every `<translation>`,
-   including all `<numerusform>` children for the seven `%n` plural messages
-   (`%n track(s)`, `Liked Songs — %n track(s)`, `Charts — %n track(s)`,
-   `%n playlist(s)`, `%n episode(s)`, `%n podcast(s)`, `%n fan(s)`). Remove all
+   including all `<numerusform>` children of every `numerus="yes"` message
+   (the `%n` plurals). Remove all
    `type="unfinished"`. Keep `%1`/`%2`/`%n` placeholders and brand tokens verbatim;
    keep the `&` mnemonic in menu strings.
 3. Register it in `CMakeLists.txt`: add
@@ -269,12 +272,10 @@ Adding a language (example: German `de`):
 2. Translate every `<string>` value and every `<plurals><item>` value. Keep the
    `name=` attributes unchanged and preserve positional placeholders exactly
    (`%1$s`, `%2$s`, `%1$d`).
-3. **Delete the four `translatable="false"` entries** from your new file
-   (`settings_connect`, `device_self_phone`, `device_self_tv`,
-   `update_notes_title`) — do not translate them; leaving them triggers an
-   `ExtraTranslation` lint error.
-4. For the four `<plurals>` (`n_tracks`, `n_episodes`, `n_fans`,
-   `pauses_in_minutes`) provide exactly the CLDR categories the language needs.
+3. **Delete every entry marked `translatable="false"`** from your new file — do
+   not translate them; leaving them triggers an `ExtraTranslation` lint error.
+4. For every `<plurals>` entry provide exactly the CLDR categories the language
+   needs.
 5. Escape apostrophes as `\'` and ampersands as `&amp;` in XML values.
 6. Add the BCP-47 tag to `app/src/main/res/xml/locales_config.xml` (e.g.
    `<locale android:name="de"/>`) so the Android 13+ per-app language picker lists
@@ -297,7 +298,7 @@ export ANDROID_HOME=$HOME/Library/Android/sdk
 ## iOS (`gui/ios`)
 
 Two hand-editable Apple String Catalogs (JSON, `sourceLanguage=en`):
-`Resources/Localizable.xcstrings` (UI, 132 keys) and `Resources/InfoPlist.xcstrings`
+`Resources/Localizable.xcstrings` (the UI) and `Resources/InfoPlist.xcstrings`
 (`NSLocalNetworkUsageDescription`).
 
 Adding a locale (example: `de`; use `zh-Hans`/`zh-Hant` for Chinese):

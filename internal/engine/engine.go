@@ -6,6 +6,8 @@ package engine
 import (
 	"encoding/json"
 	"errors"
+	"os"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -16,6 +18,8 @@ import (
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/config"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/control"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/deezer"
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/history"
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/i18n"
 	pdlog "github.com/Scharkenberg/PurpleDisc/v4/internal/log"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/mediacache"
 )
@@ -57,12 +61,22 @@ func loginKind(err error) int32 {
 // route and rebuilds the control server; a network failure turns offline mode on.
 func Init(arl string) bool {
 	forgetMarks() // another account's, or read before this login
+	forgetLyrics()
+	forgetOwn()
+	// Login is a network round-trip (up to 30s): it runs beside the local setup (the player alone
+	// takes 200 to 500 ms) and without holding mu, so it blocks no other engine call meanwhile.
+	deezer.SetWebRelease(config.LoadWebRelease())
+	c := deezer.New(arl)
+	chooseProfile(c, arl) // the Family profile kept for this sign-in (family.go)
+	loggedIn := make(chan error, 1)
+	go func() { loggedIn <- profileLoginErr(arl, c.Login()) }()
 	// One-time, non-network setup under the lock.
 	mu.Lock()
 	first := player == nil
 	if first {
 		audio.RemoveTempFiles() // stream files a crash left behind
 		mediacache.RemoveOldCaches()
+		config.TightenPermissions()
 		p, err := audio.NewPlayer()
 		if err != nil {
 			mu.Unlock()
@@ -72,12 +86,18 @@ func Init(arl string) bool {
 		}
 		player = p
 		player.SetOnFinish(onNaturalFinish)
-		player.SetOnListenEnd(listenLog.Ended)
+		player.SetOnListenEnd(listenEnded)
+		player.OnStateChange(signalChange)
 		preloads.Attach(p)
 		applyPlayback(p, nil)
+		p.SetBackground(inBackground.Load())
 	}
 	mu.Unlock()
 	if first {
+		// media.json with its defaults, there to edit after a first start.
+		if err := config.EnsureMedia(); err != nil {
+			pdlog.Warn("media.json: %v", err)
+		}
 		// The on-disk raw-stream cache (media.json: mediaCacheMB > 0, or anything pinned). A
 		// cache failure is logged and playback runs uncached.
 		if err := caches.Open(); err != nil {
@@ -87,11 +107,7 @@ func Init(arl string) bool {
 		}
 	}
 
-	// Login is a network round-trip (up to 30s): do it WITHOUT holding mu, so it
-	// can't block every other engine call meanwhile.
-	deezer.SetWebRelease(config.LoadWebRelease())
-	c := deezer.New(arl)
-	if err := c.Login(); err != nil {
+	if err := <-loggedIn; err != nil {
 		kind := loginKind(err)
 		lastLoginKind.Store(kind)
 		pdlog.Warn("login failed: %v", err)
@@ -104,28 +120,42 @@ func Init(arl string) bool {
 		return false
 	}
 	lastLoginKind.Store(0)
+	signInMu.Lock()
+	signInARL = arl
+	signInMu.Unlock()
 	if offlineAuto.Load() {
 		offlineOn.Store(false)
 		offlineAuto.Store(false)
 	}
 	rememberUser(c.UserID())
+	defer restoreQueue(c.UserID())             // once the client is in place
 	c.SetAdsDisabled(config.LoadAdsDisabled()) // free-tier ads opt-out (persisted)
 	applyPlayback(nil, c)
-	listenLog.Flush() // listens kept while offline
 	// Offline mode the host set stays on: nothing goes to the network until it ends.
 	online := !offlineOn.Load()
 	if online {
 		go learnRelease(c)
 	}
+	// Another account: its queue is saved now, under its own name, before the client
+	// changes; a save timer left running would write it under the new one.
+	if prev := Client(); prev != nil && prev.UserID() != c.UserID() {
+		saveQueueNow()
+	}
 	mu.Lock()
 	// Another account: drop the Connect route, whose client carries the old
 	// account's id.
 	var stopRemote chan struct{}
-	if client != nil && client.UserID() != c.UserID() {
+	listenLog.SendEnded() // the listen that ended goes with the client that played it
+	switched := client != nil && client.UserID() != c.UserID()
+	if switched {
 		_, stopRemote = clearRemoteLocked()
 	}
 	client = c
 	mu.Unlock()
+	if switched {
+		forgetQueue() // the other account's queue; this one's is restored below
+	}
+	listenLog.Flush() // listens this account kept while offline, with its own client
 	// The other accounts' fetches, after the client changed: none starts again
 	// with the old one.
 	dropJobs(func(j *offlineJob) bool { return j.user != c.UserID() })
@@ -146,6 +176,7 @@ func Init(arl string) bool {
 		watchElsewhere(c)
 	}
 	readFavorites()
+	syncSmart()
 	return true
 }
 
@@ -157,12 +188,31 @@ func LoginErrorKind() int { return int(lastLoginKind.Load()) }
 // Logout ends the session: disconnects a Connect device, stops the live watch,
 // playback and offline fetches, closes the control server and its advertiser, and
 // forgets the client. The next Init restarts the services.
-func Logout() {
+func Logout() { signOut(false) }
+
+// signOut is Logout; samePerson keeps the pairings for the sign-in that follows, a switch
+// to another Family profile of the same one.
+func signOut(samePerson bool) {
+	// The playing track goes to the local history and the listen log first, as Stop does,
+	// while the session (and its private mode) is still the one that played it.
+	saveQueueNow() // the account's queue, before its client goes
+	withPlayer(func(p *audio.Player) { noteTrackTransition(p); p.Stop() })
+	listenLog.SendEnded() // with the client still there
+	privateOn.Store(false)
+	signInMu.Lock()
+	signInARL = ""
+	signInMu.Unlock()
 	forgetFavorites()
+	forgetLists()
+	forgetLyrics()
+	forgetOwn()
 	DisconnectDevice()
+	if !samePerson {
+		control.ForgetPeers() // the sessions other devices gave this account
+		paired.Clear()        // and those it gave them
+	}
 	stopElsewhere()
 	forgetMarks()
-	withPlayer(func(p *audio.Player) { p.Stop() })
 	ctrlMu.Lock()
 	webRemotePrev = nil
 	connectHost = false
@@ -171,7 +221,13 @@ func Logout() {
 	mu.Lock()
 	client = nil
 	servicesOnce = sync.Once{} // startServices runs again on the next Init
+	oldDP := dp                // its own presence and IPC connection, closed here
+	dp = nil
 	mu.Unlock()
+	if oldDP != nil {
+		oldDP.Close()
+	}
+	forgetQueue()                                    // after the client went: a late write finds no account
 	dropJobs(func(*offlineJob) bool { return true }) // after the client went: none starts again with it
 	cancelDownloads()
 }
@@ -179,6 +235,7 @@ func Logout() {
 // Shutdown ends the services of a host process that exits: the live watch, the control server
 // and its advertiser, Discord's presence. The account stays signed in for the next start.
 func Shutdown() {
+	saveQueueNow()
 	stopElsewhere()
 	ctrlMu.Lock()
 	rebuildControlServer(control.Config{}, nil)
@@ -206,6 +263,33 @@ func Client() *deezer.Client {
 	return client
 }
 
+// inBackground is what the host last said of its window (SetBackground).
+var inBackground atomic.Bool
+
+// SetBackground tells the engine whether the app is out of sight (a hidden or minimized window,
+// an app in the background). The player then renders the audio a few seconds ahead, which the
+// device plays without entering the engine at every callback (audio.Player.SetBackground), and
+// the engine runs its goroutines on one thread: a download, its decoder and the player hand work
+// to each other on it instead of waking idle threads, and nothing it does then needs more. In
+// sight it gets them all back.
+func SetBackground(on bool) {
+	if inBackground.Swap(on) == on {
+		return
+	}
+	if on {
+		runtime.GOMAXPROCS(1)
+	} else {
+		runtime.SetDefaultGOMAXPROCS()
+	}
+	if p := Player(); p != nil {
+		p.SetBackground(on)
+	}
+	kickLive()
+	if !on {
+		wakeElsewhere() // reads another session's play again, which it skipped out of sight
+	}
+}
+
 // Player returns the player, nil before Init made one.
 func Player() *audio.Player {
 	mu.Lock()
@@ -225,8 +309,18 @@ func Caches() *mediacache.Host { return caches }
 // DownloadDir is the download folder: the environment's, the saved one, or the default.
 func DownloadDir() string { return config.LoadDownloadDir() }
 
-// SetDownloadDir saves the download folder ("" the default again).
-func SetDownloadDir(path string) error { return config.SaveDownloadDir(path) }
+// SetDownloadDir saves the download folder ("" the default again), made whole first ("~" and a
+// relative path from the home folder). A path that is a file, not a folder, is refused; a
+// folder that does not exist yet is made by the first download.
+func SetDownloadDir(path string) error {
+	p := config.ExpandDir(path)
+	if p != "" {
+		if fi, err := os.Stat(p); err == nil && !fi.IsDir() {
+			return errors.New(i18n.Tf("%s is not a folder", p))
+		}
+	}
+	return config.SaveDownloadDir(p)
+}
 
 // MediaCacheMB is the stream cache's budget in MB (0: off, the default).
 func MediaCacheMB() int { return config.LoadMedia().MediaCacheMB }
@@ -320,39 +414,62 @@ func PlayEpisode(id string, durationMS int64) PlayResult {
 	if p == nil {
 		return PlayFailed
 	}
+	// Episodes play here only: a Connect device takes tracks and stations, and a local
+	// episode under a routed session would play beside it with the controls on the device.
+	if routedRemote() != nil {
+		p.SetError(errEpisodeRouted)
+		return PlayFailed
+	}
+	t := deezer.Track{ID: id, DurationMS: durationMS, Episode: true}
+	resolved, err := startEpisode(p, t, seq, true)
+	switch {
+	case err == nil:
+		return PlayStarted
+	case plays.superseded(seq):
+		return PlaySuperseded
+	case !resolved:
+		p.SetError(err)
+		return PlayFailed
+	}
+	return startResult(err)
+}
+
+// startEpisode resolves episode t's stream and starts it as play seq at its bookmark (unheard)
+// and the episode speed; the listen is recorded as an episode, so history replays it as one.
+// resolved is false when the stream could not be had (offline, Deezer refused).
+func startEpisode(p *audio.Player, t deezer.Track, seq uint64, alone bool) (resolved bool, err error) {
 	c, err := Online()
 	if err != nil {
-		if plays.superseded(seq) {
-			return PlaySuperseded
-		}
-		p.SetError(err)
-		return PlayFailed
+		return false, err
 	}
 	bookmark := make(chan deezer.EpisodeBookmark, 1)
-	go func() { bookmark <- episodeMark(id) }()
-	plan, err := c.PodcastEpisodeStream(id)
+	go func() { bookmark <- episodeMark(t.ID) }()
+	plan, err := c.PodcastEpisodeStream(t.ID)
 	if err != nil {
-		pdlog.Warn("episode %s: %v", id, err)
-		if plays.superseded(seq) {
-			return PlaySuperseded
-		}
-		p.SetError(err)
-		return PlayFailed
+		pdlog.Warn("episode %s: %v", t.ID, err)
+		return false, err
 	}
-	// setCurrentEpisode records the listen as Kind="episode" so history replays it via
-	// PlayEpisode. The bookmark is set before the start, so the episode starts there at
-	// the episode speed.
 	b := <-bookmark
 	var gen uint64
-	if r := startResult(startPlay(p, plan, durationMS, seq, func() { gen = setCurrentEpisode(deezer.Track{ID: id, DurationMS: durationMS}) })); r != PlayStarted {
-		return r
+	// Played alone, the episode becomes the queue (as a track played alone does) only once
+	// it starts: a failed resolve or start leaves the user's queue as it was.
+	if err := startPlay(p, plan, t.DurationMS, seq, func() {
+		if alone {
+			queueMu.Lock()
+			engineQ.Set([]deezer.Track{t}, 0)
+			queueMu.Unlock()
+		}
+		gen = setCurrentEpisode(t)
+	}); err != nil {
+		return true, err
 	}
+	notifyControlState()
 	if b.OffsetS > 0 && !b.Heard {
 		p.SeekMS(int64(b.OffsetS) * 1000)
 	}
 	p.SetSpeed(PlaybackSpeed())
-	go fetchEpisodeMeta(c, id, gen)
-	return PlayStarted
+	go fetchEpisodeMeta(c, t.ID, gen)
+	return true, nil
 }
 
 // Pause pauses playback (on the routed device while it plays).
@@ -430,6 +547,31 @@ func SetVolume(v float64) {
 		return
 	}
 	withPlayerNotify(func(p *audio.Player) { p.SetVolume(v) })
+	saveVolumeSoon()
+}
+
+// volumeSave writes the player's volume a second after the last change: a drag sets it many
+// times a second.
+var volumeSave struct {
+	sync.Mutex
+	timer *time.Timer
+}
+
+func saveVolumeSoon() {
+	volumeSave.Lock()
+	defer volumeSave.Unlock()
+	if volumeSave.timer != nil {
+		volumeSave.timer.Reset(time.Second)
+		return
+	}
+	volumeSave.timer = time.AfterFunc(time.Second, func() {
+		volumeSave.Lock()
+		volumeSave.timer = nil
+		volumeSave.Unlock()
+		v := 1.0
+		withPlayer(func(p *audio.Player) { v = p.Volume() })
+		savePlayback(func(pb *config.Playback) { pb.Volume = &v })
+	})
 }
 
 // Volume returns the volume (0..1; 1 before Init).
@@ -449,13 +591,18 @@ func State() int {
 	}
 	v := 0
 	withPlayer(func(p *audio.Player) { v = int(p.State()) })
+	// The engine is starting the next track by itself: a host polling now sees it loading
+	// and keeps its quick cadence instead of backing off as if playback had ended.
+	if v == int(audio.Stopped) && advancingNow.Load() > 0 {
+		v = int(audio.Loading)
+	}
 	return v
 }
 
 // PositionMS returns the playback position.
 func PositionMS() int64 {
 	if routedRemote() != nil {
-		return remoteSnapshot().PositionMS
+		return remotePosition()
 	}
 	var v int64
 	withPlayer(func(p *audio.Player) { v = p.PositionMS() })
@@ -480,11 +627,11 @@ func DurationMS() int64 {
 // "MP3 · 320 kbps"), "" when nothing plays.
 func Format() string {
 	if routedRemote() != nil {
-		return deezer.FormatLabel(remoteSnapshot().Format)
+		return formatText(remoteSnapshot().Format)
 	}
 	f := ""
 	withPlayer(func(p *audio.Player) { f = p.Format() })
-	return deezer.FormatLabel(f)
+	return formatText(f)
 }
 
 // FormatChip is the chip every app shows for the playing stream: its codec ("MP3", "FLAC",
@@ -508,16 +655,32 @@ type FormatDetails struct {
 	Detail  string `json:"detail"`  // "44.1 kHz · 16-bit"; "" before the decoder started or when routed
 	Setting string `json:"setting"` // the quality setting when a track plays below it: "FLAC · lossless"
 	Preview bool   `json:"preview,omitempty"`
+	// Output is "exclusive" or "shared" while exclusive mode is on: what the device opened in.
+	Output string `json:"output,omitempty"`
 }
 
 // Details reads FormatDetails; hosts call it when their panel opens.
 func Details() FormatDetails {
 	var s audio.StreamInfo
-	live, preview := false, false
+	live, preview, want, refused := false, false, false, false
 	if routedRemote() == nil {
-		withPlayer(func(p *audio.Player) { s, live, preview = p.Stream(), p.IsLive(), p.IsPreview() })
+		withPlayer(func(p *audio.Player) {
+			s, live, preview = p.Stream(), p.IsLive(), p.IsPreview()
+			want, refused = p.Exclusive()
+		})
 	}
-	return detailsOf(Format(), deezer.FormatLabel([]string{"MP3_128", "MP3_320", "FLAC"}[min(max(Quality(), 0), 2)]), s, live, preview)
+	// An episode has one stream whatever the quality setting: no Setting line, as for a station.
+	if _, kind := currentTrackSnapshot(); kind == history.KindEpisode {
+		live = true
+	}
+	d := detailsOf(Format(), formatText([]string{"MP3_128", "MP3_320", "FLAC"}[min(max(Quality(), 0), 2)]), s, live, preview)
+	if want && d.Label != "" {
+		d.Output = "exclusive"
+		if refused {
+			d.Output = "shared"
+		}
+	}
+	return d
 }
 
 // detailsOf is FormatDetails of a stream labelled format ("AAC · 48 kbps") at the quality
@@ -612,6 +775,14 @@ func PreloadNext() {
 	}
 }
 
+// autoPreload arms the queue's next row when the player swaps tracks seamlessly (gapless or
+// crossfade): after each start and each edit of what follows, so no host has to ask.
+func autoPreload() {
+	if Gapless() || CrossfadeMS() > 0 {
+		PreloadNext()
+	}
+}
+
 // queuedDurationMS looks a track's duration up in the engine queue (0 when
 // absent).
 func queuedDurationMS(id string) int64 {
@@ -639,11 +810,12 @@ type EQState struct {
 	Presets  []string  `json:"presets"`
 }
 
-// EQ returns the equalizer state; ok is false before Init made the player.
+// EQ returns the equalizer state; before Init made the player, ok is false and the state is the
+// flat one, with every list present.
 func EQ() (st EQState, ok bool) {
 	p := Player()
 	if p == nil {
-		return EQState{}, false
+		return EQState{GainsDB: make([]float64, len(audio.EQBands())), Preset: "flat", Bands: audio.EQBands(), Presets: audio.EQPresetNames}, false
 	}
 	return EQState{
 		Enabled:  p.EQEnabled(),

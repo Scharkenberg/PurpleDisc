@@ -6,8 +6,10 @@ package control
 import (
 	"bytes"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	_ "embed"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -18,6 +20,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -27,6 +30,7 @@ import (
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/bridge"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/config"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/deezer"
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/lan"
 )
 
 // Track is a now-playing / queue entry in the API.
@@ -46,6 +50,20 @@ type Track struct {
 	Kind string `json:"kind,omitempty"`
 }
 
+// UnmarshalJSON drops a cover address a controller must not load: it comes from another
+// device and goes straight to an image loader, so only http(s) off the local network.
+func (t *Track) UnmarshalJSON(b []byte) error {
+	type plain Track
+	if err := json.Unmarshal(b, (*plain)(t)); err != nil {
+		return err
+	}
+	if u, err := url.Parse(t.ArtworkURL); err != nil || (u.Scheme != "https" && u.Scheme != "http") ||
+		u.Host == "" || lan.LocalHost(u.Hostname()) {
+		t.ArtworkURL = ""
+	}
+	return nil
+}
+
 // State is the playback snapshot returned by GET /status.
 type State struct {
 	State      string  `json:"state"` // playing | paused | stopped | loading | error
@@ -56,10 +74,12 @@ type State struct {
 	Repeat     string  `json:"repeat"` // off | all | one
 	Shuffle    bool    `json:"shuffle"`
 	// Liked is whether the account likes the current track; nil when the host does not say.
-	Liked  *bool   `json:"liked,omitempty"`
-	Format string  `json:"format,omitempty"` // the stream's format: "MP3 · 320 kbps"
-	Codec  string  `json:"codec,omitempty"`  // its chip: "MP3"
-	Queue  []Track `json:"queue,omitempty"`
+	Liked *bool `json:"liked,omitempty"`
+	// Private is the host's private session: nothing it plays is recorded.
+	Private bool    `json:"private,omitempty"`
+	Format  string  `json:"format,omitempty"` // the stream's format: "MP3 · 320 kbps"
+	Codec   string  `json:"codec,omitempty"`  // its chip: "MP3"
+	Queue   []Track `json:"queue,omitempty"`
 	// QueueIndex is the queue's current row; nil when the host does not say.
 	QueueIndex *int `json:"queueIndex,omitempty"`
 	// QueueVersion changes with Queue's content (0: the host does not version it). GET
@@ -105,21 +125,24 @@ type Commands struct {
 	SetShuffle    func(on bool)     // on: true/false (SET variant)
 	Seek          func(ms int64)
 	SetVolume     func(v float64)
-	PlayTrack     func(id string)
-	PlayPlaylist  func(id string)
+	// The plays return why they could not start (the route answers 409), nil when they did.
+	PlayTrack    func(id string) error
+	PlayPlaylist func(id string) error
 	// SetLiked likes (on) or unlikes the current track.
 	SetLiked func(on bool) error
 
 	// Optional extended-control callbacks return an error for a well-formed
 	// request that cannot be applied to the current queue/player state. The HTTP
 	// handlers expose those failures as 409 Conflict; nil means unsupported.
-	QueueAdd      func(id string, next bool) error
-	SetQueue      func(tracksJSON string, index int) error
-	QueueJump     func(index int) error
-	QueueRemove   func(index int) error
+	QueueAdd    func(id string, next bool) error
+	SetQueue    func(tracksJSON string, index int) error
+	QueueJump   func(index int) error
+	QueueRemove func(index int) error
+	// QueueClear keeps the playing track and removes what follows it (Clear queue).
+	QueueClear    func()
 	QueueMove     func(from, to int) error
 	PlayAlbum     func(id string) error
-	PlayStation   func(id string) // play a radio station (its queue is the station alone)
+	PlayStation   func(id string) error // play a radio station (its queue is the station alone)
 	PlayMixTrack  func(id string) error
 	PlayMixArtist func(id string) error
 	HistoryRecent func(n int) (json.RawMessage, error)
@@ -218,6 +241,9 @@ type Config struct {
 	Token           string // bearer token; "" disables token auth
 	SameAccountOnly bool   // when Token=="", require a matching Deezer account id
 	WebRemote       bool   // allow LAN bind with session (pairing) as the sole auth
+	RequirePairing  bool   // same-account mode: off this machine the account id alone is refused
+	// Sessions are the paired devices, shared with the server before this one; nil: its own.
+	Sessions *Sessions
 }
 
 // Account is the controlled client's Deezer identity, supplied by a snapshot
@@ -227,6 +253,14 @@ type Account struct {
 	UserID string
 	Name   string
 	Offer  string
+	SignIn string // names the sign-in, the same for every Family profile of it; "" is UserID
+}
+
+func (a Account) signIn() string {
+	if a.SignIn != "" {
+		return a.SignIn
+	}
+	return a.UserID
 }
 
 // Whoami is the unauthenticated GET /whoami response: account display name and command
@@ -241,10 +275,15 @@ type Whoami struct {
 	Commands []string `json:"commands"`          // supported command and event capabilities
 }
 
-// session holds metadata for a per-device authenticated session token.
-type session struct {
+// pairCode is a code waiting for a device to enter it.
+type pairCode struct {
+	code   string
 	expiry time.Time
-	id     string // public identifier for this session (for individual revocation)
+}
+
+// takes reports whether code is this one, still good at now. An empty code matches none.
+func (p pairCode) takes(code string, now time.Time) bool {
+	return p.code != "" && subtle.ConstantTimeCompare([]byte(code), []byte(p.code)) == 1 && !now.After(p.expiry)
 }
 
 type pairAttemptState struct {
@@ -257,10 +296,11 @@ const (
 	defaultHistoryRecent = 50
 	maxHistoryRecent     = 500
 
-	eventFallbackInterval    = time.Second
 	eventKeepaliveInterval   = 25 * time.Second
 	eventWriteTimeout        = 5 * time.Second
 	eventSubscriberBuffer    = 1
+	maxEventSubscribers      = 32 // /events streams at once; each holds a goroutine and a connection
+	maxSourceSubscribers     = 8  // of them from one address, so one device cannot take them all
 	finishedSubscriberBuffer = 16
 	maxQueueSetRequestBytes  = 8 << 20
 
@@ -272,6 +312,7 @@ const (
 )
 
 type eventSubscriber struct {
+	source string // the address it came from
 	// State notifications are level-triggered prompts and may be coalesced.
 	state chan struct{}
 	// Finished notifications are edges, so they have their own bounded queue; on overflow
@@ -344,10 +385,14 @@ type Server struct {
 	account     func() Account                  // identity snapshot (auth + /whoami)
 	cmds        Commands
 	eq          *EQ                           // optional equalizer bridge (nil → /eq is 404)
+	more        More                          // settings and track-menu callbacks (extended.go)
 	client      atomic.Pointer[deezer.Client] // swapped by SetClient on a same-account re-login
 	token       string
 	sameAccount bool
-	addr        string
+	// requirePairing: the account id alone (accountOnly) opens nothing. Off, anyone on the
+	// network who knows it controls playback.
+	requirePairing atomic.Bool
+	addr           string
 	version     string
 	clientID    string // client/platform id (tui, macos, …)
 	device      string // human device label
@@ -363,7 +408,6 @@ type Server struct {
 	eventStop        chan struct{}
 	eventDone        chan struct{}
 	eventLoopStarted bool
-	eventTicker      *time.Ticker // the fallback tick; runs only while someone subscribes
 	eventSignals     atomic.Int64 // signalEventSubscribers calls (tests read it)
 
 	// Pairing, web-remote and session state (all guarded by pairMu).
@@ -374,12 +418,12 @@ type Server struct {
 	pairCode                 string
 	pairCodeExpiry           time.Time
 	pairCodeGenerationFailed bool
-	sessions                 map[string]session // token → {expiry, per-device id}
+	deviceCode               pairCode // DeviceCode's, beside the web remote's
+	sessions                 *Sessions
 	pairAttemptsByIP         map[string]pairAttemptState
 	pairGlobalAttempts       int
 	pairGlobalReset          time.Time
 	pairGlobalLockoutUntil   time.Time
-	pairedAccount            string // account UserID sessions were created for; switch revokes all
 
 	// Test seam for the otherwise non-deterministic crypto/rand failure path.
 	// Production code leaves this set to mintCode after construction.
@@ -387,7 +431,11 @@ type Server struct {
 }
 
 //go:embed webui/remote.html
-var remoteHTML []byte
+var remotePage []byte
+
+// remoteHTML is the page with LF line ends: a browser hashes the script that way for
+// remoteCSP, and a Windows checkout embeds CRLF.
+var remoteHTML = bytes.ReplaceAll(remotePage, []byte("\r\n"), []byte("\n"))
 
 //go:embed webui/Inter-Regular.woff2
 var interRegular []byte
@@ -405,13 +453,17 @@ func New(cfg Config, status func() State, account func() Account, cmds Commands,
 		addr:             cfg.Addr,
 		webRemote:        cfg.WebRemote,
 		sessionOnly:      cfg.WebRemote,
-		sessions:         make(map[string]session),
+		sessions:         cfg.Sessions,
 		pairAttemptsByIP: make(map[string]pairAttemptState),
 		mintPairCode:     mintCode,
 		eventSubscribers: make(map[*eventSubscriber]struct{}),
 		eventNotify:      make(chan struct{}, 1),
 	}
+	if s.sessions == nil {
+		s.sessions = NewSessions()
+	}
 	s.client.Store(client)
+	s.requirePairing.Store(cfg.RequirePairing)
 	return s
 }
 
@@ -459,23 +511,57 @@ func (s *Server) EnablePairing() string {
 		s.pairCodeGenerationFailed = true
 		return ""
 	}
-	curr := s.accountID()
-	if s.pairedAccount != "" && curr != "" && s.pairedAccount != curr {
-		s.sessions = make(map[string]session)
-		s.pairedAccount = ""
-	}
 	s.webRemote = true
 	s.sessionOnly = true
 	s.pairEnabled = true
 	s.pairCode = code
-	s.pairCodeExpiry = time.Now().Add(5 * time.Minute)
+	s.pairCodeExpiry = time.Now().Add(pairCodeTTL)
 	s.pairCodeGenerationFailed = false
 	return code
 }
 
-// DisablePairing clears the pairing code so no new phones can pair and revokes
-// all existing session tokens (individual sessions can be revoked via their
-// per-device id). It also disables the web remote SPA.
+// pairCodeTTL is how long a pairing code is accepted; then PairingCode shows a new one.
+const pairCodeTTL = 5 * time.Minute
+
+// DeviceCode mints a code that pairs one device within pairCodeTTL and replaces the one
+// before. It needs no web remote and turns none on; the device stays paired until its
+// session is ended. "" when no code could be made.
+func (s *Server) DeviceCode() string {
+	code, err := s.mintPairCode()
+	s.pairMu.Lock()
+	defer s.pairMu.Unlock()
+	if err != nil || code == "" {
+		s.deviceCode = pairCode{}
+		return ""
+	}
+	s.deviceCode = pairCode{code, time.Now().Add(pairCodeTTL)}
+	s.resetPairRateLimitsLocked()
+	return code
+}
+
+// renewPairCode replaces an expired code while pairing is on; paired phones keep their
+// sessions.
+func (s *Server) renewPairCode() {
+	s.pairMu.Lock()
+	expired := s.pairEnabled && !s.pairCodeExpiry.IsZero() && time.Now().After(s.pairCodeExpiry)
+	s.pairMu.Unlock()
+	if !expired {
+		return
+	}
+	code, err := s.mintPairCode()
+	if err != nil || code == "" {
+		return
+	}
+	s.pairMu.Lock()
+	if s.pairEnabled && time.Now().After(s.pairCodeExpiry) {
+		s.pairCode, s.pairCodeExpiry = code, time.Now().Add(pairCodeTTL)
+		s.resetPairRateLimitsLocked()
+	}
+	s.pairMu.Unlock()
+}
+
+// DisablePairing turns the web remote off: its page, its code and the sessions paired with
+// that code end. A device paired with DeviceCode's stays.
 func (s *Server) DisablePairing() {
 	s.pairMu.Lock()
 	s.webRemote = false
@@ -487,8 +573,7 @@ func (s *Server) DisablePairing() {
 	s.pairCodeExpiry = time.Time{}
 	s.pairCodeGenerationFailed = false
 	s.resetPairRateLimitsLocked()
-	s.sessions = make(map[string]session)
-	s.pairedAccount = ""
+	s.sessions.end(func(_ string, se session) bool { return se.remote })
 	s.pairMu.Unlock()
 }
 
@@ -515,26 +600,21 @@ func (s *Server) PairingActive() bool {
 
 // PairingCode returns the current 6-digit code (empty when not active).
 func (s *Server) PairingCode() string {
+	s.renewPairCode()
 	s.pairMu.Lock()
 	defer s.pairMu.Unlock()
 	return s.pairCode
 }
 
 // RevokeSession revokes the session by its public identifier (returned as "id"
-// from successful /pair) or by its token. Used for per-device revocation and
-// by account-switch / DisablePairing logic.
+// from successful /pair) or by its token: per-device revocation for an SDK host
+// (sdk/control's Server.RevokeSession). The apps end all sessions at once
+// (DisablePairing, an account switch).
 func (s *Server) RevokeSession(idOrToken string) {
 	if idOrToken == "" {
 		return
 	}
-	s.pairMu.Lock()
-	defer s.pairMu.Unlock()
-	for tok, se := range s.sessions {
-		if se.id == idOrToken || tok == idOrToken {
-			delete(s.sessions, tok)
-			return
-		}
-	}
+	s.sessions.end(func(tok string, se session) bool { return se.id == idOrToken || tok == idOrToken })
 }
 
 // Start binds the port and serves in a background goroutine.
@@ -616,6 +696,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("/queue/jump", s.post(s.handleQueueJump))
 	mux.HandleFunc("/queue/remove", s.post(s.handleQueueRemove))
 	mux.HandleFunc("/queue/move", s.post(s.handleQueueMove))
+	mux.HandleFunc("/queue/clear", s.post(s.handleQueueClear))
 	mux.HandleFunc("/play/track", s.post(s.handlePlayTrack))
 	mux.HandleFunc("/play/playlist", s.post(s.handlePlayPlaylist))
 	mux.HandleFunc("/play/album", s.post(s.handlePlayAlbum))
@@ -632,6 +713,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 			s.post(s.handleEQSet)(w, r)
 		})
 	}
+	s.moreRoutes(mux)
 }
 
 func call(fn func()) {
@@ -672,7 +754,9 @@ func (s *Server) post(h http.HandlerFunc) http.HandlerFunc {
 
 // NotifyStateChanged asks the event loop to publish a fresh snapshot. Calls are
 // deliberately coalesced: the payload is state, not an edge-triggered event, so
-// one pending notification is enough to deliver the newest snapshot.
+// one pending notification is enough to deliver the newest snapshot. It is the only
+// way a snapshot goes out: the host calls it for every change it has (the engine at each
+// change its hosts are woken for), and the stream has no timer that looks on its own.
 func (s *Server) NotifyStateChanged() {
 	select {
 	case s.eventNotify <- struct{}{}:
@@ -739,28 +823,10 @@ func (s *Server) stopEventLoop() {
 
 func (s *Server) runEventLoop(stop <-chan struct{}, done chan<- struct{}) {
 	defer close(done)
-	ticker := time.NewTicker(eventFallbackInterval)
-	s.eventsMu.Lock()
-	if len(s.eventSubscribers) == 0 {
-		ticker.Stop()
-	}
-	s.eventTicker = ticker
-	s.eventsMu.Unlock()
-	defer func() {
-		s.eventsMu.Lock()
-		s.eventTicker = nil
-		s.eventsMu.Unlock()
-		ticker.Stop()
-	}()
-
 	for {
 		select {
 		case <-s.eventNotify:
-			s.signalEventSubscribers()
-		case <-ticker.C:
-			// Every handler captures and diffs its own current snapshot. Sending a
-			// prompt on every tick avoids suppressing A→B→A transitions for a
-			// subscriber that connected while the shared state happened to be B.
+			// Every handler captures and diffs its own current snapshot.
 			s.signalEventSubscribers()
 		case <-stop:
 			return
@@ -772,15 +838,7 @@ func (s *Server) runEventLoop(stop <-chan struct{}, done chan<- struct{}) {
 // sent: an unchanged versioned queue is left out. It returns the stream's new queue
 // version.
 func (s *Server) stateEventPayload(sent uint64) (string, uint64, error) {
-	var st State
-	if s.statusSince != nil {
-		st = s.statusSince(sent)
-	} else {
-		st = s.status()
-	}
-	if st.QueueVersion != 0 && st.QueueVersion == sent {
-		st.Queue = nil
-	}
+	st := s.statusFor(sent)
 	b, err := json.Marshal(st)
 	if err != nil {
 		return "", 0, err
@@ -800,26 +858,32 @@ func (s *Server) signalEventSubscribers() {
 	}
 }
 
-func (s *Server) subscribeEvents() *eventSubscriber {
+// subscribeEvents returns nil when source has maxSourceSubscribers streams open, or all
+// have maxEventSubscribers.
+func (s *Server) subscribeEvents(source string) *eventSubscriber {
 	subscriber := &eventSubscriber{
+		source:   source,
 		state:    make(chan struct{}, eventSubscriberBuffer),
 		finished: make(chan FinishedEvent, finishedSubscriberBuffer),
 	}
 	s.eventsMu.Lock()
-	s.eventSubscribers[subscriber] = struct{}{}
-	if len(s.eventSubscribers) == 1 && s.eventTicker != nil {
-		s.eventTicker.Reset(eventFallbackInterval)
+	defer s.eventsMu.Unlock()
+	same := 0
+	for sub := range s.eventSubscribers {
+		if sub.source == source {
+			same++
+		}
 	}
-	s.eventsMu.Unlock()
+	if len(s.eventSubscribers) >= maxEventSubscribers || same >= maxSourceSubscribers {
+		return nil
+	}
+	s.eventSubscribers[subscriber] = struct{}{}
 	return subscriber
 }
 
 func (s *Server) unsubscribeEvents(subscriber *eventSubscriber) {
 	s.eventsMu.Lock()
 	delete(s.eventSubscribers, subscriber)
-	if len(s.eventSubscribers) == 0 && s.eventTicker != nil {
-		s.eventTicker.Stop()
-	}
 	s.eventsMu.Unlock()
 }
 
@@ -832,6 +896,21 @@ func (s *Server) requireMethod(method string, h http.HandlerFunc) http.HandlerFu
 		h(w, r)
 	}
 }
+
+// SetRequirePairing turns Config.RequirePairing on or off on a running server.
+func (s *Server) SetRequirePairing(on bool) { s.requirePairing.Store(on) }
+
+// accountOnly reports whether r, from another machine in same-account mode, carries no
+// session: the account id is all it can show, and that is in the account's public profile
+// link. It never opens the routes that change the host's settings or the library
+// (postStrict), and nothing at all with requirePairing.
+func (s *Server) accountOnly(r *http.Request) bool {
+	return s.token == "" && s.sameAccount && r.Header.Get("X-PurpleDisc-Session") == "" && !fromLoopback(r)
+}
+
+// pairingRequired is the error a caller gets that has to pair first; Client.NeedsPairing
+// reads it.
+const pairingRequired = "pairing required"
 
 // noBrowser rejects requests with a browser Origin header (CSRF), unless they carry a
 // valid X-PurpleDisc-Session token: cross-site pages can neither read that token nor
@@ -854,89 +933,68 @@ func (s *Server) noBrowser(h http.HandlerFunc) http.HandlerFunc {
 // grants access regardless of the server's base auth mode.
 func (s *Server) auth(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		// Session token (web remote): checked before other auth modes so a paired
-		// phone can reach the API even when the server uses token or account auth.
-		if sessTok := r.Header.Get("X-PurpleDisc-Session"); sessTok != "" {
-			if s.hasValidSession(sessTok) {
-				h(w, r)
-				return
-			}
-			// Session header present but invalid/expired → reject; do not fall
-			// through to other auth modes (the phone should re-pair).
-			http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
-			return
-		}
-		switch {
-		case s.token != "":
-			tok := r.Header.Get("X-PurpleDisc-Token")
-			// Constant-time compare: the token is a real secret.
-			if subtle.ConstantTimeCompare([]byte(tok), []byte(s.token)) != 1 {
-				http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
-				return
-			}
-		case s.sameAccount:
-			// Accept X-PurpleDisc-Account for same-account auth from loopback and LAN clients (the
-			// documented LAN-trust tradeoff): the built-in control client sends only the account id.
-			want := s.accountID()
-			got := r.Header.Get("X-PurpleDisc-Account")
-			// Constant-time compare (defense-in-depth; the id is only semi-secret).
-			if want == "" || subtle.ConstantTimeCompare([]byte(got), []byte(want)) != 1 {
-				http.Error(w, `{"error":"account mismatch"}`, http.StatusUnauthorized)
-				return
-			}
-		case s.sessionAuthRequired():
-			// Web-remote mode requires a valid session token, and a valid one returned above, so
-			// reject here. Falling through to "none" would let a non-browser LAN client drive
-			// playback without pairing.
-			http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
+		if msg := s.refusal(r); msg != "" {
+			http.Error(w, `{"error":"`+msg+`"}`, http.StatusUnauthorized)
 			return
 		}
 		h(w, r)
 	}
 }
 
-// hasValidSession reports whether tok is a currently-valid session token.
-// All comparisons are constant-time to prevent timing oracle on token values.
-// An account switch (detected via the snapshot provider) revokes all sessions.
-func (s *Server) hasValidSession(tok string) bool {
-	if tok == "" {
-		return false
-	}
-	s.pairMu.Lock()
-	defer s.pairMu.Unlock()
-	now := time.Now()
-	// Account switch revokes sessions for previous account.
-	currAcct := s.accountID()
-	if s.pairedAccount != "" && currAcct != "" && s.pairedAccount != currAcct {
-		s.sessions = make(map[string]session)
-		s.pairedAccount = ""
-		return false
-	}
-	found := false
-	for stored, se := range s.sessions {
-		// Each stored token is compared in constant time.
-		if subtle.ConstantTimeCompare([]byte(tok), []byte(stored)) == 1 && now.Before(se.expiry) {
-			found = true
+// refusal is why r fails the auth mode, or "" when it passes.
+func (s *Server) refusal(r *http.Request) string {
+	// Session token (web remote): checked before other auth modes so a paired
+	// phone can reach the API even when the server uses token or account auth.
+	if sessTok := r.Header.Get("X-PurpleDisc-Session"); sessTok != "" {
+		if s.hasValidSession(sessTok) {
+			return ""
 		}
+		// Session header present but invalid/expired → reject; do not fall
+		// through to other auth modes (the phone should re-pair).
+		return "unauthorized"
 	}
-	return found
+	switch {
+	case s.token != "":
+		tok := r.Header.Get("X-PurpleDisc-Token")
+		// Constant-time compare: the token is a real secret.
+		if subtle.ConstantTimeCompare([]byte(tok), []byte(s.token)) != 1 {
+			return "unauthorized"
+		}
+	case s.requirePairing.Load() && s.accountOnly(r):
+		return pairingRequired
+	case s.sameAccount:
+		// Accept X-PurpleDisc-Account for same-account auth from loopback and LAN clients (the
+		// documented LAN-trust tradeoff): the built-in control client sends only the account id.
+		want := s.accountID()
+		got := r.Header.Get("X-PurpleDisc-Account")
+		// Constant-time compare (defense-in-depth; the id is only semi-secret).
+		if want == "" || subtle.ConstantTimeCompare([]byte(got), []byte(want)) != 1 {
+			return "account mismatch"
+		}
+	case s.sessionAuthRequired():
+		// Web-remote mode requires a valid session token, and a valid one returned above, so
+		// reject here. Falling through to "none" would let a non-browser LAN client drive
+		// playback without pairing.
+		return "unauthorized"
+	}
+	return ""
 }
 
-// reapSessions removes expired session tokens. Must be called with pairMu held.
-func (s *Server) reapSessions() {
-	now := time.Now()
-	for tok, se := range s.sessions {
-		if now.After(se.expiry) {
-			delete(s.sessions, tok)
-		}
-	}
-}
+// hasValidSession reports whether tok is a paired device's.
+func (s *Server) hasValidSession(tok string) bool { return s.sessions.valid(tok, s.signIn()) }
 
-// injectSession plants a session with the given expiry. Used in tests.
-func (s *Server) injectSession(tok string, exp time.Time) {
-	s.pairMu.Lock()
-	s.sessions[tok] = session{expiry: exp, id: "test-" + tok}
-	s.pairMu.Unlock()
+// remoteCSP lets the page run its one script and nothing else, load its fonts and talk
+// only to the server it came from, and show covers; no page may frame it.
+var remoteCSP = "default-src 'none'; script-src '" + inlineScriptHash(remoteHTML) + "'; " +
+	"style-src 'unsafe-inline'; font-src 'self'; img-src https: http: data:; connect-src 'self'; " +
+	"base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+
+// inlineScriptHash is the CSP source of the page's single inline script.
+func inlineScriptHash(page []byte) string {
+	_, rest, _ := bytes.Cut(page, []byte("<script>"))
+	script, _, _ := bytes.Cut(rest, []byte("</script>"))
+	sum := sha256.Sum256(script)
+	return "sha256-" + base64.StdEncoding.EncodeToString(sum[:])
 }
 
 // handleRemote serves the embedded web remote SPA while the web remote is enabled,
@@ -950,8 +1008,13 @@ func (s *Server) handleRemote(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
+	h := w.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Cache-Control", "no-store")
+	h.Set("Content-Security-Policy", remoteCSP)
+	h.Set("X-Frame-Options", "DENY")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Referrer-Policy", "no-referrer")
 	_, _ = w.Write(remoteHTML)
 }
 
@@ -989,10 +1052,11 @@ func (s *Server) handlePair(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	// Read the code from the JSON body only: it mints a 12h session token, so it must
+	// Read the code from the JSON body only: it mints a session token, so it must
 	// never be in the query string (logs, history, Referer). Read outside the lock.
 	var body struct {
-		Code string `json:"code"`
+		Code   string `json:"code"`
+		Device string `json:"device"` // the device's name; a browser sends none
 	}
 	_ = json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&body)
 	code := body.Code
@@ -1001,22 +1065,22 @@ func (s *Server) handlePair(w http.ResponseWriter, r *http.Request) {
 	s.pairMu.Lock()
 	defer s.pairMu.Unlock()
 
-	if s.pairCodeGenerationFailed {
-		writeJSONError(w, http.StatusInternalServerError, "internal error")
-		return
-	}
-	if !s.pairEnabled {
-		writeJSONError(w, http.StatusNotFound, "pairing not active")
-		return
-	}
-
 	now := time.Now()
-	if !s.pairCodeExpiry.IsZero() && now.After(s.pairCodeExpiry) {
-		s.pairEnabled = false
-		s.pairCode = ""
-		s.pairCodeExpiry = time.Time{}
-		writeJSONError(w, http.StatusUnauthorized, "pairing code expired")
-		return
+	waiting := !now.After(s.deviceCode.expiry) // a device's code, whatever the web remote's is
+	if !waiting {
+		s.deviceCode = pairCode{}
+		switch {
+		case s.pairCodeGenerationFailed:
+			writeJSONError(w, http.StatusInternalServerError, "internal error")
+			return
+		case !s.pairEnabled:
+			writeJSONError(w, http.StatusNotFound, "pairing not active")
+			return
+		case now.After(s.pairCodeExpiry):
+			// Pairing stays on: the host shows a fresh code at its next PairingCode read.
+			writeJSONError(w, http.StatusUnauthorized, "pairing code expired")
+			return
+		}
 	}
 
 	// A source that exhausts its own attempts cannot lock out another LAN peer.
@@ -1026,15 +1090,14 @@ func (s *Server) handlePair(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Constant-time compare to prevent timing oracle on the 6-digit code.
-	if subtle.ConstantTimeCompare([]byte(code), []byte(s.pairCode)) != 1 {
+	remote := pairCode{s.pairCode, s.pairCodeExpiry}.takes(code, now)
+	if !s.deviceCode.takes(code, now) && !remote {
 		s.recordPairFailureLocked(sourceIP, now)
 		writeJSONError(w, http.StatusUnauthorized, "invalid code")
 		return
 	}
 
-	// Success: invalidate the single-use code, mint a per-device session (token and id),
-	// reap, set the paired account and reset the counters.
+	// Success: mint a per-device session (token and id), spend the code, reset the counters.
 	tok, err := mintToken()
 	if err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "internal error")
@@ -1045,16 +1108,25 @@ func (s *Server) handlePair(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
-	s.reapSessions()
-	exp := now.Add(12 * time.Hour)
-	s.sessions[tok] = session{expiry: exp, id: sid}
-	s.pairedAccount = s.accountID()
+	se := session{id: sid, device: deviceName(body.Device, sourceIP), remote: remote, since: now}
+	if remote {
+		se.expiry = now.Add(12 * time.Hour)
+		s.pairEnabled = false
+		s.pairCode = ""
+		s.pairCodeExpiry = time.Time{}
+	} else {
+		s.deviceCode = pairCode{}
+	}
+	s.sessions.add(tok, s.signIn(), se)
 	s.resetPairRateLimitsLocked()
-	s.pairEnabled = false
-	s.pairCode = ""
-	s.pairCodeExpiry = time.Time{}
 
 	writeJSON(w, map[string]string{"token": tok, "id": sid})
+}
+
+// fromLoopback reports whether r came from this machine.
+func fromLoopback(r *http.Request) bool {
+	ip := net.ParseIP(pairSourceIP(r.RemoteAddr))
+	return ip != nil && ip.IsLoopback()
 }
 
 func pairSourceIP(remoteAddr string) string {
@@ -1174,6 +1246,14 @@ func (s *Server) accountID() string {
 	return s.account().UserID
 }
 
+// signIn names who is signed in, for the paired devices.
+func (s *Server) signIn() string {
+	if s.account == nil {
+		return ""
+	}
+	return s.account().signIn()
+}
+
 // authMode reports the active auth mode for /whoami.
 func (s *Server) authMode() string {
 	switch {
@@ -1244,6 +1324,9 @@ func (s *Server) commandCapabilities() []string {
 	if s.cmds.QueueMove != nil {
 		commands = append(commands, "queueMove")
 	}
+	if s.cmds.QueueClear != nil {
+		commands = append(commands, "queueClear")
+	}
 	if s.cmds.PlayAlbum != nil {
 		commands = append(commands, "playAlbum")
 	}
@@ -1265,18 +1348,25 @@ func (s *Server) commandCapabilities() []string {
 	// Unlike command callbacks, finished-event emission is intrinsic to Server.
 	// A host may choose not to call NotifyFinished; controllers must then retain
 	// their state-transition fallback, exactly as with an older peer.
+	commands = append(commands, s.moreCapabilities()...)
 	commands = append(commands, "finished")
 	return commands
 }
 
 func (s *Server) handleWhoami(w http.ResponseWriter, r *http.Request) {
+	mode := s.authMode()
+	if s.requirePairing.Load() && s.accountOnly(r) {
+		mode = "session" // what this caller needs
+	}
 	who := Whoami{
-		Auth: s.authMode(), Version: s.version, Client: s.clientID, Device: s.device,
+		Auth: mode, Version: s.version, Client: s.clientID, Device: s.device,
 		Commands: s.commandCapabilities(),
 	}
-	if s.account != nil {
+	// The account name only to loopback or authenticated callers: a stranger on the
+	// LAN learns nothing about whose app this is. Never the user id (it's the credential).
+	if s.account != nil && (fromLoopback(r) || s.refusal(r) == "") {
 		a := s.account()
-		who.Name, who.Offer = a.Name, a.Offer // never the user id (it's the credential)
+		who.Name, who.Offer = a.Name, a.Offer
 	}
 	writeJSON(w, who)
 }
@@ -1287,20 +1377,54 @@ func (s *Server) handleWhoami(w http.ResponseWriter, r *http.Request) {
 func (s *Server) act(fn func()) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		fn()
-		writeJSON(w, s.status())
+		s.writeStatus(w, r)
 	}
 }
 
-func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) { writeJSON(w, s.status()) }
+// handleStatus answers the state.
+func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) { s.writeStatus(w, r) }
+
+// writeStatus answers the state, the reply of GET /status and of every command; with
+// ?since=<queue version> (a sender holding that queue) an unchanged versioned queue is left out,
+// as the event stream leaves it out.
+func (s *Server) writeStatus(w http.ResponseWriter, r *http.Request) {
+	if sent, err := strconv.ParseUint(r.URL.Query().Get("since"), 10, 64); err == nil {
+		writeJSON(w, s.statusFor(sent))
+		return
+	}
+	writeJSON(w, s.status())
+}
+
+// statusFor is the state for a reader that holds queue version sent: an unchanged versioned
+// queue is left out (nil).
+func (s *Server) statusFor(sent uint64) State {
+	var st State
+	if s.statusSince != nil {
+		st = s.statusSince(sent)
+	} else {
+		st = s.status()
+	}
+	if st.QueueVersion != 0 && st.QueueVersion == sent {
+		st.Queue = nil
+	}
+	return st
+}
 
 // handleEvents streams State snapshots and natural-finish edges as named SSE events:
 // an initial snapshot, then visible state changes (coalesced) and every finished edge
 // (own queue, so state churn cannot drop them).
 func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
-	subscriber := s.subscribeEvents()
+	subscriber := s.subscribeEvents(pairSourceIP(r.RemoteAddr))
+	if subscriber == nil {
+		w.Header().Set("Retry-After", "5")
+		writeJSONError(w, http.StatusServiceUnavailable, "too many event streams")
+		return
+	}
 	defer s.unsubscribeEvents(subscriber)
 
-	initial, queueSent, err := s.stateEventPayload(0)
+	initialState := s.statusFor(0)
+	initialJSON, err := json.Marshal(initialState)
+	initial, queueSent := string(initialJSON), initialState.QueueVersion
 	if err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "internal error")
 		return
@@ -1317,7 +1441,7 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	if err := writeSSEChunk(controller, w, "event: state\ndata: "+initial+"\n\n"); err != nil {
 		return
 	}
-	lastSent := initial
+	lastSent, lastState, lastAt := initial, initialState, time.Now()
 	writeFinished := func(finished FinishedEvent) error {
 		payload, err := json.Marshal(finished)
 		if err != nil {
@@ -1363,23 +1487,42 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 				continue
 			default:
 			}
-			payload, version, err := s.stateEventPayload(queueSent)
+			st := s.statusFor(queueSent)
+			b, err := json.Marshal(st)
 			if err != nil {
 				continue
 			}
-			if payload == lastSent {
+			payload, version := string(b), st.QueueVersion
+			// A playing position that only moved with the clock is not news: a subscriber counts
+			// it on itself, so a phone's radio is not woken every second.
+			if payload == lastSent || movedWithClock(lastState, st, time.Since(lastAt)) {
 				continue
 			}
 			if err := writeSSEChunk(controller, w, "event: state\ndata: "+payload+"\n\n"); err != nil {
 				return
 			}
-			lastSent, queueSent = payload, version
+			lastSent, queueSent, lastState, lastAt = payload, version, st, time.Now()
 		case <-keepalive.C:
 			if err := writeSSEChunk(controller, w, ": keepalive\n\n"); err != nil {
 				return
 			}
 		}
 	}
+}
+
+// movedWithClock reports whether st differs from last, sent since ago, only by a playing
+// position that moved with the clock (within 1.5 s).
+func movedWithClock(last, st State, since time.Duration) bool {
+	if last.State != "playing" || st.State != "playing" {
+		return false
+	}
+	if d := st.PositionMS - last.PositionMS - since.Milliseconds(); d < -1500 || d > 1500 {
+		return false
+	}
+	last.PositionMS, st.PositionMS = 0, 0
+	a, _ := json.Marshal(last)
+	b, _ := json.Marshal(st)
+	return string(a) == string(b)
 }
 
 func writeSSEChunk(controller *http.ResponseController, w http.ResponseWriter, chunk string) error {
@@ -1403,71 +1546,85 @@ func (s *Server) handleEQGet(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, s.eq.State())
 }
 
-// handleEQSet handles POST /eq. Query params (each optional, applied in this
-// order): preset=name, band=N&db=X, on=0|1, mono=0|1, preamp=dB.
+// handleEQSet handles POST /eq. Query params (each optional): preset=name, band=N&db=X,
+// on=0|1, mono=0|1, preamp=dB. Every parameter is checked before any is applied, so a
+// refused request (400) changes nothing.
 func (s *Server) handleEQSet(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	touched := false
-	if v := q.Get("preset"); v != "" {
-		touched = true
-		if s.eq.SetPreset == nil {
-			http.Error(w, `{"error":"not available"}`, http.StatusServiceUnavailable)
-			return
-		}
-		if err := s.eq.SetPreset(v); err != nil {
-			writeErr(w, err)
-			return
-		}
+	bad := func(msg string) { writeJSONError(w, http.StatusBadRequest, msg) }
+	var known []string
+	if s.eq.State != nil {
+		known = s.eq.State().Presets
 	}
-	if v := q.Get("band"); v != "" {
-		touched = true
-		band, err1 := strconv.Atoi(v)
-		db, err2 := strconv.ParseFloat(q.Get("db"), 64)
-		if err1 != nil || err2 != nil {
-			http.Error(w, `{"error":"band (int) and db (number) required"}`, http.StatusBadRequest)
-			return
-		}
-		if s.eq.SetBand == nil {
-			http.Error(w, `{"error":"not available"}`, http.StatusServiceUnavailable)
-			return
-		}
-		if err := s.eq.SetBand(band, db); err != nil {
-			writeErr(w, err)
-			return
-		}
-	}
-	if v := q.Get("on"); v != "" {
-		touched = true
-		if s.eq.SetEnabled != nil {
-			s.eq.SetEnabled(v == "1" || strings.EqualFold(v, "true"))
-		}
-	}
-	if v := q.Get("mono"); v != "" {
-		touched = true
-		if s.eq.SetMono != nil {
-			s.eq.SetMono(v == "1" || strings.EqualFold(v, "true"))
-		}
-	}
-	if v := q.Get("preamp"); v != "" {
-		touched = true
-		db, err := strconv.ParseFloat(v, 64)
-		if err != nil {
-			http.Error(w, `{"error":"preamp must be a number"}`, http.StatusBadRequest)
-			return
-		}
-		if s.eq.SetPreamp != nil {
-			s.eq.SetPreamp(db)
-		}
-	}
-	if !touched {
-		http.Error(w, `{"error":"no eq parameter given"}`, http.StatusBadRequest)
+	preset := q.Get("preset")
+	if preset != "" && known != nil && !slices.Contains(known, preset) {
+		bad("unknown preset")
 		return
+	}
+	var band int
+	var db float64
+	bandSet := q.Get("band") != ""
+	if bandSet {
+		var err1, err2 error
+		band, err1 = strconv.Atoi(q.Get("band"))
+		db, err2 = strconv.ParseFloat(q.Get("db"), 64)
+		if err1 != nil || err2 != nil || band < 0 || !(db >= -12 && db <= 12) { // not NaN either
+			bad("band (an index) and db (-12 to 12) required")
+			return
+		}
+	}
+	on, onSet, err := optionalStrictBool(q, "on")
+	if err != nil {
+		bad("on must be one of true, false, 1, 0")
+		return
+	}
+	mono, monoSet, err := optionalStrictBool(q, "mono")
+	if err != nil {
+		bad("mono must be one of true, false, 1, 0")
+		return
+	}
+	var preamp float64
+	preampSet := q.Get("preamp") != ""
+	if preampSet {
+		if preamp, err = strconv.ParseFloat(q.Get("preamp"), 64); err != nil || !(preamp >= -12 && preamp <= 12) {
+			bad("preamp must be a number from -12 to 12")
+			return
+		}
+	}
+	if preset == "" && !bandSet && !onSet && !monoSet && !preampSet {
+		bad("no eq parameter given")
+		return
+	}
+	if preset != "" && s.eq.SetPreset == nil || bandSet && s.eq.SetBand == nil {
+		writeJSONError(w, http.StatusNotImplemented, "not available")
+		return
+	}
+	if preset != "" {
+		if err := s.eq.SetPreset(preset); err != nil {
+			bad(err.Error())
+			return
+		}
+	}
+	if bandSet {
+		if err := s.eq.SetBand(band, db); err != nil {
+			bad(err.Error())
+			return
+		}
+	}
+	if onSet && s.eq.SetEnabled != nil {
+		s.eq.SetEnabled(on)
+	}
+	if monoSet && s.eq.SetMono != nil {
+		s.eq.SetMono(mono)
+	}
+	if preampSet && s.eq.SetPreamp != nil {
+		s.eq.SetPreamp(preamp)
 	}
 	if s.eq.State != nil {
 		writeJSON(w, s.eq.State())
 		return
 	}
-	writeJSON(w, s.status())
+	s.writeStatus(w, r)
 }
 
 func (s *Server) handleSeek(w http.ResponseWriter, r *http.Request) {
@@ -1480,7 +1637,7 @@ func (s *Server) handleSeek(w http.ResponseWriter, r *http.Request) {
 	if s.cmds.Seek != nil {
 		s.cmds.Seek(ms)
 	}
-	writeJSON(w, s.status())
+	s.writeStatus(w, r)
 }
 
 func (s *Server) handleVolume(w http.ResponseWriter, r *http.Request) {
@@ -1493,7 +1650,7 @@ func (s *Server) handleVolume(w http.ResponseWriter, r *http.Request) {
 	if s.cmds.SetVolume != nil {
 		s.cmds.SetVolume(v)
 	}
-	writeJSON(w, s.status())
+	s.writeStatus(w, r)
 }
 
 func (s *Server) handlePlaylists(w http.ResponseWriter, r *http.Request) {
@@ -1577,7 +1734,7 @@ func (s *Server) handleQueueAdd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.NotifyStateChanged()
-	writeJSON(w, s.status())
+	s.writeStatus(w, r)
 }
 
 // handleQueueSet handles an atomic host-owned queue replacement. The request
@@ -1644,7 +1801,19 @@ func (s *Server) handleQueueSet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.NotifyStateChanged()
-	writeJSON(w, s.status())
+	s.writeStatus(w, r)
+}
+
+// rowChanged reports whether a queue edit names its row (?id=, the track the controller showed
+// at index) and the queue now holds another track there: an edit made on another device
+// meanwhile, so the controller's index points elsewhere.
+func (s *Server) rowChanged(r *http.Request, index int) bool {
+	id := r.URL.Query().Get("id")
+	if id == "" {
+		return false
+	}
+	q := s.status().Queue
+	return index >= len(q) || q[index].ID != id
 }
 
 func (s *Server) handleQueueJump(w http.ResponseWriter, r *http.Request) {
@@ -1657,12 +1826,16 @@ func (s *Server) handleQueueJump(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusNotImplemented, "not available")
 		return
 	}
+	if s.rowChanged(r, index) {
+		writeJSONError(w, http.StatusConflict, "the queue changed")
+		return
+	}
 	if err := s.cmds.QueueJump(index); err != nil {
 		writeJSONError(w, http.StatusConflict, err.Error())
 		return
 	}
 	s.NotifyStateChanged()
-	writeJSON(w, s.status())
+	s.writeStatus(w, r)
 }
 
 func (s *Server) handleQueueRemove(w http.ResponseWriter, r *http.Request) {
@@ -1675,12 +1848,26 @@ func (s *Server) handleQueueRemove(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusNotImplemented, "not available")
 		return
 	}
+	if s.rowChanged(r, index) {
+		writeJSONError(w, http.StatusConflict, "the queue changed")
+		return
+	}
 	if err := s.cmds.QueueRemove(index); err != nil {
 		writeJSONError(w, http.StatusConflict, err.Error())
 		return
 	}
 	s.NotifyStateChanged()
-	writeJSON(w, s.status())
+	s.writeStatus(w, r)
+}
+
+func (s *Server) handleQueueClear(w http.ResponseWriter, r *http.Request) {
+	if s.cmds.QueueClear == nil {
+		writeJSONError(w, http.StatusNotImplemented, "not available")
+		return
+	}
+	s.cmds.QueueClear()
+	s.NotifyStateChanged()
+	s.writeStatus(w, r)
 }
 
 func (s *Server) handleQueueMove(w http.ResponseWriter, r *http.Request) {
@@ -1694,12 +1881,16 @@ func (s *Server) handleQueueMove(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusNotImplemented, "not available")
 		return
 	}
+	if s.rowChanged(r, from) {
+		writeJSONError(w, http.StatusConflict, "the queue changed")
+		return
+	}
 	if err := s.cmds.QueueMove(from, to); err != nil {
 		writeJSONError(w, http.StatusConflict, err.Error())
 		return
 	}
 	s.NotifyStateChanged()
-	writeJSON(w, s.status())
+	s.writeStatus(w, r)
 }
 
 func (s *Server) handlePlayTrack(w http.ResponseWriter, r *http.Request) {
@@ -1712,8 +1903,12 @@ func (s *Server) handlePlayTrack(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusNotImplemented, "this device cannot do that")
 		return
 	}
-	s.cmds.PlayTrack(id)
-	writeJSON(w, s.status())
+	if err := s.cmds.PlayTrack(id); err != nil {
+		writeJSONError(w, http.StatusConflict, err.Error())
+		return
+	}
+	s.NotifyStateChanged()
+	s.writeStatus(w, r)
 }
 
 func (s *Server) handlePlayPlaylist(w http.ResponseWriter, r *http.Request) {
@@ -1726,8 +1921,12 @@ func (s *Server) handlePlayPlaylist(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusNotImplemented, "this device cannot do that")
 		return
 	}
-	s.cmds.PlayPlaylist(id)
-	writeJSON(w, s.status())
+	if err := s.cmds.PlayPlaylist(id); err != nil {
+		writeJSONError(w, http.StatusConflict, err.Error())
+		return
+	}
+	s.NotifyStateChanged()
+	s.writeStatus(w, r)
 }
 
 func (s *Server) handlePlayStation(w http.ResponseWriter, r *http.Request) {
@@ -1740,8 +1939,12 @@ func (s *Server) handlePlayStation(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusNotImplemented, "this device cannot do that")
 		return
 	}
-	s.cmds.PlayStation(id)
-	writeJSON(w, s.status())
+	if err := s.cmds.PlayStation(id); err != nil {
+		writeJSONError(w, http.StatusConflict, err.Error())
+		return
+	}
+	s.NotifyStateChanged()
+	s.writeStatus(w, r)
 }
 
 func (s *Server) handlePlayAlbum(w http.ResponseWriter, r *http.Request) {
@@ -1771,7 +1974,7 @@ func (s *Server) handleOptionalIDCommand(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	s.NotifyStateChanged()
-	writeJSON(w, s.status())
+	s.writeStatus(w, r)
 }
 
 // handleSleep handles POST /sleep. ?minutes=N arms a duration timer; ?eot=1 arms
@@ -1807,7 +2010,7 @@ func (s *Server) handleSleep(w http.ResponseWriter, r *http.Request) {
 		if s.cmds.CancelSleepTimer != nil {
 			s.cmds.CancelSleepTimer()
 		}
-		writeJSON(w, s.status())
+		s.writeStatus(w, r)
 		return
 	}
 	// The documented cancellation forms: no parameters and
@@ -1816,13 +2019,13 @@ func (s *Server) handleSleep(w http.ResponseWriter, r *http.Request) {
 		if s.cmds.CancelSleepTimer != nil {
 			s.cmds.CancelSleepTimer()
 		}
-		writeJSON(w, s.status())
+		s.writeStatus(w, r)
 		return
 	}
 	if s.cmds.SetSleepTimer != nil {
 		s.cmds.SetSleepTimer(minutes, eot)
 	}
-	writeJSON(w, s.status())
+	s.writeStatus(w, r)
 }
 
 // handleRepeat handles POST /repeat. With ?mode=off|all|one it prefers the SET
@@ -1854,7 +2057,7 @@ func (s *Server) handleRepeat(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusNotImplemented, "repeat not supported")
 		return
 	}
-	writeJSON(w, s.status())
+	s.writeStatus(w, r)
 }
 
 func nextRepeatMode(current string) string {
@@ -1929,7 +2132,7 @@ func (s *Server) handleShuffle(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusNotImplemented, "shuffle not supported")
 		return
 	}
-	writeJSON(w, s.status())
+	s.writeStatus(w, r)
 }
 
 // handleLike likes (on=true) or unlikes (on=false) the current track.
@@ -1948,7 +2151,7 @@ func (s *Server) handleLike(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusConflict, err.Error())
 		return
 	}
-	writeJSON(w, s.status())
+	s.writeStatus(w, r)
 }
 
 // singleQueryValue distinguishes an absent parameter from an explicitly empty

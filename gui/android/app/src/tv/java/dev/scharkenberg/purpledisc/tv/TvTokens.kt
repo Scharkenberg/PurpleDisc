@@ -29,6 +29,8 @@ object TvSpace {
     val tileArt = 56.dp
     val barArt = 64.dp
     val quickTile = 64.dp
+    // The search field's dialog, over the page.
+    val searchDialog = 640.dp
 }
 
 /** How many cards a shelf shows across the page, and track tiles per row. */
@@ -37,6 +39,8 @@ object TvCount {
     const val tiles = 2
     // Home's top tracks, in rows of [tiles].
     const val topTracks = 10
+    // Home's recently played row.
+    const val recent = 12
 }
 
 /** Corners as every app has them: controls and art 6, panels 8. */

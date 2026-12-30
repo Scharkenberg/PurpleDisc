@@ -5,4 +5,31 @@
   <gresource prefix="/dev/scharkenberg/PurpleDisc/icons/512x512/apps">
     <file alias="dev.scharkenberg.PurpleDisc.png">purpledisc.png</file>
   </gresource>
+  <!-- What GTK does not embed itself: drawn when the icon theme lacks it. Adwaita dropped the
+       heart and the check mark, and not every system installs a theme. -->
+  <gresource prefix="/dev/scharkenberg/PurpleDisc/icons">
+    <file alias="emblem-favorite-symbolic.svg">favorite.svg</file>
+    <file alias="emblem-ok-symbolic.svg">check.svg</file>
+    <file alias="audio-input-microphone-symbolic.svg">mic.svg</file>
+    <file alias="audio-speakers-symbolic.svg">speaker.svg</file>
+    <file alias="audio-x-generic-symbolic.svg">music_note.svg</file>
+    <file alias="avatar-default-symbolic.svg">person.svg</file>
+    <file alias="computer-symbolic.svg">computer.svg</file>
+    <file alias="go-home-symbolic.svg">home.svg</file>
+    <file alias="media-optical-symbolic.svg">album.svg</file>
+    <file alias="media-playlist-consecutive-symbolic.svg">playlist_play.svg</file>
+    <file alias="media-playlist-repeat-song-symbolic.svg">repeat_one.svg</file>
+    <file alias="media-playlist-shuffle-symbolic.svg">shuffle.svg</file>
+    <file alias="media-skip-backward-symbolic.svg">skip_previous.svg</file>
+    <file alias="media-skip-forward-symbolic.svg">skip_next.svg</file>
+    <file alias="network-offline-symbolic.svg">wifi_off.svg</file>
+    <file alias="network-wireless-symbolic.svg">radio.svg</file>
+    <file alias="preferences-system-notifications-symbolic.svg">notifications.svg</file>
+    <file alias="preferences-system-symbolic.svg">settings.svg</file>
+    <file alias="starred-symbolic.svg">star.svg</file>
+    <file alias="system-users-symbolic.svg">group.svg</file>
+    <file alias="utilities-terminal-symbolic.svg">terminal.svg</file>
+    <file alias="view-sort-descending-symbolic.svg">sort.svg</file>
+    <file alias="x-office-calendar-symbolic.svg">calendar_month.svg</file>
+  </gresource>
 </gresources>

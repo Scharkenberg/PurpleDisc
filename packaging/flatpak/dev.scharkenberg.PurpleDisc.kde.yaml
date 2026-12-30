@@ -9,7 +9,7 @@
 # build the network build-arg below suffices.
 app-id: dev.scharkenberg.PurpleDisc.kde
 runtime: org.kde.Platform
-runtime-version: "6.8"
+runtime-version: "6.12"
 sdk: org.kde.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.golang
@@ -21,7 +21,7 @@ finish-args:
   - --socket=pulseaudio
   - --device=dri
   - --talk-name=org.freedesktop.Notifications
-  - --talk-name=org.mpris.MediaPlayer2.PurpleDisc
+  - --own-name=org.mpris.MediaPlayer2.purpledisc
 build-options:
   append-path: /usr/lib/sdk/golang/bin
   env:

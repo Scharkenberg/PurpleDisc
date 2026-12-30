@@ -20,23 +20,25 @@ internal sealed class PlaylistsView : View
     private readonly TileGrid<ArtistInfo> _artists = TileGrids.Artists();
     private readonly TileGrid<Podcast> _podcasts = TileGrids.Podcasts();
     private readonly ListControls<Playlist> _playlistControls = new("playlists", p => p.Name + " " + p.Owner,
-        new("Sort_Added", null), new("Sort_TitleAz", p => p.Name));
+        new("Sort_Added", null), new("Sort_TitleAz", p => p.Name, "title"));
     private readonly ListControls<Album> _albumControls = new("albums", a => a.Name + " " + a.ArtistLine,
-        new("Sort_Added", null), new("Sort_TitleAz", a => a.Name), new("Sort_ArtistAz", a => a.ArtistLine));
+        new("Sort_Added", null), new("Sort_TitleAz", a => a.Name, "title"), new("Sort_ArtistAz", a => a.ArtistLine, "artist"));
     private readonly ListControls<ArtistInfo> _artistControls = new("artists", a => a.Name,
-        new("Sort_Added", null), new("Sort_NameAz", a => a.Name));
+        new("Sort_Added", null), new("Sort_NameAz", a => a.Name, "title"));
     private readonly ListControls<Podcast> _podcastControls = new("podcasts", p => p.Name,
-        new("Sort_Added", null), new("Sort_TitleAz", p => p.Name));
+        new("Sort_Added", null), new("Sort_TitleAz", p => p.Name, "title"));
     internal readonly SelectorBar _tabs = new();
     private readonly SelectorBar _owners = new();
     private readonly Grid _controls = new();
     private readonly Grid _grids = new();
-    private readonly Button _newPlaylist;
+    private readonly Button _newPlaylist, _importPlaylist;
+    private readonly StackPanel _playlistActions;
     private readonly StackPanel _shortcuts;
     private readonly ScrollViewer _scroller;
     private readonly StateView _state;
+    // My Deezer Year's banner, while Deezer has a story and it was not closed this year.
+    private readonly ContentControl _recap = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
 
-    public override FrameworkElement Root => _scroller;
     public override ScrollViewer? Scroller => _scroller;
 
     public PlaylistsView()
@@ -58,12 +60,14 @@ internal sealed class PlaylistsView : View
         _artistControls.Changed += Render;
         _podcastControls.Changed += Render;
         _newPlaylist = Ui.Button(Loc.S("Btn_NewPlaylist"), Menus.NewPlaylist, Icons.Add);
+        _importPlaylist = Ui.Button(Loc.S("Playlist_Import"), Menus.ImportPlaylist, Icons.Add);
+        _playlistActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { _importPlaylist, _newPlaylist } };
         _shortcuts = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S };
         _shortcuts.Children.Add(Ui.Button(Loc.S("Nav_LikedSongs"), () => App.Navigator.Go<CollectionView>(Collection.Liked), Icons.Heart));
         _shortcuts.Children.Add(Ui.Button(Loc.S("Nav_Recent"), () => App.Navigator.Go<RecentView>(), Icons.Recent));
         _state = new StateView(_grids, SkeletonShape.Tiles, inset: false);
         _tabs.Margin = Pad.Header;
-        _scroller = Ui.Page(Ui.PageTitle(Loc.S("Nav_Favorites"), _newPlaylist), _tabs, Ui.Stack(Space.S, _shortcuts, _controls, _owners), _state.Root);
+        _scroller = Ui.Page(Ui.PageTitle(Loc.S("Nav_Favorites"), _playlistActions), _recap, _tabs, Ui.Stack(Space.S, _shortcuts, _controls, _owners), _state.Root);
     }
 
     private Tab Selected => (Tab)Math.Max(0, _tabs.Items.IndexOf(_tabs.SelectedItem));
@@ -79,12 +83,22 @@ internal sealed class PlaylistsView : View
     public override async void Show(object? arg, bool isBack)
     {
         var tab = Selected;
-        _newPlaylist.Visibility = Ui.Show(tab == Tab.Playlists);
+        if (_recap.Content == null) LoadRecap();
+        _playlistActions.Visibility = Ui.Show(tab == Tab.Playlists);
         if (await LoadAsync<Reply>(KeyOf(tab), _state) is not { } reply || tab != Selected) return;
         Render();
-        if (reply.Error.Length > 0 && Count(tab) == 0) _state.ShowFailed(reply.Error, () => Show(null, false));
+        if (reply.Error.Length > 0 && Count(tab) == 0) _state.ShowFailed(reply, () => Show(null, false));
         if (!isBack) _scroller.ChangeView(null, 0, null, disableAnimation: true);
         ContentReady();
+    }
+
+    // The two banners read at once.
+    private async void LoadRecap()
+    {
+        if (_recap.Content != null) return;
+        var year = YearView.Banner();
+        var month = MonthsView.Banner();
+        _recap.Content ??= Section.Stack(await year, await month);
     }
 
     protected override void OnLibraryChanged(string key)
@@ -118,28 +132,28 @@ internal sealed class PlaylistsView : View
                 _owners.Visibility = Ui.Show(both);
                 var owner = both ? (Owner)Math.Max(0, _owners.Items.IndexOf(_owners.SelectedItem)) : Owner.All;
                 var list = _playlistControls.Apply(owner == Owner.All ? all : all.Where(p => Library.IsOwn(p.OwnerId) == (owner == Owner.Mine)).ToList());
-                _playlists.SetItems(list);
+                _playlists.Update(list);
                 shown = list.Count;
                 break;
             case Tab.Albums:
                 var albums = _albumControls.Apply(lib?.Albums ?? []);
-                _albums.SetItems(albums);
+                _albums.Update(albums);
                 shown = albums.Count;
                 break;
             case Tab.Artists:
                 var artists = _artistControls.Apply(lib?.Artists ?? []);
-                _artists.SetItems(artists);
+                _artists.Update(artists);
                 shown = artists.Count;
                 break;
             default:
                 var podcasts = _podcastControls.Apply(lib?.Podcasts ?? []);
-                _podcasts.SetItems(podcasts);
+                _podcasts.Update(podcasts);
                 shown = podcasts.Count;
                 break;
         }
         if (tab != Tab.Playlists) _owners.Visibility = Visibility.Collapsed;
         _shortcuts.Visibility = Ui.Show(tab == Tab.Playlists);
-        _newPlaylist.IsEnabled = !App.Offline.Mode;
+        _newPlaylist.IsEnabled = _importPlaylist.IsEnabled = !App.Offline.Mode;
         if (shown > 0) _state.ShowContent();
         else if (tab == Tab.Playlists && Library.Playlists.Count == 0)
             _state.ShowEmpty(Icons.Playlists, Loc.S("Empty_Playlists"), App.Offline.Mode ? null : Loc.S("Btn_NewPlaylist"), App.Offline.Mode ? null : Menus.NewPlaylist);

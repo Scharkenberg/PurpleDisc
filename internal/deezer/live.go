@@ -3,7 +3,9 @@ package deezer
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net"
 	"time"
 
 	"golang.org/x/net/websocket"
@@ -26,6 +28,15 @@ const (
 	// liveWriteTimeout bounds an announcement's write.
 	liveWriteTimeout = 5 * time.Second
 )
+
+// liveDialer opens the live socket, which stays open as long as the session. Go's default
+// probes an idle connection every 15 s, and each probe wakes a phone's cellular radio for
+// seconds: a quiet socket is probed every 2 minutes instead, within the NAT timeouts of
+// mobile networks, and a probe left unanswered drops it after a minute.
+var liveDialer = &net.Dialer{
+	Timeout:         15 * time.Second,
+	KeepAliveConfig: net.KeepAliveConfig{Enable: true, Idle: 2 * time.Minute, Interval: 20 * time.Second, Count: 3},
+}
 
 // StreamStart is a track another session of the account started.
 type StreamStart struct {
@@ -50,12 +61,13 @@ func streamChannel(uid string) string { return uid + "_" + uid + "_STREAM" }
 
 // WatchStreams reports the tracks other sessions of the account start until
 // ctx ends, reconnecting after a drop; this client's own announcements are not
-// reported. Watching alone publishes nothing. Requires login.
-func (c *Client) WatchStreams(ctx context.Context, onStart func(StreamStart)) {
+// reported. Watching alone publishes nothing. onOpen (may be nil) runs on its own
+// goroutine each time a connection is ready for AnnouncePlay. Requires login.
+func (c *Client) WatchStreams(ctx context.Context, onOpen func(), onStart func(StreamStart)) {
 	delay := liveRetryMin
 	for {
 		began := time.Now()
-		c.watchStreamsOnce(ctx, onStart)
+		c.watchStreamsOnce(ctx, onOpen, onStart)
 		if time.Since(began) >= liveRetryMax {
 			delay = liveRetryMin
 		}
@@ -70,7 +82,7 @@ func (c *Client) WatchStreams(ctx context.Context, onStart func(StreamStart)) {
 
 // watchStreamsOnce runs one connection until it drops or ctx ends; meanwhile
 // AnnouncePlay sends on it.
-func (c *Client) watchStreamsOnce(ctx context.Context, onStart func(StreamStart)) {
+func (c *Client) watchStreamsOnce(ctx context.Context, onOpen func(), onStart func(StreamStart)) {
 	c.mu.RLock()
 	uid, token := c.userID, c.userToken
 	c.mu.RUnlock()
@@ -88,14 +100,20 @@ func (c *Client) watchStreamsOnce(ctx context.Context, onStart func(StreamStart)
 		return
 	}
 	cfg.Header.Set("User-Agent", UserAgent)
+	cfg.Dialer = liveDialer
 	ws, err := cfg.DialContext(ctx)
 	if err != nil {
+		// A DialError prints its URL, which holds the user token: log the cause only.
+		var de *websocket.DialError
+		if errors.As(err, &de) {
+			err = de.Err
+		}
 		pdlog.Warn("live: connect: %v", err)
 		return
 	}
-	stop := context.AfterFunc(ctx, func() { ws.Close() })
+	stop := context.AfterFunc(ctx, func() { _ = ws.Close() })
 	defer stop()
-	defer ws.Close()
+	defer func() { _ = ws.Close() }()
 
 	channel := streamChannel(uid)
 	sub, _ := json.Marshal([]string{"sub", channel})
@@ -111,6 +129,9 @@ func (c *Client) watchStreamsOnce(ctx context.Context, onStart func(StreamStart)
 		c.liveWS = nil
 		c.liveMu.Unlock()
 	}()
+	if onOpen != nil {
+		go onOpen()
+	}
 	for {
 		var msg string
 		if err := websocket.Message.Receive(ws, &msg); err != nil {

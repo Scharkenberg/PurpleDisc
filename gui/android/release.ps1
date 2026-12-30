@@ -39,6 +39,9 @@ try {
     $dist = (Resolve-Path $dist).Path
     Get-ChildItem $dist -Filter 'PurpleDisc-*.apk' | Remove-Item
     $tasks = @('assembleMobileRelease') + $(if ($Tv) { 'assembleTvRelease' } else { @() })
+    # The release packs the arm64 engine library with UPX (docs/UPX.md; Gradle's -Pupx).
+    $upx = if ($env:UPX_EXE) { $env:UPX_EXE } else { (Get-Command upx -ErrorAction SilentlyContinue).Source }
+    if (-not $upx -or -not (Test-Path $upx)) { throw 'UPX not found: put upx.exe on PATH or set UPX_EXE to its path.' }
     $flavors = @('mobile') + $(if ($Tv) { 'tv' } else { @() })
 
     $out = foreach ($a in $Abi) {
@@ -49,7 +52,7 @@ try {
         Push-Location $AndroidDir
         try {
             # Tools' output goes to the host: only APK paths are collected in $out.
-            & .\gradlew.bat @tasks "-Pabi=$a" | Out-Host
+            & .\gradlew.bat @tasks "-Pabi=$a" "-Pupx=$upx" | Out-Host
             if ($LASTEXITCODE) { throw "gradle failed ($LASTEXITCODE)" }
         }
         finally {

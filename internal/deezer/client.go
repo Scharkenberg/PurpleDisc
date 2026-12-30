@@ -4,13 +4,14 @@
 package deezer
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
+	"math"
 	mrand "math/rand/v2"
 	"net"
 	"net/http"
@@ -64,7 +65,7 @@ func classifyNet(err error) error {
 		err = fmt.Errorf("%s: %w", ue.Op, ue.Err)
 	}
 	if network {
-		return fmt.Errorf("%w: %v", ErrNoNetwork, err)
+		return fmt.Errorf("%w: %w", ErrNoNetwork, err)
 	}
 	return err
 }
@@ -72,7 +73,8 @@ func classifyNet(err error) error {
 // isNetworkErr reports whether err is a transport-level connectivity failure; *url.Error
 // unwraps to the underlying net, DNS, errno or context error.
 func isNetworkErr(err error) bool {
-	if err == nil {
+	// A canceled call (the user moved on) is not a lost network.
+	if err == nil || errors.Is(err, context.Canceled) {
 		return false
 	}
 	// Dial/read/write timeouts and the request context deadline (30s client
@@ -95,9 +97,11 @@ func isNetworkErr(err error) bool {
 		}
 	}
 	// Any remaining net.Error that reports itself as a timeout, plus the generic
-	// dial/OpError case (covers platforms/TLS handshakes not caught above).
+	// dial/OpError case (covers platforms not caught above). A *url.Error is a net.Error
+	// too, so only its timeout counts: a certificate error (a captive portal, a wrong
+	// clock) or a redirect limit is not "no internet".
 	var netErr net.Error
-	if errors.As(err, &netErr) {
+	if errors.As(err, &netErr) && netErr.Timeout() {
 		return true
 	}
 	var opErr *net.OpError
@@ -211,6 +215,7 @@ type Client struct {
 	mediaHost    string        // the media service the login named (URL_MEDIA), "" for mediaHost
 	gainTarget   float64       // GAIN.TARGET in dB, 0 when the login had none
 	serverDelta  time.Duration // Deezer's clock minus the local one, from the login's SERVER_TIMESTAMP
+	profileID    string        // the Family profile Login enters ("" = the account's own; family.go)
 
 	loginMu        sync.Mutex
 	licenseRelogin atomic.Int64 // unix seconds of the last re-login for a license-token rejection
@@ -303,14 +308,9 @@ func New(arl string) *Client {
 		http: &http.Client{
 			Transport: Transport(),
 			Timeout:   30 * time.Second,
-			// No cookie jar is installed (the Cookie header is set by hand); CheckRedirect only
-			// keeps a 10-hop cap, which a bare `return nil` would remove.
-			CheckRedirect: func(_ *http.Request, via []*http.Request) error {
-				if len(via) >= 10 {
-					return http.ErrUseLastResponse
-				}
-				return nil
-			},
+			// Requests carry the session cookie: a redirect stays on https and off local
+			// addresses, within ten hops.
+			CheckRedirect: HTTPSRedirect,
 		},
 	}
 }
@@ -375,38 +375,80 @@ func (c *Client) reloginIfStale(tok string, authRequired bool) error {
 	return c.login()
 }
 
-// login is Login under loginMu.
+// login is Login under loginMu. With a Family profile chosen (SetProfileID) the fresh
+// session is then moved to it with user.loginMulti, as deezer.com's profile picker does, and
+// the user data read again on that same sid: a re-login keeps the chosen profile. Every step
+// works on staged values; only the final session is committed, in one locked block.
 func (c *Client) login() error {
-	u := gwURL + "?method=deezer.getUserData&input=3&api_version=1.0&api_token="
-	req, err := http.NewRequest(http.MethodPost, u, strings.NewReader("{}"))
+	s, err := c.fetchSession("arl="+c.arl, "")
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Cookie", "arl="+c.arl)
+	want := c.ProfileID()
+	if want == "" || want == s.userID {
+		c.commitSession(s)
+		return nil
+	}
+	body, err := c.gwWith(s.apiToken, "arl="+c.arl+"; sid="+s.sid, "user.loginMulti", `{"account_id":`+want+`}`)
+	if err != nil {
+		return err
+	}
+	if gwErr := gwError(body); gwErr != "" {
+		return c.profileUnavailable(s, want, "deezer gw user.loginMulti: "+gwErr)
+	}
+	s2, err := c.fetchSession("arl="+c.arl+"; sid="+s.sid, s.sid)
+	if err != nil {
+		return err
+	}
+	if s2.userID != want {
+		return c.profileUnavailable(s2, want, "session still on user "+s2.userID)
+	}
+	c.commitSession(s2)
+	return nil
+}
+
+// sessionData is one login's identity and tokens, staged until commitSession.
+type sessionData struct {
+	sid, apiToken, userID, licenseToken, userToken, userName, offerName, picture, mediaHost string
+	canHQ, canHiFi                                                                          bool
+	gainTarget                                                                              float64
+	explicit                                                                                ExplicitContent
+	serverTS                                                                                int64
+}
+
+// fetchSession reads deezer.getUserData with cookie; sid is the session's id when the
+// cookie carries one (a Set-Cookie of the reply wins).
+func (c *Client) fetchSession(cookie, sid string) (sessionData, error) {
+	var s sessionData
+	u := gwURL + "?method=deezer.getUserData&input=3&api_version=1.0&api_token="
+	req, err := http.NewRequest(http.MethodPost, u, strings.NewReader("{}"))
+	if err != nil {
+		return s, err
+	}
+	req.Header.Set("Cookie", cookie)
 	req.Header.Set("Content-Type", "application/json")
 	webHeaders(req, "")
 
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return classifyNet(err)
+		return s, classifyNet(err)
 	}
 	defer resp.Body.Close()
 	// A 5xx with an empty result is an outage, not an expired ARL.
 	if resp.StatusCode/100 != 2 {
-		return fmt.Errorf("deezer gw deezer.getUserData: %s", resp.Status)
+		return s, fmt.Errorf("deezer gw deezer.getUserData: %s", resp.Status)
 	}
 
 	// Pull sid from Set-Cookie.
-	var sid string
 	for _, ck := range resp.Cookies() {
 		if strings.EqualFold(ck.Name, "sid") {
 			sid = ck.Value
 		}
 	}
 
-	body, err := io.ReadAll(resp.Body)
+	body, err := readBody(resp.Body)
 	if err != nil {
-		return err
+		return s, err
 	}
 	var parsed struct {
 		Results struct {
@@ -439,12 +481,12 @@ func (c *Client) login() error {
 		} `json:"results"`
 	}
 	if err := json.Unmarshal(body, &parsed); err != nil {
-		return fmt.Errorf("parse getUserData: %w", err)
+		return s, fmt.Errorf("parse getUserData: %w", err)
 	}
 	// An error envelope with empty results is a gateway or quota failure, not an expired
 	// ARL, unless it asks for auth.
 	if gwErr := gwError(body); gwErr != "" && !strings.Contains(gwErr, "AUTH") {
-		return fmt.Errorf("deezer gw deezer.getUserData: %s", gwErr)
+		return s, fmt.Errorf("deezer gw deezer.getUserData: %s", gwErr)
 	}
 	apiToken := parsed.Results.CheckForm
 	userID := parsed.Results.User.UserID.String()
@@ -453,7 +495,7 @@ func (c *Client) login() error {
 		// A blank checkForm / user 0 is exactly what Deezer returns for an
 		// anonymous (= expired/invalid ARL) session.
 		c.refused.Store(true)
-		return ErrARLExpired
+		return s, ErrARLExpired
 	}
 	userName := parsed.Results.User.BlogName
 	if userName == "" {
@@ -479,29 +521,40 @@ func (c *Client) login() error {
 	// Deezer's Android app reads GAIN.TARGET the same way: 0 when unreadable.
 	gainTarget, _ := strconv.ParseFloat(parsed.Results.Gain.Target.String(), 64)
 
-	// Commit all session fields atomically so concurrent readers never observe a
-	// half-updated session (and concurrent re-logins don't tear each other's writes).
-	c.mu.Lock()
-	c.sid = sid
-	c.apiToken = apiToken
-	c.userID = userID
-	c.licenseToken = licenseToken
-	c.userToken = parsed.Results.UserToken
-	c.userName = userName
-	c.canHQ = canHQ
-	c.canHiFi = canHiFi
-	c.offerName = offerName
-	c.picture = gwImage("user", parsed.Results.User.Picture)
-	c.mediaHost = strings.TrimSuffix(parsed.Results.URLMedia, "/")
-	c.gainTarget = gainTarget
 	pu := parsed.Results.User
-	c.explicit = ExplicitContent{Level: pu.ExplicitLevel, Available: pu.ExplicitAvailable, CanEdit: pu.ExplicitCanEdit}
-	if ts := parsed.Results.ServerTimestamp; ts > 0 {
-		c.serverDelta = time.Until(time.Unix(ts, 0))
+	return sessionData{
+		sid: sid, apiToken: apiToken, userID: userID, licenseToken: licenseToken,
+		userToken: parsed.Results.UserToken, userName: userName, offerName: offerName,
+		picture: gwImage("user", parsed.Results.User.Picture), mediaHost: strings.TrimSuffix(parsed.Results.URLMedia, "/"),
+		canHQ: canHQ, canHiFi: canHiFi, gainTarget: gainTarget,
+		explicit: ExplicitContent{Level: pu.ExplicitLevel, Available: pu.ExplicitAvailable, CanEdit: pu.ExplicitCanEdit},
+		serverTS: parsed.Results.ServerTimestamp,
+	}, nil
+}
+
+// commitSession makes s the client's session in one locked block, so concurrent readers
+// never observe a half-updated session (and concurrent re-logins don't tear each other's
+// writes).
+func (c *Client) commitSession(s sessionData) {
+	c.mu.Lock()
+	c.sid = s.sid
+	c.apiToken = s.apiToken
+	c.userID = s.userID
+	c.licenseToken = s.licenseToken
+	c.userToken = s.userToken
+	c.userName = s.userName
+	c.canHQ = s.canHQ
+	c.canHiFi = s.canHiFi
+	c.offerName = s.offerName
+	c.picture = s.picture
+	c.mediaHost = s.mediaHost
+	c.gainTarget = s.gainTarget
+	c.explicit = s.explicit
+	if s.serverTS > 0 {
+		c.serverDelta = time.Until(time.Unix(s.serverTS, 0))
 	}
 	c.mu.Unlock()
 	c.refused.Store(false)
-	return nil
 }
 
 // Refused reports whether Deezer refused the ARL at the last login: the
@@ -568,21 +621,34 @@ func (c *Client) gwRaw(ctx context.Context, method, jsonBody string) (body []byt
 	if resp.StatusCode/100 != 2 {
 		return nil, apiToken, fmt.Errorf("deezer gw %s: %s", method, resp.Status)
 	}
-	body, err = io.ReadAll(resp.Body)
+	body, err = readBody(resp.Body)
 	return body, apiToken, err
 }
 
 // gwError extracts a gw error message from the response envelope. gw returns
 // "error":{} / "error":[] when OK, and a populated object/array otherwise
-// (e.g. {"VALID_TOKEN_REQUIRED":"..."}).
+// (e.g. {"VALID_TOKEN_REQUIRED":"..."}). The gateway writes "error" first: only it is read
+// (a page of tracks runs to megabytes); a reply with another key first is read whole.
 func gwError(body []byte) string {
-	var env struct {
-		Error json.RawMessage `json:"error"`
-	}
-	if json.Unmarshal(body, &env) != nil {
+	var raw json.RawMessage
+	d := json.NewDecoder(bytes.NewReader(body))
+	if tok, err := d.Token(); err != nil || tok != json.Delim('{') {
 		return ""
 	}
-	s := strings.TrimSpace(string(env.Error))
+	if key, err := d.Token(); err == nil && key == "error" {
+		if d.Decode(&raw) != nil {
+			return ""
+		}
+	} else {
+		var env struct {
+			Error json.RawMessage `json:"error"`
+		}
+		if json.Unmarshal(body, &env) != nil {
+			return ""
+		}
+		raw = env.Error
+	}
+	s := strings.TrimSpace(string(raw))
 	if s == "" || s == "[]" || s == "{}" || s == "null" {
 		return ""
 	}
@@ -623,6 +689,9 @@ func (c *Client) gwCtx(ctx context.Context, method, jsonBody string) ([]byte, er
 		gwErr = gwError(body)
 	}
 	if gwErr != "" {
+		if strings.Contains(gwErr, "DATA_ERROR") { // the gateway has no such item ("song not found")
+			return nil, fmt.Errorf("deezer gw %s: %s: %w", method, gwErr, ErrNotFound)
+		}
 		return nil, fmt.Errorf("deezer gw %s: %s", method, gwErr)
 	}
 	return body, nil
@@ -677,7 +746,7 @@ func (c *Client) restGetOnce(ctx context.Context, path string) ([]byte, error) {
 		return nil, classifyNet(err)
 	}
 	defer resp.Body.Close()
-	b, err := io.ReadAll(resp.Body)
+	b, err := readBody(resp.Body)
 	if err != nil {
 		return nil, err
 	}
@@ -800,6 +869,10 @@ type gwTrackDTO struct {
 	// Rights says where the track streams; {} when nowhere (Deezer's players then grey
 	// it out), absent from replies that do not list it.
 	Rights *gwRights `json:"RIGHTS"`
+	// DateAdd and DateFavorite are when a playlist's song was added and a liked song liked
+	// (unix s): Deezer's app reads either as the date added.
+	DateAdd      json.Number `json:"DATE_ADD"`
+	DateFavorite json.Number `json:"DATE_FAVORITE"`
 }
 
 // gwRights is where a track streams.
@@ -835,7 +908,12 @@ func (g gwTrackDTO) toTrack() Track {
 	if g.Fallback.AlbPicture != "" {
 		pic = g.Fallback.AlbPicture
 	}
+	added, _ := g.DateFavorite.Int64()
+	if added == 0 {
+		added, _ = g.DateAdd.Int64()
+	}
 	return Track{
+		AddedAt:    added,
 		ID:         g.SngID.String(),
 		Name:       g.SngTitle,
 		DurationMS: durSec * 1000,
@@ -1013,7 +1091,7 @@ func (c *Client) AlbumTracks(id string) ([]Track, error) {
 // first page's "total"; 0 when the reply has none).
 func (c *Client) AlbumTracksTotal(id string) (out []Track, total int, err error) {
 	for index := 0; index < maxTracks; index += albumPageSize {
-		b, err := c.restGet(fmt.Sprintf("/album/%s/tracks?limit=%d&index=%d", id, albumPageSize, index))
+		b, err := c.restGet(fmt.Sprintf("/album/%s/tracks?limit=%d&index=%d", url.PathEscape(id), albumPageSize, index))
 		if err != nil {
 			return nil, 0, err
 		}
@@ -1071,63 +1149,86 @@ func (c *Client) gwTrackPage(method, extra string, start, nb int) ([]Track, int,
 	return out, r.Results.Total, nil
 }
 
-// gwTrackAll pages through a gw track list until it's exhausted.
-func (c *Client) gwTrackAll(method, extra string) ([]Track, error) {
-	var all []Track
-	for start := 0; start < maxTracks; start += pageSize {
-		page, _, err := c.gwTrackPage(method, extra, start, pageSize)
-		if err != nil {
-			if len(all) > 0 {
-				return all, nil // keep what we have on a mid-fetch error
-			}
-			return nil, err
-		}
-		all = append(all, page...)
-		if len(page) < pageSize {
-			break
-		}
+// gwTracks pages through a gw track list in pages of nb, with its declared length (0 when the
+// reply has none). Lists paged by pageSize stop at maxTracks. Strict, any page error fails the
+// listing; otherwise one after the first page gives the pages before it.
+func (c *Client) gwTracks(method, extra string, nb int, strict bool) ([]Track, int, error) {
+	limit := math.MaxInt
+	if nb == pageSize {
+		limit = maxTracks
 	}
-	return all, nil
+	return listPages(func(start, nb int) ([]Track, int, error) { return c.gwTrackPage(method, extra, start, nb) }, nb, limit, strict)
+}
+
+// listPages reads a paged list through fetch: the first page, then, when it gives the total,
+// the rest four at a time, joined in order (in sequence when it does not). A short page ends
+// the list.
+func listPages[T any](fetch func(start, nb int) ([]T, int, error), nb, limit int, strict bool) ([]T, int, error) {
+	all, total, err := fetch(0, nb)
+	if err != nil {
+		return nil, 0, err
+	}
+	if len(all) < nb {
+		return all, total, nil
+	}
+	end := limit
+	if total > 0 {
+		end = min(total, limit)
+	}
+	type page struct {
+		ts  []T
+		err error
+	}
+	for start := nb; start < end; {
+		// Four at a time when the total is known, one when it is not.
+		n := 1
+		if total > 0 {
+			n = min(4, (end-start+nb-1)/nb)
+		}
+		pages := make([]page, n)
+		var wg sync.WaitGroup
+		for i := range pages {
+			wg.Go(func() { pages[i].ts, _, pages[i].err = fetch(start+i*nb, nb) })
+		}
+		wg.Wait()
+		for _, p := range pages {
+			if p.err != nil {
+				if strict {
+					return nil, 0, p.err
+				}
+				return all, total, nil // keep what came before a mid-fetch error
+			}
+			all = append(all, p.ts...)
+			if len(p.ts) < nb {
+				return all, total, nil
+			}
+		}
+		start += n * nb
+	}
+	return all, total, nil
 }
 
 // PlaylistTracks lists a playlist's tracks (gw, private playlists too). A page error
 // mid-fetch gives a partial list and nil error; batch downloads use
 // PlaylistTracksStrict.
 func (c *Client) PlaylistTracks(id string) ([]Track, error) {
-	return c.gwTrackAll("playlist.getSongs", fmt.Sprintf(`"playlist_id":%s`, jsonEsc(id)))
+	if IsSmart(id) {
+		_, ts, err := c.SmartTracklist(id)
+		return ts, err
+	}
+	ts, _, err := c.gwTracks("playlist.getSongs", fmt.Sprintf(`"playlist_id":%s`, jsonEsc(id)), pageSize, false)
+	return ts, err
 }
 
 // PlaylistTracksStrict is PlaylistTracks where any page error fails the listing, for
 // SavePlaylist and offline pins. total is the playlist's declared length (0 when
 // absent).
 func (c *Client) PlaylistTracksStrict(id string) (ts []Track, total int, err error) {
-	extra := fmt.Sprintf(`"playlist_id":%s`, jsonEsc(id))
-	ts, err = collectTrackPagesStrict(func(start, nb int) ([]Track, error) {
-		page, n, err := c.gwTrackPage("playlist.getSongs", extra, start, nb)
-		if start == 0 {
-			total = n
-		}
-		return page, err
-	})
-	return ts, total, err
-}
-
-// collectTrackPagesStrict pages through a track list via fetch(start, nb),
-// returning nil and the error if ANY page fails (no partial tolerance).
-// Bounded by maxTracks like gwTrackAll.
-func collectTrackPagesStrict(fetch func(start, nb int) ([]Track, error)) ([]Track, error) {
-	var all []Track
-	for start := 0; start < maxTracks; start += pageSize {
-		page, err := fetch(start, pageSize)
-		if err != nil {
-			return nil, err
-		}
-		all = append(all, page...)
-		if len(page) < pageSize {
-			break
-		}
+	if IsSmart(id) {
+		_, ts, err = c.SmartTracklist(id)
+		return ts, len(ts), err
 	}
-	return all, nil
+	return c.gwTracks("playlist.getSongs", fmt.Sprintf(`"playlist_id":%s`, jsonEsc(id)), pageSize, true)
 }
 
 // Track fetches a single track's metadata by id (gw song.getData). Used by the
@@ -1148,7 +1249,7 @@ func (c *Client) TrackCtx(ctx context.Context, id string) (Track, error) {
 	}
 	t := r.Results.toTrack()
 	if t.ID == "" {
-		return Track{}, fmt.Errorf("track %s: not found", id)
+		return Track{}, fmt.Errorf("track %s: %w", id, ErrNotFound)
 	}
 	return t, nil
 }
@@ -1192,23 +1293,44 @@ func (c *Client) Playlists() ([]Playlist, error) {
 // PlaylistInfo returns one playlist's title, picture and track count (gw
 // playlist.getData, private playlists too).
 func (c *Client) PlaylistInfo(id string) (Playlist, error) {
-	b, err := c.gw("playlist.getData", fmt.Sprintf(`{"playlist_id":%s}`, jsonEsc(id)))
+	if IsSmart(id) {
+		p, _, err := c.SmartTracklist(id)
+		return p, err
+	}
+	// deezer.pagePlaylist, as the web player reads a playlist's page (playlist.getData answers
+	// "Undefined or invalid output" since 2026-12): the header alone, no songs, in the app's
+	// language.
+	lang := Language()
+	if lang == "" {
+		lang = "en"
+	}
+	b, err := c.gw("deezer.pagePlaylist", fmt.Sprintf(`{"playlist_id":%s,"lang":%q,"nb":0,"start":0,"tab":0,"tags":false,"header":true}`, jsonEsc(id), lang))
 	if err != nil {
 		return Playlist{}, err
 	}
 	var r struct {
 		Results struct {
-			Title           string      `json:"TITLE"`
-			NbSong          json.Number `json:"NB_SONG"`
-			PlaylistPicture string      `json:"PLAYLIST_PICTURE"`
-			PictureType     string      `json:"PICTURE_TYPE"`
+			Data struct {
+				Title           string      `json:"TITLE"`
+				NbSong          json.Number `json:"NB_SONG"`
+				PlaylistPicture string      `json:"PLAYLIST_PICTURE"`
+				PictureType     string      `json:"PICTURE_TYPE"`
+				ParentUsername  string      `json:"PARENT_USERNAME"`
+				ParentUserID    json.Number `json:"PARENT_USER_ID"`
+			} `json:"DATA"`
 		} `json:"results"`
 	}
 	if err := json.Unmarshal(b, &r); err != nil {
 		return Playlist{}, err
 	}
-	n, _ := r.Results.NbSong.Int64()
-	return Playlist{ID: id, Name: r.Results.Title, TrackCount: int(n), ArtworkURL: playlistImage(r.Results.PictureType, r.Results.PlaylistPicture)}, nil
+	res := r.Results.Data
+	n, _ := res.NbSong.Int64()
+	kind := "cover" // as playlistImage, at a page header's size
+	if res.PictureType == "playlist" {
+		kind = "playlist"
+	}
+	return Playlist{ID: id, Name: res.Title, TrackCount: int(n), ArtworkURL: gwImageSize(kind, res.PlaylistPicture, 500),
+		Owner: res.ParentUsername, OwnerID: res.ParentUserID.String()}, nil
 }
 
 // playlistImage is a playlist's picture URL: PICTURE_TYPE "playlist" for
@@ -1403,7 +1525,7 @@ func (c *Client) getMediaURL(ctx context.Context, licenseToken, trackToken, medi
 		return nil, "", classifyNet(err)
 	}
 	defer resp.Body.Close()
-	b, err := io.ReadAll(resp.Body)
+	b, err := readBody(resp.Body)
 	if err != nil {
 		return nil, "", err
 	}

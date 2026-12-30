@@ -6,6 +6,7 @@ using System;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
+using static PurpleDisc.NativeMethods;
 
 namespace PurpleDisc;
 
@@ -14,7 +15,7 @@ internal sealed unsafe partial class Taskbar
     private static readonly Guid CLSID_TaskbarList = new("56FDF344-FD6D-11d0-958A-006097C9A090");
     private static readonly Guid IID_ITaskbarList3 = new("EA1AFB91-9E28-4B86-90E9-9E9F8A5EEFAF");
     private const uint THBN_CLICKED = 0x1800, THB_ICON = 0x2, THB_TOOLTIP = 0x4, THB_FLAGS = 0x8;
-    private const uint TBPF_NOPROGRESS = 0, TBPF_NORMAL = 2;
+    private const uint TBPF_NOPROGRESS = 0;
     private const int Prev = 1, Toggle = 2, Next = 3;
     private const nuint SubclassId = 2;
 
@@ -22,7 +23,7 @@ internal sealed unsafe partial class Taskbar
     private readonly IntPtr _hwnd;
     private readonly uint _created;
     private ITaskbarList3? _list;
-    private nint _play, _pause;
+    private nint _play, _pause, _prev, _next; // made once, with the toolbar's list
     private bool _playing, _progress;
 
     public Taskbar(IntPtr hwnd)
@@ -38,18 +39,26 @@ internal sealed unsafe partial class Taskbar
     [UnmanagedCallersOnly]
     private static IntPtr Proc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam, nuint id, nuint refData)
     {
-        if (_self is { } t)
+        // An exception must not leave a native callback: it would end the process unlogged.
+        try
         {
-            if (msg == t._created) t.Create();
-            else if (msg == NativeMethods.WM_COMMAND && ((nuint)wParam >> 16) == THBN_CLICKED)
+            if (_self is { } t)
             {
-                switch ((int)((nuint)wParam & 0xffff))
+                if (msg == t._created) t.Create();
+                else if (msg == NativeMethods.WM_COMMAND && ((nuint)wParam >> 16) == THBN_CLICKED)
                 {
-                    case Prev: App.Player.Prev(); break;
-                    case Toggle: App.Player.TogglePlayPause(); break;
-                    case Next: App.Player.Next(); break;
+                    switch ((int)((nuint)wParam & 0xffff))
+                    {
+                        case Prev: App.Player.Prev(); break;
+                        case Toggle: App.Player.TogglePlayPause(); break;
+                        case Next: App.Player.Next(); break;
+                    }
                 }
             }
+        }
+        catch (Exception ex)
+        {
+            AppLog.Write("taskbar: " + ex);
         }
         return NativeMethods.DefSubclassProc(hWnd, msg, wParam, lParam);
     }
@@ -65,12 +74,14 @@ internal sealed unsafe partial class Taskbar
             _list.HrInit();
             _play = GlyphIcon(Icons.Play);
             _pause = GlyphIcon(Icons.Pause);
+            _prev = GlyphIcon(Icons.Previous);
+            _next = GlyphIcon(Icons.Next);
         }
         _playing = App.Player.State == PlayState.Playing;
         var buttons = stackalloc ThumbButton[3];
-        buttons[0] = Button(Prev, GlyphIcon(Icons.Previous), Loc.S("Tooltip_Previous"));
+        buttons[0] = Button(Prev, _prev, Loc.S("Tooltip_Previous"));
         buttons[1] = Button(Toggle, _playing ? _pause : _play, Loc.S(_playing ? "Tooltip_Pause" : "Tooltip_Play"));
-        buttons[2] = Button(Next, GlyphIcon(Icons.Next), Loc.S("Tooltip_Next"));
+        buttons[2] = Button(Next, _next, Loc.S("Tooltip_Next"));
         _list.ThumbBarAddButtons(_hwnd, 3, buttons);
         ShowProgress();
     }
@@ -170,16 +181,9 @@ internal sealed unsafe partial class Taskbar
     }
 
     [LibraryImport("ole32.dll")] private static partial int CoCreateInstance(in Guid clsid, nint outer, uint context, in Guid iid, out nint unknown);
-    [LibraryImport("gdi32.dll")] private static partial nint CreateCompatibleDC(nint dc);
+    // The device context, font and text calls are NativeMethods' (using static).
     [LibraryImport("gdi32.dll")] private static partial nint CreateDIBSection(nint dc, BitmapInfoHeader* info, uint usage, out uint* bits, nint section, uint offset);
-    [LibraryImport("gdi32.dll")] private static partial nint SelectObject(nint dc, nint obj);
-    [LibraryImport("gdi32.dll", StringMarshalling = StringMarshalling.Utf16)] private static partial nint CreateFontW(int h, int w, int esc, int orient, int weight, uint italic, uint underline, uint strike, uint charset, uint outPrecision, uint clipPrecision, uint quality, uint pitch, string face);
-    [LibraryImport("gdi32.dll")] private static partial int SetBkMode(nint dc, int mode);
-    [LibraryImport("gdi32.dll")] private static partial uint SetTextColor(nint dc, uint color);
-    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)] private static partial int DrawTextW(nint dc, string text, int count, ref NativeMethods.RECT rect, uint format);
     [LibraryImport("gdi32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool GdiFlush();
-    [LibraryImport("gdi32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool DeleteObject(nint obj);
-    [LibraryImport("gdi32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool DeleteDC(nint dc);
     [LibraryImport("gdi32.dll")] private static partial nint CreateBitmap(int w, int h, uint planes, uint bits, nint data);
     [LibraryImport("user32.dll")] private static partial nint CreateIconIndirect(ref IconInfo info);
 }

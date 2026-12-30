@@ -28,7 +28,7 @@ fun downloadLine(context: Context, j: DownloadJob): String = when (j.state) {
     else -> when {
         j.kind == "track" -> context.getString(R.string.download_saved_generic, j.title)
         j.failed > 0 -> context.getString(R.string.download_batch_partial, j.saved, j.failed)
-        else -> context.getString(R.string.download_batch_saved, j.saved)
+        else -> context.resources.getQuantityString(R.plurals.download_batch_saved, j.saved, j.saved)
     }
 }
 

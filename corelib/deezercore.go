@@ -10,7 +10,6 @@ package main
 import "C"
 
 import (
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -18,6 +17,7 @@ import (
 	"unsafe"
 
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/bridge"
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/config"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/engine"
 	pdlog "github.com/Scharkenberg/PurpleDisc/v4/internal/log"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/update"
@@ -29,7 +29,17 @@ func main() {} // required for buildmode=c-archive
 var errNotReady = errors.New("not logged in")
 
 // jsonStr is engine.ReplyJSON as a malloc'd C string.
-func jsonStr(v any, err error) *C.char { return C.CString(string(engine.ReplyJSON(v, err))) }
+func jsonStr(v any, err error) *C.char { return cJSON(engine.ReplyJSON(v, err)) }
+
+// cJSON copies b into a malloc'd NUL-terminated C string: one copy, not the two of
+// C.CString(string(b)). JSON holds no NUL byte.
+func cJSON(b []byte) *C.char {
+	p := C.malloc(C.size_t(len(b) + 1))
+	s := unsafe.Slice((*byte)(p), len(b)+1)
+	copy(s, b)
+	s[len(b)] = 0
+	return (*C.char)(p)
+}
 
 // cBytes copies b into a malloc'd buffer (free with DZFreeBytes) and writes
 // its length to outLen; nil for an empty b.
@@ -62,13 +72,7 @@ func cBool(v bool) C.int {
 }
 
 // errorReply is {"error":""} for nil, else {"error":"reason"}.
-func errorReply(err error) *C.char {
-	msg := ""
-	if err != nil {
-		msg = err.Error()
-	}
-	return jsonStr(map[string]string{"error": msg}, nil)
-}
+func errorReply(err error) *C.char { return cJSON(engine.ErrorReplyJSON(err)) }
 
 // ---- exported C API ----
 
@@ -125,11 +129,18 @@ func DZInit(arl *C.char) C.int {
 //export DZLoginErrorKind
 func DZLoginErrorKind() C.int { return C.int(engine.LoginErrorKind()) }
 
+// DZLogout ends the session: playback stops, a Connect device is let go, the control server
+// closes and the client is forgotten. The host deletes its saved session and shows its sign-in;
+// a later DZInit starts the services again.
+//
+//export DZLogout
+func DZLogout() { engine.Logout() }
+
 // DZLastErrorJSON returns {"error":"...","network":bool}: why the player last stopped or a play
 // failed ("" for none), and whether a lost network caused it. Release with DZFree.
 //
 //export DZLastErrorJSON
-func DZLastErrorJSON() *C.char { return C.CString(string(engine.LastErrorJSON())) }
+func DZLastErrorJSON() *C.char { return cJSON(engine.LastErrorJSON()) }
 
 // DZSetQuality sets and saves the stream quality: 0 Normal (MP3 128), 1 High (MP3 320),
 // 2 HiFi (FLAC, MP3 when not entitled). Saved in playback.json, shared with the TUI,
@@ -159,10 +170,7 @@ func DZFormatChip() *C.char { return C.CString(engine.FormatChip()) }
 // live, preview} (engine.FormatDetails). Release with DZFree.
 //
 //export DZFormatDetailsJSON
-func DZFormatDetailsJSON() *C.char {
-	b, _ := json.Marshal(engine.Details())
-	return C.CString(string(b))
-}
+func DZFormatDetailsJSON() *C.char { return cJSON(engine.DetailsJSON()) }
 
 //export DZUserID
 func DZUserID() *C.char { return C.CString(engine.UserID()) }
@@ -176,7 +184,7 @@ func DZFavoritesJSON() *C.char { return jsonStr(bridge.Tracks(engine.LikedTracks
 // "artist", "podcast"), newest first, e.g. {"albums":[...]}. Release with DZFree.
 //
 //export DZLibraryJSON
-func DZLibraryJSON(kind *C.char) *C.char { return C.CString(libraryJSON(C.GoString(kind))) }
+func DZLibraryJSON(kind *C.char) *C.char { return cJSON(engine.LibraryJSON(C.GoString(kind))) }
 
 // DZSetFavorite adds (on=1) or removes an album, artist, playlist or podcast (kind
 // "album", "artist", "playlist", "podcast") from the favorites: 1 on success.
@@ -225,10 +233,30 @@ func DZSearchQueriesJSON(n C.int) *C.char { return jsonStr(engine.SearchQueries(
 //export DZAddSearchQuery
 func DZAddSearchQuery(q *C.char) C.int { return ok(engine.AddSearchQuery(C.GoString(q))) }
 
+// DZCancelOffline stops the running offline fetches; the pins stay and resume later.
+//
+//export DZCancelOffline
+func DZCancelOffline() { engine.CancelOffline() }
+
 // DZRemoveSearchQuery forgets q: 1 on success.
 //
 //export DZRemoveSearchQuery
 func DZRemoveSearchQuery(q *C.char) C.int { return ok(engine.RemoveSearchQuery(C.GoString(q))) }
+
+// DZCapabilitiesJSON is what an item of kind can do, in a fixed order: ["lyrics",
+// "download", "offline", "playlist", "like", "shuffle", "repeat", "seek", "radio", "queue"]
+// minus the ones it refuses. Release with DZFree.
+//
+//export DZCapabilitiesJSON
+func DZCapabilitiesJSON(kind *C.char) *C.char {
+	return jsonStr(engine.Capabilities(C.GoString(kind)), nil)
+}
+
+// DZCoverTintJSON is the dominant color of a cover URL's picture: {"color":"#rrggbb"} or
+// {"error"}. Blocking on the first read of a cover. Release with DZFree.
+//
+//export DZCoverTintJSON
+func DZCoverTintJSON(url *C.char) *C.char { return jsonStr(engine.CoverTint(C.GoString(url))) }
 
 // DZEpisodeBookmarksJSON returns the podcast bookmarks by episode id, offsets in
 // seconds: {"<id>":{"offset":754,"heard":false},...}. Release with DZFree.
@@ -249,6 +277,11 @@ func DZMarkEpisodePlayed(id *C.char, played C.int) C.int {
 //
 //export DZSetPlaybackSpeed
 func DZSetPlaybackSpeed(speed C.double) { engine.SetPlaybackSpeed(float64(speed)) }
+
+// DZPlaybackSpeed returns the speed episodes play at.
+//
+//export DZPlaybackSpeed
+func DZPlaybackSpeed() C.double { return C.double(engine.PlaybackSpeed()) }
 
 // DZPlaylistDetailsJSON returns {"id","title","description","isPrivate",
 // "isCollaborative","ownerId"} for a playlist. Release with DZFree.
@@ -279,10 +312,7 @@ func DZReorderPlaylist(id, idsJSON *C.char) C.int {
 // "own:<id>" for the account's own playlists; null while they are not read. Release with DZFree.
 //
 //export DZFavoriteKeysJSON
-func DZFavoriteKeysJSON() *C.char {
-	b, _ := json.Marshal(engine.FavoriteKeys())
-	return C.CString(string(b))
-}
+func DZFavoriteKeysJSON() *C.char { return cJSON(engine.FavoriteKeysJSON()) }
 
 // DZFavoritesVersion moves on every change to DZFavoriteKeysJSON's set.
 //
@@ -294,7 +324,7 @@ func DZFavoritesVersion() C.longlong { return C.longlong(engine.FavoritesVersion
 //
 //export DZBestResultJSON
 func DZBestResultJSON(query *C.char) *C.char {
-	return C.CString(string(engine.BestResultJSON(C.GoString(query))))
+	return cJSON(engine.BestResultJSON(C.GoString(query)))
 }
 
 // DZPinnedJSON returns what the account pinned to Home, in its order:
@@ -328,26 +358,26 @@ func DZSetExplicitLevel(level *C.char) C.int { return ok(engine.SetExplicitLevel
 //export DZPlaylistsJSON
 func DZPlaylistsJSON() *C.char { return jsonStr(bridge.Playlists(engine.Playlists())) }
 
-// DZPlaylistTracksJSON lists a playlist's tracks: {"tracks":[...]}. A playlist pinned
+// DZPlaylistTracksJSON lists a playlist's tracks with its header: {"tracks":[...],"title","picture","owner"}. A playlist pinned
 // offline is kept in step: added tracks are pinned and fetched, removed ones unpinned.
 //
 //export DZPlaylistTracksJSON
 func DZPlaylistTracksJSON(id *C.char) *C.char {
-	return jsonStr(bridge.Tracks(engine.PlaylistTracks(C.GoString(id))))
+	return jsonStr(engine.PlaylistTracksReply(C.GoString(id)))
 }
 
-// DZAlbumTracksJSON lists an album's tracks: {"tracks":[...]}. An album pinned
+// DZAlbumTracksJSON lists an album's tracks with its header: {"tracks":[...],"title","picture","owner"}. An album pinned
 // for offline use is kept in step.
 //
 //export DZAlbumTracksJSON
 func DZAlbumTracksJSON(id *C.char) *C.char {
-	return jsonStr(bridge.Tracks(engine.AlbumTracks(C.GoString(id))))
+	return jsonStr(engine.AlbumTracksReply(C.GoString(id)))
 }
 
 // DZSearchJSON returns a search's {"tracks","albums","artists","playlists"}, or {"error":"..."}.
 //
 //export DZSearchJSON
-func DZSearchJSON(q *C.char) *C.char { return C.CString(string(engine.SearchJSON(C.GoString(q)))) }
+func DZSearchJSON(q *C.char) *C.char { return cJSON(engine.SearchJSON(C.GoString(q))) }
 
 //export DZPause
 func DZPause() { engine.Pause() }
@@ -380,7 +410,7 @@ func DZSetRepeat(mode C.int) { engine.SetRepeat(int(mode)) }
 //export DZSetShuffle
 func DZSetShuffle(on C.int) { engine.SetShuffle(on != 0) }
 
-// DZSetShuffleHostOwned(1) declares that the GUI owns play order: shuffle changes only
+// DZSetShuffleHostOwned with 1 declares that the GUI owns play order: shuffle changes only
 // record the flag (for /status, DZGetShuffle, notifications) and never reorder the
 // engine queue. Call before DZInit.
 //
@@ -425,17 +455,6 @@ func DZVolume() C.double { return C.double(engine.Volume()) }
 //export DZFinishedCount
 func DZFinishedCount() C.int { return C.int(engine.FinishedCount()) }
 
-// DZFinishedState returns DZFinishedCount and sets *state to DZState, read in that order in one
-// call: a finish between them reads as the old count with a stopped state, never as a gapless
-// swap (the count moved while playing).
-//
-//export DZFinishedState
-func DZFinishedState(state *C.int) C.int {
-	f, s := engine.FinishedState()
-	*state = C.int(s)
-	return C.int(f)
-}
-
 // ---- downloads (premium-only, full track to disk) ----
 
 // DZDownloadTrack saves trackID into destDir ("" = DZDownloadDir) and returns
@@ -444,11 +463,7 @@ func DZFinishedState(state *C.int) C.int {
 //
 //export DZDownloadTrack
 func DZDownloadTrack(trackID, destDir *C.char) *C.char {
-	path, err := engine.DownloadTrack(C.GoString(trackID), C.GoString(destDir))
-	if err != nil {
-		return jsonStr(nil, err)
-	}
-	return jsonStr(map[string]string{"path": path}, nil)
+	return cJSON(engine.DownloadTrackJSON(C.GoString(trackID), C.GoString(destDir)))
 }
 
 // DZDownloadAlbum saves every track of albumID not yet in DZDownloadDir and returns
@@ -591,19 +606,19 @@ func DZAccountJSON() *C.char { return jsonStr(engine.Account()) }
 // DZChartsJSON returns the global top tracks/albums/artists/playlists.
 //
 //export DZChartsJSON
-func DZChartsJSON() *C.char { return C.CString(string(engine.ChartsJSON())) }
+func DZChartsJSON() *C.char { return cJSON(engine.ChartsJSON()) }
 
 // DZGenresJSON returns {"genres":[{"id","name"}]}, "All" (id "0") first. Release with DZFree.
 //
 //export DZGenresJSON
-func DZGenresJSON() *C.char { return C.CString(string(engine.GenresJSON())) }
+func DZGenresJSON() *C.char { return cJSON(engine.GenresJSON()) }
 
 // DZGenreChartsJSON returns a genre's top tracks/albums/artists/playlists ("0": all genres).
 // Release with DZFree.
 //
 //export DZGenreChartsJSON
 func DZGenreChartsJSON(genreID *C.char) *C.char {
-	return C.CString(string(engine.GenreChartsJSON(C.GoString(genreID))))
+	return cJSON(engine.GenreChartsJSON(C.GoString(genreID)))
 }
 
 // DZHomeJSON returns the Home sections in one call: {topTracks, topAlbums} from the
@@ -611,7 +626,7 @@ func DZGenreChartsJSON(genreID *C.char) *C.char {
 // Greeting and quick-pick cards are client-side.
 //
 //export DZHomeJSON
-func DZHomeJSON() *C.char { return C.CString(string(engine.HomeJSON())) }
+func DZHomeJSON() *C.char { return cJSON(engine.HomeJSON()) }
 
 // DZCheckUpdateJSON checks GitHub for a newer Purple Disc release and returns
 // {current, latest, hasUpdate, url, notes, installer, installerSha256}; the last two
@@ -619,8 +634,8 @@ func DZHomeJSON() *C.char { return C.CString(string(engine.HomeJSON())) }
 //
 //export DZCheckUpdateJSON
 func DZCheckUpdateJSON() *C.char {
-	info, _ := update.Check(version.Number)
-	return jsonStr(info, nil)
+	info, err := update.Check(version.Number) // a failed check is {error}, never "up to date"
+	return jsonStr(info, err)
 }
 
 // DZDownloadUpdate writes the release installer at url to path, checked against its
@@ -667,12 +682,13 @@ func DZArtistProfileJSON(id *C.char) *C.char {
 }
 
 // DZTrackInfoJSON returns everything known about one track (bridge.TrackInfo): title,
-// artists with roles, album, numbers, BPM, gain, ISRC and credits. Fields that are
-// unknown or whose source failed are omitted.
+// artists with roles, album, numbers, BPM, gain, ISRC and credits, the loudness and what
+// ReplayGain does to it, and for the playing track the player's volume (engine.TrackDetails).
+// Fields that are unknown or whose source failed are omitted.
 //
 //export DZTrackInfoJSON
 func DZTrackInfoJSON(id *C.char) *C.char {
-	return jsonStr(bridge.TrackInfoOf(engine.TrackInfo(C.GoString(id))))
+	return jsonStr(engine.TrackDetails(C.GoString(id)))
 }
 
 // DZLyricsJSON returns a track's lyrics: {plain, synced:[{timeMs,text}], isSynced}.
@@ -721,8 +737,8 @@ func DZAddCollectionToPlaylist(kind, id, playlistID *C.char) C.int {
 }
 
 // DZQueueCollection queues every playable track of an album or a playlist after the playing
-// one (next 1) or at the end (0); with nothing queued it plays them. The count queued, -1 on
-// failure. The host follows the engine queue by DZQueueVersion.
+// one (next 1) or as Add to queue does (0); with nothing queued it plays them. The count
+// queued, -1 on failure. The host follows the engine queue by DZQueueVersion.
 //
 //export DZQueueCollection
 func DZQueueCollection(kind, id *C.char, next C.int) C.int {
@@ -754,6 +770,45 @@ func DZSearchStationsJSON(query *C.char, n C.int) *C.char {
 //export DZRemoveFromPlaylist
 func DZRemoveFromPlaylist(playlistID, trackID *C.char) C.int {
 	return ok(engine.RemoveFromPlaylist(C.GoString(playlistID), C.GoString(trackID)))
+}
+
+// DZRemoveFromPlaylistAll removes the tracks of idsJSON (a JSON array of ids) from a playlist.
+//
+//export DZRemoveFromPlaylistAll
+func DZRemoveFromPlaylistAll(playlistID, idsJSON *C.char) C.int {
+	return ok(engine.RemoveFromPlaylistAll(C.GoString(playlistID), bridge.IDs(C.GoString(idsJSON))))
+}
+
+// DZImportPlaylistCSV creates playlist title from CSV text: {"playlistId","matched","unmatched":[...]}
+// or {"error"}. Blocks while each row is looked up. Release with DZFree.
+//
+//export DZImportPlaylistCSV
+func DZImportPlaylistCSV(data, title *C.char) *C.char {
+	return jsonStr(engine.ImportPlaylistCSV(C.GoString(data), C.GoString(title)))
+}
+
+// DZPlaylistCleanupJSON is what a playlist could lose: {"duplicates":[track],"unavailable":[track]}
+// or {"error"}. Release with DZFree.
+//
+//export DZPlaylistCleanupJSON
+func DZPlaylistCleanupJSON(id *C.char) *C.char {
+	return jsonStr(engine.PlaylistCleanup(C.GoString(id)))
+}
+
+// DZHistoryCSV is the local listening history as CSV, "" when there is none. Release with DZFree.
+//
+//export DZHistoryCSV
+func DZHistoryCSV() *C.char {
+	s, _ := engine.HistoryCSV()
+	return C.CString(s)
+}
+
+// DZQRPNG returns a malloc'd size×size PNG of text's QR code (free with DZFreeBytes), its size in
+// *outLen; nil/0 when text does not fit one.
+//
+//export DZQRPNG
+func DZQRPNG(text *C.char, size C.int, outLen *C.int) *C.uchar {
+	return cBytes(engine.QRPNG(C.GoString(text), int(size)), outLen)
 }
 
 // DZCreatePlaylist creates a playlist with the tracks of idsJSON (a JSON array
@@ -809,21 +864,25 @@ func DZArtistMixJSON(id *C.char) *C.char {
 // a station), which DZPlayItem replays it as. Release with DZFree.
 //
 //export DZHistoryRecentJSON
-func DZHistoryRecentJSON(n C.int) *C.char {
-	entries, err := engine.HistoryRecent(int(n))
-	if err != nil {
-		return C.CString("[]")
-	}
-	return jsonStr(entries, nil)
+func DZHistoryRecentJSON(n C.int) *C.char { return cJSON(engine.HistoryRecentJSON(int(n))) }
+
+// DZStatsJSON returns the listening stats over period ("4w", "6m", "year", else all) as
+// {seconds, tracks, artists, albums, weekdays, hours}: the seconds of everything listened,
+// the top 20 tracks and artists and top 10 albums of the songs, and song plays by weekday
+// (Monday first) and hour. It reads no network: the artists carry the pictures already looked
+// up; DZStatsArtistsJSON looks up the others. Release with DZFree.
+//
+//export DZStatsJSON
+func DZStatsJSON(period *C.char) *C.char {
+	return jsonStr(engine.Stats(C.GoString(period)), nil)
 }
 
-// DZHistoryStatsJSON returns {topTracks, topArtists, totalSeconds} over the last
-// sinceDays (<= 0: all). Podcast episodes count only in totalSeconds; no history gives
-// empty arrays. Release with DZFree.
+// DZStatsArtistsJSON returns DZStatsJSON's artists with their pictures, looked up over the
+// network; ask it once the page shows DZStatsJSON. Release with DZFree.
 //
-//export DZHistoryStatsJSON
-func DZHistoryStatsJSON(sinceDays C.int) *C.char {
-	return jsonStr(engine.HistoryStats(int(sinceDays)), nil)
+//export DZStatsArtistsJSON
+func DZStatsArtistsJSON(period *C.char) *C.char {
+	return jsonStr(engine.StatsArtists(C.GoString(period)), nil)
 }
 
 // ---- podcasts ----
@@ -883,12 +942,7 @@ func DZSetAudioDevice(id *C.char) C.int {
 // DZCurrentAudioDevice returns the selected device id ("" = default).
 //
 //export DZCurrentAudioDevice
-func DZCurrentAudioDevice() *C.char {
-	if p := engine.Player(); p != nil {
-		return C.CString(p.CurrentDevice())
-	}
-	return C.CString("")
-}
+func DZCurrentAudioDevice() *C.char { return C.CString(engine.CurrentAudioDevice()) }
 
 // DZSetGapless turns gapless playback on (1) or off (0) and saves it
 // (playback.json).
@@ -900,6 +954,42 @@ func DZSetGapless(on C.int) { engine.SetGapless(on != 0) }
 //
 //export DZGapless
 func DZGapless() C.int { return cBool(engine.Gapless()) }
+
+// DZCanFavorite returns 1 when an item has a heart (engine.CanFavorite): not a smart tracklist.
+//
+//export DZCanFavorite
+func DZCanFavorite(kind, id *C.char) C.int {
+	return cBool(engine.CanFavorite(C.GoString(kind), C.GoString(id)))
+}
+
+// DZListSort is the sort kept for list (engine.ListSort): "", "title", "artist", "album",
+// "added" or "length". Free with DZFree.
+//
+//export DZListSort
+func DZListSort(list *C.char) *C.char { return C.CString(engine.ListSort(C.GoString(list))) }
+
+// DZSetListSort keeps a list's sort across runs (engine.SetListSort).
+//
+//export DZSetListSort
+func DZSetListSort(list, sort *C.char) { engine.SetListSort(C.GoString(list), C.GoString(sort)) }
+
+// DZSetLyricsOther turns the second lyrics source (LRCLIB) on (1) or off (0) and saves it.
+//
+//export DZSetLyricsOther
+func DZSetLyricsOther(on C.int) { engine.SetLyricsOther(on != 0) }
+
+// DZLyricsOther returns 1 while LRCLIB is asked for lyrics Deezer has none of.
+//
+//export DZLyricsOther
+func DZLyricsOther() C.int { return cBool(engine.LyricsOther()) }
+
+// DZText is the engine's sentence for key (engine.Text) in the language of locale ("" the
+// engine's own).
+//
+//export DZText
+func DZText(key, locale *C.char) *C.char {
+	return C.CString(engine.Text(C.GoString(key), C.GoString(locale)))
+}
 
 // DZSetSingleDevice turns single-device playback on (1, default) or off (0) and saves
 // it: when on, playback pauses as another session of the account starts a track, and
@@ -934,6 +1024,16 @@ func DZAfterSearch() *C.char { return C.CString(engine.AfterSearch()) }
 //
 //export DZSetAfterSearch
 func DZSetAfterSearch(mode *C.char) { engine.SetAfterSearch(C.GoString(mode)) }
+
+// DZAutoplay reports whether the last track's mix follows the end of a queue (on by default).
+//
+//export DZAutoplay
+func DZAutoplay() C.int { return cBool(engine.Autoplay()) }
+
+// DZSetAutoplay turns Autoplay on (nonzero) or off and saves it.
+//
+//export DZSetAutoplay
+func DZSetAutoplay(on C.int) { engine.SetAutoplay(on != 0) }
 
 // DZSearchPick shapes the play of row index of a search's n tracks by DZAfterSearch: the
 // host plays rows *from to *to (excluded), starting at index. It returns 1 when the track
@@ -979,28 +1079,53 @@ func DZCancelSleepTimer() { engine.CancelSleepTimer() }
 // DZSleepTimerActive returns 1 if a sleep timer is armed, else 0.
 //
 //export DZSleepTimerActive
-func DZSleepTimerActive() C.int {
-	p := engine.Player()
-	return cBool(p != nil && p.SleepActive())
+func DZSleepTimerActive() C.int { return cBool(engine.SleepActive()) }
+
+// DZSavedArl is the saved Deezer session every app shares: $DEEZER_ARL first when env is 1, then
+// the config dir's arl.txt; "" when none. DZSaveArl writes it (0600, atomically; 1 when it did),
+// DZForgetArl removes it.
+//
+//export DZSavedArl
+func DZSavedArl(env C.int) *C.char { return C.CString(config.LoadARL(env != 0)) }
+
+//export DZSaveArl
+func DZSaveArl(arl *C.char) C.int { return cBool(config.SaveARL(C.GoString(arl)) == nil) }
+
+//export DZForgetArl
+func DZForgetArl() { _ = config.DeleteARL() }
+
+// DZOwnPlaylistsJSON is the account's own playlists as {"playlists":[...]}: Add to playlist's
+// list, kept by the engine from its last read and its playlist edits.
+//
+//export DZOwnPlaylistsJSON
+func DZOwnPlaylistsJSON() *C.char { return jsonStr(bridge.Playlists(engine.OwnPlaylists())) }
+
+// DZTrackProblemsJSON is Report a problem's choices, [{code, label}] with the labels in the
+// language of locale ("" the engine's own).
+//
+//export DZTrackProblemsJSON
+func DZTrackProblemsJSON(locale *C.char) *C.char {
+	return jsonStr(engine.TrackProblems(C.GoString(locale)), nil)
 }
+
+// DZChoicesJSON is the values a setting offers as a JSON array (engine.Choices: "sleep",
+// "speed", "smart", "crossfade"); DZSleepChoice the sleep choice a running timer shows as.
+//
+//export DZChoicesJSON
+func DZChoicesJSON(name *C.char) *C.char { return jsonStr(engine.Choices(C.GoString(name)), nil) }
+
+//export DZSleepChoice
+func DZSleepChoice() C.double { return C.double(engine.SleepChoice()) }
 
 // DZSleepTimerEndOfTrack returns 1 if the armed timer is end-of-track mode.
 //
 //export DZSleepTimerEndOfTrack
-func DZSleepTimerEndOfTrack() C.int {
-	p := engine.Player()
-	return cBool(p != nil && p.SleepEndOfTrack())
-}
+func DZSleepTimerEndOfTrack() C.int { return cBool(engine.SleepEndOfTrack()) }
 
 // DZSleepTimerRemainingMS returns milliseconds until the timer fires (0 if none).
 //
 //export DZSleepTimerRemainingMS
-func DZSleepTimerRemainingMS() C.longlong {
-	if p := engine.Player(); p != nil {
-		return C.longlong(p.SleepRemainingMS())
-	}
-	return 0
-}
+func DZSleepTimerRemainingMS() C.longlong { return C.longlong(engine.SleepRemainingMS()) }
 
 // DZPreload records the track to follow the current one (gapless or crossfade); the
 // engine fetches it once max(30 s, crossfade + 20 s) remain. A new request replaces it;
@@ -1072,7 +1197,7 @@ func DZQueueVersion() C.longlong { return C.longlong(engine.QueueVersion()) }
 // Release with DZFree.
 //
 //export DZQueueJSON
-func DZQueueJSON() *C.char { return jsonStr(bridge.Queue(engine.QueueSnapshot())) }
+func DZQueueJSON() *C.char { return cJSON(engine.QueueJSON()) }
 
 // ---- engine queue edits (GUI Up-Next) ----
 
@@ -1088,6 +1213,33 @@ func DZQueueRemove(i C.int) { _ = engine.QueueRemove(int(i)) }
 //export DZQueueMove
 func DZQueueMove(from, to C.int) { _ = engine.QueueMove(int(from), int(to)) }
 
+// DZQueuePlay replaces the queue with js's rows (DZQueueSet's shape) and plays the row at
+// start, as DZPlayItem reports (1 started, 0 failed: DZLastErrorJSON, 2 superseded).
+//
+//export DZQueuePlay
+func DZQueuePlay(js *C.char, start C.int) C.int {
+	return C.int(engine.QueuePlay(C.GoString(js), int(start)))
+}
+
+// DZQueueJump plays the queue's row at index, as DZPlayItem reports.
+//
+//export DZQueueJump
+func DZQueueJump(index C.int) C.int { return C.int(engine.QueueJump(int(index))) }
+
+// DZNext and DZPrevious step the queue (shuffle and repeat applied) and play; Previous
+// restarts a track played 3 s or more. Blocking: off the UI thread.
+//
+//export DZNext
+func DZNext() { engine.Next() }
+
+//export DZPrevious
+func DZPrevious() { engine.Previous() }
+
+// DZQueueResumeMS is where the restored current row starts when played, 0 when none waits.
+//
+//export DZQueueResumeMS
+func DZQueueResumeMS() C.longlong { return C.longlong(engine.QueueResumeMS()) }
+
 // DZQueueInsertNext inserts one wire track or a JSON array of them right after the
 // playing row, drops the preloaded next and bumps the version.
 //
@@ -1097,9 +1249,9 @@ func DZQueueInsertNext(js *C.char) { engine.QueueInsertNext(C.GoString(js)) }
 // ---- what a row can do, decided by the engine for every host ----
 //
 // Every list the engine hands a host gives each row its "kind" ("track", "episode", "live" a
-// radio station, "album", ...). A queue or history row is acted on by its place (list "queue"
-// or "history", its index and the id the host shows there, so a list that changed meanwhile
-// refuses); any other row by its kind; the playing item by the Now calls.
+// radio station, "album", ...). A queue row is acted on by its place (list "queue", its index
+// and the id the host shows there, so a queue that changed meanwhile refuses); any other row,
+// a history row too, by its kind; the playing item by the Now calls.
 
 // DZRefusal returns why an item of kind refuses action ("live": not for a radio station), ""
 // when it allows it. Release with DZFree.
@@ -1131,7 +1283,7 @@ func DZHeartKey(kind, id *C.char) *C.char {
 	return C.CString(engine.HeartKey(C.GoString(kind), C.GoString(id)))
 }
 
-// DZItemKey is an item's key in the favorites set (DZFavoriteIDsJSON's keys): "track:<id>",
+// DZItemKey is an item's key in the favorites set (DZFavoriteKeysJSON's keys): "track:<id>",
 // "livestream:<id>" for a station, "<kind>:<id>" for the rest. Release with DZFree.
 //
 //export DZItemKey
@@ -1152,10 +1304,4 @@ func DZItemShareURL(kind, id *C.char) *C.char {
 //export DZPlayItem
 func DZPlayItem(kind, id *C.char, durationMS C.longlong) C.int {
 	return C.int(engine.PlayItem(C.GoString(kind), C.GoString(id), int64(durationMS)))
-}
-
-// libraryJSON is the favorites of one kind on the wire.
-func libraryJSON(kind string) string {
-	l, err := engine.Library(kind)
-	return string(engine.ReplyJSON(bridge.Library(kind, l.Albums, l.Artists, l.Podcasts, err)))
 }

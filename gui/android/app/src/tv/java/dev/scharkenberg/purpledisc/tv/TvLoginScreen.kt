@@ -33,25 +33,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.scharkenberg.purpledisc.R
 import dev.scharkenberg.purpledisc.ui.components.LogoMark
+import dev.scharkenberg.purpledisc.ui.screens.readArl
 import dev.scharkenberg.purpledisc.ui.theme.DeezerPurple
 
 private const val LOGIN_URL = "https://www.deezer.com/login"
-
-/** Pulls the httpOnly `arl` out of the WebView cookie jar once Deezer sets it. */
-private fun readArl(): String? {
-    val cm = CookieManager.getInstance()
-    val raw = cm.getCookie("https://www.deezer.com") ?: cm.getCookie(".deezer.com") ?: return null
-    return raw.split(";")
-        .map { it.trim() }
-        .firstOrNull { it.startsWith("arl=") }
-        ?.substringAfter("arl=")
-        ?.takeIf { it.length > 20 }
-}
 
 /**
  * Android TV sign-in. Primary path is an embedded Deezer login page — you log in
@@ -64,6 +55,12 @@ private fun readArl(): String? {
 // rather than typed, so a token that already failed isn't retried in a loop.
 fun TvLoginScreen(busy: Boolean, error: String?, onArl: (arl: String, auto: Boolean) -> Unit) {
     var manual by rememberSaveable { mutableStateOf(false) }
+    // Back leaves the ARL page for the web sign-in, and on the web sign-in goes back a step
+    // there, so another way to sign in can be chosen; only at its start does it leave the app.
+    androidx.activity.compose.BackHandler(enabled = manual) { manual = false }
+    var web by remember { mutableStateOf<WebView?>(null) }
+    var webBack by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = !manual && webBack) { web?.goBack() }
 
     Column(Modifier.fillMaxSize().background(TvPalette.Ink).padding(horizontal = TvSpace.safeH, vertical = TvSpace.safeV), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -90,12 +87,24 @@ fun TvLoginScreen(busy: Boolean, error: String?, onArl: (arl: String, auto: Bool
                     factory = { ctx ->
                         CookieManager.getInstance().setAcceptCookie(true)
                         WebView(ctx).apply {
+                            web = this
+                            // The full size, not wrap_content: a web view sized to its content gives the page 0 for
+                            // 100vh, and the cookie notice (max-height: calc(100vh - 32px)) showed only its title.
+                            layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
                             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
                             isFocusable = true
                             isFocusableInTouchMode = true
                             webViewClient = object : WebViewClient() {
+                                // Back goes back through the sign-in page's own steps first.
+                                override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
+                                    super.doUpdateVisitedHistory(view, url, isReload)
+                                    webBack = view?.canGoBack() == true
+                                }
+                                // The page's trackers get nothing; sign-in works as before (PageTrackers).
+                                override fun shouldInterceptRequest(view: WebView?, request: android.webkit.WebResourceRequest?): android.webkit.WebResourceResponse? =
+                                    request?.let { r -> view?.context?.let { dev.scharkenberg.purpledisc.ui.PageTrackers.intercept(it.filesDir, r) } }
                                 // Redirect chains fire onPageFinished repeatedly;
                                 // submit each captured token at most once.
                                 private var sent: String? = null
@@ -145,7 +154,8 @@ private fun TvManualArl(busy: Boolean, onArl: (String) -> Unit, onBack: () -> Un
             label = { Text("ARL") },
             singleLine = true,
             enabled = !busy,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+            visualTransformation = PasswordVisualTransformation(),
             modifier = Modifier.width(720.dp),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {

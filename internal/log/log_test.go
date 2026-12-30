@@ -66,6 +66,8 @@ func TestLevelOffSilencesAll(t *testing.T) {
 
 // The log file moves to purpledisc.log.old once it passes 512 KB.
 func TestLogFileRolls(t *testing.T) {
+	t.Setenv("PURPLEDISC_LOG", "") // OpenFile reads it: a set level would change what is written
+	t.Cleanup(func() { SetLevel(LevelInfo) })
 	dir := t.TempDir()
 	if err := OpenFile(dir); err != nil {
 		t.Fatal(err)
@@ -96,6 +98,8 @@ func TestLogFileRolls(t *testing.T) {
 // When the move fails (another process holds the file on Windows) the log
 // tries again only after another 512 KB, not on every line.
 func TestFailedRollRetriesAfterAnother512KB(t *testing.T) {
+	t.Setenv("PURPLEDISC_LOG", "") // OpenFile reads it: a set level would change what is written
+	t.Cleanup(func() { SetLevel(LevelInfo) })
 	dir := t.TempDir()
 	tries := 0
 	rename = func(string, string) error { tries++; return os.ErrPermission }
@@ -121,6 +125,8 @@ func TestFailedRollRetriesAfterAnother512KB(t *testing.T) {
 // When the log cannot be opened again after a move, the next lines do not
 // try the move again each.
 func TestFailedReopenDoesNotRetryEachLine(t *testing.T) {
+	t.Setenv("PURPLEDISC_LOG", "") // OpenFile reads it: a set level would change what is written
+	t.Cleanup(func() { SetLevel(LevelInfo) })
 	dir := t.TempDir()
 	tries := 0
 	rename = func(from, to string) error {
@@ -154,6 +160,8 @@ func discardReset() *bytes.Buffer { return &bytes.Buffer{} }
 // After a failed reopen the writes still count toward the next roll: another 512 KB brings
 // a second try, and the log is written again.
 func TestFailedReopenTriesAgainLater(t *testing.T) {
+	t.Setenv("PURPLEDISC_LOG", "") // OpenFile reads it: a set level would change what is written
+	t.Cleanup(func() { SetLevel(LevelInfo) })
 	dir := t.TempDir()
 	tries := 0
 	rename = func(from, to string) error {

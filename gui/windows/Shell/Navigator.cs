@@ -1,4 +1,5 @@
-// The back stack over cached views: one instance per view type, made on first use.
+// The back stack over views: one instance per view type, made on first use and dropped when no
+// entry of the stack shows it any more (Home stays: it is where every start lands).
 
 using System;
 using System.Collections.Generic;
@@ -55,6 +56,7 @@ internal sealed class Navigator
         Current?.Leave();
         _stack.Clear();
         Enter(new Entry(Get<T>(), arg), isBack: false);
+        Prune();
     }
 
     public void Push<T>(object? arg = null) where T : View, new()
@@ -67,6 +69,7 @@ internal sealed class Navigator
         }
         if (_stack.Count == Count.BackStack) _stack.RemoveAt(0);
         Enter(new Entry(Get<T>(), arg), isBack: false);
+        Prune();
     }
 
     // A page from the navigation pane, the title bar or a shortcut: pushed, so Back returns
@@ -90,7 +93,17 @@ internal sealed class Navigator
         _stack.RemoveAt(_stack.Count - 1);
         var e = _stack[^1];
         Show(e, isBack: true, e.Offset);
+        Prune();
         return true;
+    }
+
+    // A view no stack entry shows is let go, with what it holds (its rows, pictures, grids).
+    private void Prune()
+    {
+        List<Type>? gone = null;
+        foreach (var (type, view) in _views)
+            if (type != typeof(HomeView) && !_stack.Exists(e => ReferenceEquals(e.View, view))) (gone ??= new()).Add(type);
+        if (gone != null) foreach (var t in gone) _views.Remove(t);
     }
 
     // Account switch: no view of the previous session survives.

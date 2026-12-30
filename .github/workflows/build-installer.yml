@@ -1,0 +1,94 @@
+name: build Windows installer
+
+# PurpleDisc-<version>-windows-x64.exe: the WinUI app and the terminal app in one installer.
+# Run by hand it builds both apps first; build-all.yml passes prebuilt, and it takes them
+# from the same run.
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      prebuilt:
+        description: The run already holds the two apps' artifacts
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    if: ${{ !inputs.prebuilt }}
+    uses: ./.github/workflows/build-windows.yml
+    secrets: inherit
+
+  tui:
+    if: ${{ !inputs.prebuilt }}
+    uses: ./.github/workflows/build-tui.yml
+    with:
+      os: windows
+
+  installer:
+    name: installer x64
+    needs: [windows, tui]
+    if: ${{ !cancelled() && !failure() }}
+    runs-on: windows-latest
+    env:
+      # Signed only when the Azure secrets are present (docs/WINDOWS_SIGNING.md).
+      SIGN: ${{ secrets.AZURE_CLIENT_ID != '' && secrets.TRUSTED_SIGNING_ACCOUNT_NAME != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: "11.0.x"
+      - name: Restore the Windows SDK build tools (rc.exe)
+        shell: pwsh
+        run: dotnet restore gui/windows/PurpleDisc.csproj -r win-x64
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: PurpleDisc-windows-x64
+          path: apps
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: purpledisc-tui-windows-amd64.exe
+          path: apps
+      - uses: ./.github/actions/setup-upx
+      - name: Build the installer
+        # Both apps arrive packed (the engine DLL, the terminal app) and PurpleDisc.exe signed.
+        shell: pwsh
+        run: |
+          Expand-Archive apps/PurpleDisc-windows-x64.zip -DestinationPath apps/publish
+          Rename-Item apps/purpledisc-tui-windows-amd64.exe purpledisc-tui.exe
+          gui/windows/sfx.ps1 -Publish apps/publish -Tui apps/purpledisc-tui.exe -TuiPacked -Out installer
+      - name: Test the archive inside the installer
+        shell: pwsh
+        run: |
+          $exe = (Get-Item installer/PurpleDisc-*-windows-x64.exe).FullName
+          & gui/windows/sfx/7zr.exe t -t7z $exe
+          if ($LASTEXITCODE) { throw "7zr t failed ($LASTEXITCODE)" }
+          $names = & gui/windows/sfx/7zr.exe l -ba -slt -t7z $exe | Where-Object { $_ -match '^Path = ' }
+          foreach ($name in 'PurpleDisc.exe', 'libdeezercore.dll', 'purpledisc-tui.exe') {
+            if ($names -notcontains "Path = $name") { throw "$name is missing from the installer" }
+          }
+      - name: Sign the installer (Azure Trusted Signing)
+        # Last: the signature covers the stub, its config and the archive.
+        if: env.SIGN == 'true'
+        uses: azure/trusted-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ secrets.TRUSTED_SIGNING_ENDPOINT }}
+          trusted-signing-account-name: ${{ secrets.TRUSTED_SIGNING_ACCOUNT_NAME }}
+          certificate-profile-name: ${{ secrets.TRUSTED_SIGNING_CERT_PROFILE }}
+          files-folder: installer
+          files-folder-filter: exe
+          files-folder-recurse: false
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PurpleDisc-windows-x64-installer
+          path: installer/PurpleDisc-*-windows-x64.exe
+          compression-level: 0
+          if-no-files-found: error

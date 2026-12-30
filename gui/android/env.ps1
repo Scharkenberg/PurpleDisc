@@ -30,13 +30,14 @@ function Exit-AndroidEnv {
 }
 
 # The AAR is older than a file or folder of the engine (sources and what it embeds; a deleted
-# file moves its folder's time), than go.mod or go.sum, or than this file (the bind's flags).
+# file moves its folder's time), than go.mod or go.sum, the CPU profile the bind uses, or than
+# this file (the bind's flags).
 function Test-EngineStale {
     if (-not (Test-Path $EngineAar)) { return $true }
     $built = (Get-Item $EngineAar).LastWriteTimeUtc
     $roots = 'mobile', 'internal' | ForEach-Object { Join-Path $RepoRoot $_ }
     $sources = @(Get-Item $roots) + @(Get-ChildItem $roots -Recurse) +
-        @(Get-Item (Join-Path $RepoRoot 'go.mod'), (Join-Path $RepoRoot 'go.sum'), (Join-Path $AndroidDir 'env.ps1'))
+        @(Get-Item (Join-Path $RepoRoot 'go.mod'), (Join-Path $RepoRoot 'go.sum'), (Join-Path $RepoRoot 'corelib\default.pgo'), (Join-Path $AndroidDir 'env.ps1'))
     return [bool]($sources | Where-Object { $_.LastWriteTimeUtc -gt $built } | Select-Object -First 1)
 }
 
@@ -56,7 +57,8 @@ function Invoke-EngineBind {
         Write-Host '==> Binding ./mobile -> app\libs\pdmobile.aar' -ForegroundColor Cyan
         New-Item -ItemType Directory -Force (Split-Path $EngineAar) | Out-Null
         # Packed relocations (Android 6+) and the engine's CPU profile (corelib\default.pgo).
-        $env:CGO_LDFLAGS = '-Wl,-z,max-page-size=16384 -Wl,--pack-dyn-relocs=android'
+        # -init: a DT_INIT entry (mobile/upx_init_android.go), so UPX can pack libgojni.so if wanted.
+        $env:CGO_LDFLAGS = '-Wl,-z,max-page-size=16384 -Wl,--pack-dyn-relocs=android -Wl,-init=pd_upx_init'
         $env:GOFLAGS = "-pgo=$(Join-Path $RepoRoot 'corelib\default.pgo')"
         & gomobile bind -trimpath -ldflags="-s -w" '-target=android/arm64,android/amd64' -androidapi 24 -o gui/android/app/libs/pdmobile.aar ./mobile
         if ($LASTEXITCODE) { throw "gomobile bind failed ($LASTEXITCODE)" }

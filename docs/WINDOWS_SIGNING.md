@@ -3,9 +3,12 @@
 SmartScreen shows "Windows protected your PC — unknown publisher" for every
 unsigned download. The fix is an **Authenticode** signature. This project signs
 via **Azure Trusted Signing** (Microsoft's cloud signing service, ~$10/mo, no
-hardware token — unlike a traditional OV/EV cert). The release workflow
-(`.github/workflows/release.yml`, `windows-gui` job) signs `PurpleDisc.exe` when
-the Azure secrets are present; without them it produces the same unsigned zip.
+hardware token — unlike a traditional OV/EV cert). Three workflows in
+`.github/workflows/` each sign one file when the Azure secrets are present: the
+WinUI app `PurpleDisc.exe` (`build-windows.yml`), the Win32 app
+`PurpleDisc-win32-x86.exe` (`build-win32.yml`) and the installer
+`PurpleDisc-<version>-windows-x64.exe` (`build-installer.yml`). Without them they
+produce the same files unsigned.
 
 ## One-time Azure setup
 
@@ -34,7 +37,7 @@ You need an Azure subscription (an Azure for Students subscription works).
 
 ## GitHub repository secrets
 
-Settings → Secrets and variables → Actions. The `windows-gui` job checks for
+Settings → Secrets and variables → Actions. The three workflows check for
 `AZURE_CLIENT_ID` + `TRUSTED_SIGNING_ACCOUNT_NAME` to decide whether to sign.
 
 | Secret | Value |
@@ -46,20 +49,20 @@ Settings → Secrets and variables → Actions. The `windows-gui` job checks for
 | `TRUSTED_SIGNING_ACCOUNT_NAME` | the Trusted Signing account name (step 2) |
 | `TRUSTED_SIGNING_CERT_PROFILE` | the certificate profile name (step 4) |
 
-Cut the next tag and `PurpleDisc.exe` is Authenticode-signed + RFC-3161
+Cut the next tag and the three files are Authenticode-signed + RFC-3161
 timestamped. SmartScreen recognizes the Microsoft-rooted publisher; a brand-new
 identity may still accrue reputation over the first downloads, but the "unknown
 publisher" scare is gone.
 
 ## Notes
 
-- Only the launcher `PurpleDisc.exe` is signed. The WinAppSDK DLLs are already
+- Of the WinUI app only `PurpleDisc.exe` is signed. The WinAppSDK DLLs are already
   Microsoft-signed and `libdeezercore.dll` is loaded by the signed exe, so
   SmartScreen (which assesses the launched exe) doesn't need every DLL signed.
-- The **TUI** `purpledisc-tui-windows-amd64.exe` (built in the `tui` job) is not
-  signed yet — add the same `azure/trusted-signing-action` step there if you
-  distribute it as a raw download rather than via winget/scoop.
+- The terminal app stays unsigned, as `purpledisc-tui-windows-amd64.exe` and as the
+  `purpledisc-tui.exe` the installer carries (the same file). To sign both, add the
+  `azure/trusted-signing-action` step to `build-tui.yml` after the UPX step.
 - Verify a signed build: right-click the exe → *Properties* → *Digital
   Signatures*, or `Get-AuthenticodeSignature PurpleDisc.exe` in PowerShell.
-- Pin the action version (`azure/trusted-signing-action@vX.Y.Z`) once you've
-  confirmed a working release, instead of the floating `@v0`.
+- The action is pinned by commit (`azure/trusted-signing-action@<sha> # v2.0.0`);
+  update the pin, not a floating tag.

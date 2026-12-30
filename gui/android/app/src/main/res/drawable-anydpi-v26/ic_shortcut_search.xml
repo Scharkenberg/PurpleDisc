@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The shortcut on Android 8 and later: the white glyph on the brand purple, as the launcher icon. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/mark" />
+    <foreground>
+        <inset android:drawable="@drawable/ic_shortcut_search_glyph" android:inset="30%" />
+    </foreground>
+</adaptive-icon>

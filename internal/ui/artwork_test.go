@@ -23,3 +23,23 @@ func TestRenderCoverDimensions(t *testing.T) {
 		t.Errorf("expected %d half-block cells", cols*rows)
 	}
 }
+
+// A 500 px cover drawn as a 24×12 block: no allocation per pixel read.
+func BenchmarkRenderCover(b *testing.B) {
+	img := image.NewYCbCr(image.Rect(0, 0, 500, 500), image.YCbCrSubsampleRatio420)
+	for i := range img.Y {
+		img.Y[i] = uint8(i * 7)
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		renderCover(img, 24, 12)
+	}
+}
+
+// The mark as the home screen draws it each frame.
+func BenchmarkMarkView(b *testing.B) {
+	b.ReportAllocs()
+	for b.Loop() {
+		markView(6)
+	}
+}

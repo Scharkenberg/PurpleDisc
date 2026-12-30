@@ -288,9 +288,6 @@ msgstr "جودة البث"
 msgid "Loudness normalization"
 msgstr "توحيد مستوى الصوت"
 
-#: src/main.c:1815
-msgid "Even out volume across tracks (ReplayGain)"
-msgstr "توحيد مستوى الصوت بين الأغاني (ReplayGain)"
 
 #: src/main.c:1825
 msgid "Gapless playback"
@@ -391,11 +388,11 @@ msgstr "إلغاء"
 
 #: src/main.c:2213
 msgid "Added to Liked Songs"
-msgstr "تمت الإضافة إلى الأغاني المفضلة"
+msgstr "أُضيفت إلى الأغاني التي أعجبتني"
 
 #: src/main.c:2213
 msgid "Removed from Liked Songs"
-msgstr "تمت الإزالة من الأغاني المفضلة"
+msgstr "أُزيلت من الأغاني التي أعجبتني"
 
 #: src/main.c:2214
 msgid "Couldn't add to favorites"
@@ -621,7 +618,7 @@ msgstr "اختيارات سريعة"
 
 #: src/main.c:4151 src/main.c:5634
 msgid "Liked Songs"
-msgstr "الأغاني المفضلة"
+msgstr "الأغاني التي أعجبتني"
 
 #: src/main.c:4153 src/main.c:5638
 msgid "Charts"
@@ -894,33 +891,6 @@ msgstr "تعذّر استخدام مجلد التنزيلات هذا"
 msgid "Downloads require Deezer Premium"
 msgstr "يتطلّب التنزيل اشتراك Deezer Premium"
 
-#: src/main.c:2429
-msgid "Downloading…"
-msgstr "جارٍ التنزيل…"
-
-#: src/main.c:2357
-#, c-format
-msgid "Saved “%s” to %s"
-msgstr "تم حفظ «%s» في %s"
-
-#: src/main.c:2359
-#, c-format
-msgid "Saved to %s"
-msgstr "تم الحفظ في %s"
-
-#: src/main.c:2361
-msgid "Download complete"
-msgstr "اكتمل التنزيل"
-
-#: src/main.c:2363
-#, c-format
-msgid "Download failed: %s"
-msgstr "فشل التنزيل: %s"
-
-#: src/main.c:2364
-msgid "Couldn't download that track"
-msgstr "تعذّر تنزيل هذه الأغنية"
-
 #: src/main.c:5203
 msgid "Free account · standard quality (128 kbps)"
 msgstr "حساب Free · جودة قياسية (128 kbps)"
@@ -945,10 +915,6 @@ msgstr "الإبلاغ عن الاستماع"
 #: src/main.c:1839
 msgid "Don't report my plays"
 msgstr "لا تبلّغ عن استماعي"
-
-#: src/main.c:1842
-msgid "Purple Disc plays no ads. It reports your plays to Deezer as Deezer's own player does, which credits the artists. Turning this on stops that: artists get no credit for those plays, and it breaks Deezer's terms of use. Use at your own risk."
-msgstr "لا يعرض Purple Disc أي إعلانات. يبلّغ Deezer عن استماعك كما يفعل مشغّل Deezer نفسه، فيُنسب الاستماع إلى الفنانين. تفعيل هذا الخيار يوقف ذلك: لا يُنسب هذا الاستماع إلى الفنانين، ويخالف شروط استخدام Deezer. على مسؤوليتك."
 
 #: data/dev.scharkenberg.PurpleDisc.desktop.in:3
 msgid "PurpleDisc"
@@ -983,26 +949,12 @@ msgid "Download playlist"
 msgstr "تنزيل قائمة التشغيل"
 
 #: src/main.c
-msgid "Downloading album…"
-msgstr "جارٍ تنزيل الألبوم…"
-
-#: src/main.c
-msgid "Downloading playlist…"
-msgstr "جارٍ تنزيل قائمة التشغيل…"
-
-#: src/main.c
-msgid "no tracks were saved"
-msgstr "لم يُحفَظ أي مقطع"
-
-#: src/main.c
 msgid "Stream cache (MB)"
 msgstr "التخزين المؤقت للتدفق (ميغابايت)"
 
 #: src/main.c
-msgid ""
-"Cache streams on disk to save data (0 = off). Takes effect at the next "
-"launch."
-msgstr ""
+msgid "Keeps the streams you play on disk so they don't download again (0 = off). A change applies at once."
+msgstr "يحفظ ما تستمع إليه على القرص حتى لا يُنزَّل مجددًا (0 = إيقاف). يُطبَّق أي تغيير فورًا."
 
 #: src/main.c
 msgid "Recently played"
@@ -1013,37 +965,13 @@ msgid "No listening history yet"
 msgstr "لا يوجد سجل استماع بعد"
 
 #: src/main.c
-msgid "Listening stats (last 30 days)"
-msgstr "إحصائيات الاستماع (آخر 30 يومًا)"
-
-#: src/main.c
-msgid "Total listening time"
-msgstr "إجمالي مدة الاستماع"
-
-#: src/main.c
 msgid "Top artists"
 msgstr "أبرز الفنانين"
 
 #: src/main.c
 #, c-format
-msgid "Saved %d tracks, %d failed"
-msgstr "تم حفظ %d مقطع، وفشل %d"
-
-#: src/main.c
-#, c-format
 msgid "%lld h %lld min"
 msgstr "%lld س %lld د"
-
-#: src/main.c
-#, c-format
-msgid "Saved %d track to %s"
-msgid_plural "Saved %d tracks to %s"
-msgstr[0] "تم حفظ %d مقطع في %s"
-msgstr[1] "تم حفظ %d مقطع في %s"
-msgstr[2] "تم حفظ %d مقطعين في %s"
-msgstr[3] "تم حفظ %d مقاطع في %s"
-msgstr[4] "تم حفظ %d مقطعًا في %s"
-msgstr[5] "تم حفظ %d مقطع في %s"
 
 #: src/main.c
 #, c-format
@@ -1182,3 +1110,567 @@ msgstr "المحطات"
 
 msgid "This station can't be played."
 msgstr "لا يمكن تشغيل هذه المحطة."
+
+msgid "Search in this list"
+msgstr "ابحث في هذه القائمة"
+
+msgid "Default order"
+msgstr "الترتيب الافتراضي"
+
+msgid "Title A–Z"
+msgstr "العنوان أ–ي"
+
+msgid "Artist A–Z"
+msgstr "الفنان أ–ي"
+
+msgid "Album A–Z"
+msgstr "الألبوم أ–ي"
+
+msgid "Recently added"
+msgstr "المضاف حديثًا"
+
+msgid "Length"
+msgstr "المدة"
+
+msgid "Sort"
+msgstr "ترتيب"
+
+msgid "Stats"
+msgstr "إحصاءات"
+
+msgid "Listening time"
+msgstr "وقت الاستماع"
+
+msgid "Top albums"
+msgstr "أبرز الألبومات"
+
+msgid "By day of the week"
+msgstr "حسب يوم الأسبوع"
+
+msgid "By hour of the day"
+msgstr "حسب ساعة اليوم"
+
+msgid "Last 4 weeks"
+msgstr "آخر 4 أسابيع"
+
+msgid "Last 6 months"
+msgstr "آخر 6 أشهر"
+
+msgid "This year"
+msgstr "هذا العام"
+
+msgid "All time"
+msgstr "كل الأوقات"
+
+msgid "Listening"
+msgstr "الاستماع"
+
+msgid "Private session"
+msgstr "جلسة خاصة"
+
+msgid "Keep my newest liked tracks offline"
+msgstr "الاحتفاظ بأحدث المقاطع المعجَب بها دون اتصال"
+
+msgid "Scrobbling"
+msgstr "Scrobbling"
+
+msgid "User token"
+msgstr "رمز المستخدم"
+
+#, c-format
+msgid "Connected as %s"
+msgstr "متصل باسم %s"
+
+msgid "Disconnect"
+msgstr "قطع الاتصال"
+
+msgid "Connect"
+msgstr "اتصال"
+
+msgid "Private session: nothing is recorded"
+msgstr "جلسة خاصة: لا يُسجَّل شيء"
+
+msgid "My Deezer Year"
+msgstr "My Deezer Year"
+
+msgid "Curious to know which favorites made it into your recap?"
+msgstr "هل تودّ معرفة المفضّلات التي دخلت ملخّص عامك؟"
+
+msgid "Open"
+msgstr "فتح"
+
+msgid "Close"
+msgstr "إغلاق"
+
+msgid "No My Deezer Year right now."
+msgstr "لا يتوفّر My Deezer Year حاليًا."
+
+#, c-format
+msgid "My Deezer Year %s"
+msgstr "My Deezer Year %s"
+
+msgid "Dive into your highlight reel"
+msgstr "استكشف أبرز لحظاتك"
+
+msgid "Clear queue?"
+msgstr "مسح قائمة الانتظار؟"
+
+msgid "This will clear all upcoming tracks from your queue."
+msgstr "سيؤدي هذا إلى مسح كل المقاطع التالية من قائمة الانتظار."
+
+msgid "That user token was not accepted."
+msgstr "لم يُقبل رمز المستخدم هذا."
+
+msgid "Play something and your stats show up here."
+msgstr "شغّل شيئًا وستظهر إحصاءاتك هنا."
+
+#, c-format
+msgid "Nothing matches \"%s\"."
+msgstr "لا شيء يطابق \"%s\"."
+
+msgid "Couldn't load My Deezer Year."
+msgstr "تعذّر تحميل My Deezer Year."
+
+#, c-format
+msgid "%d track"
+msgid_plural "%d tracks"
+msgstr[0] "%d مقطع"
+msgstr[1] "مقطع واحد"
+msgstr[2] "مقطعان"
+msgstr[3] "%d مقاطع"
+msgstr[4] "%d مقطعًا"
+msgstr[5] "%d مقطع"
+
+#: src/main.c
+msgid "Go to album"
+msgstr "الانتقال إلى الألبوم"
+
+#: src/main.c
+msgid "All genres"
+msgstr "كل الأنواع"
+
+#: src/main.c
+msgid "Episode speed"
+msgstr "سرعة الحلقات"
+
+#: src/main.c
+msgid "Open Deezer settings"
+msgstr "فتح إعدادات Deezer"
+
+#: src/main.c
+msgid "Not available right now."
+msgstr "غير متاح حاليًا."
+
+#: src/main.c
+msgid "Sign out"
+msgstr "تسجيل الخروج"
+
+#: src/main.c
+msgid "Sign out this device?"
+msgstr "تسجيل الخروج من هذا الجهاز؟"
+
+#: src/main.c
+#, c-format
+msgid "%s recap unlocked!"
+msgstr "تم فتح ملخص %s!"
+
+#: src/main.c
+msgid "A group's link"
+msgstr "رابط مجموعة"
+
+#: src/main.c
+msgid "AI-generated music is excluded from Flow, mixes, and Deezer playlists."
+msgstr "تُستبعد الموسيقى المولّدة بالذكاء الاصطناعي من Flow والمزيجات وقوائم تشغيل Deezer."
+
+#: src/main.c
+msgid "Biography"
+msgstr "السيرة الذاتية"
+
+#: src/main.c
+msgid "Concerts"
+msgstr "الحفلات"
+
+#: src/main.c
+msgid "Create a group"
+msgstr "إنشاء مجموعة"
+
+#: src/main.c
+msgid "Create your first group"
+msgstr "أنشئ مجموعتك الأولى"
+
+#: src/main.c
+msgid "Dive into your full recap"
+msgstr "اكتشف ملخصك الكامل"
+
+#: src/main.c
+msgid "Generate a playlist with words"
+msgstr "أنشئ قائمة تشغيل بالكلمات"
+
+#: src/main.c
+msgid "Group mix"
+msgstr "مزيج المجموعة"
+
+#: src/main.c
+msgid "Group playlist"
+msgstr "قائمة تشغيل المجموعة"
+
+#: src/main.c
+msgid "Hide AI-generated music from search results"
+msgstr "إخفاء الموسيقى المولّدة بالذكاء الاصطناعي من نتائج البحث"
+
+#: src/main.c
+msgid "Invite friends"
+msgstr "ادعُ الأصدقاء"
+
+#: src/main.c
+msgid "Join group"
+msgstr "انضم إلى المجموعة"
+
+#: src/main.c
+msgid "Launch a music quiz"
+msgstr "ابدأ اختبارًا موسيقيًا"
+
+#: src/main.c
+msgid "Leave the group"
+msgstr "مغادرة المجموعة"
+
+#: src/main.c
+msgid "Manage AI content"
+msgstr "إدارة محتوى الذكاء الاصطناعي"
+
+#: src/main.c
+msgid "Music quizzes"
+msgstr "اختبارات موسيقية"
+
+#: src/main.c
+msgid "Music Together"
+msgstr "Music Together"
+
+#: src/main.c
+msgid "My Deezer Month"
+msgstr "My Deezer Month"
+
+#: src/main.c
+msgid "New mix"
+msgstr "مزيج جديد"
+
+#: src/main.c
+msgid "New releases"
+msgstr "إصدارات جديدة"
+
+#: src/main.c
+msgid "Notifications"
+msgstr "الإشعارات"
+
+#: src/main.c
+msgid "Other versions"
+msgstr "إصدارات أخرى"
+
+#: src/main.c
+msgid "Playlist with AI"
+msgstr "قائمة تشغيل بالذكاء الاصطناعي"
+
+#: src/main.c
+msgid "Report a problem"
+msgstr "الإبلاغ عن مشكلة"
+
+#: src/main.c
+msgid "Reset"
+msgstr "إعادة تعيين"
+
+#: src/main.c
+msgid "Save"
+msgstr "حفظ"
+
+#: src/main.c
+#, c-format
+msgid "Select genres for Flow %s"
+msgstr "اختر الأنواع لـ Flow %s"
+
+#: src/main.c
+msgid "Test your music knowledge!"
+msgstr "اختبر معرفتك الموسيقية!"
+
+#: src/main.c
+msgid "Thanks for your feedback!"
+msgstr "شكرًا على ملاحظاتك!"
+
+#: src/main.c
+msgid "The group mix comes once a friend joins."
+msgstr "يظهر مزيج المجموعة بعد انضمام صديق."
+
+#: src/main.c
+msgid "Tune this Flow"
+msgstr "اضبط هذا Flow"
+
+#: src/main.c
+msgid "You currently have no notifications."
+msgstr "ليس لديك أي إشعارات حاليًا."
+
+#: src/main.c
+#, c-format
+msgid "You didn't stream enough in %s"
+msgstr "لم تستمع بما يكفي في %s"
+
+msgid "Discover"
+msgstr "اكتشف"
+
+msgid "%lld of %lld"
+msgstr "%1$lld من %2$lld"
+
+msgid "%s left"
+msgstr "متبقٍ %s"
+
+msgid "Albums, playlists and tracks you make available offline appear here."
+msgstr "تظهر هنا الألبومات وقوائم التشغيل والمقاطع التي تجعلها متاحة بلا اتصال."
+
+msgid "All"
+msgstr "الكل"
+
+msgid "Any age"
+msgstr "أي عمر"
+
+msgid "Author"
+msgstr "المؤلف"
+
+msgid "Clear cache"
+msgstr "مسح ذاكرة التخزين المؤقت"
+
+msgid "Clear recent searches"
+msgstr "مسح عمليات البحث الأخيرة"
+
+msgid "Collaborative"
+msgstr "تعاونية"
+
+msgid "Composer"
+msgstr "الملحن"
+
+msgid "Copyright"
+msgstr "حقوق النشر"
+
+msgid "Description"
+msgstr "الوصف"
+
+msgid "Don't recommend explicit content"
+msgstr "عدم اقتراح المحتوى الصريح"
+
+msgid "Don't recommend this artist"
+msgstr "عدم اقتراح هذا الفنان"
+
+msgid "Don't recommend this track"
+msgstr "عدم اقتراح هذا المقطع"
+
+msgid "Download failed"
+msgstr "فشل التنزيل"
+
+msgid "Downloaded %s"
+msgstr "تم تنزيل %s"
+
+msgid "Downloaded: %d, failed: %d"
+msgstr "نُزِّل: %1$d، فشل: %2$d"
+
+msgid "Downloading “%s”…"
+msgstr "جارٍ تنزيل «%s»…"
+
+msgid "Edit details"
+msgstr "تعديل التفاصيل"
+
+msgid "Got it. We won't recommend this track again"
+msgstr "حسنًا. لن نقترح هذا المقطع مرة أخرى"
+
+msgid "Hide explicit content"
+msgstr "إخفاء المحتوى الصريح"
+
+msgid "Home holds no more pins"
+msgstr "لا تتسع الرئيسية لمزيد من العناصر المثبتة"
+
+msgid "Language"
+msgstr "اللغة"
+
+msgid "Liked on %s"
+msgstr "أُعجبت بها في %s"
+
+msgid "Mark as played"
+msgstr "وضع علامة: تم التشغيل"
+
+msgid "Mark as unplayed"
+msgstr "وضع علامة: لم يُشغَّل"
+
+msgid "Name"
+msgstr "الاسم"
+
+msgid "Offline"
+msgstr "دون اتصال"
+
+msgid "Offline mode"
+msgstr "وضع عدم الاتصال"
+
+msgid "One player at a time"
+msgstr "مشغّل واحد في كل مرة"
+
+msgid "Other contributors"
+msgstr "مساهمون آخرون"
+
+msgid "Pin to Home"
+msgstr "تثبيت في الرئيسية"
+
+msgid "Pinned"
+msgstr "المثبتة"
+
+msgid "Played"
+msgstr "تم تشغيله"
+
+msgid "Playing in another player"
+msgstr "قيد التشغيل في مشغّل آخر"
+
+msgid "Private"
+msgstr "خاصة"
+
+msgid "Recent searches"
+msgstr "عمليات البحث الأخيرة"
+
+msgid "Recently picked"
+msgstr "فُتحت مؤخرًا"
+
+msgid "Released"
+msgstr "تاريخ الإصدار"
+
+msgid "Remove from offline"
+msgstr "إزالة من وضع عدم الاتصال"
+
+msgid "Remove from search history"
+msgstr "إزالة من سجل البحث"
+
+msgid "Remove unplayed tracks after"
+msgstr "إزالة المقاطع غير المشغّلة بعد"
+
+msgid "Save as playlist"
+msgstr "حفظ كقائمة تشغيل"
+
+msgid "Saved as %s"
+msgstr "حُفظت باسم %s"
+
+msgid "Saving “%s” for offline…"
+msgstr "جارٍ حفظ «%s» للاستماع دون اتصال…"
+
+msgid "Show explicit content"
+msgstr "إظهار المحتوى الصريح"
+
+msgid "Stream cache"
+msgstr "ذاكرة البث المؤقتة"
+
+msgid "System"
+msgstr "النظام"
+
+msgid "Track"
+msgstr "المقطع"
+
+msgid "Track details"
+msgstr "تفاصيل المقطع"
+
+msgid "Tracks"
+msgstr "المقاطع"
+
+msgid "Try again later."
+msgstr "حاول مرة أخرى لاحقًا."
+
+msgid "Unpin from Home"
+msgstr "إلغاء التثبيت من الرئيسية"
+
+msgid "Waiting…"
+msgstr "في الانتظار…"
+
+msgid "Edit details…"
+msgstr "تعديل التفاصيل…"
+
+msgid "Canceled"
+msgstr "أُلغي"
+
+msgid "Cache cleared"
+msgstr "مُسحت الذاكرة المؤقتة"
+
+msgid "Cache folder"
+msgstr "مجلد الذاكرة المؤقتة"
+
+msgid "Choose…"
+msgstr "اختيار…"
+
+msgid "Couldn't create a group"
+msgstr "تعذّر إنشاء مجموعة"
+
+msgid "Couldn't join that group"
+msgstr "تعذّر الانضمام إلى تلك المجموعة"
+
+msgid "Couldn't leave the group"
+msgstr "تعذّر مغادرة المجموعة"
+
+msgid "Couldn't make a new mix"
+msgstr "تعذّر إنشاء مزيج جديد"
+
+msgid "Couldn't play this track"
+msgstr "تعذّر تشغيل هذا المقطع"
+
+msgid "Default folder"
+msgstr "المجلد الافتراضي"
+
+msgid "More"
+msgstr "المزيد"
+
+msgid "Nothing downloaded yet"
+msgstr "لم يُنزَّل شيء بعد"
+
+msgid "Nothing saved yet"
+msgstr "لا شيء محفوظ بعد."
+
+msgid "Offline music"
+msgstr "الموسيقى دون اتصال"
+
+msgid "Remove from this playlist"
+msgstr "إزالة من قائمة التشغيل هذه"
+
+msgid "The language changes at the next start."
+msgstr "تتغيّر اللغة عند التشغيل التالي."
+
+msgid "%d day"
+msgid_plural "%d days"
+msgstr[0] "%d يوم"
+msgstr[1] "يوم واحد"
+msgstr[2] "يومان"
+msgstr[3] "%d أيام"
+msgstr[4] "%d يومًا"
+msgstr[5] "%d يوم"
+
+msgid "%d new notification"
+msgid_plural "%d new notifications"
+msgstr[0] "%d إشعار جديد"
+msgstr[1] "إشعار جديد واحد"
+msgstr[2] "إشعاران جديدان"
+msgstr[3] "%d إشعارات جديدة"
+msgstr[4] "%d إشعارًا جديدًا"
+msgstr[5] "%d إشعار جديد"
+
+msgid "%g minute"
+msgid_plural "%g minutes"
+msgstr[0] "%g دقيقة"
+msgstr[1] "دقيقة واحدة"
+msgstr[2] "دقيقتان"
+msgstr[3] "%g دقائق"
+msgstr[4] "%g دقيقة"
+msgstr[5] "%g دقيقة"
+
+msgid "%g second"
+msgid_plural "%g seconds"
+msgstr[0] "%g ثانية"
+msgstr[1] "ثانية واحدة"
+msgstr[2] "ثانيتان"
+msgstr[3] "%g ثوانٍ"
+msgstr[4] "%g ثانية"
+msgstr[5] "%g ثانية"
+
+#: src/main.c
+msgid "Who's listening?"
+msgstr "من يستمع؟"
+
+#: src/main.c
+msgid "Could not switch to this profile. You are still in the previous one."
+msgstr "تعذّر التبديل إلى هذا الملف الشخصي. ما زلت على الملف السابق."

@@ -1,0 +1,1661 @@
+# de translation for Purple Disc (GNOME front-end).
+# Copyright (C) 2026 Purple Disc contributors
+# This file is distributed under the same license as the purpledisc-gnome package.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: purpledisc-gnome 4.0.0\n"
+"Report-Msgid-Bugs-To: https://github.com/Scharkenberg/PurpleDisc/issues\n"
+"POT-Creation-Date: 2026-07-03 09:29+0200\n"
+"PO-Revision-Date: 2026-12-06 12:00+0000\n"
+"Last-Translator: Purple Disc translators\n"
+"Language-Team: de\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: src/main.c:495
+msgid "Explicit content"
+msgstr "Explizite Inhalte"
+
+#: src/main.c:577
+msgid "Title"
+msgstr "Titel"
+
+#: src/main.c:621
+#, c-format
+msgid "Couldn't parse response: %s"
+msgstr "Antwort konnte nicht verarbeitet werden: %s"
+
+#: src/main.c:631 src/main.c:3811
+#, c-format
+msgid "Deezer: %s"
+msgstr "Deezer: %s"
+
+#: src/main.c:642
+#, c-format
+msgid "%u track"
+msgid_plural "%u tracks"
+msgstr[0] "%u Song"
+msgstr[1] "%u Songs"
+
+#: src/main.c:739 src/main.c:3935 src/main.c:4114
+#, c-format
+msgid "%lld track"
+msgid_plural "%lld tracks"
+msgstr[0] "%lld Song"
+msgstr[1] "%lld Songs"
+
+#: src/main.c:865
+msgid "Couldn't play that track"
+msgstr "Dieser Song konnte nicht abgespielt werden"
+
+#: src/main.c:1094
+msgid "Normal (MP3 128)"
+msgstr "Normal (MP3 128)"
+
+#: src/main.c:1094
+msgid "High (MP3 320)"
+msgstr "Hoch (MP3 320)"
+
+#: src/main.c:1094
+msgid "HiFi (FLAC)"
+msgstr "HiFi (FLAC)"
+
+#: src/main.c:1095
+#, c-format
+msgid "Audio quality: %s"
+msgstr "Klangqualität: %s"
+
+#: src/main.c:1111
+msgid "Loudness normalization enabled"
+msgstr "Lautstärkenormalisierung aktiviert"
+
+#: src/main.c:1111
+msgid "Loudness normalization disabled"
+msgstr "Lautstärkenormalisierung deaktiviert"
+
+#: src/main.c:1121
+msgid "Gapless playback enabled"
+msgstr "Lückenlose Wiedergabe aktiviert"
+
+#: src/main.c:1121
+msgid "Gapless playback disabled"
+msgstr "Lückenlose Wiedergabe deaktiviert"
+
+#: src/main.c:1135
+#, c-format
+msgid "Crossfade: %ds"
+msgstr "Crossfade: %d s"
+
+#: src/main.c:1136
+msgid "Crossfade off"
+msgstr "Crossfade aus"
+
+#: src/main.c:1152
+msgid "Sleep timer off"
+msgstr "Sleep-Timer aus"
+
+#: src/main.c:1155
+msgid "Sleep timer: end of track"
+msgstr "Sleep-Timer: Ende des Songs"
+
+#: src/main.c:1158
+#, c-format
+msgid "Sleep timer: %d min"
+msgstr "Sleep-Timer: %d Min."
+
+#: src/main.c:1169
+msgid "Couldn't switch output device"
+msgstr "Ausgabegerät konnte nicht gewechselt werden"
+
+#: src/main.c:1173
+msgid "Output device changed"
+msgstr "Ausgabegerät geändert"
+
+#: src/main.c:1181
+msgid "Output device"
+msgstr "Ausgabegerät"
+
+#: src/main.c:1204
+#, c-format
+msgid "%s (default)"
+msgstr "%s (Standard)"
+
+#: src/main.c:1205 src/main.c:1220
+msgid "System default"
+msgstr "Systemstandard"
+
+#: src/main.c:1261
+msgid "Remote control"
+msgstr "Fernbedienung"
+
+#: src/main.c:1264 src/main.c:1516
+msgid "Enable"
+msgstr "Aktivieren"
+
+#: src/main.c:1266
+msgid "Control playback from another device"
+msgstr "Wiedergabe von einem anderen Gerät aus steuern"
+
+#: src/main.c:1269
+msgid "Allow on local network"
+msgstr "Im lokalen Netzwerk erlauben"
+
+#: src/main.c:1271
+msgid "Off restricts connections to this computer only"
+msgstr "„Aus“ beschränkt Verbindungen auf diesen Computer"
+
+#: src/main.c:1274
+msgid "Access token"
+msgstr "Zugriffstoken"
+
+#: src/main.c:1440
+msgid "Equalizer enabled"
+msgstr "Equalizer aktiviert"
+
+#: src/main.c:1440
+msgid "Equalizer disabled"
+msgstr "Equalizer deaktiviert"
+
+#: src/main.c:1449
+msgid "Mono audio enabled"
+msgstr "Mono-Audio aktiviert"
+
+#: src/main.c:1449
+msgid "Mono audio disabled"
+msgstr "Mono-Audio deaktiviert"
+
+#: src/main.c:1460
+msgid "Couldn't apply the preset"
+msgstr "Voreinstellung konnte nicht angewendet werden"
+
+#: src/main.c:1511
+msgid "Equalizer"
+msgstr "Equalizer"
+
+#: src/main.c:1518
+msgid "Shape the sound with a 10-band graphic equalizer"
+msgstr "Forme den Klang mit einem grafischen 10-Band-Equalizer"
+
+#: src/main.c:1521
+msgid "Preset"
+msgstr "Voreinstellung"
+
+#: src/main.c:1524
+msgid "Mono audio"
+msgstr "Mono-Audio"
+
+#: src/main.c:1526
+msgid "Mix both stereo channels into one"
+msgstr "Beide Stereokanäle zu einem zusammenmischen"
+
+#: src/main.c:1562
+msgid "Custom"
+msgstr "Benutzerdefiniert"
+
+#: src/main.c:1607
+msgid "Preamp"
+msgstr "Vorverstärkung"
+
+#: src/main.c:1656
+msgid "Couldn't open the browser"
+msgstr "Browser konnte nicht geöffnet werden"
+
+#: src/main.c:1717
+#, c-format
+msgid "Purple Disc %s available"
+msgstr "Purple Disc %s verfügbar"
+
+#: src/main.c:1722
+#, c-format
+msgid "Purple Disc %s is available"
+msgstr "Purple Disc %s ist verfügbar"
+
+#: src/main.c:1724
+#, c-format
+msgid "You're up to date (%s)"
+msgstr "Du bist auf dem neuesten Stand (%s)"
+
+#: src/main.c:1725
+msgid "Couldn't check for updates — try again later"
+msgstr "Suche nach Updates fehlgeschlagen — versuche es später erneut"
+
+#: src/main.c:1753
+msgid "Updates"
+msgstr "Updates"
+
+#: src/main.c:1756
+msgid "Check for updates"
+msgstr "Nach Updates suchen"
+
+#: src/main.c:1757
+msgid "Look for a newer Purple Disc release on GitHub"
+msgstr "Auf GitHub nach einer neueren Version von Purple Disc suchen"
+
+#: src/main.c:1759
+msgid "Check now"
+msgstr "Jetzt überprüfen"
+
+#: src/main.c:1775 src/main.c:5749
+msgid "Settings"
+msgstr "Einstellungen"
+
+#: src/main.c:1780
+msgid "Account"
+msgstr "Konto"
+
+#: src/main.c:1782
+msgid "Signed in"
+msgstr "Angemeldet"
+
+#: src/main.c:1791
+msgid "Not signed in"
+msgstr "Nicht angemeldet"
+
+#: src/main.c:1798
+msgid "Audio"
+msgstr "Audio"
+
+#: src/main.c:1800
+msgid "Normal — MP3 128 kbps"
+msgstr "Normal — MP3 128 kbps"
+
+#: src/main.c:1801
+msgid "High — MP3 320 kbps"
+msgstr "Hoch — MP3 320 kbps"
+
+#: src/main.c:1802
+msgid "HiFi — FLAC lossless"
+msgstr "HiFi — FLAC verlustfrei"
+
+#: src/main.c:1804
+msgid "Streaming quality"
+msgstr "Streamingqualität"
+
+#: src/main.c:1813
+msgid "Loudness normalization"
+msgstr "Lautstärkenormalisierung"
+
+
+#: src/main.c:1825
+msgid "Gapless playback"
+msgstr "Lückenlose Wiedergabe"
+
+#: src/main.c:1827
+msgid "Start the next track with no silence between songs"
+msgstr "Nächsten Song ohne Stille zwischen den Songs starten"
+
+#: src/main.c:1833 src/main.c:1866
+msgid "Off"
+msgstr "Aus"
+
+#: src/main.c:1833
+msgid "3 seconds"
+msgstr "3 Sekunden"
+
+#: src/main.c:1833
+msgid "6 seconds"
+msgstr "6 Sekunden"
+
+#: src/main.c:1833
+msgid "12 seconds"
+msgstr "12 Sekunden"
+
+#: src/main.c:1835
+msgid "Crossfade"
+msgstr "Crossfade"
+
+#: src/main.c:1854
+msgid "Behavior"
+msgstr "Verhalten"
+
+#: src/main.c:1857
+msgid "Keep playing in background"
+msgstr "Im Hintergrund weiterspielen"
+
+#: src/main.c:1859
+msgid "When the window is closed, keep playing and stay in the system media controls instead of quitting"
+msgstr "Beim Schließen des Fensters weiterspielen und in der Mediensteuerung des Systems bleiben, statt die App zu beenden"
+
+msgid "5 minutes"
+msgstr "5 Minuten"
+
+msgid "10 minutes"
+msgstr "10 Minuten"
+
+msgid "20 minutes"
+msgstr "20 Minuten"
+
+#: src/main.c:1866
+msgid "30 minutes"
+msgstr "30 Minuten"
+
+#: src/main.c:1867
+msgid "45 minutes"
+msgstr "45 Minuten"
+
+#: src/main.c:1867
+msgid "60 minutes"
+msgstr "60 Minuten"
+
+#: src/main.c:1867
+msgid "End of track"
+msgstr "Nach Ende des Titels"
+
+#: src/main.c:1869
+msgid "Sleep timer"
+msgstr "Sleep-Timer"
+
+#: src/main.c:1871
+msgid "Pause playback after a delay or when the track ends"
+msgstr "Wiedergabe nach einer Wartezeit oder am Ende des Songs pausieren"
+
+#: src/main.c:2018 src/main.c:2099
+msgid "Phone remote"
+msgstr "Smartphone-Fernbedienung"
+
+#: src/main.c:2038
+msgid "Enable phone remote"
+msgstr "Smartphone-Fernbedienung aktivieren"
+
+#: src/main.c:2040
+msgid "Serve a browser-based remote on your local network"
+msgstr "Browserbasierte Fernbedienung in deinem lokalen Netzwerk bereitstellen"
+
+#: src/main.c:2078
+msgid "Scan with your phone (same Wi-Fi), then enter the code."
+msgstr "Scanne mit deinem Smartphone (gleiches WLAN) und gib dann den Code ein."
+
+#: src/main.c:2144 src/main.c:2153 src/main.c:2181 src/main.c:2190
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: src/main.c:2213
+msgid "Added to Liked Songs"
+msgstr "Zu Lieblingssongs hinzugefügt"
+
+#: src/main.c:2213
+msgid "Removed from Liked Songs"
+msgstr "Aus Lieblingssongs entfernt"
+
+#: src/main.c:2214
+msgid "Couldn't add to favorites"
+msgstr "Hinzufügen zu Favoriten fehlgeschlagen"
+
+#: src/main.c:2214
+msgid "Couldn't remove from favorites"
+msgstr "Entfernen aus Favoriten fehlgeschlagen"
+
+#: src/main.c:2238 src/main.c:3702
+msgid "Play a track first"
+msgstr "Spiele zuerst einen Song ab"
+
+#: src/main.c:2269 src/main.c:3594 src/main.c:3706
+msgid "No artist for this track"
+msgstr "Kein Künstler für diesen Song"
+
+#: src/main.c:2282
+msgid "Add to playlist…"
+msgstr "Zur Playlist hinzufügen…"
+
+#: src/main.c:2318
+#, c-format
+msgid "Added to %s"
+msgstr "Zu %s hinzugefügt"
+
+#: src/main.c:2318
+msgid "playlist"
+msgstr "Playlist"
+
+#: src/main.c:2319
+msgid "Couldn't add to that playlist"
+msgstr "Hinzufügen zu dieser Playlist fehlgeschlagen"
+
+#: src/main.c:2359
+#, c-format
+msgid "Created playlist “%s”"
+msgstr "Playlist „%s“ erstellt"
+
+#: src/main.c:2362
+msgid "Couldn't create the playlist"
+msgstr "Playlist konnte nicht erstellt werden"
+
+#: src/main.c:2386
+msgid "Playlist renamed"
+msgstr "Playlist umbenannt"
+
+#: src/main.c:2386
+msgid "Couldn't rename the playlist"
+msgstr "Playlist konnte nicht umbenannt werden"
+
+#: src/main.c:2406
+msgid "Playlist deleted"
+msgstr "Playlist gelöscht"
+
+#: src/main.c:2406
+msgid "Couldn't delete the playlist"
+msgstr "Playlist konnte nicht gelöscht werden"
+
+#: src/main.c:2430 src/main.c:2498
+msgid "Create"
+msgstr "Erstellen"
+
+#: src/main.c:2440
+msgid "Rename playlist"
+msgstr "Playlist umbenennen"
+
+#: src/main.c:2440
+msgid "Rename"
+msgstr "Umbenennen"
+
+#: src/main.c:2448
+#, c-format
+msgid "“%s” will be permanently deleted."
+msgstr "„%s“ wird endgültig gelöscht."
+
+#: src/main.c:2449
+msgid "Delete playlist?"
+msgstr "Playlist löschen?"
+
+#: src/main.c:2449
+msgid "Delete"
+msgstr "Löschen"
+
+#: src/main.c:2464
+msgid "Rename…"
+msgstr "Umbenennen…"
+
+#: src/main.c:2465
+msgid "Delete…"
+msgstr "Löschen…"
+
+#: src/main.c:2543
+msgid "No track to add"
+msgstr "Kein Song zum Hinzufügen"
+
+#: src/main.c:2552 src/main.c:2581
+msgid "Add to playlist"
+msgstr "Zur Playlist hinzufügen"
+
+#: src/main.c:2571
+msgid "New playlist…"
+msgstr "Neue Playlist…"
+
+#: src/main.c:2904
+msgid "Still playing in the background. Use the media controls or relaunch to reopen."
+msgstr "Die Wiedergabe läuft im Hintergrund weiter. Nutze die Mediensteuerung oder starte die App erneut, um sie wieder zu öffnen."
+
+#: src/main.c:3047
+msgid "Search"
+msgstr "Suchen"
+
+#: src/main.c:3096 src/main.c:3108 src/main.c:3147
+msgid "No lyrics available"
+msgstr "Kein Songtext verfügbar"
+
+#: src/main.c:3101
+msgid "Couldn't load lyrics"
+msgstr "Songtext konnte nicht geladen werden"
+
+#: src/main.c:3181
+msgid "Play a track to see its lyrics"
+msgstr "Spiele einen Song ab, um seinen Songtext zu sehen"
+
+#: src/main.c:3186
+msgid "Loading lyrics…"
+msgstr "Songtext wird geladen…"
+
+#: src/main.c:3258 src/main.c:3275 src/main.c:5540
+msgid "Lyrics"
+msgstr "Songtext"
+
+#: src/main.c:3386 src/main.c:3758 src/main.c:5663
+msgid "Album"
+msgstr "Album"
+
+#: src/main.c:3408 src/main.c:3411 src/main.c:3416
+msgid "Couldn't load this artist"
+msgstr "Dieser Künstler konnte nicht geladen werden"
+
+#: src/main.c:3443 src/main.c:3539 src/main.c:3901
+#, c-format
+msgid "%lld fan"
+msgid_plural "%lld fans"
+msgstr[0] "%lld Fan"
+msgstr[1] "%lld Fans"
+
+#: src/main.c:3458 src/main.c:4173
+msgid "Top tracks"
+msgstr "Top-Titel"
+
+#: src/main.c:3488 src/main.c:3859
+msgid "Albums"
+msgstr "Alben"
+
+#: src/main.c:3528
+msgid "Related artists"
+msgstr "Ähnliche Künstler"
+
+#: src/main.c:3601 src/main.c:3618 src/main.c:5662
+msgid "Artist"
+msgstr "Künstler"
+
+#: src/main.c:3632
+msgid "Loading…"
+msgstr "Wird geladen…"
+
+#: src/main.c:3696
+msgid "No track playing"
+msgstr "Es wird kein Song abgespielt"
+
+#: src/main.c:3769 src/main.c:4077
+msgid "Playlist"
+msgstr "Playlist"
+
+#: src/main.c:3801
+msgid "Nothing to show"
+msgstr "Nichts anzuzeigen"
+
+#: src/main.c:3804 src/main.c:3808
+msgid "Couldn't load results"
+msgstr "Ergebnisse konnten nicht geladen werden"
+
+#: src/main.c:3823
+msgid "Songs"
+msgstr "Songs"
+
+#: src/main.c:3890
+msgid "Artists"
+msgstr "Künstler"
+
+#: src/main.c:3924
+msgid "Playlists"
+msgstr "Playlists"
+
+#: src/main.c:3954
+msgid "No results"
+msgstr "Keine Ergebnisse"
+
+#: src/main.c:3988
+msgid "Good morning"
+msgstr "Guten Morgen"
+
+#: src/main.c:3989
+msgid "Good afternoon"
+msgstr "Guten Tag"
+
+#: src/main.c:3990
+msgid "Good evening"
+msgstr "Guten Abend"
+
+#: src/main.c:4146
+msgid "Quick picks"
+msgstr "Schnellauswahl"
+
+#: src/main.c:4151 src/main.c:5634
+msgid "Liked Songs"
+msgstr "Lieblingssongs"
+
+#: src/main.c:4153 src/main.c:5638
+msgid "Charts"
+msgstr "Charts"
+
+#: src/main.c:4154 src/main.c:4512 src/main.c:4535 src/main.c:5640
+msgid "Podcasts"
+msgstr "Podcasts"
+
+#: src/main.c:4197
+msgid "Your playlists"
+msgstr "Deine Playlists"
+
+#: src/main.c:4278
+msgid "Couldn't play that episode"
+msgstr "Diese Folge konnte nicht abgespielt werden"
+
+#: src/main.c:4290
+msgid "Podcast"
+msgstr "Podcast"
+
+#: src/main.c:4381
+#, c-format
+msgid "%lld episode"
+msgid_plural "%lld episodes"
+msgstr[0] "%lld Folge"
+msgstr[1] "%lld Folgen"
+
+#: src/main.c:4399
+msgid "No shows found"
+msgstr "Keine Sendungen gefunden"
+
+#: src/main.c:4411
+msgid "‹ Back to shows"
+msgstr "‹ Zurück zu den Sendungen"
+
+#: src/main.c:4455
+msgid "No episodes"
+msgstr "Keine Folgen"
+
+#: src/main.c:4468
+msgid "Searching…"
+msgstr "Suche läuft…"
+
+#: src/main.c:4481
+msgid "Loading episodes…"
+msgstr "Folgen werden geladen…"
+
+#: src/main.c:4520
+msgid "Search podcasts"
+msgstr "Podcasts durchsuchen"
+
+#: src/main.c:4540
+msgid "Search for a podcast to get started"
+msgstr "Suche nach einem Podcast, um loszulegen"
+
+#: src/main.c:4755 src/main.c:4816
+msgid "Signing in…"
+msgstr "Anmeldung läuft…"
+
+#: src/main.c:4814
+msgid "Enter an ARL token"
+msgstr "Gib ein ARL-Token ein"
+
+#: src/main.c:4835 src/main.c:4884 src/main.c:4893
+msgid "Log in to Deezer"
+msgstr "Bei Deezer anmelden"
+
+#: src/main.c:4839
+msgid "Sign in with your Deezer account to start listening."
+msgstr "Melde dich mit deinem Deezer-Konto an, um loszuhören."
+
+#: src/main.c:4845
+msgid "Log in with Deezer"
+msgstr "Mit Deezer anmelden"
+
+#: src/main.c:4854
+msgid "Or paste an ARL token manually:"
+msgstr "Oder füge ein ARL-Token manuell ein:"
+
+#: src/main.c:4864
+msgid "Use"
+msgstr "Verwenden"
+
+#: src/main.c:4895
+msgid "Back"
+msgstr "Zurück"
+
+#: src/main.c:4986
+msgid "No Internet Connection"
+msgstr "Keine Internetverbindung"
+
+#: src/main.c:4987
+msgid "Check your connection and try again."
+msgstr "Überprüfe deine Verbindung und versuche es erneut."
+
+#: src/main.c:4989
+msgid "Retry"
+msgstr "Erneut versuchen"
+
+#: src/main.c:5031
+msgid "Selected quality is above your plan"
+msgstr "Die ausgewählte Qualität übersteigt dein Abo"
+
+#: src/main.c:5076
+msgid "Connected to Deezer"
+msgstr "Mit Deezer verbunden"
+
+#: src/main.c:5101
+msgid "Login failed — please try again."
+msgstr "Anmeldung fehlgeschlagen — bitte versuche es erneut."
+
+#: src/main.c:5102
+msgid "Login failed — try again"
+msgstr "Anmeldung fehlgeschlagen — versuche es erneut"
+
+#: src/main.c:5104
+msgid "Login failed — check your ARL"
+msgstr "Anmeldung fehlgeschlagen — überprüfe deinen ARL"
+
+#: src/main.c:5131
+#, c-format
+msgid "Unofficial open-source client for Deezer.\n\nSigned in as %s · %s"
+msgstr "Inoffizieller Open-Source-Client für Deezer.\n\nAngemeldet als %s · %s"
+
+#: src/main.c:5135
+msgid "Unofficial open-source client for Deezer."
+msgstr "Inoffizieller Open-Source-Client für Deezer."
+
+#: src/main.c:5247
+msgid "Device"
+msgstr "Gerät"
+
+#: src/main.c:5248
+msgid "Terminal"
+msgstr "Terminal"
+
+#: src/main.c:5301 src/main.c:5327
+#, c-format
+msgid "Playing on %s"
+msgstr "Wiedergabe auf %s"
+
+#: src/main.c:5307 src/main.c:5478
+msgid "Connect to a device"
+msgstr "Mit einem Gerät verbinden"
+
+#: src/main.c:5327
+msgid "device"
+msgstr "Gerät"
+
+#: src/main.c:5329
+msgid "Couldn't connect to that device"
+msgstr "Verbindung mit diesem Gerät fehlgeschlagen"
+
+#: src/main.c:5362
+msgid "Playing on this computer"
+msgstr "Wiedergabe auf diesem Computer"
+
+#: src/main.c:5394 src/main.c:5447
+msgid "This computer"
+msgstr "Dieser Computer"
+
+#: src/main.c:5394 src/main.c:5447
+msgid "Play here"
+msgstr "Hier abspielen"
+
+#: src/main.c:5428
+msgid "No devices found"
+msgstr "Keine Geräte gefunden"
+
+#: src/main.c:5461
+msgid "Searching for devices…"
+msgstr "Suche nach Geräten…"
+
+#: src/main.c:5547
+msgid "Go to artist"
+msgstr "Zum Künstler"
+
+#: src/main.c:5558
+msgid "Previous"
+msgstr "Vorherige"
+
+#: src/main.c:5559
+msgid "Play / Pause"
+msgstr "Abspielen / Pausieren"
+
+#: src/main.c:5560
+msgid "Next"
+msgstr "Weiter"
+
+#: src/main.c:5569
+msgid "Repeat"
+msgstr "Wiederholen"
+
+#: src/main.c:5577
+msgid "Shuffle"
+msgstr "Zufallswiedergabe"
+
+#: src/main.c:5632 src/main.c:5802
+msgid "Home"
+msgstr "Startseite"
+
+#: src/main.c:5664
+msgid "Time"
+msgstr "Zeit"
+
+#: src/main.c:5748
+msgid "Log in / Switch account…"
+msgstr "Anmelden / Konto wechseln…"
+
+#: src/main.c:5750
+msgid "Phone remote…"
+msgstr "Smartphone-Fernbedienung…"
+
+#: src/main.c:5751
+msgid "About Purple Disc"
+msgstr "Über Purple Disc"
+
+#: src/main.c:5752
+msgid "Quit"
+msgstr "Beenden"
+
+#: src/main.c:5764
+msgid "New playlist"
+msgstr "Neue Playlist"
+
+#: src/main.c:5770
+msgid "Library"
+msgstr "Bibliothek"
+
+#: src/main.c:5777
+msgid "Search Deezer"
+msgstr "Deezer durchsuchen"
+
+#: src/main.c:5787
+msgid "Download"
+msgstr "Herunterladen"
+
+#: src/main.c:1806
+msgid "Downloads"
+msgstr "Downloads"
+
+#: src/main.c:1807
+msgid "Save tracks to this folder (requires Deezer Premium)"
+msgstr "Songs in diesem Ordner speichern (erfordert Deezer Premium)"
+
+#: src/main.c:1811
+msgid "Download folder"
+msgstr "Download-Ordner"
+
+#: src/main.c:1799
+msgid "Download folder updated"
+msgstr "Download-Ordner aktualisiert"
+
+#: src/main.c:1800
+msgid "Couldn't use that download folder"
+msgstr "Dieser Download-Ordner kann nicht verwendet werden"
+
+#: src/main.c:2427
+msgid "Downloads require Deezer Premium"
+msgstr "Downloads erfordern Deezer Premium"
+
+#: src/main.c:5203
+msgid "Free account · standard quality (128 kbps)"
+msgstr "Kostenloses Konto · Standardqualität (128 kbps)"
+
+#: src/main.c:1877
+#, c-format
+msgid "%s · Free · standard quality (128 kbps)"
+msgstr "%s · Free · Standardqualität (128 kbps)"
+
+#: src/main.c:5662
+msgid "Preview"
+msgstr "Vorschau"
+
+#: src/main.c:5665
+msgid "Preview only — a 30-second clip"
+msgstr "Nur Vorschau — ein 30-Sekunden-Ausschnitt"
+
+#: src/main.c:1836
+msgid "Play reporting"
+msgstr "Wiedergaben melden"
+
+#: src/main.c:1839
+msgid "Don't report my plays"
+msgstr "Meine Wiedergaben nicht melden"
+
+#: data/dev.scharkenberg.PurpleDisc.desktop.in:3
+msgid "PurpleDisc"
+msgstr "PurpleDisc"
+
+#: data/dev.scharkenberg.PurpleDisc.desktop.in:4
+msgid "Music Player"
+msgstr "Musikplayer"
+
+#: data/dev.scharkenberg.PurpleDisc.desktop.in:5
+msgid "Unofficial open-source client for Deezer"
+msgstr "Inoffizieller Open-Source-Client für Deezer"
+
+#: data/dev.scharkenberg.PurpleDisc.desktop.in:11
+msgid "music;deezer;streaming;player;"
+msgstr "Musik;Deezer;Streaming;Player;Musikplayer;"
+
+#: src/main.c
+msgid "Start radio"
+msgstr "Radio starten"
+
+#: src/main.c
+msgid "Radio"
+msgstr "Radio"
+
+#: src/main.c
+msgid "Download album"
+msgstr "Album herunterladen"
+
+#: src/main.c
+msgid "Download playlist"
+msgstr "Playlist herunterladen"
+
+#: src/main.c
+msgid "Stream cache (MB)"
+msgstr "Stream-Cache (MB)"
+
+#: src/main.c
+msgid "Keeps the streams you play on disk so they don't download again (0 = off). A change applies at once."
+msgstr "Speichert, was du hörst, auf der Festplatte, damit es nicht erneut geladen wird (0 = aus). Änderungen gelten sofort."
+
+#: src/main.c
+msgid "Recently played"
+msgstr "Zuletzt gehört"
+
+#: src/main.c
+msgid "No listening history yet"
+msgstr "Noch kein Hörverlauf"
+
+#: src/main.c
+msgid "Top artists"
+msgstr "Top-Künstler"
+
+#: src/main.c
+#, c-format
+msgid "%lld h %lld min"
+msgstr "%lld Std. %lld Min."
+
+#: src/main.c
+#, c-format
+msgid "%lld play"
+msgid_plural "%lld plays"
+msgstr[0] "%lld Wiedergabe"
+msgstr[1] "%lld Wiedergaben"
+
+#: src/main.c
+msgid "Up next"
+msgstr "Als Nächstes"
+
+#: src/main.c
+msgid "Play next"
+msgstr "Danach hören"
+
+#: src/main.c
+msgid "Playing next"
+msgstr "Als Nächstes"
+
+#: src/main.c
+msgid "Add to queue"
+msgstr "Zur Warteschlange hinzufügen"
+
+#: src/main.c
+msgid "Added to queue"
+msgstr "Zur Warteschlange hinzugefügt"
+
+#: src/main.c
+msgid "Clear"
+msgstr "Leeren"
+
+#: src/main.c
+msgid "The queue is empty"
+msgstr "Die Warteschlange ist leer"
+
+#: src/main.c
+msgid "Move up"
+msgstr "Nach oben verschieben"
+
+#: src/main.c
+msgid "Move down"
+msgstr "Nach unten verschieben"
+
+#: src/main.c
+msgid "Remove from queue"
+msgstr "Aus Warteschlange entfernen"
+
+#: src/main.c
+msgid "Keep offline"
+msgstr "Offline behalten"
+
+#: src/main.c
+msgid "Available offline"
+msgstr "Offline verfügbar"
+
+#: src/main.c
+msgid "Saving for offline…"
+msgstr "Wird offline gespeichert…"
+
+#: src/main.c
+msgid "Saved for offline"
+msgstr "Offline gespeichert"
+
+#: src/main.c
+#, c-format
+msgid "“%s” is available offline"
+msgstr "„%s“ ist offline verfügbar"
+
+#: src/main.c
+#, c-format
+msgid "Offline download failed: %s"
+msgstr "Offline-Download fehlgeschlagen: %s"
+
+#: src/main.c
+msgid "Couldn't save that track offline"
+msgstr "Dieser Song konnte nicht offline gespeichert werden"
+
+msgid "Like"
+msgstr "Gefällt mir"
+
+msgid "Unlike"
+msgstr "Gefällt mir nicht mehr"
+
+msgid "Add to favorites"
+msgstr "Zu Favoriten hinzufügen"
+
+msgid "Remove from favorites"
+msgstr "Aus Favoriten entfernen"
+
+msgid "Top result"
+msgstr "Top-Ergebnis"
+
+msgid "After a track from search"
+msgstr "Nach einem Song aus der Suche"
+
+msgid "What plays once a track you picked in search results ends"
+msgstr "Was abgespielt wird, wenn ein Song endet, den du in den Suchergebnissen ausgewählt hast"
+
+msgid "The next results"
+msgstr "Die nächsten Ergebnisse"
+
+msgid "Nothing"
+msgstr "Nichts"
+
+msgid "Radio from that track"
+msgstr "Radio zu diesem Song"
+
+msgid "Copy link"
+msgstr "Link kopieren"
+
+msgid "Link copied"
+msgstr "Link kopiert"
+
+msgid "No playable tracks"
+msgstr "Keine abspielbaren Songs"
+
+msgid "Live radio"
+msgstr "Radiosender"
+
+msgid "LIVE"
+msgstr "LIVE"
+
+msgid "Reconnecting…"
+msgstr "Verbindung wird wiederhergestellt…"
+
+msgid "Favorite stations"
+msgstr "Lieblingssender"
+
+msgid "Stations"
+msgstr "Sender"
+
+msgid "This station can't be played."
+msgstr "Dieser Sender kann nicht abgespielt werden."
+
+#: src/main.c
+msgid "Search in this list"
+msgstr "In dieser Liste suchen"
+
+#: src/main.c
+msgid "Default order"
+msgstr "Standardreihenfolge"
+
+#: src/main.c
+msgid "Title A–Z"
+msgstr "Titel A–Z"
+
+#: src/main.c
+msgid "Artist A–Z"
+msgstr "Künstler A–Z"
+
+#: src/main.c
+msgid "Album A–Z"
+msgstr "Album A–Z"
+
+#: src/main.c
+msgid "Recently added"
+msgstr "Kürzlich hinzugefügt"
+
+#: src/main.c
+msgid "Length"
+msgstr "Dauer"
+
+#: src/main.c
+msgid "Sort"
+msgstr "Sortieren"
+
+#: src/main.c
+msgid "Stats"
+msgstr "Statistiken"
+
+#: src/main.c
+msgid "Listening time"
+msgstr "Hörzeit"
+
+#: src/main.c
+msgid "Top albums"
+msgstr "Top-Alben"
+
+#: src/main.c
+msgid "By day of the week"
+msgstr "Nach Wochentag"
+
+#: src/main.c
+msgid "By hour of the day"
+msgstr "Nach Tageszeit"
+
+#: src/main.c
+msgid "Last 4 weeks"
+msgstr "Letzte 4 Wochen"
+
+#: src/main.c
+msgid "Last 6 months"
+msgstr "Letzte 6 Monate"
+
+#: src/main.c
+msgid "This year"
+msgstr "Dieses Jahr"
+
+#: src/main.c
+msgid "All time"
+msgstr "Gesamter Zeitraum"
+
+#: src/main.c
+msgid "Listening"
+msgstr "Hören"
+
+#: src/main.c
+msgid "Private session"
+msgstr "Private Sitzung"
+
+#: src/main.c
+msgid "Keep my newest liked tracks offline"
+msgstr "Meine neuesten Lieblingssongs offline behalten"
+
+#: src/main.c
+msgid "Scrobbling"
+msgstr "Scrobbling"
+
+#: src/main.c
+msgid "User token"
+msgstr "Benutzertoken"
+
+#: src/main.c
+#, c-format
+msgid "Connected as %s"
+msgstr "Verbunden als %s"
+
+#: src/main.c
+msgid "Disconnect"
+msgstr "Trennen"
+
+#: src/main.c
+msgid "Connect"
+msgstr "Verbinden"
+
+#: src/main.c
+msgid "Private session: nothing is recorded"
+msgstr "Private Sitzung: Es wird nichts aufgezeichnet"
+
+#: src/main.c
+msgid "My Deezer Year"
+msgstr "My Deezer Year"
+
+#: src/main.c
+msgid "Curious to know which favorites made it into your recap?"
+msgstr "Neugierig, welche Favoriten es in deinen Rückblick geschafft haben?"
+
+#: src/main.c
+msgid "Open"
+msgstr "Öffnen"
+
+#: src/main.c
+msgid "Close"
+msgstr "Schließen"
+
+#: src/main.c
+msgid "No My Deezer Year right now."
+msgstr "Gerade kein My Deezer Year verfügbar."
+
+#: src/main.c
+#, c-format
+msgid "My Deezer Year %s"
+msgstr "My Deezer Year %s"
+
+#: src/main.c
+msgid "Dive into your highlight reel"
+msgstr "Tauche ein in deine Highlights"
+
+#: src/main.c
+msgid "Clear queue?"
+msgstr "Warteschlange leeren?"
+
+#: src/main.c
+msgid "This will clear all upcoming tracks from your queue."
+msgstr "Dadurch werden alle kommenden Songs aus deiner Warteschlange entfernt."
+
+#: src/main.c
+msgid "That user token was not accepted."
+msgstr "Dieses Benutzertoken wurde nicht akzeptiert."
+
+#: src/main.c
+msgid "Play something and your stats show up here."
+msgstr "Spiele etwas ab, dann erscheinen deine Statistiken hier."
+
+#: src/main.c
+#, c-format
+msgid "Nothing matches \"%s\"."
+msgstr "Keine Treffer für „%s“."
+
+#: src/main.c
+msgid "Couldn't load My Deezer Year."
+msgstr "My Deezer Year konnte nicht geladen werden."
+
+#: src/main.c
+#, c-format
+msgid "%d track"
+msgid_plural "%d tracks"
+msgstr[0] "%d Song"
+msgstr[1] "%d Songs"
+
+#: src/main.c
+msgid "Go to album"
+msgstr "Zum Album"
+
+#: src/main.c
+msgid "All genres"
+msgstr "Alle Genres"
+
+#: src/main.c
+msgid "Episode speed"
+msgstr "Wiedergabegeschwindigkeit für Folgen"
+
+#: src/main.c
+msgid "Open Deezer settings"
+msgstr "Deezer-Einstellungen öffnen"
+
+#: src/main.c
+msgid "Not available right now."
+msgstr "Gerade nicht verfügbar."
+
+#: src/main.c
+msgid "Sign out"
+msgstr "Abmelden"
+
+#: src/main.c
+msgid "Sign out this device?"
+msgstr "Dieses Gerät abmelden?"
+
+#: src/main.c
+#, c-format
+msgid "%s recap unlocked!"
+msgstr "Rückblick für %s freigeschaltet!"
+
+#: src/main.c
+msgid "A group's link"
+msgstr "Link einer Gruppe"
+
+#: src/main.c
+msgid "AI-generated music is excluded from Flow, mixes, and Deezer playlists."
+msgstr "KI-generierte Musik ist von Flow, Mixes und Deezer-Playlists ausgeschlossen."
+
+#: src/main.c
+msgid "Biography"
+msgstr "Biografie"
+
+#: src/main.c
+msgid "Concerts"
+msgstr "Konzerte"
+
+#: src/main.c
+msgid "Create a group"
+msgstr "Gruppe erstellen"
+
+#: src/main.c
+msgid "Create your first group"
+msgstr "Erstelle deine erste Gruppe"
+
+#: src/main.c
+msgid "Dive into your full recap"
+msgstr "Tauch ein in deinen ganzen Rückblick"
+
+#: src/main.c
+msgid "Generate a playlist with words"
+msgstr "Erstelle eine Playlist aus Worten"
+
+#: src/main.c
+msgid "Group mix"
+msgstr "Gruppenmix"
+
+#: src/main.c
+msgid "Group playlist"
+msgstr "Gruppen-Playlist"
+
+#: src/main.c
+msgid "Hide AI-generated music from search results"
+msgstr "KI-generierte Musik in Suchergebnissen ausblenden"
+
+#: src/main.c
+msgid "Invite friends"
+msgstr "Freunde einladen"
+
+#: src/main.c
+msgid "Join group"
+msgstr "Gruppe beitreten"
+
+#: src/main.c
+msgid "Launch a music quiz"
+msgstr "Musikquiz starten"
+
+#: src/main.c
+msgid "Leave the group"
+msgstr "Gruppe verlassen"
+
+#: src/main.c
+msgid "Manage AI content"
+msgstr "KI-Inhalte verwalten"
+
+#: src/main.c
+msgid "Music quizzes"
+msgstr "Musikquiz"
+
+#: src/main.c
+msgid "Music Together"
+msgstr "Music Together"
+
+#: src/main.c
+msgid "My Deezer Month"
+msgstr "My Deezer Month"
+
+#: src/main.c
+msgid "New mix"
+msgstr "Neuer Mix"
+
+#: src/main.c
+msgid "New releases"
+msgstr "Neuerscheinungen"
+
+#: src/main.c
+msgid "Notifications"
+msgstr "Benachrichtigungen"
+
+#: src/main.c
+msgid "Other versions"
+msgstr "Andere Versionen"
+
+#: src/main.c
+msgid "Playlist with AI"
+msgstr "Playlist mit KI"
+
+#: src/main.c
+msgid "Report a problem"
+msgstr "Problem melden"
+
+#: src/main.c
+msgid "Reset"
+msgstr "Zurücksetzen"
+
+#: src/main.c
+msgid "Save"
+msgstr "Speichern"
+
+#: src/main.c
+#, c-format
+msgid "Select genres for Flow %s"
+msgstr "Wähle Genres für Flow %s"
+
+#: src/main.c
+msgid "Test your music knowledge!"
+msgstr "Teste dein Musikwissen!"
+
+#: src/main.c
+msgid "Thanks for your feedback!"
+msgstr "Danke für dein Feedback!"
+
+#: src/main.c
+msgid "The group mix comes once a friend joins."
+msgstr "Der Gruppenmix kommt, sobald ein Freund beitritt."
+
+#: src/main.c
+msgid "Tune this Flow"
+msgstr "Diesen Flow anpassen"
+
+#: src/main.c
+msgid "You currently have no notifications."
+msgstr "Du hast derzeit keine Benachrichtigungen."
+
+#: src/main.c
+#, c-format
+msgid "You didn't stream enough in %s"
+msgstr "Du hast im %s nicht genug gestreamt"
+
+msgid "Discover"
+msgstr "Entdecken"
+
+msgid "%lld of %lld"
+msgstr "%1$lld von %2$lld"
+
+msgid "%s left"
+msgstr "%s übrig"
+
+msgid "Albums, playlists and tracks you make available offline appear here."
+msgstr "Alben, Playlists und Songs, die du offline verfügbar machst, erscheinen hier."
+
+msgid "All"
+msgstr "Alle"
+
+msgid "Any age"
+msgstr "Beliebig lange"
+
+msgid "Author"
+msgstr "Autor"
+
+msgid "Clear cache"
+msgstr "Cache leeren"
+
+msgid "Clear recent searches"
+msgstr "Zuletzt gesucht löschen"
+
+msgid "Collaborative"
+msgstr "Gemeinsam bearbeitbar"
+
+msgid "Composer"
+msgstr "Komponist"
+
+msgid "Copyright"
+msgstr "Copyright"
+
+msgid "Description"
+msgstr "Beschreibung"
+
+msgid "Don't recommend explicit content"
+msgstr "Keine expliziten Inhalte empfehlen"
+
+msgid "Don't recommend this artist"
+msgstr "Künstler nicht wieder vorschlagen"
+
+msgid "Don't recommend this track"
+msgstr "Titel nicht wieder vorschlagen"
+
+msgid "Download failed"
+msgstr "Download fehlgeschlagen"
+
+msgid "Downloaded %s"
+msgstr "%s heruntergeladen"
+
+msgid "Downloaded: %d, failed: %d"
+msgstr "Heruntergeladen: %1$d, fehlgeschlagen: %2$d"
+
+msgid "Downloading “%s”…"
+msgstr "„%s“ wird heruntergeladen…"
+
+msgid "Edit details"
+msgstr "Details bearbeiten"
+
+msgid "Got it. We won't recommend this track again"
+msgstr "Alles klar. Wir empfehlen diesen Song nicht mehr"
+
+msgid "Hide explicit content"
+msgstr "Explizite Inhalte verbergen"
+
+msgid "Home holds no more pins"
+msgstr "Auf der Startseite ist kein Platz für weitere angeheftete Elemente"
+
+msgid "Language"
+msgstr "Sprache"
+
+msgid "Liked on %s"
+msgstr "Geliked am %s"
+
+msgid "Mark as played"
+msgstr "Als gehört markieren"
+
+msgid "Mark as unplayed"
+msgstr "Als ungehört markieren"
+
+msgid "Name"
+msgstr "Name"
+
+msgid "Offline"
+msgstr "Offline"
+
+msgid "Offline mode"
+msgstr "Offline-Modus"
+
+msgid "One player at a time"
+msgstr "Nur ein Player gleichzeitig"
+
+msgid "Other contributors"
+msgstr "Weitere Mitwirkende"
+
+msgid "Pin to Home"
+msgstr "An Startseite anheften"
+
+msgid "Pinned"
+msgstr "Angeheftet"
+
+msgid "Played"
+msgstr "Gehört"
+
+msgid "Playing in another player"
+msgstr "Wird in einem anderen Player abgespielt"
+
+msgid "Private"
+msgstr "Privat"
+
+msgid "Recent searches"
+msgstr "Zuletzt gesucht"
+
+msgid "Recently picked"
+msgstr "Kürzlich geöffnet"
+
+msgid "Released"
+msgstr "Veröffentlicht"
+
+msgid "Remove from offline"
+msgstr "Aus Offline-Musik entfernen"
+
+msgid "Remove from search history"
+msgstr "Aus dem Suchverlauf entfernen"
+
+msgid "Remove unplayed tracks after"
+msgstr "Nicht gespielte Titel entfernen nach"
+
+msgid "Save as playlist"
+msgstr "Als Playlist speichern"
+
+msgid "Saved as %s"
+msgstr "Gespeichert als %s"
+
+msgid "Saving “%s” for offline…"
+msgstr "„%s“ wird für offline gespeichert …"
+
+msgid "Show explicit content"
+msgstr "Explizite Inhalte anzeigen"
+
+msgid "Stream cache"
+msgstr "Stream-Cache"
+
+msgid "System"
+msgstr "System"
+
+msgid "Track"
+msgstr "Song"
+
+msgid "Track details"
+msgstr "Songdetails"
+
+msgid "Tracks"
+msgstr "Titel"
+
+msgid "Try again later."
+msgstr "Versuche es später erneut."
+
+msgid "Unpin from Home"
+msgstr "Von der Startseite lösen"
+
+msgid "Waiting…"
+msgstr "Wird gewartet…"
+
+msgid "Edit details…"
+msgstr "Details bearbeiten…"
+
+msgid "Canceled"
+msgstr "Abgebrochen"
+
+msgid "Cache cleared"
+msgstr "Cache geleert"
+
+msgid "Cache folder"
+msgstr "Cache-Ordner"
+
+msgid "Choose…"
+msgstr "Auswählen …"
+
+msgid "Couldn't create a group"
+msgstr "Gruppe konnte nicht erstellt werden"
+
+msgid "Couldn't join that group"
+msgstr "Beitritt zur Gruppe nicht möglich"
+
+msgid "Couldn't leave the group"
+msgstr "Gruppe konnte nicht verlassen werden"
+
+msgid "Couldn't make a new mix"
+msgstr "Neuer Mix nicht möglich"
+
+msgid "Couldn't play this track"
+msgstr "Dieser Titel konnte nicht abgespielt werden"
+
+msgid "Default folder"
+msgstr "Standardordner"
+
+msgid "More"
+msgstr "Mehr"
+
+msgid "Nothing downloaded yet"
+msgstr "Noch nichts heruntergeladen"
+
+msgid "Nothing saved yet"
+msgstr "Noch nichts gespeichert."
+
+msgid "Offline music"
+msgstr "Offline-Musik"
+
+msgid "Remove from this playlist"
+msgstr "Aus dieser Playlist entfernen"
+
+msgid "The language changes at the next start."
+msgstr "Die Sprache ändert sich beim nächsten Start."
+
+msgid "%d day"
+msgid_plural "%d days"
+msgstr[0] "%d Tag"
+msgstr[1] "%d Tage"
+
+msgid "%d new notification"
+msgid_plural "%d new notifications"
+msgstr[0] "%d neue Benachrichtigung"
+msgstr[1] "%d neue Benachrichtigungen"
+
+msgid "%g minute"
+msgid_plural "%g minutes"
+msgstr[0] "%g Minute"
+msgstr[1] "%g Minuten"
+
+msgid "%g second"
+msgid_plural "%g seconds"
+msgstr[0] "%g Sekunde"
+msgstr[1] "%g Sekunden"
+
+#: src/main.c
+msgid "Who's listening?"
+msgstr "Wer hört zu?"
+
+#: src/main.c
+msgid "Could not switch to this profile. You are still in the previous one."
+msgstr "Wechsel zu diesem Profil nicht möglich. Du bleibst im bisherigen Profil."

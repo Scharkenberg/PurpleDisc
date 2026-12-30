@@ -97,8 +97,8 @@ func pdFlacTell(h C.uintptr_t, cursor *C.int64_t) C.int {
 }
 
 // drFLAC decodes FLAC with dr_flac: several times faster than the pure-Go decoder. It
-// yields interleaved s16 stereo (mono duplicated, extra channels dropped, deeper samples
-// shifted to 16 bits) and seeks to the exact sample.
+// yields interleaved s16 stereo (mono duplicated, more channels mixed down to two, deeper
+// samples shifted to 16 bits) and seeks to the exact sample.
 type drFLAC struct {
 	f        *C.drflac
 	src      *flacSource

@@ -11,7 +11,7 @@
 //
 // Either way the ARL is verified with DZInit on a worker thread, persisted to
 // the file the frontend reads at startup (~/.config/purpledisc/arl.txt), and the
-// dialog accept()s with arl() set.
+// dialog accept()s.
 #pragma once
 
 #include <QDialog>
@@ -30,7 +30,7 @@ class LoginDialog : public QDialog {
 public:
     explicit LoginDialog(QString arlPath, QWidget *parent = nullptr);
 
-    QString arl() const { return m_arl; }
+    static QString helperPath(); // locate the purpledisc-login executable
 
 protected:
     // Both are no-ops while a DZInit verify is running on a worker thread, so
@@ -44,10 +44,8 @@ private:
     void tryArl(const QString &arl); // DZInit on a worker thread
     void setBusy(bool busy);
     void showError(const QString &msg);
-    QString helperPath() const; // locate the purpledisc-login executable
 
     QString m_arlPath;
-    QString m_arl;
     bool    m_verifying = false;
 
     QPushButton *m_webBtn     = nullptr;

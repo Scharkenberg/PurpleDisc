@@ -85,12 +85,13 @@ func main() {
 				state.Volume = v
 				fmt.Printf("controller: Volume %.0f%%\n", v*100)
 			},
-			PlayTrack: func(id string) {
+			PlayTrack: func(id string) error {
 				mu.Lock()
 				defer mu.Unlock()
 				state.State = "playing"
 				state.Track = &connect.Track{ID: id, Title: "Track " + id}
 				fmt.Println("controller: PlayTrack", id)
+				return nil
 			},
 		},
 		client, // serves browse routes to controllers

@@ -21,6 +21,7 @@ import (
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/engine"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/i18n"
 	pdlog "github.com/Scharkenberg/PurpleDisc/v4/internal/log"
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/pictures"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/update"
 	version "github.com/Scharkenberg/PurpleDisc/v4/internal/version"
 	"golang.org/x/sys/windows"
@@ -49,6 +50,7 @@ const (
 	vkSpace           = 0x20
 	vkLeft            = 0x25
 	vkRight           = 0x27
+	vkControl         = 0x11
 	wmSize            = 0x0005
 	wmClose           = 0x0010
 	wmDestroy         = 0x0002
@@ -148,6 +150,8 @@ const (
 	idUpdate         = 201
 	idGapless        = 202
 	idReplayGain     = 203
+	idRemoteInfo     = 204 // the web remote's address and code, again
+	idAutoplay       = 205
 	idQuality        = 210 // + 0..2
 	idShuffle        = 220
 	idRepeat         = 230 // + 0..2
@@ -168,12 +172,17 @@ const (
 	idCopyLink       = 308
 	idStationFav     = 309
 	idAfterSearch    = 310 // + the index in afterModes
+	idGoAlbum        = 320
+	idGoArtist       = 321
 )
 
 var (
 	user32               = syscall.NewLazyDLL("user32.dll")
 	kernel32             = syscall.NewLazyDLL("kernel32.dll")
 	comctl32             = syscall.NewLazyDLL("comctl32.dll")
+	procLoadIconScaled   = comctl32.NewProc("LoadIconWithScaleDown")
+	procMetricsForDpi    = user32.NewProc("GetSystemMetricsForDpi")
+	procDestroyIcon      = user32.NewProc("DestroyIcon")
 	gdi32                = syscall.NewLazyDLL("gdi32.dll")
 	dwmapi               = syscall.NewLazyDLL("dwmapi.dll")
 	procRegisterClass    = user32.NewProc("RegisterClassExW")
@@ -185,6 +194,7 @@ var (
 	procIsDialogMessage  = user32.NewProc("IsDialogMessageW")
 	procTranslate        = user32.NewProc("TranslateMessage")
 	procTranslateAccel   = user32.NewProc("TranslateAcceleratorW")
+	procGetKeyState      = user32.NewProc("GetKeyState")
 	procCreateAccel      = user32.NewProc("CreateAcceleratorTableW")
 	procDispatch         = user32.NewProc("DispatchMessageW")
 	procPostMessage      = user32.NewProc("PostMessageW")
@@ -255,6 +265,8 @@ var (
 	procSetBkColor       = gdi32.NewProc("SetBkColor")
 	procSetBkMode        = gdi32.NewProc("SetBkMode")
 	procCreateBrush      = gdi32.NewProc("CreateSolidBrush")
+	procCreatePattern    = gdi32.NewProc("CreatePatternBrush")
+	procSetBrushOrg      = gdi32.NewProc("SetBrushOrgEx")
 	procDwmSetWindow     = dwmapi.NewProc("DwmSetWindowAttribute")
 	procSetWindowTheme   = syscall.NewLazyDLL("uxtheme.dll").NewProc("SetWindowTheme")
 	procSetSubclass      = comctl32.NewProc("SetWindowSubclass")
@@ -425,9 +437,11 @@ type row struct {
 type page struct {
 	rows       []row
 	title      string
+	listKey    string
+	listTitle  string
 	top, sel   int
 	lyricsFor  string
-	lyricTimes []int64
+	lyricTimes []deezer.LyricLine
 }
 
 // box is a control's place in logical (96 DPI) pixels.
@@ -460,23 +474,28 @@ var (
 	// New playlist is not a button: it is the Playlists page's first row and a Go menu item.
 	navIDs    = []int{idHome, idLiked, idPlaylists, idFlow, idCharts, idPodcasts, idRadio, idRecent}
 	bottomIDs = []int{idPrev, idPlayPause, idNext, idQueue, idLyrics}
-	presets   = []int{0, 5, 10, 20, 30, 45, 60, -1} // minutes; 0 off, -1 end of track
-	fades     = []int{0, 3000, 6000, 12000}
-	speeds    = []float64{0.5, 0.75, 1, 1.25, 1.5, 2}
+	presets   = toInts(engine.Choices("sleep")) // minutes; 0 off, -1 end of track
+	fades     = toInts(engine.Choices("crossfade"))
+	speeds    = engine.Choices("speed")
 	// The After a track from search menu's items, in order.
 	afterModes = []string{engine.AfterSearchResults, engine.AfterSearchNone, engine.AfterSearchRadio}
 )
 
 type app struct {
+	// The volume slider's value on its way to the engine (sendVolume): the latest only.
+	volMu                                              sync.Mutex
+	volNext                                            float64
+	volHas, volBusy                                    bool
 	hwnd, edit, list, status, trackLabel, seek, volume uintptr
 	font                                               uintptr
 	backgroundBrush                                    uintptr
 	menuBar, menuPlayback, menuGo, menuApp             uintptr
 	accels                                             uintptr
 	scale                                              float64
-	textH                                              int // the UI font's line height in physical pixels
+	textH                                              int         // the UI font's line height in physical pixels
+	need                                               map[int]int // each push button's width for its text (buttonNeeds)
 	editProc                                           uintptr
-	tip, iconFont, boldFont                            uintptr
+	tip, iconFont, boldFont, latinFont                 uintptr // latinFont: lyrics lines in Latin letters, smaller
 	thumbs, bigThumb                                   uintptr // image lists: row thumbnails (0 the placeholder) and the now-playing cover
 	thumbPx, bigPx, nextSlot, thumbGap                 int
 	coverIdx                                           map[string]int // cover URL -> thumbnail
@@ -493,6 +512,7 @@ type app struct {
 	twoColumns                                         bool // a row on the page has a second column
 	dark, highContrast, inter                          bool
 	current, playingID                                 string
+	np                                                 npCache // refreshPlayer's now-playing
 	nowTrack                                           deezer.Track
 	rows                                               []row
 	history                                            []page
@@ -505,6 +525,15 @@ type app struct {
 	pendingTrack                                       *deezer.Track
 	pendingCollection                                  *row // an album or playlist on its way to a playlist
 	page                                               string
+	listKey, listTitle, sortKey                        string                     // the track list shown, as the engine keeps it (filterList)
+	fieldInput                                         func(string)               // the field asks for something else than a search (prompt); nil for a search
+	pinsHome                                           []deezer.SearchHistoryItem // what the account pinned to Home
+	heard                                              map[string]bool            // episodes heard, as the podcast page last read them
+	libRows                                            []row                      // a favorites list's rows as read, for its filter
+	searchRows                                         []row                      // the last search's rows, for Show only
+	searchKind                                         int                        // an index in moreKinds
+	lastQuery                                          string                     // the last search
+	unseen                                             int                        // new notifications (the bell)
 	lastNav                                            int
 	updates                                            chan func()
 	closed                                             atomic.Bool
@@ -515,22 +544,31 @@ type app struct {
 	playbackState                                      audio.State
 	playbackStatusActive                               bool
 	generation                                         int
-	lyricsFor                                          string  // the track whose lyrics the list shows, "" on other pages
-	lyricTimes                                         []int64 // each synced line's start, nil for plain lyrics
-	lyricLine                                          int     // the line selected as sung, -1 for none
-	pauseShown                                         bool    // the Play button reads Pause
+	lyricsFor                                          string             // the track whose lyrics the list shows, "" on other pages
+	lyricTimes                                         []deezer.LyricLine // the synced lines, nil for plain lyrics
+	deck                                               *deck              // My Deezer Year's deck while it shows
+	lyricLine                                          int                // the line selected as sung, -1 for none
+	pauseShown                                         bool               // the Play button reads Pause
 	seeking                                            bool
 	seekable                                           bool // the playing item takes a seek: the bar is enabled
 	trackText                                          string
 	tick                                               int // timer period in ms, 0 when stopped
 	minimized                                          bool
 	idleTicks                                          int
+	waitingChange                                      bool  // a wait for the engine's change runs (waitForChange)
+	changeGen                                          int64 // the change generation that wait returned last
 	release                                            update.Info
 	taskbar                                            uintptr // ITaskbarList3, 0 until the taskbar button exists
 	thumbIcons                                         map[string]uintptr
-	thumbPlaying                                       bool    // the thumbnail button shows Pause
-	statusBrush                                        uintptr // the playing cover's color behind the status lines, 0 for none
-	band                                               rect    // the status lines' band in client pixels
+	windowIcons                                        [2]uintptr              // ICON_SMALL and ICON_BIG at the window's DPI
+	thumbPlaying                                       bool                    // the thumbnail button shows Pause
+	statusBrush                                        uintptr                 // the status band's glass, tinted with the playing cover's color
+	statusTint                                         *pictures.RGB           // the cover's color it was tinted with, nil for none
+	aiFilter, aiFilterKnown, aiFilterRead              bool                    // Deezer's AI-music filter, once read (discover.go)
+	profiles                                           []deezer.Profile        // the Family plan's members for "Who's listening?"; nil without one
+	groups                                             map[string]deezer.Group // the Music Together groups listed, by id
+	tuning                                             string                  // the Flow whose genres are listed
+	band                                               rect                    // the status lines' band in client pixels
 }
 
 func main() {
@@ -577,7 +615,7 @@ func (a *app) run() {
 		return
 	}
 	exStyle := uintptr(wsExControlParent)
-	if i18n.Locale() == "ar" {
+	if i18n.RTL() {
 		exStyle |= wsExLayoutRTL
 	}
 	const cwUseDefault = 0x80000000
@@ -596,12 +634,13 @@ func (a *app) run() {
 		go a.coverWorker()
 	}
 	keys := []accel{
-		{Virt: 0x09, Key: 'F', Cmd: idFind},     // Ctrl+F
-		{Virt: 0x09, Key: vkLeft, Cmd: idPrev},  // Ctrl+Left
-		{Virt: 0x09, Key: vkRight, Cmd: idNext}, // Ctrl+Right
-		{Virt: 0x11, Key: vkLeft, Cmd: idBack},  // Alt+Left
-		{Virt: 0x09, Key: 'L', Cmd: idLikeNow},  // Ctrl+L
-		{Virt: 0x0D, Key: 'L', Cmd: idLyrics},   // Ctrl+Shift+L
+		{Virt: 0x09, Key: 'F', Cmd: idFilterList}, // Ctrl+F: the list's filter, else search
+		{Virt: 0x09, Key: vkLeft, Cmd: idPrev},    // Ctrl+Left
+		{Virt: 0x09, Key: vkRight, Cmd: idNext},   // Ctrl+Right
+		{Virt: 0x11, Key: vkLeft, Cmd: idBack},    // Alt+Left
+		{Virt: 0x09, Key: 'L', Cmd: idLikeNow},    // Ctrl+L
+		{Virt: 0x0D, Key: 'L', Cmd: idLyrics},     // Ctrl+Shift+L
+		{Virt: 0x0D, Key: 'P', Cmd: idPrivate},    // Ctrl+Shift+P
 	}
 	a.accels, _, _ = procCreateAccel.Call(uintptr(unsafe.Pointer(&keys[0])), uintptr(len(keys)))
 	go func() {
@@ -621,8 +660,8 @@ func (a *app) run() {
 		if m.Message == wmKeyDown && !a.closed.Load() && a.key(m.Hwnd, m.WParam, m.LParam) {
 			continue
 		}
-		// Ctrl+Left and Ctrl+Right stay word moves in the field.
-		if m.Hwnd != a.edit || m.WParam == 'F' {
+		// Ctrl+Left and Ctrl+Right stay word moves in the field; the other shortcuts work there.
+		if m.Hwnd != a.edit || !((m.WParam == vkLeft || m.WParam == vkRight) && keyDown(vkControl)) {
 			if done, _, _ := procTranslateAccel.Call(a.hwnd, a.accels, uintptr(unsafe.Pointer(&m))); done != 0 {
 				continue
 			}
@@ -641,6 +680,7 @@ func (a *app) key(hwnd, vk, lp uintptr) bool {
 		return (hwnd == a.edit || hwnd == a.list) && vk == vkReturn // a held Enter repeats nothing
 	}
 	switch {
+	case hwnd == a.list && a.deckKey(vk): // My Deezer Year's deck takes its keys while it shows
 	case hwnd == a.edit && vk == vkReturn:
 		a.search()
 	case hwnd == a.list && vk == vkReturn:
@@ -702,7 +742,7 @@ func (a *app) savePlacement() {
 		return
 	}
 	n := p.Normal
-	b, _ := json.Marshal(saved{X: n.Left, Y: n.Top, W: n.Right - n.Left, H: n.Bottom - n.Top, Maximized: p.ShowCmd == 3, Page: a.lastNav})
+	b, _ := json.Marshal(saved{X: n.Left, Y: n.Top, W: n.Right - n.Left, H: n.Bottom - n.Top, Maximized: p.ShowCmd == 3 || p.ShowCmd == 2 && p.Flags&2 != 0, Page: a.lastNav})
 	_ = config.WriteFile("win32.json", string(b))
 }
 
@@ -785,15 +825,21 @@ func (a *app) applyTheme() {
 func (a *app) wndProc(hwnd uintptr, message uint32, wp, lp uintptr) uintptr {
 	if message == wmTaskbarCreated && message != 0 {
 		a.taskbarCreated()
+		a.addTray() // Explorer restarted: the icon again
 		return 0
 	}
 	switch message {
+	case wmTray:
+		a.trayMessage(lp)
+		return 0
 	case 0x0001: // WM_CREATE
 		a.hwnd = hwnd
 		if dpi, _, _ := procGetDpiForWindow.Call(hwnd); dpi != 0 {
 			a.scale = float64(dpi) / 96
 		}
 		procSetWindowPos.Call(hwnd, 0, 0, 0, uintptr(920*a.scale), uintptr(660*a.scale), 0x0001|swpNoZOrder|swpNoActivate) // SWP_NOMOVE
+		a.setIcons()
+		a.addTray()
 		a.applyTheme()
 		arl := loadARL()
 		a.createControls(arl)
@@ -807,12 +853,15 @@ func (a *app) wndProc(hwnd uintptr, message uint32, wp, lp uintptr) uintptr {
 		if wp == 1 { // SIZE_MINIMIZED
 			a.minimized = true
 			a.setTick(a.tick)
+			// Out of sight the engine renders the audio ahead and runs on one thread.
+			engine.SetBackground(true)
 			return 0
 		}
 		a.layout(int(float64(uint32(lp)&0xffff)/a.scale), int(float64((uint32(lp)>>16)&0xffff)/a.scale))
 		if a.minimized {
 			a.minimized = false
 			a.setTick(500)
+			engine.SetBackground(false)
 		}
 		return 0
 	case wmSettingChange, wmThemeChanged:
@@ -840,6 +889,7 @@ func (a *app) wndProc(hwnd uintptr, message uint32, wp, lp uintptr) uintptr {
 			a.scale = float64(dpi) / 96
 		}
 		a.applySystemFont()
+		a.setIcons()
 		bounds := *(**rect)(unsafe.Pointer(&lp))
 		procSetWindowPos.Call(hwnd, 0, uintptr(bounds.Left), uintptr(bounds.Top),
 			uintptr(bounds.Right-bounds.Left), uintptr(bounds.Bottom-bounds.Top), swpNoZOrder|swpNoActivate)
@@ -849,6 +899,7 @@ func (a *app) wndProc(hwnd uintptr, message uint32, wp, lp uintptr) uintptr {
 		procGetClientRect.Call(hwnd, uintptr(unsafe.Pointer(&bounds)))
 		procFillRect.Call(wp, uintptr(unsafe.Pointer(&bounds)), a.backgroundBrush)
 		if a.statusBrush != 0 {
+			procSetBrushOrg.Call(wp, 0, uintptr(a.band.Top), 0) // the glass's rows start at the band's top
 			procFillRect.Call(wp, uintptr(unsafe.Pointer(&a.band)), a.statusBrush)
 		}
 		return 1
@@ -859,6 +910,11 @@ func (a *app) wndProc(hwnd uintptr, message uint32, wp, lp uintptr) uintptr {
 		}
 	case wmCtlColorEdit, wmCtlColorList, wmCtlColorStatic:
 		if message == wmCtlColorStatic && a.statusBrush != 0 && (lp == a.status || lp == a.trackLabel) {
+			// The label fills with the band's glass from the band's top, so its rows line up.
+			at := rect{}
+			procGetWindowRect.Call(lp, uintptr(unsafe.Pointer(&at)))
+			procMapWindowPoints.Call(0, a.hwnd, uintptr(unsafe.Pointer(&at)), 2)
+			procSetBrushOrg.Call(wp, uintptr(-at.Left), uintptr(a.band.Top-at.Top), 0)
 			procSetBkMode.Call(wp, 1) // TRANSPARENT
 			if a.dark {
 				procSetTextColor.Call(wp, 0xf0f0f0)
@@ -880,7 +936,7 @@ func (a *app) wndProc(hwnd uintptr, message uint32, wp, lp uintptr) uintptr {
 		}
 	case 0x0024: // WM_GETMINMAXINFO
 		m := *(**minMaxInfo)(unsafe.Pointer(&lp))
-		m.MinTrackSize = point{X: int32(minWindowWidth * a.scale), Y: int32(float64(minHeight(a.line())) * a.scale)}
+		m.MinTrackSize = point{X: int32(minWindowWidth * a.scale), Y: int32(float64(minHeight(a.line(), a.need)) * a.scale)}
 		return 0
 	case wmNotify:
 		h := *(**nmhdr)(unsafe.Pointer(&lp))
@@ -891,6 +947,8 @@ func (a *app) wndProc(hwnd uintptr, message uint32, wp, lp uintptr) uintptr {
 			return a.customDraw(*(**customDraw)(unsafe.Pointer(&lp)))
 		case h.From == a.list && h.Code == nmDblClk:
 			a.activateSelected()
+		case h.From == a.list && h.Code == -101: // LVN_ITEMCHANGED: the liked date in the status line
+			a.noteSelection()
 		case h.From == a.tip && h.Code == ttnGetDispInfo:
 			a.tipText(*(**tipDispInfo)(unsafe.Pointer(&lp)))
 		}
@@ -919,6 +977,19 @@ func (a *app) wndProc(hwnd uintptr, message uint32, wp, lp uintptr) uintptr {
 		switch {
 		case d.CtlType == 5 && d.CtlID == idCover: // ODT_STATIC
 			a.drawCover(d)
+			return 1
+		case d.CtlType == 5 && d.CtlID == idPrivateMark: // the private session's eye struck through
+			procFillRect.Call(d.DC, uintptr(unsafe.Pointer(&d.Rect)), a.backgroundBrush)
+			text, _, _ := procGetSysColor.Call(8) // COLOR_WINDOWTEXT
+			if a.dark && !a.highContrast {
+				text = 0xf0f0f0
+			}
+			old, _, _ := procSelectObject.Call(d.DC, a.iconFont)
+			procSetBkMode.Call(d.DC, 1)
+			procSetTextColor.Call(d.DC, text)
+			glyph, _ := syscall.UTF16PtrFromString(privateGlyph)
+			procDrawText.Call(d.DC, uintptr(unsafe.Pointer(glyph)), 1, uintptr(unsafe.Pointer(&d.Rect)), 0x25) // DT_CENTER | DT_VCENTER | DT_SINGLELINE
+			procSelectObject.Call(d.DC, old)
 			return 1
 		case d.CtlType == 5 && d.CtlID == idVolumeIcon: // the speaker
 			procFillRect.Call(d.DC, uintptr(unsafe.Pointer(&d.Rect)), a.backgroundBrush)
@@ -997,6 +1068,11 @@ func (a *app) wndProc(hwnd uintptr, message uint32, wp, lp uintptr) uintptr {
 			a.thumbCommand(id)
 			return 0
 		}
+		if id == idVolumeIcon && notify == 1 { // STN_DBLCLK on the speaker: back to 100% (the curve is cubic)
+			procSendMessage.Call(a.volume, tbmSetPos, 1, 100)
+			a.sendVolume(1)
+			return 0
+		}
 		if lp != 0 && notify != 0 { // a control's notification (the field's EN_*), not a click
 			return 0
 		}
@@ -1021,18 +1097,22 @@ func (a *app) wndProc(hwnd uintptr, message uint32, wp, lp uintptr) uintptr {
 					procSendMessage.Call(a.seek, tbmSetPos, 1, 0)
 					break
 				}
-				engine.Seek(seekMS(int64(pos), engine.DurationMS()))
+				ms := seekMS(int64(pos), engine.DurationMS())
+				a.background(false, func() func() { engine.Seek(ms); return nil }) // routed: waits for the device
 				a.setTick(500)
 			}
 		case a.volume:
 			pos, _, _ := procSendMessage.Call(a.volume, tbmGetPos, 0, 0)
-			engine.SetVolume(float64(pos) / 100)
+			a.sendVolume(float64(pos) / 100)
+			procSendMessage.Call(a.tip, 0x041D, 0, 0) // TTM_UPDATE: the shown tip follows the drag ("Volume 80%")
 		}
 		return 0
+
 	case wmTimer:
 		if !a.closed.Load() {
 			a.refreshPlayer()
 			a.followFavorites()
+			a.showPrivateMark() // the engine's flag, whoever switched it
 		}
 		return 0
 	case wmUpdates:
@@ -1052,10 +1132,12 @@ func (a *app) wndProc(hwnd uintptr, message uint32, wp, lp uintptr) uintptr {
 		a.setTick(0)
 		a.savePlacement()
 		go func() {
-			engine.Stop()
-			if p := engine.Player(); p != nil {
-				p.Close()
+			// A Connect device plays on; the engine's services end (the queue's place kept,
+			// Connect's goodbye sent), and with them the player.
+			if engine.ConnectedDevice() == "" {
+				engine.Stop()
 			}
+			engine.Shutdown()
 			procPostMessage.Call(hwnd, wmShutdownDone, 0, 0)
 		}()
 		time.AfterFunc(3*time.Second, func() { procPostMessage.Call(hwnd, wmShutdownDone, 0, 0) })
@@ -1067,6 +1149,7 @@ func (a *app) wndProc(hwnd uintptr, message uint32, wp, lp uintptr) uintptr {
 		}
 		return 0
 	case wmDestroy:
+		a.removeTray()
 		a.setTick(0)
 		if a.font != 0 {
 			procDeleteObject.Call(a.font)
@@ -1143,8 +1226,10 @@ func (a *app) createControls(arl string) {
 		col := lvColumn{Mask: 0x8, SubItem: int32(i)} // LVCF_SUBITEM
 		procSendMessage.Call(a.list, lvmInsertColumn, uintptr(i), uintptr(unsafe.Pointer(&col)))
 	}
-	a.control("STATIC", "", 0xd, idCover) // SS_OWNERDRAW: the now-playing cover, decorative
-	a.status = a.control("STATIC", "", 0, idStatus)
+	a.control("STATIC", "", 0xd, idCover)                                // SS_OWNERDRAW: the now-playing cover, decorative
+	a.status = a.control("STATIC", "", ssEndEllipsis, idStatus)          // a long message ends in "…"; the live region reads it whole
+	a.control("STATIC", i18n.T("Private session"), 0x10d, idPrivateMark) // SS_OWNERDRAW | SS_NOTIFY (for its tooltip)
+	a.showPrivateMark()
 	a.liveStatus()
 	a.trackLabel = a.control("STATIC", "", ssEndEllipsis|ssNotify, idTrack) // a click shows the format (formatMenu)
 	a.setTrackText(i18n.T("Nothing playing."))
@@ -1180,8 +1265,8 @@ func tipTexts() map[int]string {
 		idRecent: t("Recently played"),
 		idSearch: up("search Deezer") + " (Ctrl+F)", idSearchGo: up("tracks, albums, artists, playlists"),
 		idPrev: t("Previous") + " (Ctrl+←)", idPlayPause: up("play / pause"), idNext: t("Next track") + " (Ctrl+→)",
-		idQueue: up("queue view"), idLyrics: up("lyrics (synced when available)"),
-		idVolumeIcon: "", idVolume: "", idSeek: "",
+		idQueue: up("queue view"), idLyrics: up("lyrics"),
+		idVolumeIcon: "", idVolume: "", idSeek: "", idPrivateMark: t("Private session: nothing is recorded"),
 	}
 }
 
@@ -1278,28 +1363,55 @@ func (a *app) control(class, text string, style uintptr, id int) uintptr {
 	return h
 }
 
+// setIcons gives the window its small icon (title bar, small taskbar) and its big one (taskbar,
+// Alt+Tab) at the window's DPI, each from the frame of the icon drawn for that size (16, 20, 24,
+// 32, 40, 48, 64 px...; the small sizes have their own cut), not one frame scaled by Windows.
+func (a *app) setIcons() {
+	inst, _, _ := procGetModule.Call(0)
+	dpi := uintptr(96*a.scale + 0.5)
+	for which, metric := range [2]uintptr{49, 11} { // ICON_SMALL: SM_CXSMICON; ICON_BIG: SM_CXICON
+		size, _, _ := procMetricsForDpi.Call(metric, dpi)
+		var icon uintptr
+		if hr, _, _ := procLoadIconScaled.Call(inst, 1, size, size, uintptr(unsafe.Pointer(&icon))); hr != 0 || icon == 0 {
+			continue
+		}
+		procSendMessage.Call(a.hwnd, 0x0080, uintptr(which), icon) // WM_SETICON
+		if a.windowIcons[which] != 0 {
+			procDestroyIcon.Call(a.windowIcons[which])
+		}
+		a.windowIcons[which] = icon
+	}
+}
+
+// uiFont is the UI font at dpi: the system message font, or the menu font when Windows' Text size
+// made that larger, a little larger than the system's, in Inter where it is loaded.
+func uiFont(dpi uintptr, inter bool) (logFont, bool) {
+	metrics := nonClientMetrics{Size: uint32(unsafe.Sizeof(nonClientMetrics{}))}
+	if ok, _, _ := procSystemInfoDpi.Call(spiGetNCM, uintptr(metrics.Size), uintptr(unsafe.Pointer(&metrics)), 0, dpi); ok == 0 {
+		return logFont{}, false
+	}
+	if metrics.MenuFont.Height < metrics.MessageFont.Height { // negative: character heights
+		metrics.MessageFont.Height = metrics.MenuFont.Height
+	}
+	metrics.MessageFont.Height = metrics.MessageFont.Height * 11 / 10
+	if inter {
+		metrics.MessageFont.FaceName = [32]uint16{}
+		copy(metrics.MessageFont.FaceName[:], windows.StringToUTF16("Inter PD"))
+	}
+	return metrics.MessageFont, true
+}
+
 // applySystemFont builds the UI font from the system message font at the window's DPI,
 // in Inter where it is loaded, and measures it for the field's height and the list's column.
 func (a *app) applySystemFont() {
 	if a.hwnd == 0 || a.scale == 0 {
 		return
 	}
-	metrics := nonClientMetrics{Size: uint32(unsafe.Sizeof(nonClientMetrics{}))}
-	dpi := uintptr(96 * a.scale)
-	if ok, _, _ := procSystemInfoDpi.Call(spiGetNCM, uintptr(metrics.Size), uintptr(unsafe.Pointer(&metrics)), 0, dpi); ok == 0 {
+	lf, ok := uiFont(uintptr(96*a.scale), a.inter)
+	if !ok {
 		return
 	}
-	// Windows' text size setting (Accessibility › Text size) scales the menu font, not the
-	// message font: the larger of the two is the base.
-	if metrics.MenuFont.Height < metrics.MessageFont.Height { // negative: character heights
-		metrics.MessageFont.Height = metrics.MenuFont.Height
-	}
-	metrics.MessageFont.Height = metrics.MessageFont.Height * 11 / 10 // a little larger than the system's
-	if a.inter {
-		metrics.MessageFont.FaceName = [32]uint16{}
-		copy(metrics.MessageFont.FaceName[:], windows.StringToUTF16("Inter PD"))
-	}
-	font, _, _ := procCreateFont.Call(uintptr(unsafe.Pointer(&metrics.MessageFont)))
+	font, _, _ := procCreateFont.Call(uintptr(unsafe.Pointer(&lf)))
 	if font == 0 {
 		return
 	}
@@ -1312,6 +1424,7 @@ func (a *app) applySystemFont() {
 	a.textH = int(tm[0])
 	prev := a.font
 	a.font = font
+	a.need = buttonNeeds(a.labels, func(s string) int { return int(float64(a.textWidth(s))/a.scale + 0.5) })
 	for id := idSearch; id <= idVolumeIcon; id++ {
 		if h := a.child(id); h != 0 {
 			procSendMessage.Call(h, wmSetFont, font, 1)
@@ -1319,7 +1432,7 @@ func (a *app) applySystemFont() {
 	}
 	procSendMessage.Call(a.tip, wmSetFont, font, 0)
 	procSetWindowPos.Call(a.edit, 0, 0, 0, 0, 0, 0x27) // NOSIZE | NOMOVE | NOZORDER | FRAMECHANGED: recenter for the new font
-	bold := metrics.MessageFont
+	bold := lf
 	bold.Weight = 700
 	if f, _, _ := procCreateFont.Call(uintptr(unsafe.Pointer(&bold))); f != 0 {
 		if a.boldFont != 0 {
@@ -1327,11 +1440,20 @@ func (a *app) applySystemFont() {
 		}
 		a.boldFont = f
 	}
+	small := lf
+	small.Height = lf.Height * 85 / 100
+	small.Italic = 1
+	if f, _, _ := procCreateFont.Call(uintptr(unsafe.Pointer(&small))); f != 0 {
+		if a.latinFont != 0 {
+			procDeleteObject.Call(a.latinFont)
+		}
+		a.latinFont = f
+	}
 	a.makeImageLists()
 	if prev != 0 {
 		procDeleteObject.Call(prev)
 	}
-	icon := metrics.MessageFont
+	icon := lf
 	icon.Height = icon.Height * 4 / 3
 	icon.FaceName = [32]uint16{}
 	copy(icon.FaceName[:], windows.StringToUTF16("Segoe MDL2 Assets"))
@@ -1347,43 +1469,95 @@ func (a *app) button(id int) uintptr {
 	return a.control("BUTTON", a.labels[id][0], wsTabStop|bsPushButton, id)
 }
 
-// layoutBoxes places every control in a client area of w x h logical pixels. Below 640
-// the navigation takes two rows.
-func layoutBoxes(w, h, line int) map[int]box {
+// buttonPad is a push button's width besides its text (its frame and inner margins), in logical pixels.
+const buttonPad = 16
+
+// buttonNeeds is each push button's width for its longest text, from measure (a text's width
+// in logical pixels in the UI font): no button is ever narrower than its label.
+func buttonNeeds(labels map[int][]string, measure func(string) int) map[int]int {
+	need := map[int]int{}
+	for id, texts := range labels {
+		for _, s := range texts {
+			need[id] = max(need[id], measure(s)+buttonPad)
+		}
+	}
+	return need
+}
+
+// navGrid is the navigation's rows and button width at w: as many columns as keep every label
+// whole (at most four below 640).
+func navGrid(w int, need map[int]int) (rows, cols, width int) {
+	cols = len(navIDs)
+	if w < 640 {
+		cols = 4
+	}
+	for ; cols > 1; cols-- {
+		width = (w - 2*6 - 4*(cols-1)) / cols
+		fits := true
+		for _, id := range navIDs {
+			fits = fits && need[id] <= width
+		}
+		if fits {
+			break
+		}
+	}
+	width = (w - 2*6 - 4*(cols-1)) / cols
+	return (len(navIDs) + cols - 1) / cols, cols, width
+}
+
+// bottomGrid is the transport row's rows, buttons per row and button width at w: one row while
+// the buttons, the speaker and a 60-pixel volume fit side by side, else as many rows as they need.
+func bottomGrid(w int, need map[int]int) (rows, perRow, cell int) {
+	n := len(bottomIDs)
+	widest := 0
+	for _, id := range bottomIDs {
+		widest = max(widest, need[id])
+	}
+	for rows = 1; rows < n; rows++ {
+		perRow = (n + rows - 1) / rows
+		cell = max(widest, min(96, (w-2*6-4*perRow-22)/(perRow+1)))
+		if 2*6+perRow*(cell+4)+22+60 <= w {
+			return rows, perRow, cell
+		}
+	}
+	return n, 1, max(widest, min(96, w-2*6-4-22-60))
+}
+
+// layoutBoxes places every control in a client area of w x h logical pixels at a font line of
+// line; need is each push button's width for its text (buttonNeeds).
+func layoutBoxes(w, h, line int, need map[int]int) map[int]box {
 	b := map[int]box{}
 	margin, gap := 6, 4
 	button, status, row := line+8, line+1, line+6 // 24, 17 and 22 at the default line of 16
-	cols, navRows := len(navIDs), 1
-	if w < 640 {
-		cols = 4
-		navRows = (len(navIDs) + cols - 1) / cols
-	}
-	navW := (w - 2*margin - gap*(cols-1)) / cols
+	navRows, cols, navW := navGrid(w, need)
 	for i, id := range navIDs {
 		b[id] = box{margin + i%cols*(navW+gap), margin + i/cols*(button+gap), navW, button}
 	}
 	searchY := margin + navRows*(button+gap)
-	buttonW := 72
+	buttonW := max(72, need[idSearchGo])
 	editW := w - 2*margin - buttonW - gap
 	b[idSearch] = box{margin, searchY, editW, button}
 	b[idSearchGo] = box{margin + editW + gap, searchY, buttonW, button}
 	listY := searchY + button + gap
-	statusY := h - bottomHeight(line)
+	rows, perRow, cell := bottomGrid(w, need)
+	statusY := h - bottomHeight(line, rows)
 	b[idList] = box{margin, listY, w - 2*margin, statusY - listY - gap}
 	cover := 2*status + 2
 	b[idCover] = box{margin, statusY, cover, cover}
-	b[idStatus] = box{margin + cover + 6, statusY, w - 2*margin - cover - 6, status}
+	b[idStatus] = box{margin + cover + 6, statusY, w - 2*margin - cover - 6 - status - 4, status}
+	b[idPrivateMark] = box{w - margin - status, statusY, status, status}
 	b[idTrack] = box{margin + cover + 6, statusY + status + 2, w - 2*margin - cover - 6, status}
 	seekY := statusY + cover
 	b[idSeek] = box{margin, seekY, w - 2*margin, 14}
 	rowY := seekY + 17
-	cell := min(96, (w-2*margin-gap*len(bottomIDs)-22)/(len(bottomIDs)+1)) // the speaker takes 22 of the slider's share
 	for i, id := range bottomIDs {
-		b[id] = box{margin + i*(cell+gap), rowY, cell, row}
+		b[id] = box{margin + i%perRow*(cell+gap), rowY + i/perRow*(row+gap), cell, row}
 	}
-	x := margin + len(bottomIDs)*(cell+gap)
-	b[idVolumeIcon] = box{x, rowY, 20, row}
-	b[idVolume] = box{x + 22, rowY, w - margin - x - 22, row}
+	// The speaker and the volume follow the last row's buttons.
+	last := len(bottomIDs) - perRow*(rows-1)
+	x, y := margin+last*(cell+gap), rowY+(rows-1)*(row+gap)
+	b[idVolumeIcon] = box{x, y, 20, row}
+	b[idVolume] = box{x + 22, y, w - margin - x - 22, row}
 	return b
 }
 
@@ -1395,20 +1569,22 @@ func (a *app) line() int {
 	return int(float64(a.textH)/a.scale + 0.5)
 }
 
-// bottomHeight is the height from the status line to the window's bottom edge: two
-// status lines, the seek bar, the bottom row and the margins (80 at the default line).
-func bottomHeight(line int) int { return 2*(line+1) + 2 + 17 + line + 6 + 5 }
+// bottomHeight is the height from the status line to the window's bottom edge: two status
+// lines, the seek bar, the transport rows and the margins (80 at the default line, one row).
+func bottomHeight(line, rows int) int { return 2*(line+1) + 2 + 17 + rows*(line+6) + (rows-1)*4 + 5 }
 
-// minHeight is the window's smallest height: 400 at the default line, and higher by what
-// the rows above and below the list grow with a larger font.
-func minHeight(line int) int {
-	return 6 + 2*(line+8+4) + (line + 8) + 4 + 4 + 226 + bottomHeight(line)
+// minHeight is the window's smallest height at its smallest width: 400 at the default line,
+// higher by what the rows above and below the list grow with a larger font or longer labels.
+func minHeight(line int, need map[int]int) int {
+	navRows, _, _ := navGrid(minWindowWidth, need)
+	rows, _, _ := bottomGrid(minWindowWidth, need)
+	return 6 + navRows*(line+8+4) + (line + 8) + 4 + 4 + 226 + bottomHeight(line, rows)
 }
 func (a *app) layout(w, h int) {
 	if w <= 0 || h <= 0 || a.list == 0 {
 		return
 	}
-	boxes := layoutBoxes(w, h, a.line())
+	boxes := layoutBoxes(w, h, a.line(), a.need)
 	d, _, _ := procBeginDefer.Call(uintptr(len(boxes)))
 	for id, b := range boxes {
 		if d == 0 {
@@ -1425,7 +1601,12 @@ func (a *app) layout(w, h int) {
 		procEndDefer.Call(d)
 	}
 	c := boxes[idCover]
-	a.band = rect{0, int32(float64(c.y-2) * a.scale), int32(float64(w) * a.scale), int32(float64(c.y+c.h) * a.scale)}
+	band := rect{0, int32(float64(c.y-2) * a.scale), int32(float64(w) * a.scale), int32(float64(c.y+c.h) * a.scale)}
+	resized := band.Bottom-band.Top != a.band.Bottom-a.band.Top
+	a.band = band
+	if resized {
+		a.setStatusTint(a.statusTint) // the glass is made the band's height
+	}
 	a.setColumns()
 }
 
@@ -1495,4 +1676,13 @@ func boolArg(b bool) uintptr {
 		return 1
 	}
 	return 0
+}
+
+// toInts is the engine's choice values as whole numbers.
+func toInts(fs []float64) []int {
+	out := make([]int, len(fs))
+	for i, f := range fs {
+		out[i] = int(f)
+	}
+	return out
 }

@@ -1,3 +1,5 @@
+//go:build cgo
+
 package aac
 
 import (
@@ -18,7 +20,14 @@ func silentLC(channels, sfi int) []byte {
 			bits = append(bits, byte(v>>uint(i)&1))
 		}
 	}
-	ics := func() { put(100, 8); put(0, 1); put(0, 2); put(0, 1); put(0, 6); put(0, 4) }
+	ics := func() {
+		put(100, 8)
+		put(0, 1)
+		put(0, 2)
+		put(0, 1)
+		put(0, 6)
+		put(0, 4)
+	}
 	if channels == 1 {
 		put(0, 3)
 		put(0, 4)
@@ -90,8 +99,8 @@ func FuzzDecoderADTS(f *testing.F) {
 // The decoder takes any AudioSpecificConfig and access units without a crash or a panic (go
 // test -fuzz FuzzDecoderRaw ./internal/audio/aac).
 func FuzzDecoderRaw(f *testing.F) {
-	f.Add([]byte{0x12, 0x10}, silentLC(2, 4)[7:])     // AAC-LC, 44.1 kHz, stereo
-	f.Add([]byte{0x13, 0x08}, silentLC(1, 6)[7:])     // AAC-LC, 24 kHz, mono (implicit SBR)
+	f.Add([]byte{0x12, 0x10}, silentLC(2, 4)[7:])    // AAC-LC, 44.1 kHz, stereo
+	f.Add([]byte{0x13, 0x08}, silentLC(1, 6)[7:])    // AAC-LC, 24 kHz, mono (implicit SBR)
 	f.Add([]byte{0x2b, 0x92, 0x08, 0x00}, []byte{0}) // HE-AAC, explicit SBR signalling
 	for _, s := range seeds()[4:] {
 		f.Add([]byte{0x12, 0x10}, s[min(len(s), 7):])

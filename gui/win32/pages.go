@@ -3,12 +3,13 @@
 package main
 
 import (
-	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/audio"
@@ -16,7 +17,6 @@ import (
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/config"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/deezer"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/engine"
-	"github.com/Scharkenberg/PurpleDisc/v4/internal/history"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/i18n"
 	pdlog "github.com/Scharkenberg/PurpleDisc/v4/internal/log"
 )
@@ -39,18 +39,50 @@ func (a *app) signInOrOut() {
 		}
 		return
 	}
-	engine.Logout()
-	a.generation++
-	a.history, a.favs = nil, map[string]bool{}
-	a.nowTrack, a.current, a.playingID = deezer.Track{}, "", ""
-	a.playbackStatusActive = false
-	a.setTrackText(i18n.T("Nothing playing."))
-	a.setTitle()
-	a.setNowCover("")
-	_ = os.Remove(filepath.Join(configDir(), "arl.txt"))
-	a.setSignedIn(false)
-	a.showHint()
-	a.announce(i18n.T("Signed out."))
+	_ = config.DeleteARL()
+	// Off the window thread: Logout lets a Connect device go and waits for it.
+	a.background(false, func() func() {
+		engine.Logout()
+		return func() {
+			a.generation++
+			a.history, a.favs = nil, map[string]bool{}
+			a.nowTrack, a.current, a.playingID = deezer.Track{}, "", ""
+			a.playbackStatusActive = false
+			a.setTrackText(i18n.T("Nothing playing."))
+			a.setTitle()
+			a.setNowCover("")
+			a.setSignedIn(false)
+			a.showHint()
+			a.announce(i18n.T("Signed out."))
+		}
+	})
+}
+
+// sendVolume sets the volume off the window thread (routed, each call waits for the device),
+// one call at a time and always ending on the latest value: a drag sends no call per step.
+func (a *app) sendVolume(v float64) {
+	a.volMu.Lock()
+	a.volNext, a.volHas = v, true
+	busy := a.volBusy
+	a.volBusy = true
+	a.volMu.Unlock()
+	if busy {
+		return
+	}
+	go func() {
+		for {
+			a.volMu.Lock()
+			if !a.volHas {
+				a.volBusy = false
+				a.volMu.Unlock()
+				return
+			}
+			v := a.volNext
+			a.volHas = false
+			a.volMu.Unlock()
+			engine.SetVolume(v)
+		}
+	}()
 }
 
 // background runs work off the UI thread, then the func it returns on the UI thread. Every command reaches it through command or activateSelected,
@@ -115,6 +147,12 @@ func (a *app) login(arl string) {
 					reason = i18n.T("The ARL has expired or is not valid.")
 				case 2:
 					reason = i18n.T("No internet connection")
+					if len(engine.OfflineCollections()) > 0 { // the engine started the last account's pins
+						engine.SetOfflineMode(true)
+						a.offlineSession()
+						a.announce(i18n.T("No internet connection") + " · " + i18n.T("Offline storage"))
+						return
+					}
 				case 4:
 					reason = i18n.T("No audio output device was found.")
 				}
@@ -124,6 +162,7 @@ func (a *app) login(arl string) {
 			_ = config.WriteFile("arl.txt", strings.TrimSpace(arl)+"\n")
 			a.setSignedIn(true)
 			a.announce(i18n.Tf("Logged in · %s", engine.Client().Account().Name))
+			a.refreshUnseen()
 			procSendMessage.Call(a.volume, tbmSetPos, 1, uintptr(engine.Volume()*100+0.5))
 			a.rows = nil
 			a.command(a.lastNav)
@@ -133,6 +172,7 @@ func (a *app) login(arl string) {
 }
 
 func (a *app) setSignedIn(signedIn bool) {
+	a.fieldInput = nil // the field is the sign-in or the search again, never a prompt's
 	setText(a.edit, "")
 	mask := uintptr(0)
 	if !signedIn {
@@ -141,9 +181,16 @@ func (a *app) setSignedIn(signedIn bool) {
 	procSendMessage.Call(a.edit, emSetPasswordChar, mask, 0)
 	procInvalidateRect.Call(a.edit, 0, 1)
 	if !signedIn {
+		a.aiFilter, a.aiFilterKnown, a.aiFilterRead = false, false, false // the next account's own
 		a.setEditCue(i18n.T("Paste your Deezer ARL"))
 	} else {
 		a.setEditCue(i18n.T("Search Deezer…"))
+		// The Family plan's members, for the menu's "Who's listening?".
+		a.profiles = nil
+		go func() {
+			ps := engine.Profiles()
+			a.dispatch(func() { a.profiles = ps })
+		}()
 	}
 }
 
@@ -182,7 +229,7 @@ func section(title string, rows []row) []row {
 func albumRows(as []deezer.Album) []row {
 	rs := make([]row, 0, len(as))
 	for _, al := range as {
-		rs = append(rs, row{kind: "album", id: al.ID, title: al.Name, meta: artistNames(al.Artists), art: al.ArtworkURL})
+		rs = append(rs, row{kind: "album", id: al.ID, title: al.Name, meta: deezer.ArtistNames(al.Artists), art: al.ArtworkURL})
 	}
 	return rs
 }
@@ -197,16 +244,38 @@ func artistRows(as []deezer.ArtistInfo, meta string) []row {
 
 func (a *app) home() {
 	a.async(func() ([]row, string, error) {
+		// The three reads at once: the page waits for the slowest, not their sum.
+		var ps []deezer.Playlist
+		var nr []deezer.Album
+		var pins []deezer.SearchHistoryItem
+		var wg sync.WaitGroup
+		wg.Go(func() { ps, _ = engine.Playlists() })
+		wg.Go(func() { nr, _ = engine.NewReleases() })
+		wg.Go(func() { pins, _ = engine.Pinned() })
 		ch, err := engine.Charts("0")
+		wg.Wait()
+		title := i18n.T("Home") + " · " + greeting(time.Now())
 		if err != nil {
-			return nil, i18n.T("Home"), err
+			return nil, title, err
 		}
-		ps, _ := engine.Playlists()
-		return append(section(i18n.T("Top tracks"), trackRows(ch.Tracks)), section(i18n.T("My playlists"), playlistRows(ps, "playlist"))...), i18n.T("Home"), nil
+		a.dispatch(func() { a.pinsHome = pins })
+		var rows []row
+		if engine.RecapBanner() { // My Deezer Year is out: its deck, first
+			rows = append(rows, row{kind: "recapBanner", title: engine.Text("recapYear", ""), meta: engine.Text("recapYearLine", "")})
+		}
+		rows = append(rows, section(i18n.T("Pinned"), pinRows(pins))...)
+		rows = append(rows, section("Flow", []row{{kind: "flowMood", id: "", title: "Flow", meta: i18n.T("non-stop mix")}, {kind: "flowMoods", title: i18n.T("Flow moods"), meta: i18n.T("pick a mood")}})...)
+		if plays, err := engine.HistoryRecent(8); err == nil {
+			rows = append(rows, section(i18n.T("Recently played"), historyRows(plays))...)
+		}
+		rows = append(rows, section(i18n.T("New releases"), albumRows(nr))...)
+		rows = append(rows, section(i18n.T("Top tracks"), trackRows(ch.Tracks))...)
+		rows = append(rows, section(i18n.T("Top albums"), albumRows(ch.Albums))...)
+		return append(rows, section(i18n.T("My playlists"), playlistRows(ps, "playlist"))...), title, nil
 	})
 }
 func (a *app) likedPage() {
-	a.async(func() ([]row, string, error) {
+	a.asyncList(engine.ListLiked, func() ([]row, string, error) {
 		ts, err := engine.LikedTracks()
 		return trackRows(ts), i18n.T("Liked Songs"), err
 	})
@@ -238,15 +307,34 @@ func (a *app) flowMoods() {
 		return rows, i18n.T("Flow moods"), err
 	})
 }
-func (a *app) charts() {
+
+// charts is genre's charts ("0" all genres, behind a Genres row that lists the others).
+func (a *app) charts(genre, title string) {
 	a.async(func() ([]row, string, error) {
-		ch, err := engine.Charts("0")
+		ch, err := engine.Charts(genre)
 		if err != nil {
-			return nil, i18n.T("Charts"), err
+			return nil, title, err
 		}
-		rs := section(i18n.T("Tracks"), trackRows(ch.Tracks))
+		var rs []row
+		if genre == "0" {
+			rs = []row{{kind: "genres", title: i18n.T("Genres"), meta: i18n.T("charts by genre")}}
+		}
+		rs = append(rs, section(i18n.T("Tracks"), trackRows(ch.Tracks))...)
 		rs = append(rs, section(i18n.T("Albums"), albumRows(ch.Albums))...)
-		return append(rs, section(i18n.T("Artists"), artistRows(ch.Artists, ""))...), i18n.T("Charts"), nil
+		return append(rs, section(i18n.T("Artists"), artistRows(ch.Artists, ""))...), title, nil
+	})
+}
+func (a *app) genres() {
+	a.async(func() ([]row, string, error) {
+		gs, err := engine.Genres()
+		rows := make([]row, 0, len(gs))
+		for _, g := range gs {
+			if g.ID == "0" {
+				g.Name = i18n.T("All genres")
+			}
+			rows = append(rows, row{kind: "genre", id: g.ID, title: g.Name})
+		}
+		return rows, i18n.T("Genres"), err
 	})
 }
 func (a *app) podcasts() {
@@ -265,6 +353,13 @@ func (a *app) podcasts() {
 }
 func (a *app) search() {
 	q := a.query()
+	if take := a.fieldInput; take != nil {
+		a.fieldInput = nil
+		setText(a.edit, "")
+		a.setEditCue(i18n.T("Search Deezer…"))
+		take(q)
+		return
+	}
 	if q == "" {
 		if engine.Client() != nil {
 			a.recentQueries()
@@ -278,6 +373,7 @@ func (a *app) search() {
 	if err := engine.AddSearchQuery(q); err != nil {
 		pdlog.Warn("search history: %v", err)
 	}
+	a.lastQuery, a.searchKind = q, 0
 	a.async(func() ([]row, string, error) {
 		best := make(chan []row, 1)
 		go func() { b, _ := engine.BestResult(q); best <- bestRow(b) }() // beside the search
@@ -296,7 +392,9 @@ func (a *app) search() {
 			ps = append(ps, row{kind: "playlist", id: p.ID, title: p.Name, meta: p.Owner})
 		}
 		rs = append(rs, section(i18n.T("Playlists"), ps)...)
-		return append(rs, section(i18n.T("Stations"), stationRows(<-stations))...), searchTitle(q), nil
+		rs = append(rs, section(i18n.T("Stations"), stationRows(<-stations))...)
+		a.dispatch(func() { a.searchRows = rs }) // Show only narrows these
+		return rs, searchTitle(q), nil
 	})
 }
 
@@ -313,18 +411,9 @@ func (a *app) recentQueries() {
 	})
 }
 func (a *app) recent() {
-	a.async(func() ([]row, string, error) {
+	a.asyncList(engine.ListHistory, func() ([]row, string, error) {
 		plays, err := engine.HistoryRecent(100)
-		rs := make([]row, 0, len(plays))
-		for _, p := range plays {
-			if p.Kind == history.KindLive { // a station, played again from here
-				rs = append(rs, stationRows([]deezer.Station{{ID: p.TrackID, Name: p.Title, Picture: p.ArtworkURL, Playable: true}})...)
-				continue
-			}
-			t := deezer.Track{ID: p.TrackID, Name: p.Title, Artists: []deezer.Artist{{Name: p.Artist}}, AlbumName: p.Album, ArtworkURL: p.ArtworkURL, DurationMS: p.DurationMS}
-			rs = append(rs, trackRow(t))
-		}
-		return rs, i18n.T("Recently played"), err
+		return historyRows(plays), i18n.T("Recently played"), err
 	})
 }
 func trackRow(t deezer.Track) row {
@@ -336,13 +425,6 @@ func trackRows(ts []deezer.Track) []row {
 		rs = append(rs, trackRow(t))
 	}
 	return rs
-}
-func artistNames(as []deezer.Artist) string {
-	ns := make([]string, len(as))
-	for i, x := range as {
-		ns[i] = x.Name
-	}
-	return strings.Join(ns, ", ")
 }
 
 func (a *app) selected() int {
@@ -367,7 +449,14 @@ func (a *app) activateSelected() {
 	if i < 0 || i >= len(a.rows) {
 		return
 	}
-	r := a.rows[i]
+	a.activate(a.rows[i], i)
+}
+
+// activate opens or plays row r, row i of the list for the kinds that play from it.
+func (a *app) activate(r row, i int) {
+	if a.activateDeck(r) {
+		return
+	}
 	switch r.kind {
 	case "query":
 		setText(a.edit, r.title)
@@ -384,24 +473,42 @@ func (a *app) activateSelected() {
 		a.episodeMode = false
 		a.playQueued(i)
 	case "playlist":
-		a.async(func() ([]row, string, error) {
-			ts, err := engine.PlaylistTracks(r.id)
-			return trackRows(ts), r.title, err
+		a.asyncList("playlist:"+r.id, func() ([]row, string, error) {
+			ts, h, err := engine.PlaylistPage(r.id) // the title read beside the tracks
+			title := r.title
+			if title == "" { // opened by its id alone (a link)
+				title = h.Title
+			}
+			return trackRows(ts), title, err
 		})
 	case "album":
-		a.async(func() ([]row, string, error) {
-			ts, err := engine.AlbumTracks(r.id)
-			return trackRows(ts), r.title, err
+		a.asyncList("album:"+r.id, func() ([]row, string, error) {
+			ts, h, err := engine.AlbumPage(r.id) // the title read beside the tracks
+			title := r.title
+			if title == "" { // opened by its id alone (a link)
+				title = h.Title
+			}
+			// The other versions on a click: most albums have none.
+			versions := row{kind: "versions", id: r.id, title: i18n.T("Other versions")}
+			return append(trackRows(ts), section(" ", []row{versions})...), title, err
 		})
 	case "artist":
 		a.async(func() ([]row, string, error) {
+			var about []row
+			var wg sync.WaitGroup
+			wg.Go(func() { about = aboutRows(r.id) }) // beside the profile, not after it
 			p, err := engine.ArtistProfile(r.id)
+			wg.Wait()
 			if err != nil {
 				return nil, r.title, err
 			}
+			if r.title == "" {
+				r.title = p.Artist.Name
+			}
 			rs := section(i18n.T("Top tracks"), trackRows(p.Top))
 			rs = append(rs, section(i18n.T("Albums"), albumRows(p.Albums))...)
-			return append(rs, section(i18n.T("Related artists"), artistRows(p.Related, ""))...), r.title, nil
+			rs = append(rs, section(i18n.T("Related artists"), artistRows(p.Related, ""))...)
+			return append(rs, about...), r.title, nil
 		})
 	case "podcast":
 		a.async(func() ([]row, string, error) {
@@ -410,8 +517,20 @@ func (a *app) activateSelected() {
 			// Add to or Remove from favorites and Copy link.
 			rs := make([]row, 0, len(es)+1)
 			rs = append(rs, row{kind: "podcast", id: r.id, title: r.title, meta: r.meta, art: r.art})
+			marks, _ := engine.EpisodeBookmarks()
+			heard := map[string]bool{}
+			for id, m := range marks {
+				heard[id] = m.Heard
+			}
+			a.dispatch(func() { a.heard = heard })
 			for _, e := range es {
-				rs = append(rs, row{kind: "episode", id: e.ID, title: e.Title, meta: e.PodcastName, track: e.AsTrack()})
+				meta := e.PodcastName
+				if m := marks[e.ID]; m.Heard {
+					meta += " · " + i18n.T("Played")
+				} else if m.OffsetS > 0 { // where it resumes
+					meta += " · " + i18n.Tf("Resume at %s", times(int64(m.OffsetS)*1000, e.DurationMS))
+				}
+				rs = append(rs, row{kind: "episode", id: e.ID, title: e.Title, meta: meta, track: e.AsTrack()})
 			}
 			return rs, r.title, err
 		})
@@ -421,10 +540,19 @@ func (a *app) activateSelected() {
 		a.playStation(i)
 	case "flowMood":
 		a.flow(r.id)
+	case "genres":
+		a.genres()
+	case "genre":
+		a.charts(r.id, r.title)
 	case "retryLyrics":
 		a.loadLyrics(false)
+	default:
+		if !a.activateMore(r) {
+			a.activateDiscover(r)
+		}
 	case "addTarget":
 		if col := a.pendingCollection; col != nil {
+			page := a.page
 			a.background(false, func() func() {
 				_, err := engine.AddCollectionToPlaylist(col.kind, col.id, r.id)
 				return func() {
@@ -433,12 +561,15 @@ func (a *app) activateSelected() {
 						return
 					}
 					a.pendingCollection = nil
-					a.back()
+					if a.page == page { // the picker is still shown: back to the page it came from
+						a.back()
+					}
 					a.announce(i18n.Tf("Added to %s", r.title))
 				}
 			})
 		} else if a.pendingTrack != nil {
 			t := *a.pendingTrack
+			page := a.page
 			a.background(false, func() func() {
 				err := engine.AddToPlaylist(r.id, t.ID)
 				return func() {
@@ -447,7 +578,9 @@ func (a *app) activateSelected() {
 						return
 					}
 					a.pendingTrack = nil
-					a.back()
+					if a.page == page { // the picker is still shown: back to the page it came from
+						a.back()
+					}
 					a.announce(i18n.Tf("Added to %s", r.title))
 				}
 			})
@@ -481,8 +614,7 @@ func (a *app) playRows(selected int) {
 	}
 	engine.SetListenContext(ctxType, ctxID)
 	a.episodeMode = false
-	b, _ := json.Marshal(bridge.FromTracks(ts))
-	_ = engine.QueueSet(string(b))
+	engine.QueueSetTracks(ts)
 	engine.QueueSetIndex(index)
 	a.playTrack(ts[index], false)
 }
@@ -547,7 +679,7 @@ func (a *app) playEpisode(t deezer.Track) {
 		episodes = []deezer.Track{t}
 	}
 	a.queue, a.queueIndex, a.episodeMode = episodes, selected, true
-	_ = engine.QueueSet("[]")
+	engine.QueueSetTracks(nil)
 	a.playTrack(t, true)
 }
 
@@ -601,13 +733,11 @@ func (a *app) enqueueSelected(next bool) {
 	if !ok {
 		return
 	}
-	b, _ := json.Marshal(bridge.FromTracks([]deezer.Track{t}))
 	if next {
-		engine.QueueInsertNext(string(b))
+		engine.QueueInsertNextTracks([]deezer.Track{t})
 		a.announce(i18n.Tf("Playing next: %s", t.Name))
-	} else if err := engine.QueueAppend(string(b)); err != nil {
-		a.announce(err.Error())
 	} else {
+		engine.QueueAppendTracks([]deezer.Track{t})
 		a.announce(i18n.Tf("Added to queue: %s", t.Name))
 	}
 }
@@ -761,8 +891,6 @@ func (a *app) newPlaylist() {
 	})
 }
 
-func (a *app) lyrics() { a.loadLyrics(true) }
-
 // loadLyrics shows the playing track's lyrics. While they show they follow the playing
 // track (refreshPlayer), and synced lines are selected and scrolled with the song.
 func (a *app) loadLyrics(push bool) {
@@ -798,39 +926,47 @@ func (a *app) loadLyrics(push bool) {
 }
 
 // lyricRows are the lyrics page's rows and, for synced lyrics, each row's start in ms.
-// Deezer answers a track without lyrics with empty lyrics, and a failure with an error:
-// the page says which, and offers Retry after a failure.
-func lyricRows(l *deezer.Lyrics, err error) ([]row, []int64) {
+// None for the track and none in the offer are quiet lines; a failure says its kind and offers
+// Retry when trying again can help. Lyrics from LRCLIB end with a line saying so.
+func lyricRows(l *deezer.Lyrics, err error) ([]row, []deezer.LyricLine) {
 	if err != nil {
-		return []row{{kind: "lyric", title: i18n.Tf("Error: %s", err)}, {kind: "retryLyrics", title: i18n.T("Retry")}}, nil
+		rows := []row{{kind: "lyric", title: engine.ErrorText(err, "")}}
+		if errors.Is(err, deezer.ErrOffer) && !engine.LyricsOther() {
+			rows = append(rows, row{kind: "lyric", title: engine.Text("lyricsOfferHint", "")})
+		}
+		if engine.Retryable(err) {
+			rows = append(rows, row{kind: "retryLyrics", title: i18n.T("Retry")})
+		}
+		return rows, nil
+	}
+	if l.Source == "lrclib" {
+		rows, times := lyricRows(&deezer.Lyrics{Plain: l.Plain, Synced: l.Synced, PlainLatin: l.PlainLatin}, nil)
+		return append(rows, row{kind: "lyric", title: engine.Text("lyricsSource", "")}), times
 	}
 	if l.IsSynced() {
-		rows, times := make([]row, len(l.Synced)), make([]int64, len(l.Synced))
-		for i, x := range l.Synced {
-			rows[i], times[i] = row{kind: "lyric", title: x.Text}, x.TimeMS
+		// A line in another script is followed by its Latin spelling, a row of its own with the
+		// line's start, so times stays one entry per row.
+		var rows []row
+		var times []deezer.LyricLine
+		for _, x := range l.Synced {
+			rows, times = append(rows, row{kind: "lyric", title: x.Text}), append(times, x)
+			if x.Latin != "" {
+				rows, times = append(rows, row{kind: "lyricLatin", title: x.Latin}), append(times, x)
+			}
 		}
 		return rows, times
 	}
 	if strings.TrimSpace(l.Plain) == "" {
-		return []row{{kind: "lyric", title: i18n.T("(no lyrics available)")}}, nil
+		return []row{{kind: "lyric", title: engine.Text("lyricsNone", "")}}, nil
 	}
 	var rows []row
-	for _, line := range strings.Split(strings.ReplaceAll(l.Plain, "\r\n", "\n"), "\n") {
+	for i, line := range strings.Split(strings.ReplaceAll(l.Plain, "\r\n", "\n"), "\n") {
 		rows = append(rows, row{kind: "lyric", title: line})
+		if i < len(l.PlainLatin) && l.PlainLatin[i] != "" {
+			rows = append(rows, row{kind: "lyricLatin", title: l.PlainLatin[i]})
+		}
 	}
 	return rows, nil
-}
-
-// activeLine is the synced line sung at posMS: the last one started, -1 before the first.
-func activeLine(times []int64, posMS int64) int {
-	i := -1
-	for j, t := range times {
-		if t > posMS {
-			break
-		}
-		i = j
-	}
-	return i
 }
 
 // followLyrics selects the line being sung and keeps it in the middle of the list.
@@ -838,7 +974,10 @@ func (a *app) followLyrics() {
 	if a.lyricsFor == "" || a.lyricsFor != a.playingID || len(a.lyricTimes) == 0 {
 		return
 	}
-	i := activeLine(a.lyricTimes, engine.PositionMS())
+	i := deezer.Lyrics{Synced: a.lyricTimes}.Active(engine.PositionMS())
+	if i > 0 && i < len(a.rows) && a.rows[i].kind == "lyricLatin" {
+		i-- // the sung line, not its Latin spelling under it
+	}
 	if i == a.lyricLine {
 		return
 	}
@@ -905,7 +1044,7 @@ func activeDownload() int64 {
 // followDownload shows job jid's progress in the status bar and announces how it ended.
 // Off the UI thread.
 func (a *app) followDownload(jid int64, title string) {
-	seen := int64(-1)
+	seen, gen := int64(-1), int64(0)
 	for {
 		if v := engine.DownloadJobsVersion(); v != seen {
 			seen = v
@@ -915,10 +1054,10 @@ func (a *app) followDownload(jid int64, title string) {
 					j = x
 				}
 			}
+			line := j.StatusLine()
 			switch j.State {
 			case engine.DownloadRunning:
 				if j.Total > 1 {
-					line := i18n.Tf("Downloading %s…", title) + fmt.Sprintf(" %d/%d", j.Done, j.Total)
 					a.dispatch(func() {
 						a.setStatus(line)
 						a.taskbarProgress(j.Done, j.Total)
@@ -928,21 +1067,12 @@ func (a *app) followDownload(jid int64, title string) {
 			default:
 				a.dispatch(func() {
 					a.taskbarProgress(0, 0)
-					switch {
-					case j.State == engine.DownloadCanceled:
-						a.announce(i18n.Tf("Download canceled: %s", title))
-					case j.Error != "":
-						a.announce(i18n.Tf("Download failed: %s", j.Error))
-					case j.Kind == "track":
-						a.announce(i18n.Tf("Saved to %s", j.Path))
-					default:
-						a.announce(i18n.Tf("Saved to %s", j.Dir))
-					}
+					a.announce(line)
 				})
 				return
 			}
 		}
-		time.Sleep(500 * time.Millisecond)
+		gen = engine.WaitChange(gen, time.Minute) // each step of a download is a change
 	}
 }
 
@@ -971,7 +1101,8 @@ func (a *app) pin() {
 }
 
 func (a *app) connect() {
-	if addr := a.query(); addr != "" {
+	// An address typed in the field connects to it; anything else there (a search) is not one.
+	if addr := a.query(); looksLikeAddress(addr) {
 		a.connectTo(addr)
 		return
 	}
@@ -982,21 +1113,37 @@ func (a *app) connect() {
 			rows = append(rows, row{kind: "device", id: d.Addr, title: d.Name, meta: d.Client + " · " + d.Addr})
 		}
 		if len(rows) == 0 {
-			return nil, "", fmt.Errorf("%s", i18n.T("No devices found — enable PURPLEDISC_CONTROL=:7654 on the target."))
+			return nil, "", fmt.Errorf("%s", i18n.T("No devices found. Start the other one with PURPLEDISC_CONTROL=:7654."))
 		}
 		return rows, i18n.T("Connect to a device"), nil
 	})
 }
 
-func (a *app) connectTo(addr string) {
+func (a *app) connectTo(addr string) { a.pairTo(addr, "") }
+
+// pairTo connects to addr, pairing first with code unless it is ""; a device that requires
+// pairing makes the field ask for its code, and again after a wrong one.
+func (a *app) pairTo(addr, code string) {
 	a.announce(i18n.Tf("Connecting to %s…", addr))
 	a.background(false, func() func() {
-		ok := engine.ConnectDevice(addr)
+		wrong := code != "" && !engine.PairDevice(addr, code)
+		ok := !wrong && engine.ConnectDevice(addr)
 		return func() {
-			if ok {
+			switch {
+			case ok:
 				a.announce(i18n.Tf("Connected to %s", engine.ConnectedDevice()))
 				a.setTick(500)
-			} else {
+			case wrong, engine.ConnectNeedsPairing():
+				cue := engine.Text("pairAsk", "")
+				if wrong {
+					cue = engine.Text("pairWrong", "") + ". " + cue
+				}
+				a.prompt(cue, "", func(code string) {
+					if code != "" {
+						a.pairTo(addr, code)
+					}
+				})
+			default:
 				a.announce(i18n.T("Couldn't connect."))
 			}
 		}
@@ -1010,8 +1157,17 @@ func (a *app) remote() {
 		a.announce(i18n.T("Web remote disabled"))
 		return
 	}
+	a.announce(i18n.T("Web remote on"))
+	a.remoteInfo()
+}
+
+// remoteInfo shows the web remote's address and pairing code in a box that stays until it is
+// closed (Ctrl+C in it copies the text); the App menu shows it again while the remote is on.
+func (a *app) remoteInfo() {
 	info := engine.WebRemoteInfo()
-	a.announce(i18n.Tf("Web remote: %s", fmt.Sprintf("%v · %s %v", info["url"], i18n.T("Code"), info["code"])))
+	text := fmt.Sprintf("%s\n\n%v\n\n%s: %v", i18n.T("Open this on your phone (same Wi-Fi) and enter the code."),
+		info["url"], i18n.T("Code"), info["code"])
+	a.info(i18n.T("Web remote"), text)
 }
 
 // seekMS is the position a seek bar at pos (0 to 1000) stands for.
@@ -1046,6 +1202,14 @@ func times(posMS, durMS int64) string {
 	return fmt.Sprintf("%d:%02d / %d:%02d", posMS/60000, (posMS/1000)%60, durMS/60000, (durMS/1000)%60)
 }
 
+// npCache is the last now-playing read and the engine's version it was read at.
+type npCache struct {
+	track   bridge.Track
+	ok      bool
+	read    bool
+	version int64
+}
+
 // refreshPlayer reads the engine: twice a second while something plays or loads, and
 // every 5 s otherwise while signed in, so playback started from a phone or another
 // device shows up; minimized, not at all.
@@ -1055,7 +1219,7 @@ func (a *app) refreshPlayer() {
 		a.setTick(0)
 		return
 	}
-	state := p.State()
+	state := audio.State(engine.State()) // Loading, not Stopped, while the engine starts the next song
 	if pause := state == audio.Playing; pause != a.pauseShown {
 		a.pauseShown = pause
 		label := a.labels[idPlayPause][0]
@@ -1073,7 +1237,20 @@ func (a *app) refreshPlayer() {
 			a.episodeMode = false
 		}
 	}
-	now, playing := engine.NowPlaying()
+	// Now-playing is read again only when the engine's version of it moves.
+	if v := engine.NowPlayingVersion(); !a.np.read || v != a.np.version {
+		a.np.version, a.np.read = v, true
+		a.np.track, a.np.ok = engine.NowPlaying()
+	}
+	now, playing := a.np.track, a.np.ok
+	// The queue kept from the last run: its row shows, ready to play.
+	if !playing && a.current == "" && state == audio.Stopped && engine.QueueResumeMS() > 0 {
+		if ts, i, _ := engine.QueueSnapshot(); i >= 0 && i < len(ts) {
+			a.nowTrack, a.current = ts[i], ts[i].Name+" — "+ts[i].ArtistLine()
+			a.setTitle()
+			a.setNowCover(ts[i].ArtworkURL)
+		}
+	}
 	// A station's title changes with what it plays: its line follows.
 	if playing && now.ID == a.playingID && now.Live && liveLabel(now) != a.current {
 		a.current = liveLabel(now)
@@ -1090,6 +1267,17 @@ func (a *app) refreshPlayer() {
 		}
 		a.setTitle()
 		a.setNowCover(now.ArtworkURL)
+		if now.Live {
+			a.trayTrack(a.current, "")
+		} else {
+			a.trayTrack(now.Name, now.ArtistLine)
+		}
+		// The status line follows what plays now (an auto-advance, a remote), so a Stopped
+		// read between two songs never outlasts the next one.
+		if !now.Live && (state == audio.Playing || state == audio.Loading) {
+			a.playbackTitle, a.playbackTrackID = a.current, now.ID
+			a.playbackState, a.playbackStatusActive = audio.State(-1), true
+		}
 		if a.lyricsFor != "" && engine.NowRefusal(engine.ActLyrics) == "" {
 			a.loadLyrics(false) // the lyrics page follows the playing track
 		} else {
@@ -1097,7 +1285,11 @@ func (a *app) refreshPlayer() {
 		}
 	}
 	a.followLyrics()
+	a.followDeck()
 	dur, pos := engine.DurationMS(), engine.PositionMS()
+	if ms := engine.QueueResumeMS(); state == audio.Stopped && ms > 0 {
+		dur, pos = a.nowTrack.DurationMS, ms
+	}
 	if a.current != "" && a.nowTrack.Live {
 		a.setTrackText(withChip(liveTimes(now.Reconnecting), engine.FormatChip()) + "    " + a.nowLabel())
 	} else if a.current != "" {
@@ -1145,11 +1337,35 @@ func (a *app) refreshPlayer() {
 		a.setTick(500)
 	case engine.Client() == nil:
 		a.setTick(0)
+	case a.deck != nil: // the year deck's slides and pause follow the tick
+		a.setTick(500)
 	default:
 		if a.idleTicks++; a.idleTicks >= 2 {
-			a.setTick(5000)
+			a.setTick(0) // nothing moves: the engine says when something changed
+			a.waitForChange()
 		}
 	}
+}
+
+// waitForChange refreshes the window when the engine reports a change (its state, the
+// favorites, offline music, downloads, a Connect device) instead of on a timer.
+func (a *app) waitForChange() {
+	if a.waitingChange {
+		return
+	}
+	a.waitingChange = true
+	gen := a.changeGen
+	go func() {
+		g := engine.WaitChange(gen, time.Minute)
+		a.dispatch(func() {
+			a.waitingChange, a.changeGen = false, g
+			if !a.closed.Load() {
+				a.refreshPlayer()
+				a.followFavorites()
+				a.showPrivateMark()
+			}
+		})
+	}()
 }
 
 // bestRow is Deezer's top result for a search as a row of its kind, or none.
@@ -1158,7 +1374,17 @@ func bestRow(b *deezer.SearchHistoryItem) []row {
 		return nil
 	}
 	kind := strings.ToLower(b.Type)
-	word := map[string]string{"track": "Track", "album": "Album", "artist": "Artist", "playlist": "playlist", "podcast": "podcast"}[kind] // the keys that exist
+	var word string // the keys that exist
+	switch kind {
+	case "track":
+		word = "Track"
+	case "album":
+		word = "Album"
+	case "artist":
+		word = "Artist"
+	case "playlist", "podcast":
+		word = kind
+	}
 	r := row{kind: kind, id: b.ID, title: b.Title, art: b.Picture, meta: capFirst(i18n.T(word))}
 	if b.Subtitle != "" {
 		r.meta += " · " + b.Subtitle

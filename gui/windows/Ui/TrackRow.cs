@@ -14,7 +14,8 @@ using Microsoft.UI.Xaml.Input;
 
 namespace PurpleDisc;
 
-internal readonly record struct RowOptions(bool ShowAlbum, int QueueIndex = -1);
+// LikedDates: the liked list, whose rows say on hover when each was liked.
+internal readonly record struct RowOptions(bool ShowAlbum, int QueueIndex = -1, bool LikedDates = false);
 
 internal sealed class TrackRow
 {
@@ -173,8 +174,17 @@ internal sealed class TrackRow
         Ui.SetText(_album, t.IsEpisode && Episodes.Info(t) is { } ep ? Fmt.Date(ep.ReleaseDate) : t.AlbumName);
         Ui.SetText(_duration, t.DurationMs > 0 ? Fmt.Time(t.DurationMs) : "");
         AutomationProperties.SetName(Container, t.ArtistLine.Length == 0 ? t.Name : t.Name + ", " + t.ArtistLine);
-        // A track Deezer streams nowhere says why on hover.
-        ToolTipService.SetToolTip(Container, t.Unavailable ? Loc.S("Track_Unavailable") : null);
+        // A track Deezer streams nowhere says why on hover; a liked one, when it was liked.
+        ToolTipService.SetToolTip(Container, t.Unavailable ? Loc.S("Track_Unavailable")
+            : options.LikedDates && t.AddedAt > 0 ? Loc.Format("Track_LikedOnFormat", System.DateTimeOffset.FromUnixTimeSeconds(t.AddedAt).LocalDateTime.ToString("D", Loc.Culture))
+            : null);
+        Render();
+    }
+
+    // The row's marks again for the playing position (the queue's), its texts as they are.
+    public void Mark(int queueIndex)
+    {
+        _queueIndex = queueIndex;
         Render();
     }
 

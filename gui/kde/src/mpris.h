@@ -14,6 +14,7 @@
 // PropertiesChanged / Seeked manually (adaptors don't do it automatically).
 #pragma once
 
+#include <functional>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -80,10 +81,10 @@ public:
     QString     playbackStatus() const;
     QVariantMap metadata() const;
     qlonglong   position() const;     // µs
-    double      rate() const { return 1.0; }
-    void        setRate(double) {}
-    double      minimumRate() const { return 1.0; }
-    double      maximumRate() const { return 1.0; }
+    double      rate() const;          // the episode speed while an episode plays, else 1
+    void        setRate(double) {}     // the speed is set in the app (its range is the engine's)
+    double      minimumRate() const;   // the rate itself (and 1): a client offers no other
+    double      maximumRate() const;
     double      volume() const;
     void        setVolume(double v);
     bool        canGoNext() const { return true; }
@@ -127,15 +128,21 @@ public:
                         qint64 lengthMs, const QString &trackId);
     void updateStatus(const QString &status);   // "Playing"/"Paused"/"Stopped"
     void updatePosition(qint64 ms);             // no signal (per spec)
+    // Reads the position when a client asks: with the window hidden nothing pushes it.
+    void setPositionSource(std::function<qint64()> read) { m_readPosition = std::move(read); }
     void updateVolume(double v);                // 0..1
     void notifySeeked(qint64 ms);               // discontinuous jump -> Seeked
     void setLive(bool live);                    // an item the engine refuses a seek (a station): no seek
     bool live() const { return m_live; }
+    void setRate(double rate);                  // the playing speed (an episode's), reported as Rate
+    double rate() const { return m_rate; }
+    qint64 lengthMs() const { return m_lengthMs; }
+    bool isCurrent(const QDBusObjectPath &track) const; // SetPosition's trackid is the one playing
 
     // ---- reads used by the adaptors --------------------------------------
     QString     status() const { return m_status; }
     QVariantMap metadata() const;
-    qint64      positionUs() const { return m_positionMs * 1000; }
+    qint64      positionUs() const { return (m_readPosition ? m_readPosition() : m_positionMs) * 1000; }
     double      volume() const { return m_volume; }
     bool        onBus() const { return m_onBus; }
 
@@ -162,6 +169,8 @@ private:
     QString m_title, m_artist, m_album, m_artUrl, m_trackId;
     qint64  m_lengthMs = 0;
     qint64  m_positionMs = 0;
+    std::function<qint64()> m_readPosition;
     double  m_volume = 1.0;
     bool    m_live = false;
+    double  m_rate = 1.0;
 };

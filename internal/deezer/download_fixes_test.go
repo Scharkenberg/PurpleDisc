@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -173,7 +174,7 @@ func TestSaveTrack_FailedTransferPreservesExistingFile(t *testing.T) {
 	}
 	ents, _ := os.ReadDir(tmp)
 	for _, e := range ents {
-		if strings.HasSuffix(e.Name(), ".part") {
+		if strings.Contains(e.Name(), ".part-") {
 			t.Errorf("leftover temp file %q after failed transfer", e.Name())
 		}
 	}
@@ -247,13 +248,13 @@ func TestAlbumTracks_SinglePageStops(t *testing.T) {
 func TestCollectTrackPagesStrict(t *testing.T) {
 	t.Run("mid-fetch error fails whole listing", func(t *testing.T) {
 		boom := errors.New("page 2 exploded")
-		got, err := collectTrackPagesStrict(func(start, nb int) ([]Track, error) {
+		got, _, err := listPages(func(start, nb int) ([]Track, int, error) {
 			if start == 0 {
 				out := make([]Track, nb) // full page forces a second fetch
-				return out, nil
+				return out, 0, nil
 			}
-			return nil, boom
-		})
+			return nil, 0, boom
+		}, pageSize, maxTracks, true)
 		if !errors.Is(err, boom) {
 			t.Fatalf("err = %v, want the page-2 error", err)
 		}
@@ -263,12 +264,12 @@ func TestCollectTrackPagesStrict(t *testing.T) {
 	})
 
 	t.Run("happy path accumulates all pages", func(t *testing.T) {
-		got, err := collectTrackPagesStrict(func(start, nb int) ([]Track, error) {
+		got, _, err := listPages(func(start, nb int) ([]Track, int, error) {
 			if start == 0 {
-				return make([]Track, nb), nil
+				return make([]Track, nb), 0, nil
 			}
-			return make([]Track, 50), nil
-		})
+			return make([]Track, 50), 0, nil
+		}, pageSize, maxTracks, true)
 		if err != nil {
 			t.Fatalf("err = %v", err)
 		}
@@ -276,6 +277,48 @@ func TestCollectTrackPagesStrict(t *testing.T) {
 			t.Errorf("got %d tracks, want %d", len(got), pageSize+50)
 		}
 	})
+}
+
+// With the total known, the pages after the first come four at a time, joined in order; a
+// lenient listing keeps the pages before a failed one.
+func TestTrackPagesInOrder(t *testing.T) {
+	const total = 2*pageSize*4 + 30
+	var mu sync.Mutex
+	var asked []int
+	fetch := func(fail int) func(start, nb int) ([]Track, int, error) {
+		return func(start, nb int) ([]Track, int, error) {
+			mu.Lock()
+			asked = append(asked, start)
+			mu.Unlock()
+			if start == fail {
+				return nil, 0, errors.New("page failed")
+			}
+			out := make([]Track, min(nb, total-start))
+			for i := range out {
+				out[i].ID = strconv.Itoa(start + i)
+			}
+			return out, total, nil
+		}
+	}
+	got, n, err := listPages(fetch(-1), pageSize, maxTracks, true)
+	if err != nil || n != total || len(got) != total {
+		t.Fatalf("%d tracks of %d, err %v", len(got), n, err)
+	}
+	for i, tr := range got {
+		if tr.ID != strconv.Itoa(i) {
+			t.Fatalf("track %d is %s", i, tr.ID)
+		}
+	}
+	if len(asked) != 9 {
+		t.Fatalf("%d pages asked, want 9", len(asked))
+	}
+	got, _, err = listPages(fetch(3*pageSize), pageSize, maxTracks, false)
+	if err != nil || len(got) != 3*pageSize {
+		t.Fatalf("lenient: %d tracks, err %v; want the 3 pages before the failed one", len(got), err)
+	}
+	if _, _, err = listPages(fetch(3*pageSize), pageSize, maxTracks, true); err == nil {
+		t.Fatal("strict listing ignored a failed page")
+	}
 }
 
 func TestSavePlaylist_FailsOnMidFetchPageError(t *testing.T) {
@@ -501,7 +544,7 @@ func TestTagFLAC_StreamsFrames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	orig := append(raw, bytes.Repeat([]byte{0x5A, 0xA5}, 8<<20)...) // 16 MB more frame bytes
+	orig := slices.Concat(raw, bytes.Repeat([]byte{0x5A, 0xA5}, 8<<20)) // 16 MB more frame bytes
 	path := filepath.Join(t.TempDir(), "big.flac")
 	if err := os.WriteFile(path, orig, 0o644); err != nil {
 		t.Fatal(err)
@@ -545,7 +588,7 @@ func TestTagFLAC_StreamsFrames(t *testing.T) {
 }
 
 func TestSaveTrack_FLACIsTaggedAsFLAC(t *testing.T) {
-	// saveTrack tags its temp file ("<stem>-<rand>.part", no extension) before
+	// saveTrack tags its temp file ("<stem>.part-<rand>.<ext>") before
 	// the rename: the FLAC tagger must still be chosen.
 	raw, err := base64.StdEncoding.DecodeString(flacAudioB64)
 	if err != nil {
@@ -655,7 +698,7 @@ func TestSaveTrack_ConcurrentSameTrack_UsesUniqueTemps(t *testing.T) {
 	// No stray .part files left behind.
 	ents, _ := os.ReadDir(tmp)
 	for _, e := range ents {
-		if strings.HasSuffix(e.Name(), ".part") {
+		if strings.Contains(e.Name(), ".part-") {
 			t.Errorf("leftover temp after concurrent saves: %s", e.Name())
 		}
 	}
@@ -677,14 +720,12 @@ func TestTrackFileName_TruncatesBeforeIDSuffix_UTF8Safe(t *testing.T) {
 	if !utf8.ValidString(base) {
 		t.Fatalf("filename base is not valid UTF-8: %q", base)
 	}
-	// The whole base must respect ~180 byte cap.
-	if len(base) > 180+len(" [98765]") { // allow a little for safety margin in impl
-		// actually impl caps the desc then +suffix, sanitize may trim
-		t.Logf("len=%d (acceptable if id present)", len(base))
+	// The whole base keeps the ~180 byte cap, and the id ends it.
+	if len(base) > 180+len(" [98765]") {
+		t.Errorf("file name base is %d bytes, over the cap", len(base))
 	}
-	// Id must be near end
-	if !strings.HasSuffix(base, "[98765]") && !strings.Contains(base, "[98765]") {
-		t.Errorf("id not at/near end: %q", base)
+	if !strings.HasSuffix(base, "[98765]") {
+		t.Errorf("id not at the end: %q", base)
 	}
 }
 
@@ -826,7 +867,7 @@ func gwPlaylistsPage(startID, n int) []byte {
 // --- PrepareStream error classification ---
 
 func TestPrepareStream_Transient5xxRetried_NoPreviewFallback(t *testing.T) {
-	mediaCalls := 0
+	mediaCalls, previewCalls := 0, 0
 	gwCalls := 0
 	c := New("dummy")
 	loggedInPremium(c)
@@ -852,6 +893,9 @@ func TestPrepareStream_Transient5xxRetried_NoPreviewFallback(t *testing.T) {
 		}
 		if r.URL.Host == "media.deezer.com" || strings.Contains(r.URL.Path, "get_url") {
 			mediaCalls++
+			if strings.Contains(string(bb), `"type":"PREVIEW"`) {
+				previewCalls++
+			}
 			// always 5xx to force retries then error
 			return &http.Response{
 				StatusCode: 503,
@@ -859,10 +903,6 @@ func TestPrepareStream_Transient5xxRetried_NoPreviewFallback(t *testing.T) {
 				Body:       io.NopCloser(strings.NewReader(`{}`)),
 				Header:     http.Header{"Content-Type": []string{"application/json"}},
 			}, nil
-		}
-		if strings.HasPrefix(r.URL.Path, "/track/") {
-			// should NOT be hit for transient case
-			return jsonResponse([]byte(`{"preview":"https://x/pre.mp3"}`)), nil
 		}
 		return nil, fmt.Errorf("unexpected test req: %s %s", r.Method, r.URL)
 	})}
@@ -877,10 +917,8 @@ func TestPrepareStream_Transient5xxRetried_NoPreviewFallback(t *testing.T) {
 	if mediaCalls < 2 {
 		t.Errorf("expected at least 2 (retries) media calls on 5xx, got %d", mediaCalls)
 	}
-	// preview must not have been attempted
-	// (we didn't count but if plan came back as preview it would be wrong anyway)
-	if plan != nil && plan.Preview {
-		t.Error("must not return preview plan on transient error")
+	if previewCalls != 0 {
+		t.Errorf("a 5xx fell back to the preview (%d PREVIEW requests)", previewCalls)
 	}
 }
 

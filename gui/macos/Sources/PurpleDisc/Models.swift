@@ -21,10 +21,25 @@ struct Track: Codable, Hashable, Identifiable {
     var live: Bool? = nil
     var station: String? = nil
     var reconnecting: Bool? = nil
+    var albumId: String? = nil
+    // The engine's kind when it is not a track ("episode"); the list a queue row was played
+    // from (Deezer's listen log), kept by the engine with the row.
+    var wireKind: String? = nil
+    var ctxType: String? = nil
+    var ctxId: String? = nil
+    /// When a liked or playlist track was added (unix s); nil when unknown.
+    var addedAt: Int64? = nil
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, durationMs, artists, artistLine, albumName, artworkUrl, explicit
+        case live, station, reconnecting, albumId, ctxType, ctxId, addedAt
+        case wireKind = "kind"
+    }
 
     var isLive: Bool { live == true }
-    /// The kind the engine's rules and calls take: "live" a station, else "track".
-    var kind: String { isLive ? "live" : "track" }
+    var isEpisode: Bool { wireKind == "episode" }
+    /// The kind the engine's rules and calls take: "live" a station, "episode", else "track".
+    var kind: String { isLive ? "live" : isEpisode ? "episode" : "track" }
     var durationText: String { Self.timeText(durationMs) }
 
     static func timeText(_ ms: Int64) -> String {
@@ -69,7 +84,90 @@ struct Playlist: Codable, Hashable, Identifiable {
     let artworkUrl: String
 }
 
-struct TracksResponse: Codable { let tracks: [Track] }
+/// A tracks reply; an album's or playlist's also names its title, picture and owner.
+struct TracksResponse: Codable { let tracks: [Track]; var title: String? = nil; var picture: String? = nil; var owner: String? = nil }
+struct AlbumsResponse: Codable { let albums: [Album]? }
+
+// MARK: discover
+
+/// A month of My Deezer Month; its story opens once available.
+struct MonthRecap: Codable, Hashable {
+    let year: Int
+    let month: Int
+    let available: Bool
+    let seen: Bool
+    let message: String?
+    let picture: String?
+    /// The web page's id for the month.
+    var key: String { "\(year)-\(month)" }
+}
+
+/// An entry of the notification center; kind and itemId name what it opens.
+struct InboxItem: Codable, Hashable, Identifiable {
+    let id: String
+    let title: String
+    let subtitle: String?
+    let footer: String?
+    let picture: String?
+    let kind: String?
+    let itemId: String?
+    let date: String
+    let read: Bool
+}
+
+/// The notification center, newest first, and how many came since the last look.
+struct Inbox: Decodable {
+    let items: [InboxItem]
+    let unseen: Int
+
+    enum CodingKeys: String, CodingKey { case items, unseen }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        items = try c.decodeIfPresent([InboxItem].self, forKey: .items) ?? []
+        unseen = try c.decode(Int.self, forKey: .unseen)
+    }
+}
+
+struct Concert: Codable, Hashable, Identifiable {
+    let id: String
+    let name: String
+    let date: String
+    let venue: String?
+    let city: String?
+    let country: String?
+    var place: String { [venue, city, country].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ") }
+}
+
+struct ArtistAbout: Codable {
+    let bio: String?
+    let concerts: [Concert]?
+}
+
+/// One of the account's Flows: a mood, or a genre (group).
+struct FlowMood: Codable, Hashable, Identifiable {
+    let id: String
+    let title: String
+    let group: String?
+}
+
+/// A genre a Flow draws from, on or off.
+struct FlowGenre: Codable, Hashable, Identifiable {
+    let id: String
+    let title: String
+    let artists: [String]?
+    let on: Bool
+}
+
+/// A Music Together group: its mix plays once ready (a friend joined).
+struct MusicGroup: Codable, Hashable, Identifiable {
+    let id: String
+    let name: String
+    let ready: Bool
+    let members: [String]?
+    let playlist: String?
+    let link: String
+}
 
 // A search's top result (DZBestResultJSON): type "Track", "Album", "Artist", "Playlist" or
 // "Podcast".
@@ -89,7 +187,6 @@ struct SearchResponse: Codable {
     // DZSearchJSON omits them, so the UI hides the Artists section when empty.
     let artists: [ArtistInfo]?
 }
-struct ErrorResponse: Codable { let error: String }
 
 // Result of DZCreatePlaylist ({"id":"..."}).
 struct CreatedPlaylist: Codable { let id: String }
@@ -117,13 +214,6 @@ struct Episode: Codable, Hashable, Identifiable {
 }
 struct EpisodesResponse: Codable { let episodes: [Episode] }
 
-// Audio output device (DZAudioDevicesJSON). id "" == system default.
-struct AudioDevice: Codable, Hashable, Identifiable {
-    let id: String
-    let name: String
-    let isDefault: Bool
-}
-struct AudioDevicesResponse: Codable { let devices: [AudioDevice] }
 
 // Purple Disc Connect device (DZDiscoverDevices). `addr` is the control host:port
 // used to connect; `id` aliases it so the picker list is Identifiable. The
@@ -139,10 +229,12 @@ struct Device: Codable, Hashable, Identifiable {
     // Human device type from the engine's client id.
     var typeLabel: String {
         switch client {
-        case "tui": return "Terminal"
+        case "tui": return L("Terminal")
         case "darwin", "macos": return "macOS"
         case "windows": return "Windows"
         case "linux", "gnome", "kde": return "Linux"
+        case "android": return "Android"
+        case "ios": return L("iPhone/iPad")
         default: return client.isEmpty ? L("Device") : client.capitalized
         }
     }
@@ -154,12 +246,22 @@ struct Device: Codable, Hashable, Identifiable {
         case "darwin", "macos": return "laptopcomputer"
         case "windows": return "pc"
         case "linux", "gnome", "kde": return "desktopcomputer"
+        case "android", "ios": return "iphone"
         default: return "music.note.tv"
         }
     }
 }
 
 // Account tier + entitlements (DZAccountJSON).
+/// A member of the Family plan (DZProfilesJSON). `picture` is "" when the member has none.
+struct FamilyProfile: Codable, Identifiable {
+    let userId: String
+    let name: String
+    let picture: String
+    let current: Bool
+    var id: String { userId }
+}
+
 struct Account: Codable {
     let userId: String
     let name: String
@@ -194,6 +296,10 @@ struct ChartsResponse: Codable {
     let playlists: [Playlist]
 }
 
+// A charts genre (DZGenresJSON); "0" is all genres.
+struct Genre: Codable, Hashable, Identifiable { let id: String; let name: String }
+struct GenresResponse: Codable { let genres: [Genre] }
+
 // Artist profile page (DZArtistProfileJSON).
 struct ArtistProfile: Codable {
     let artist: ArtistInfo
@@ -206,13 +312,32 @@ struct ArtistProfile: Codable {
 struct LyricLine: Codable, Hashable {
     let timeMs: Int64
     let text: String
+    /// The line spelled in Latin letters when it is in another script.
+    let latin: String?
 }
 
-// Track lyrics (DZLyricsJSON).
+// Track lyrics (DZLyricsJSON). A failure or a refusal comes as the error's kind
+// (engine.ErrorKind) with no lines; source is "lrclib" for the engine's second source.
 struct Lyrics: Codable {
-    let plain: String
-    let synced: [LyricLine]
-    let isSynced: Bool
+    var plain = ""
+    var synced: [LyricLine] = []
+    var isSynced = false
+    var source = ""
+    var kind = ""
+    /// Each line of plain in Latin letters ("" for one in them already); empty when none is.
+    var plainLatin: [String] = []
+
+    enum CodingKeys: String, CodingKey { case plain, synced, isSynced, source, kind, plainLatin }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        plain = try c.decodeIfPresent(String.self, forKey: .plain) ?? ""
+        synced = try c.decodeIfPresent([LyricLine].self, forKey: .synced) ?? []
+        isSynced = try c.decodeIfPresent(Bool.self, forKey: .isSynced) ?? false
+        source = try c.decodeIfPresent(String.self, forKey: .source) ?? ""
+        kind = try c.decodeIfPresent(String.self, forKey: .kind) ?? ""
+        plainLatin = try c.decodeIfPresent([String].self, forKey: .plainLatin) ?? []
+    }
 }
 
 // PlayerState mirrors audio.State in the Go core.
@@ -241,42 +366,59 @@ struct HistoryEntry: Codable, Hashable, Identifiable {
     var isEpisode: Bool { kind == "episode" }
 }
 
-// One aggregated top-track row (DZHistoryStatsJSON.topTracks[]).
+// One top-track row of the stats (DZStatsJSON.tracks[]).
 struct TrackStat: Codable, Hashable, Identifiable {
     let trackId: String
     let title: String
     let artist: String
     let plays: Int
     let totalSec: Int64
+    var album: String?
+    var artworkUrl: String?
 
     var id: String { trackId.isEmpty ? "\(artist)\u{0}\(title)" : trackId }
 }
 
-// One aggregated top-artist row (DZHistoryStatsJSON.topArtists[]).
+// One top-artist row of the stats (DZStatsJSON.artists[]).
 struct ArtistStat: Codable, Hashable, Identifiable {
     let artist: String
     let plays: Int
     let totalSec: Int64
+    var pictureUrl: String?
 
     var id: String { artist }
 }
 
-// Local listening stats over a window (DZHistoryStatsJSON).
-struct HistoryStats: Codable {
-    let topTracks: [TrackStat]
-    let topArtists: [ArtistStat]
-    let totalSeconds: Int64
+// One top-album row of the stats (DZStatsJSON.albums[]).
+struct AlbumStat: Codable, Hashable, Identifiable {
+    let album: String
+    var albumId: String?
+    let artist: String
+    var artworkUrl: String?
+    let plays: Int
+
+    var id: String { album + "\u{0}" + artist }
 }
 
-// Result of DZDownloadAlbum / DZDownloadPlaylist — a batch summary. `error` is
-// empty on full success; on a partial download `failed` counts the per-track
-// failures and `error` carries the batch message.
-struct BatchDownloadResult: Codable {
-    let saved: Int
-    let failed: Int
-    let dir: String?
-    let error: String?
+// The listening stats over a period (DZStatsJSON): weekdays Monday first and hours count song plays.
+struct ListeningStats: Codable {
+    let seconds: Int64
+    let tracks: [TrackStat]
+    let artists: [ArtistStat]
+    let albums: [AlbumStat]
+    let weekdays: [Int]
+    let hours: [Int]
 }
+
+// ListenBrainz's settings row (DZScrobbleJSON): name the connected account (none while not
+// connected); error its last refusal; lastfm the Deezer page where the account connects Last.fm.
+struct Scrobbling: Codable {
+    var name: String?
+    var error: String?
+    var lastfm: String?
+}
+
+struct ErrorReply: Codable { var error: String? }
 
 // Update-check result (DZCheckUpdateJSON) — GitHub's latest Purple Disc release
 // vs. the running version. hasUpdate is only true when latest is strictly
@@ -317,3 +459,99 @@ struct FormatDetails: Decodable, Sendable {
         return parts.joined(separator: " · ")
     }
 }
+
+// MARK: the account's library, downloads and offline music (Extras.swift)
+
+/// A track's details (DZTrackInfoJSON); fields Deezer does not give are absent.
+struct TrackInfo: Decodable {
+    struct Credit: Decodable, Hashable { let id: String; let name: String; var role: String? = nil }
+    struct AlbumInfo: Decodable { var id: String? = nil; var title: String? = nil; var releaseDate: String? = nil }
+    struct Contributor: Decodable, Hashable { let roleKey: String; let names: [String] }
+    let id: String
+    let title: String
+    var artists: [Credit]? = nil
+    var album: AlbumInfo? = nil
+    var trackNumber: Int? = nil
+    var durationMs: Int64? = nil
+    var releaseDate: String? = nil
+    var bpm: Double? = nil
+    var isrc: String? = nil
+    var copyright: String? = nil
+    var contributors: [Contributor]? = nil
+    /// The engine's lines: loudness and ReplayGain, and for the playing track the player's volume.
+    var loudnessLine: String? = nil
+    var volumeLine: String? = nil
+}
+
+/// An episode's bookmark: where it was left (seconds) and whether it was heard.
+struct Bookmark: Hashable { let offsetSec: Int64; let heard: Bool }
+
+/// A pinned album or playlist, or the single-track pins (kind "track", id "").
+struct OfflineCollection: Decodable, Hashable, Identifiable {
+    let kind: String
+    let id: String
+    var title: String? = nil
+    var cover: String? = nil
+    var trackCount: Int? = nil
+    var fetched: Int? = nil
+    var bytes: Int64? = nil
+    var key: String { kind + ":" + id }
+}
+
+/// An offline fetch: running, or stopped with its reason.
+struct OfflineJob: Decodable, Hashable {
+    let kind: String
+    let id: String
+    var done: Int? = nil
+    var total: Int? = nil
+    var error: String? = nil
+}
+
+/// A download job (DZDownloadJobsJSON): state "queued", "running", "done", "failed" or "canceled".
+struct DownloadJob: Decodable, Hashable, Identifiable {
+    let id: Int64
+    var kind: String? = nil
+    var title: String? = nil
+    let state: String
+    var done: Int? = nil
+    var total: Int? = nil
+    var saved: Int? = nil
+    var failed: Int? = nil
+    var error: String? = nil
+    var dir: String? = nil
+    var active: Bool { state == "queued" || state == "running" }
+}
+
+/// What another session of the account plays (DZElsewhereJSON); no track for an unnamed one.
+struct Elsewhere: Decodable, Equatable {
+    var track: Track? = nil
+    var untilMs: Int64 = 0
+
+    private enum K: String, CodingKey { case track, untilMs }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: K.self)
+        track = try? c.decodeIfPresent(Track.self, forKey: .track) // a track it cannot read shows as none
+        untilMs = (try? c.decodeIfPresent(Int64.self, forKey: .untilMs)) ?? 0
+    }
+}
+
+/// The queue of the Purple Disc host that plays a track (DZTakeOverJSON).
+struct TakeOver: Decodable {
+    let tracks: [Track]
+    var index: Int? = nil
+    var positionMs: Int64? = nil
+    var `repeat`: String? = nil
+}
+
+/// The account's explicit-content level and the levels it may choose.
+struct ExplicitSetting: Decodable, Equatable {
+    let level: String
+    var available: [String]? = nil
+    var canEdit: Bool? = nil
+}
+
+/// An own playlist's title, description and flags.
+struct PlaylistInfo: Codable, Equatable { var title = ""; var description = ""; var isPrivate = false; var isCollaborative = false }
+
+/// Favorite albums, artists or podcasts (DZLibraryJSON).
+struct LibraryReply: Decodable { var albums: [Album]? = nil; var artists: [ArtistInfo]? = nil; var podcasts: [Podcast]? = nil; var error: String? = nil }

@@ -1,0 +1,244 @@
+diff --git a/device.go b/device.go
+index 2db79f9..b9ec864 100644
+--- a/device.go
++++ b/device.go
+@@ -19,6 +19,11 @@ type DeviceCallbacks struct {
+ 	Data DataProc
+ 	// Stop is called when the device stopped.
+ 	Stop StopProc
++	// DataHook, for a playback device, is a C function of the type malgo_data_hook (malgo.h)
++	// the device's callback runs before Data, with DataHookUser: Data is called only for the
++	// frames it did not write. The device's pUserData then holds the hook.
++	DataHook     unsafe.Pointer
++	DataHookUser unsafe.Pointer
+ }
+ 
+ // Device represents a streaming instance.
+@@ -47,15 +52,31 @@ func InitDevice(context Context, deviceConfig DeviceConfig, deviceCallbacks Devi
+ 	defer release()
+ 
+ 	rawDevice := dev.cptr()
+-	C.goSetDeviceConfigCallbacks(&devConfigC)
++	var hook unsafe.Pointer
++	if deviceCallbacks.DataHook != nil {
++		hook = C.goSetDeviceConfigHook(&devConfigC, deviceCallbacks.DataHook, deviceCallbacks.DataHookUser)
++		if hook == nil {
++			dev.free()
++			return nil, ErrOutOfMemory
++		}
++	} else {
++		C.goSetDeviceConfigCallbacks(&devConfigC)
++	}
++	if deviceConfig.AAudio.PowerSaving != 0 {
++		C.goAAudioPowerSaving(context.cptr())
++	}
+ 	result := C.ma_device_init(context.cptr(), &devConfigC, rawDevice)
+ 	if result != 0 {
++		C.ma_free(hook, nil)
+ 		dev.free()
+ 		return nil, errorFromResult(result)
+ 	}
+ 	deviceMutex.Lock()
+ 	dataCallbacks[rawDevice] = deviceCallbacks.Data
+ 	stopCallbacks[rawDevice] = deviceCallbacks.Stop
++	if hook != nil {
++		dataHooks[rawDevice] = hook
++	}
+ 	deviceMutex.Unlock()
+ 
+ 	return &dev, nil
+@@ -71,6 +92,16 @@ func (dev Device) free() {
+ 	}
+ }
+ 
++// Pause pauses a started AAudio playback stream (on), keeping what it queued and asking for no
++// audio meanwhile, or starts it again; false on other backends, or when AAudio refused.
++func (dev *Device) Pause(on bool) bool {
++	var v C.int
++	if on {
++		v = 1
++	}
++	return C.goDevicePause(dev.cptr(), v) == 0
++}
++
+ // Type returns device type.
+ func (dev *Device) Type() DeviceType {
+ 	return DeviceType(dev.cptr()._type)
+@@ -115,6 +146,17 @@ func (dev *Device) PlaybackInternalSampleRate() uint32 {
+ 	return uint32(dev.cptr().playback.internalSampleRate)
+ }
+ 
++// PlaybackInternalPeriodSizeInFrames returns the period size negotiated with the audio
++// device, in frames at the internal sample rate.
++func (dev *Device) PlaybackInternalPeriodSizeInFrames() uint32 {
++	return uint32(dev.cptr().playback.internalPeriodSizeInFrames)
++}
++
++// PlaybackInternalPeriods returns the number of periods negotiated with the audio device.
++func (dev *Device) PlaybackInternalPeriods() uint32 {
++	return uint32(dev.cptr().playback.internalPeriods)
++}
++
+ // CaptureInternalFormat returns the sample format negotiated with the audio
+ // backend for capture. This may differ from CaptureFormat() when the backend
+ // performs format conversion internally.
+@@ -181,13 +223,17 @@ func (dev *Device) Uninit() {
+ 	deviceMutex.Lock()
+ 	delete(dataCallbacks, rawDevice)
+ 	delete(stopCallbacks, rawDevice)
++	hook := dataHooks[rawDevice]
++	delete(dataHooks, rawDevice)
+ 	deviceMutex.Unlock()
+ 
+ 	C.ma_device_uninit(rawDevice)
++	C.ma_free(hook, nil)
+ 	dev.free()
+ }
+ 
+ var deviceMutex sync.Mutex
++var dataHooks = make(map[*C.ma_device]unsafe.Pointer)
+ var dataCallbacks = make(map[*C.ma_device]DataProc)
+ var stopCallbacks = make(map[*C.ma_device]StopProc)
+ 
+diff --git a/device_config.go b/device_config.go
+index 210a107..08db75a 100644
+--- a/device_config.go
++++ b/device_config.go
+@@ -94,6 +94,7 @@ func DefaultDeviceConfig(deviceType DeviceType) DeviceConfig {
+ 	deviceConfig.AAudio.AllowedCapturePolicy = AAudioAllowedCapturePolicy(config.aaudio.allowedCapturePolicy)
+ 	deviceConfig.AAudio.NoAutoStartAfterReroute = uint32(config.aaudio.noAutoStartAfterReroute)
+ 	deviceConfig.AAudio.EnableCompatibilityWorkarounds = uint32(config.aaudio.enableCompatibilityWorkarounds)
++	deviceConfig.AAudio.AllowSetBufferCapacity = uint32(config.aaudio.allowSetBufferCapacity)
+ 
+ 	return deviceConfig
+ }
+@@ -177,6 +178,7 @@ func (d *DeviceConfig) toC() (C.ma_device_config, func()) {
+ 	deviceConfig.aaudio.allowedCapturePolicy = C.ma_aaudio_allowed_capture_policy(d.AAudio.AllowedCapturePolicy)
+ 	deviceConfig.aaudio.noAutoStartAfterReroute = C.ma_bool32(d.AAudio.NoAutoStartAfterReroute)
+ 	deviceConfig.aaudio.enableCompatibilityWorkarounds = C.ma_bool32(d.AAudio.EnableCompatibilityWorkarounds)
++	deviceConfig.aaudio.allowSetBufferCapacity = C.ma_bool32(d.AAudio.AllowSetBufferCapacity)
+ 
+ 	return deviceConfig, func() {
+ 		for _, release := range releasers {
+@@ -239,4 +241,8 @@ type AAudioDeviceConfig struct {
+ 	AllowedCapturePolicy           AAudioAllowedCapturePolicy
+ 	NoAutoStartAfterReroute        uint32
+ 	EnableCompatibilityWorkarounds uint32
++	AllowSetBufferCapacity         uint32
++	// PowerSaving has the context open its streams that ask for no performance mode in AAudio's
++	// power-saving mode (the deep-buffer output), from this device on. Not passed to miniaudio.
++	PowerSaving uint32
+ }
+diff --git a/malgo.h b/malgo.h
+index 5c0682e..d305c4f 100644
+--- a/malgo.h
++++ b/malgo.h
+@@ -14,6 +14,17 @@ extern void goDataCallback(ma_device *pDevice, void *pOutput, void *pInput, ma_u
+ extern void goStopCallback(ma_device* pDevice);
+ void goSetDeviceConfigCallbacks(ma_device_config* pConfig);
+ 
++// A data hook is a C function the playback callback runs first: it writes up to frameCount
++// frames to pOutput and returns how many it wrote; Go's data callback is called for the rest
++// only, so a hook that has the audio ready keeps the callback out of Go.
++typedef ma_uint32 (*malgo_data_hook)(void* pUser, void* pOutput, ma_uint32 frameCount);
++void* goSetDeviceConfigHook(ma_device_config* pConfig, void* hook, void* pUser);
++
++// AAudio (Android): streams the context opens without a performance mode ask for power saving,
++// and a playback stream pauses keeping what it queued (0 when done).
++void goAAudioPowerSaving(ma_context* pContext);
++int goDevicePause(ma_device* pDevice, int on);
++
+ #ifdef __cplusplus
+ }
+ #endif
+diff --git a/miniaudio.c b/miniaudio.c
+index 32b808f..876fcd8 100644
+--- a/miniaudio.c
++++ b/miniaudio.c
+@@ -27,3 +27,86 @@ void goSetDeviceConfigCallbacks(ma_device_config* pConfig) {
+     pConfig->dataCallback = goDataCallbackWrapper;
+     pConfig->stopCallback = goStopCallback;
+ }
++
++typedef struct {
++    malgo_data_hook hook;
++    void *pUser;
++} malgo_hook;
++
++static void goDataHookWrapper(ma_device *pDevice,
++                              void *pOutput, const void *pInput,
++                              ma_uint32 frames)
++{
++    malgo_hook *h = (malgo_hook *)pDevice->pUserData;
++    ma_uint32 done = h->hook(h->pUser, pOutput, frames);
++    if (done < frames) {
++        ma_uint32 bpf = ma_get_bytes_per_frame(pDevice->playback.format, pDevice->playback.channels);
++        goDataCallback(pDevice, (char *)pOutput + (size_t)done * bpf, (void *)pInput, frames - done);
++    }
++}
++
++// The hook lives in the device's pUserData; the caller frees the returned block after
++// the device is uninitialized.
++void* goSetDeviceConfigHook(ma_device_config* pConfig, void* hook, void* pUser) {
++    malgo_hook *h = ma_malloc(sizeof(malgo_hook), NULL);
++    if (h == NULL) {
++        return NULL;
++    }
++    h->hook = (malgo_data_hook)hook;
++    h->pUser = pUser;
++    pConfig->dataCallback = goDataHookWrapper;
++    pConfig->stopCallback = goStopCallback;
++    pConfig->pUserData = h;
++    return h;
++}
++
++#if defined(MA_HAS_AAUDIO)
++// miniaudio opens an AAudio stream in low-latency mode or in none; power saving (the output that
++// wakes less often, the deep buffer) is set through a stand-in for the builder's call.
++static ma_proc malgoSetPerformanceMode;
++
++static void malgoPowerSavingMode(ma_AAudioStreamBuilder* pBuilder, ma_aaudio_performance_mode_t mode) {
++    if (mode == MA_AAUDIO_PERFORMANCE_MODE_NONE) {
++        mode = MA_AAUDIO_PERFORMANCE_MODE_POWER_SAVING;
++    }
++    ((MA_PFN_AAudioStreamBuilder_setPerformanceMode)malgoSetPerformanceMode)(pBuilder, mode);
++}
++
++void goAAudioPowerSaving(ma_context* pContext) {
++    ma_proc cur = pContext->aaudio.AAudioStreamBuilder_setPerformanceMode;
++    if (pContext->backend != ma_backend_aaudio || cur == NULL || cur == (ma_proc)malgoPowerSavingMode) {
++        return;
++    }
++    malgoSetPerformanceMode = cur;
++    pContext->aaudio.AAudioStreamBuilder_setPerformanceMode = (ma_proc)malgoPowerSavingMode;
++}
++
++typedef ma_aaudio_result_t (*malgo_PFN_AAudioStream_requestPause)(ma_AAudioStream* pStream);
++
++// goDevicePause pauses an AAudio playback stream (on) or starts it again: it keeps what it has
++// queued and asks for no audio meanwhile. 0 when done, -1 when not an AAudio stream or refused.
++int goDevicePause(ma_device* pDevice, int on) {
++    static ma_proc requestPause;
++    ma_AAudioStream* pStream;
++    ma_aaudio_result_t r;
++    if (pDevice->pContext->backend != ma_backend_aaudio || pDevice->aaudio.pStreamPlayback == NULL) {
++        return -1;
++    }
++    pStream = (ma_AAudioStream*)pDevice->aaudio.pStreamPlayback;
++    if (on) {
++        if (requestPause == NULL) {
++            requestPause = ma_dlsym(ma_context_get_log(pDevice->pContext), pDevice->pContext->aaudio.hAAudio, "AAudioStream_requestPause");
++        }
++        if (requestPause == NULL) {
++            return -1;
++        }
++        r = ((malgo_PFN_AAudioStream_requestPause)requestPause)(pStream);
++    } else {
++        r = ((MA_PFN_AAudioStream_requestStart)pDevice->pContext->aaudio.AAudioStream_requestStart)(pStream);
++    }
++    return r == 0 ? 0 : -1;
++}
++#else
++void goAAudioPowerSaving(ma_context* pContext) { (void)pContext; }
++int goDevicePause(ma_device* pDevice, int on) { (void)pDevice; (void)on; return -1; }
++#endif

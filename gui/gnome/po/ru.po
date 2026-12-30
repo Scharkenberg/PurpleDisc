@@ -282,9 +282,6 @@ msgstr "Качество потока"
 msgid "Loudness normalization"
 msgstr "Нормализация громкости"
 
-#: src/main.c:1815
-msgid "Even out volume across tracks (ReplayGain)"
-msgstr "Выравнивает громкость треков (ReplayGain)"
 
 #: src/main.c:1825
 msgid "Gapless playback"
@@ -882,33 +879,6 @@ msgstr "Не удалось использовать эту папку загр�
 msgid "Downloads require Deezer Premium"
 msgstr "Для скачивания требуется Deezer Premium"
 
-#: src/main.c:2429
-msgid "Downloading…"
-msgstr "Скачивание…"
-
-#: src/main.c:2357
-#, c-format
-msgid "Saved “%s” to %s"
-msgstr "«%s» сохранён в %s"
-
-#: src/main.c:2359
-#, c-format
-msgid "Saved to %s"
-msgstr "Сохранено в %s"
-
-#: src/main.c:2361
-msgid "Download complete"
-msgstr "Скачивание завершено"
-
-#: src/main.c:2363
-#, c-format
-msgid "Download failed: %s"
-msgstr "Не удалось скачать: %s"
-
-#: src/main.c:2364
-msgid "Couldn't download that track"
-msgstr "Не удалось скачать трек"
-
 #: src/main.c:5203
 msgid "Free account · standard quality (128 kbps)"
 msgstr "Аккаунт Free · стандартное качество (128 kbps)"
@@ -933,10 +903,6 @@ msgstr "Учёт прослушиваний"
 #: src/main.c:1839
 msgid "Don't report my plays"
 msgstr "Не сообщать о моих прослушиваниях"
-
-#: src/main.c:1842
-msgid "Purple Disc plays no ads. It reports your plays to Deezer as Deezer's own player does, which credits the artists. Turning this on stops that: artists get no credit for those plays, and it breaks Deezer's terms of use. Use at your own risk."
-msgstr "Purple Disc не показывает рекламу. Он сообщает Deezer о ваших прослушиваниях, как плеер Deezer, и так они засчитываются исполнителям. Если включить этот параметр, этого не будет: исполнители не получат эти прослушивания в зачёт, а условия использования Deezer будут нарушены. На ваш риск."
 
 #: data/dev.scharkenberg.PurpleDisc.desktop.in:3
 msgid "PurpleDisc"
@@ -971,26 +937,12 @@ msgid "Download playlist"
 msgstr "Скачать плейлист"
 
 #: src/main.c
-msgid "Downloading album…"
-msgstr "Загрузка альбома…"
-
-#: src/main.c
-msgid "Downloading playlist…"
-msgstr "Загрузка плейлиста…"
-
-#: src/main.c
-msgid "no tracks were saved"
-msgstr "ни один трек не сохранён"
-
-#: src/main.c
 msgid "Stream cache (MB)"
 msgstr "Кэш потока (МБ)"
 
 #: src/main.c
-msgid ""
-"Cache streams on disk to save data (0 = off). Takes effect at the next "
-"launch."
-msgstr ""
+msgid "Keeps the streams you play on disk so they don't download again (0 = off). A change applies at once."
+msgstr "Сохраняет прослушанное на диске, чтобы не скачивать заново (0 = выкл.). Изменение действует сразу."
 
 #: src/main.c
 msgid "Recently played"
@@ -1001,34 +953,13 @@ msgid "No listening history yet"
 msgstr "Истории прослушивания пока нет"
 
 #: src/main.c
-msgid "Listening stats (last 30 days)"
-msgstr "Статистика прослушивания (за последние 30 дней)"
-
-#: src/main.c
-msgid "Total listening time"
-msgstr "Общее время прослушивания"
-
-#: src/main.c
 msgid "Top artists"
 msgstr "Топ исполнителей"
 
 #: src/main.c
 #, c-format
-msgid "Saved %d tracks, %d failed"
-msgstr "Сохранено %d треков, не удалось %d"
-
-#: src/main.c
-#, c-format
 msgid "%lld h %lld min"
 msgstr "%lld ч %lld мин"
-
-#: src/main.c
-#, c-format
-msgid "Saved %d track to %s"
-msgid_plural "Saved %d tracks to %s"
-msgstr[0] "Сохранено %d трек в %s"
-msgstr[1] "Сохранено %d трека в %s"
-msgstr[2] "Сохранено %d треков в %s"
 
 #: src/main.c
 #, c-format
@@ -1164,3 +1095,552 @@ msgstr "Станции"
 
 msgid "This station can't be played."
 msgstr "Эту станцию нельзя воспроизвести."
+
+msgid "Search in this list"
+msgstr "Поиск в этом списке"
+
+msgid "Default order"
+msgstr "Порядок по умолчанию"
+
+msgid "Title A–Z"
+msgstr "Название А–Я"
+
+msgid "Artist A–Z"
+msgstr "Исполнитель А–Я"
+
+msgid "Album A–Z"
+msgstr "Альбом А–Я"
+
+msgid "Recently added"
+msgstr "Недавно добавленные"
+
+msgid "Length"
+msgstr "Длительность"
+
+msgid "Sort"
+msgstr "Сортировка"
+
+msgid "Stats"
+msgstr "Статистика"
+
+msgid "Listening time"
+msgstr "Время прослушивания"
+
+msgid "Top albums"
+msgstr "Топ альбомов"
+
+msgid "By day of the week"
+msgstr "По дням недели"
+
+msgid "By hour of the day"
+msgstr "По часам"
+
+msgid "Last 4 weeks"
+msgstr "Последние 4 недели"
+
+msgid "Last 6 months"
+msgstr "Последние 6 месяцев"
+
+msgid "This year"
+msgstr "Этот год"
+
+msgid "All time"
+msgstr "За всё время"
+
+msgid "Listening"
+msgstr "Прослушивание"
+
+msgid "Private session"
+msgstr "Приватный сеанс"
+
+msgid "Keep my newest liked tracks offline"
+msgstr "Хранить офлайн мои последние любимые треки"
+
+msgid "Scrobbling"
+msgstr "Скробблинг"
+
+msgid "User token"
+msgstr "Токен пользователя"
+
+#, c-format
+msgid "Connected as %s"
+msgstr "Подключено как %s"
+
+msgid "Disconnect"
+msgstr "Отключить"
+
+msgid "Connect"
+msgstr "Подключить"
+
+msgid "Private session: nothing is recorded"
+msgstr "Приватный сеанс: ничего не записывается"
+
+msgid "My Deezer Year"
+msgstr "My Deezer Year"
+
+msgid "Curious to know which favorites made it into your recap?"
+msgstr "Хотите узнать, что из любимого попало в ваши итоги?"
+
+msgid "Open"
+msgstr "Открыть"
+
+msgid "Close"
+msgstr "Закрыть"
+
+msgid "No My Deezer Year right now."
+msgstr "My Deezer Year сейчас недоступен."
+
+#, c-format
+msgid "My Deezer Year %s"
+msgstr "My Deezer Year %s"
+
+msgid "Dive into your highlight reel"
+msgstr "Посмотрите свои главные моменты"
+
+msgid "Clear queue?"
+msgstr "Очистить очередь?"
+
+msgid "This will clear all upcoming tracks from your queue."
+msgstr "Все следующие треки будут удалены из очереди."
+
+msgid "That user token was not accepted."
+msgstr "Этот токен пользователя не принят."
+
+msgid "Play something and your stats show up here."
+msgstr "Включите что-нибудь, и здесь появится ваша статистика."
+
+#, c-format
+msgid "Nothing matches \"%s\"."
+msgstr "Ничего не найдено по запросу «%s»."
+
+msgid "Couldn't load My Deezer Year."
+msgstr "Не удалось загрузить My Deezer Year."
+
+#, c-format
+msgid "%d track"
+msgid_plural "%d tracks"
+msgstr[0] "%d трек"
+msgstr[1] "%d трека"
+msgstr[2] "%d треков"
+
+#: src/main.c
+msgid "Go to album"
+msgstr "Перейти к альбому"
+
+#: src/main.c
+msgid "All genres"
+msgstr "Все жанры"
+
+#: src/main.c
+msgid "Episode speed"
+msgstr "Скорость эпизодов"
+
+#: src/main.c
+msgid "Open Deezer settings"
+msgstr "Открыть настройки Deezer"
+
+#: src/main.c
+msgid "Not available right now."
+msgstr "Сейчас недоступно."
+
+#: src/main.c
+msgid "Sign out"
+msgstr "Выйти"
+
+#: src/main.c
+msgid "Sign out this device?"
+msgstr "Выйти на этом устройстве?"
+
+#: src/main.c
+#, c-format
+msgid "%s recap unlocked!"
+msgstr "Итоги за %s доступны!"
+
+#: src/main.c
+msgid "A group's link"
+msgstr "Ссылка на группу"
+
+#: src/main.c
+msgid "AI-generated music is excluded from Flow, mixes, and Deezer playlists."
+msgstr "Музыка, созданная ИИ, не попадает во Flow, миксы и плейлисты Deezer."
+
+#: src/main.c
+msgid "Biography"
+msgstr "Биография"
+
+#: src/main.c
+msgid "Concerts"
+msgstr "Концерты"
+
+#: src/main.c
+msgid "Create a group"
+msgstr "Создать группу"
+
+#: src/main.c
+msgid "Create your first group"
+msgstr "Создайте свою первую группу"
+
+#: src/main.c
+msgid "Dive into your full recap"
+msgstr "Посмотрите свои итоги целиком"
+
+#: src/main.c
+msgid "Generate a playlist with words"
+msgstr "Создайте плейлист по словам"
+
+#: src/main.c
+msgid "Group mix"
+msgstr "Микс группы"
+
+#: src/main.c
+msgid "Group playlist"
+msgstr "Плейлист группы"
+
+#: src/main.c
+msgid "Hide AI-generated music from search results"
+msgstr "Скрывать музыку, созданную ИИ, в результатах поиска"
+
+#: src/main.c
+msgid "Invite friends"
+msgstr "Пригласить друзей"
+
+#: src/main.c
+msgid "Join group"
+msgstr "Вступить в группу"
+
+#: src/main.c
+msgid "Launch a music quiz"
+msgstr "Начать музыкальную викторину"
+
+#: src/main.c
+msgid "Leave the group"
+msgstr "Выйти из группы"
+
+#: src/main.c
+msgid "Manage AI content"
+msgstr "Управление ИИ-контентом"
+
+#: src/main.c
+msgid "Music quizzes"
+msgstr "Музыкальные викторины"
+
+#: src/main.c
+msgid "Music Together"
+msgstr "Music Together"
+
+#: src/main.c
+msgid "My Deezer Month"
+msgstr "My Deezer Month"
+
+#: src/main.c
+msgid "New mix"
+msgstr "Новый микс"
+
+#: src/main.c
+msgid "New releases"
+msgstr "Новинки"
+
+#: src/main.c
+msgid "Notifications"
+msgstr "Уведомления"
+
+#: src/main.c
+msgid "Other versions"
+msgstr "Другие версии"
+
+#: src/main.c
+msgid "Playlist with AI"
+msgstr "Плейлист с ИИ"
+
+#: src/main.c
+msgid "Report a problem"
+msgstr "Сообщить о проблеме"
+
+#: src/main.c
+msgid "Reset"
+msgstr "Сбросить"
+
+#: src/main.c
+msgid "Save"
+msgstr "Сохранить"
+
+#: src/main.c
+#, c-format
+msgid "Select genres for Flow %s"
+msgstr "Выберите жанры для Flow «%s»"
+
+#: src/main.c
+msgid "Test your music knowledge!"
+msgstr "Проверьте свои знания музыки!"
+
+#: src/main.c
+msgid "Thanks for your feedback!"
+msgstr "Спасибо за отзыв!"
+
+#: src/main.c
+msgid "The group mix comes once a friend joins."
+msgstr "Микс группы появится, когда вступит друг."
+
+#: src/main.c
+msgid "Tune this Flow"
+msgstr "Настроить этот Flow"
+
+#: src/main.c
+msgid "You currently have no notifications."
+msgstr "Сейчас у вас нет уведомлений."
+
+#: src/main.c
+#, c-format
+msgid "You didn't stream enough in %s"
+msgstr "В %s вы слушали слишком мало"
+
+msgid "Discover"
+msgstr "Обзор"
+
+msgid "%lld of %lld"
+msgstr "%1$lld из %2$lld"
+
+msgid "%s left"
+msgstr "Осталось %s"
+
+msgid "Albums, playlists and tracks you make available offline appear here."
+msgstr "Здесь появятся альбомы, плейлисты и треки, доступные офлайн."
+
+msgid "All"
+msgstr "Все"
+
+msgid "Any age"
+msgstr "Без ограничения"
+
+msgid "Author"
+msgstr "Автор"
+
+msgid "Clear cache"
+msgstr "Очистить кэш"
+
+msgid "Clear recent searches"
+msgstr "Очистить недавние запросы"
+
+msgid "Collaborative"
+msgstr "Совместный"
+
+msgid "Composer"
+msgstr "Композитор"
+
+msgid "Copyright"
+msgstr "Авторские права"
+
+msgid "Description"
+msgstr "Описание"
+
+msgid "Don't recommend explicit content"
+msgstr "Не рекомендовать"
+
+msgid "Don't recommend this artist"
+msgstr "Не рекомендовать этого исполнителя"
+
+msgid "Don't recommend this track"
+msgstr "Не рекомендовать этот трек"
+
+msgid "Download failed"
+msgstr "Не удалось загрузить"
+
+msgid "Downloaded %s"
+msgstr "%s загружено"
+
+msgid "Downloaded: %d, failed: %d"
+msgstr "Загружено: %1$d, ошибок: %2$d"
+
+msgid "Downloading “%s”…"
+msgstr "Загрузка «%s»…"
+
+msgid "Edit details"
+msgstr "Изменить сведения"
+
+msgid "Got it. We won't recommend this track again"
+msgstr "Понятно. Мы больше не будем рекомендовать этот трек"
+
+msgid "Hide explicit content"
+msgstr "Скрывать"
+
+msgid "Home holds no more pins"
+msgstr "На главной больше нет места"
+
+msgid "Language"
+msgstr "Язык"
+
+msgid "Liked on %s"
+msgstr "Понравилось %s"
+
+msgid "Mark as played"
+msgstr "Отметить как прослушанный"
+
+msgid "Mark as unplayed"
+msgstr "Отметить как непрослушанный"
+
+msgid "Name"
+msgstr "Название"
+
+msgid "Offline"
+msgstr "Офлайн"
+
+msgid "Offline mode"
+msgstr "Офлайн-режим"
+
+msgid "One player at a time"
+msgstr "Один плеер за раз"
+
+msgid "Other contributors"
+msgstr "Другие участники"
+
+msgid "Pin to Home"
+msgstr "Закрепить на главной"
+
+msgid "Pinned"
+msgstr "Закреплённое"
+
+msgid "Played"
+msgstr "Прослушано"
+
+msgid "Playing in another player"
+msgstr "Играет в другом плеере"
+
+msgid "Private"
+msgstr "Личный"
+
+msgid "Recent searches"
+msgstr "Недавние запросы"
+
+msgid "Recently picked"
+msgstr "Недавно открытые"
+
+msgid "Released"
+msgstr "Дата выхода"
+
+msgid "Remove from offline"
+msgstr "Убрать из офлайна"
+
+msgid "Remove from search history"
+msgstr "Удалить из истории поиска"
+
+msgid "Remove unplayed tracks after"
+msgstr "Удалять непрослушанные треки через"
+
+msgid "Save as playlist"
+msgstr "Сохранить как плейлист"
+
+msgid "Saved as %s"
+msgstr "Сохранено как «%s»"
+
+msgid "Saving “%s” for offline…"
+msgstr "Сохранение «%s» для офлайн…"
+
+msgid "Show explicit content"
+msgstr "Показывать"
+
+msgid "Stream cache"
+msgstr "Кэш потоков"
+
+msgid "System"
+msgstr "Как в системе"
+
+msgid "Track"
+msgstr "Трек"
+
+msgid "Track details"
+msgstr "Сведения о треке"
+
+msgid "Tracks"
+msgstr "Треки"
+
+msgid "Try again later."
+msgstr "Повторите попытку позже."
+
+msgid "Unpin from Home"
+msgstr "Открепить с главной"
+
+msgid "Waiting…"
+msgstr "В очереди…"
+
+msgid "Edit details…"
+msgstr "Изменить сведения…"
+
+msgid "Canceled"
+msgstr "Отменено"
+
+msgid "Cache cleared"
+msgstr "Кэш очищен"
+
+msgid "Cache folder"
+msgstr "Папка кэша"
+
+msgid "Choose…"
+msgstr "Выбрать…"
+
+msgid "Couldn't create a group"
+msgstr "Не удалось создать группу"
+
+msgid "Couldn't join that group"
+msgstr "Не удалось присоединиться к группе"
+
+msgid "Couldn't leave the group"
+msgstr "Не удалось выйти из группы"
+
+msgid "Couldn't make a new mix"
+msgstr "Не удалось создать новый микс"
+
+msgid "Couldn't play this track"
+msgstr "Не удалось воспроизвести этот трек"
+
+msgid "Default folder"
+msgstr "Папка по умолчанию"
+
+msgid "More"
+msgstr "Ещё"
+
+msgid "Nothing downloaded yet"
+msgstr "Пока ничего не скачано"
+
+msgid "Nothing saved yet"
+msgstr "Пока ничего не сохранено."
+
+msgid "Offline music"
+msgstr "Офлайн-музыка"
+
+msgid "Remove from this playlist"
+msgstr "Убрать из этого плейлиста"
+
+msgid "The language changes at the next start."
+msgstr "Язык изменится при следующем запуске."
+
+msgid "%d day"
+msgid_plural "%d days"
+msgstr[0] "%d день"
+msgstr[1] "%d дня"
+msgstr[2] "%d дней"
+
+msgid "%d new notification"
+msgid_plural "%d new notifications"
+msgstr[0] "%d новое уведомление"
+msgstr[1] "%d новых уведомления"
+msgstr[2] "%d новых уведомлений"
+
+msgid "%g minute"
+msgid_plural "%g minutes"
+msgstr[0] "%g минута"
+msgstr[1] "%g минуты"
+msgstr[2] "%g минут"
+
+msgid "%g second"
+msgid_plural "%g seconds"
+msgstr[0] "%g секунда"
+msgstr[1] "%g секунды"
+msgstr[2] "%g секунд"
+
+#: src/main.c
+msgid "Who's listening?"
+msgstr "Кто слушает?"
+
+#: src/main.c
+msgid "Could not switch to this profile. You are still in the previous one."
+msgstr "Не удалось переключиться на этот профиль. Вы остаётесь в прежнем профиле."

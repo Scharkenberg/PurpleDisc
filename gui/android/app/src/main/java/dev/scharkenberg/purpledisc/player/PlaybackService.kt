@@ -16,6 +16,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.common.MediaItem
@@ -106,6 +107,8 @@ class PlaybackService : MediaLibraryService() {
         )
         val launch = packageManager.getLaunchIntentForPackage(packageName) ?: packageManager.getLeanbackLaunchIntentForPackage(packageName)
         val s = MediaLibrarySession.Builder(this, EnginePlayer(c), Callback(c, AutoLibrary(this, c)))
+            // Covers through the engine, once per track (CacheBitmapLoader keeps the last).
+            .setBitmapLoader(CacheBitmapLoader(EngineBitmapLoader(scope)))
             .apply {
                 launch?.let { setSessionActivity(PendingIntent.getActivity(this@PlaybackService, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)) }
             }
@@ -130,10 +133,16 @@ class PlaybackService : MediaLibraryService() {
                 .distinctUntilChanged()
                 .collect(::setNoisy)
         }
-        // The home-screen widget follows the track and play/pause.
+        // The Quick Settings tile follows the track and play/pause; the home-screen widget also
+        // the heart. Nothing else draws either: no timer.
         scope.launch {
             c.state.distinctUntilChanged { a, b -> a.current == b.current && a.isPlaying == b.isPlaying }
-                .collect { PlayerWidget.update(this@PlaybackService, it) }
+                .collect { PlayTile.refresh(this@PlaybackService) }
+        }
+        scope.launch {
+            c.state.distinctUntilChanged { a, b -> a.current == b.current && a.isPlaying == b.isPlaying && a.shuffle == b.shuffle && a.repeatMode == b.repeatMode }
+                .combine(Favorites.ids) { st, ids -> st to ids }
+                .collect { (st, ids) -> PlayerWidget.update(this@PlaybackService, st, ids) }
         }
     }
 
@@ -173,6 +182,11 @@ class PlaybackService : MediaLibraryService() {
     // The notification and the system's media controls; Bluetooth and other apps get no heart.
     private fun trusted(controller: MediaSession.ControllerInfo) =
         controller.isTrusted || controller.packageName == packageName
+
+    // Who may browse and search the library and history: trusted controllers, the car and the
+    // Assistant. Any other app that binds the service gets playback commands only.
+    private fun mayBrowse(controller: MediaSession.ControllerInfo) =
+        trusted(controller) || controller.packageName in BROWSERS
 
     // What the buttons show for the playing item: liked or not, and whether it is a station;
     // null for an episode or nothing.
@@ -263,7 +277,9 @@ class PlaybackService : MediaLibraryService() {
             session: MediaLibrarySession,
             browser: MediaSession.ControllerInfo,
             params: LibraryParams?,
-        ): ListenableFuture<LibraryResult<MediaItem>> = Futures.immediateFuture(LibraryResult.ofItem(library.root(), params))
+        ): ListenableFuture<LibraryResult<MediaItem>> = Futures.immediateFuture(
+            if (mayBrowse(browser)) LibraryResult.ofItem(library.root(), params) else LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED),
+        )
 
         override fun onGetChildren(
             session: MediaLibrarySession,
@@ -273,7 +289,8 @@ class PlaybackService : MediaLibraryService() {
             pageSize: Int,
             params: LibraryParams?,
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = future {
-            val all = library.children(parentId) ?: return@future LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
+            if (!mayBrowse(browser)) return@future LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED)
+            val all = library.children(parentId, page) ?: return@future LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
             val from = (page * pageSize).coerceAtMost(all.size)
             LibraryResult.ofItemList(all.subList(from, (from + pageSize).coerceAtMost(all.size)), params)
         }
@@ -284,6 +301,7 @@ class PlaybackService : MediaLibraryService() {
             query: String,
             params: LibraryParams?,
         ): ListenableFuture<LibraryResult<Void>> = future {
+            if (!mayBrowse(browser)) return@future LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED)
             session.notifySearchResultChanged(browser, query, library.search(query).size, params)
             LibraryResult.ofVoid()
         }
@@ -296,7 +314,8 @@ class PlaybackService : MediaLibraryService() {
             pageSize: Int,
             params: LibraryParams?,
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = future {
-            val all = library.search(query)
+            if (!mayBrowse(browser)) return@future LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED)
+            val all = library.searched(query) ?: library.search(query) // onSearch just ran it
             val from = (page * pageSize).coerceAtMost(all.size)
             LibraryResult.ofItemList(all.subList(from, (from + pageSize).coerceAtMost(all.size)), params)
         }
@@ -310,6 +329,7 @@ class PlaybackService : MediaLibraryService() {
             startIndex: Int,
             startPositionMs: Long,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = future {
+            if (!mayBrowse(controller)) throw SecurityException("not a media browser of this app")
             val played = library.play(mediaItems)
             if (played.isEmpty()) throw IllegalArgumentException("nothing to play")
             MediaSession.MediaItemsWithStartPosition(played, 0, 0L)
@@ -319,7 +339,10 @@ class PlaybackService : MediaLibraryService() {
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
             mediaItems: MutableList<MediaItem>,
-        ): ListenableFuture<MutableList<MediaItem>> = future { library.play(mediaItems).toMutableList() }
+        ): ListenableFuture<MutableList<MediaItem>> = future {
+            if (!mayBrowse(controller)) throw SecurityException("not a media browser of this app")
+            library.play(mediaItems).toMutableList()
+        }
 
         override fun onCustomCommand(
             session: MediaSession,
@@ -364,6 +387,12 @@ class PlaybackService : MediaLibraryService() {
         @Volatile var running = false
             private set
 
+        // Android Auto (and its desktop head unit), the car's Assistant and the phone's.
+        private val BROWSERS = setOf(
+            "com.google.android.projection.gearhead",
+            "com.google.android.carassistant",
+            "com.google.android.googlequicksearchbox",
+        )
         private const val LIKE_ACTION = "dev.scharkenberg.purpledisc.LIKE"
         private val LIKE = SessionCommand(LIKE_ACTION, Bundle.EMPTY)
         private const val BAN_ACTION = "dev.scharkenberg.purpledisc.BAN"

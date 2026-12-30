@@ -69,7 +69,7 @@ xcodebuild -project PurpleDisc.xcodeproj -scheme PurpleDisc \
   -destination 'generic/platform=iOS' -configuration Release -derivedDataPath build \
   -allowProvisioningUpdates \
   DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic \
-  "${ENTITLEMENTS_OVERRIDE[@]}" build
+  ${ENTITLEMENTS_OVERRIDE[@]+"${ENTITLEMENTS_OVERRIDE[@]}"} build # empty-safe under set -u on bash 3.2
 
 APP="$IOS_DIR/build/Build/Products/Release-iphoneos/PurpleDisc.app"
 [[ -d "$APP" ]] || { echo "error: build produced no app at $APP" >&2; exit 1; }

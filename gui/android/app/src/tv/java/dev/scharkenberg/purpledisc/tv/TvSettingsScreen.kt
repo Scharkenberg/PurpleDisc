@@ -59,9 +59,24 @@ import dev.scharkenberg.purpledisc.engine.ConnectDevice
 import dev.scharkenberg.purpledisc.engine.Engine
 import dev.scharkenberg.purpledisc.engine.WebRemoteInfo
 import dev.scharkenberg.purpledisc.ui.components.deviceTypeLabel
+import dev.scharkenberg.purpledisc.ui.screens.PairDialog
+import dev.scharkenberg.purpledisc.ui.screens.PairingHostDialog
 import dev.scharkenberg.purpledisc.ui.screens.SOURCE_URL
 import dev.scharkenberg.purpledisc.ui.theme.DeezerPurple
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import android.widget.Toast
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 
 /**
  * TV settings: audio, Purple Disc Connect (make this device reachable + phone
@@ -69,7 +84,11 @@ import kotlinx.coroutines.launch
  * D-pad focusable; toggles flip on the center button.
  */
 @Composable
-fun TvSettingsScreen(account: Account?, onLogout: () -> Unit, onMore: () -> Unit) {
+fun TvSettingsScreen(account: Account?, onLogout: () -> Unit, onMore: () -> Unit, onSwitchProfile: suspend (String) -> Boolean = { false }) {
+    // A Family plan's members, when there are any: who listens here (the phone's picker).
+    val profiles by androidx.compose.runtime.produceState(emptyList<dev.scharkenberg.purpledisc.engine.Engine.FamilyProfile>(), account?.userId) { value = dev.scharkenberg.purpledisc.engine.Engine.profiles() }
+    var picking by remember { mutableStateOf(false) }
+    if (picking) dev.scharkenberg.purpledisc.ui.screens.ProfilePicker(profiles, onSwitchProfile, onDismiss = { picking = false })
     val context = LocalContext.current
     val prefs = remember(context) { Prefs(context) }
     val scope = rememberCoroutineScope()
@@ -78,17 +97,17 @@ fun TvSettingsScreen(account: Account?, onLogout: () -> Unit, onMore: () -> Unit
     var replayGain by remember { mutableStateOf(Engine.replayGain()) }
     var gapless by remember { mutableStateOf(Engine.gapless()) }
     var afterSearch by remember { mutableStateOf(Engine.afterSearch()) }
-    var mediaCacheMb by remember { mutableStateOf(Engine.mediaCacheMB()) }
+    // media.json is read off the main thread, not in composition.
+    var mediaCacheMb by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) { mediaCacheMb = withContext(Dispatchers.IO) { Engine.mediaCacheMB() } }
     var sleepSel by remember {
         mutableStateOf(
-            when {
-                // The choices below: Off, the minutes, then the track's end.
-                Engine.sleepEndOfTrack() -> SLEEP_MINUTES.size + 1
-                Engine.sleepActive() -> {
-                    val left = Engine.sleepRemainingMs() / 60_000L
-                    SLEEP_MINUTES.indexOfFirst { it >= left }.let { if (it < 0) SLEEP_MINUTES.size else it + 1 }
-                }
-                else -> 0
+            // The engine's rule for the running timer's choice (0 none, -1 the track's end, else
+            // minutes), as a pill: Off, the minutes, then the track's end.
+            when (val m = Engine.sleepChoice()) {
+                0 -> 0
+                -1 -> SLEEP_MINUTES.size + 1
+                else -> SLEEP_MINUTES.indexOf(m).let { if (it < 0) SLEEP_MINUTES.size else it + 1 }
             },
         )
     }
@@ -108,6 +127,18 @@ fun TvSettingsScreen(account: Account?, onLogout: () -> Unit, onMore: () -> Unit
     var scanning by remember { mutableStateOf(false) }
     var connected by remember { mutableStateOf(Engine.connectedDevice()) }
     var updateText by remember { mutableStateOf("") }
+    var pairing by remember { mutableStateOf<ConnectDevice?>(null) }
+    var requirePairing by remember { mutableStateOf(false) }
+    var pairingHost by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { requirePairing = Engine.requirePairing() }
+
+    fun connect(d: ConnectDevice) {
+        scope.launch {
+            if (Engine.connectDevice(d.addr)) connected = Engine.connectedDevice()
+            else if (Engine.connectNeedsPairing()) pairing = d
+            else Toast.makeText(context, context.getString(R.string.connect_failed), Toast.LENGTH_SHORT).show()
+        }
+    }
 
     fun rescanDevices() {
         if (scanning) return
@@ -122,14 +153,14 @@ fun TvSettingsScreen(account: Account?, onLogout: () -> Unit, onMore: () -> Unit
         }
     }
 
-    LaunchedEffect(phoneRemote) {
-        if (phoneRemote) {
-            remoteInfo = Engine.webRemoteInfo()
-            remoteQr = Engine.webRemoteQRPng()
-        } else {
-            remoteInfo = null; remoteQr = null
-        }
+    // Read on entry; the switch reads them again once the engine has turned the remote on or off.
+    suspend fun readRemote(on: Boolean) {
+        remoteInfo = if (on) Engine.webRemoteInfo() else null
+        remoteQr = if (on) Engine.webRemoteQRPng() else null
     }
+    LaunchedEffect(Unit) { readRemote(phoneRemote) }
+    if (pairingHost) PairingHostDialog { pairingHost = false }
+    pairing?.let { d -> PairDialog(d, onDismiss = { pairing = null }) { pairing = null; connect(d) } }
 
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = TvSpace.page),
@@ -168,7 +199,7 @@ fun TvSettingsScreen(account: Account?, onLogout: () -> Unit, onMore: () -> Unit
             }
         }
         item {
-            TvToggleRow("ReplayGain", stringResource(R.string.setting_replaygain_sub), replayGain) {
+            TvToggleRow("ReplayGain", remember { Engine.text("setReplayGainLine") }, replayGain) {
                 replayGain = it; Engine.setReplayGain(it)
             }
         }
@@ -188,6 +219,12 @@ fun TvSettingsScreen(account: Account?, onLogout: () -> Unit, onMore: () -> Unit
                     }
                 }
                 Text(stringResource(R.string.setting_after_search_sub), color = TvPalette.TextDim, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        item {
+            var autoplay by remember { mutableStateOf(Engine.autoplay()) }
+            TvToggleRow(stringResource(R.string.setting_autoplay_title), stringResource(R.string.setting_autoplay_sub), autoplay) {
+                autoplay = it; Engine.setAutoplay(it)
             }
         }
         item {
@@ -215,7 +252,8 @@ fun TvSettingsScreen(account: Account?, onLogout: () -> Unit, onMore: () -> Unit
             val labels = listOf(stringResource(R.string.common_off)) + SLEEP_MINUTES.map { it.toString() } + stringResource(R.string.sleep_end)
             SettingsCard {
                 Text(stringResource(R.string.settings_sleep_timer), color = TvPalette.Text, style = MaterialTheme.typography.titleMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                // The pills wrap at a large text size instead of running out of the card.
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     labels.forEachIndexed { i, label ->
                         TvChoicePill(label, selected = sleepSel == i, enabled = true) {
                             sleepSel = i
@@ -324,7 +362,16 @@ fun TvSettingsScreen(account: Account?, onLogout: () -> Unit, onMore: () -> Unit
             ) {
                 phoneRemote = it
                 prefs.phoneRemoteEnabled = it
-                scope.launch { Engine.setWebRemoteEnabled(it) }
+                scope.launch {
+                    Engine.setWebRemoteEnabled(it)
+                    readRemote(it)
+                    // A server that did not start leaves the switch off, and says so.
+                    if (it && remoteInfo?.enabled != true) {
+                        phoneRemote = false
+                        prefs.phoneRemoteEnabled = false
+                        Toast.makeText(context, context.getString(R.string.phone_remote_failed), Toast.LENGTH_LONG).show()
+                    }
+                }
             }
         }
         if (phoneRemote) {
@@ -352,6 +399,12 @@ fun TvSettingsScreen(account: Account?, onLogout: () -> Unit, onMore: () -> Unit
             }
         }
         item {
+            TvToggleRow(remember { Engine.text("setPairing") }, remember { Engine.text("setPairingLine") }, requirePairing) { on ->
+                scope.launch { requirePairing = Engine.setRequirePairing(on) }
+            }
+        }
+        item { TvActionRow(remember { Engine.text("pairDevice") }, "") { pairingHost = true } }
+        item {
             TvActionRow(
                 stringResource(R.string.tv_play_on_device),
                 when {
@@ -373,9 +426,7 @@ fun TvSettingsScreen(account: Account?, onLogout: () -> Unit, onMore: () -> Unit
                     if (list.isEmpty()) {
                         Text(stringResource(R.string.tv_no_other_devices), color = TvPalette.TextDim, modifier = Modifier.padding(8.dp))
                     } else list.forEach { d ->
-                        TvDeviceRow(d.name.ifBlank { d.addr }, listOfNotNull(deviceTypeLabel(d), d.version.ifBlank { null }?.let { "v$it" }).joinToString(" · "), connected == d.addr) {
-                            scope.launch { if (Engine.connectDevice(d.addr)) connected = Engine.connectedDevice() }
-                        }
+                        TvDeviceRow(d.name.ifBlank { d.addr }, listOfNotNull(deviceTypeLabel(d), d.version.ifBlank { null }?.let { "v$it" }).joinToString(" · "), connected == d.addr) { connect(d) }
                     }
                     TvDeviceRow(if (scanning) stringResource(R.string.tv_searching) else stringResource(R.string.tv_rescan), stringResource(R.string.tv_rescan_sub), selected = false) { rescanDevices() }
                 }
@@ -394,6 +445,9 @@ fun TvSettingsScreen(account: Account?, onLogout: () -> Unit, onMore: () -> Unit
                         color = TvPalette.TextDim,
                     )
                 }
+            }
+            if (profiles.size > 1) {
+                item { TvButton(stringResource(R.string.profile_who) + "  ·  " + (profiles.firstOrNull { it.current }?.name ?: account.name), onClick = { picking = true }) }
             }
             item { TvButton(stringResource(R.string.action_sign_out), onClick = onLogout) }
         }
@@ -427,7 +481,7 @@ fun TvSettingsScreen(account: Account?, onLogout: () -> Unit, onMore: () -> Unit
     }
 }
 
-private val SLEEP_MINUTES = listOf(5, 10, 20, 30, 45, 60)
+private val SLEEP_MINUTES get() = Engine.choices("sleep").filter { it > 0 }.map { it.toInt() } // the engine's, as on the phone
 
 // The after-search choices, in the engine's order.
 private val AFTER_SEARCH_LABELS = listOf("results" to R.string.after_search_results, "none" to R.string.after_search_nothing, "radio" to R.string.after_search_radio)
@@ -454,7 +508,10 @@ private fun TvToggleRow(
     checked: Boolean,
     onToggle: (Boolean) -> Unit,
 ) {
-    TvFocusRow(onClick = { onToggle(!checked) }) { focused ->
+    TvFocusRow(onClick = { onToggle(!checked) }, describe = {
+        toggleableState = androidx.compose.ui.state.ToggleableState(checked)
+        role = Role.Switch
+    }) { focused ->
         Column(Modifier.weight(1f)) {
             Text(title, color = if (focused) Color.White else TvPalette.Text, style = MaterialTheme.typography.titleMedium)
             Text(subtitle, color = TvPalette.TextDim, style = MaterialTheme.typography.bodyMedium)
@@ -482,7 +539,7 @@ private fun TvActionRow(title: String, subtitle: String, onClick: () -> Unit) {
 
 @Composable
 private fun TvDeviceRow(title: String, subtitle: String, selected: Boolean, onClick: () -> Unit) {
-    TvFocusRow(onClick = onClick) { focused ->
+    TvFocusRow(onClick = onClick, describe = { this.selected = selected; role = Role.RadioButton }) { focused ->
         Column(Modifier.weight(1f)) {
             Text(title, color = if (focused || selected) Color.White else TvPalette.Text, style = MaterialTheme.typography.titleMedium)
             if (subtitle.isNotBlank()) Text(subtitle, color = TvPalette.TextDim, style = MaterialTheme.typography.bodyMedium)
@@ -492,8 +549,7 @@ private fun TvDeviceRow(title: String, subtitle: String, selected: Boolean, onCl
 }
 
 // "bass-boost" -> "Bass Boost".
-private fun eqPresetLabel(name: String): String =
-    name.split('-').joinToString(" ") { part -> part.replaceFirstChar { it.uppercase() } }
+private fun eqPresetLabel(name: String): String = Engine.presetLabel(name)
 
 /**
  * One EQ band: a focusable row whose D-pad LEFT/RIGHT adjusts the gain by
@@ -502,18 +558,26 @@ private fun eqPresetLabel(name: String): String =
 @Composable
 private fun TvEqBandRow(label: String, gainDb: Double, onAdjust: (Double) -> Unit) {
     var focused by remember { mutableStateOf(false) }
+    // The bar grows toward the reading end: in Arabic and Hebrew Left raises it.
+    val grow = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1.0 else 1.0
     Row(
         Modifier
             .fillMaxWidth()
             .onFocusChanged { focused = it.isFocused }
+            // TalkBack reads the band and its gain as a slider and can set it.
+            .semantics(mergeDescendants = true) {
+                contentDescription = label
+                progressBarRangeInfo = androidx.compose.ui.semantics.ProgressBarRangeInfo(gainDb.toFloat(), -12f..12f, 24)
+                setProgress { v -> onAdjust(Math.round(v - gainDb).toDouble()); true }
+            }
             .onKeyEvent { ev ->
                 if (ev.type != KeyEventType.KeyDown) return@onKeyEvent false
                 when (ev.key) {
                     Key.DirectionLeft -> {
-                        onAdjust(-1.0); true
+                        onAdjust(-grow); true
                     }
                     Key.DirectionRight -> {
-                        onAdjust(1.0); true
+                        onAdjust(grow); true
                     }
                     else -> false
                 }
@@ -560,12 +624,15 @@ private fun TvEqBandRow(label: String, gainDb: Double, onAdjust: (Double) -> Uni
 @Composable
 private fun TvFocusRow(
     onClick: () -> Unit,
+    // What TalkBack says of the row besides its text: a switch's state, a choice's selection.
+    describe: androidx.compose.ui.semantics.SemanticsPropertyReceiver.() -> Unit = {},
     content: @Composable androidx.compose.foundation.layout.RowScope.(focused: Boolean) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
     Row(
         Modifier
             .fillMaxWidth()
+            .semantics(mergeDescendants = true) { describe() }
             .onFocusChanged { focused = it.isFocused }
             .clip(TvShape.panel)
             .background(if (focused) TvPalette.Highest else TvPalette.Surface)

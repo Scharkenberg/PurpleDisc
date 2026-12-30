@@ -201,7 +201,10 @@ func TestMP3ForwardSeekDoesNotWaitForTheEnd(t *testing.T) {
 	sb := newStreamFile(nil)
 	defer sb.close()
 	_ = sb.write(mp3[:len(mp3)/2])
-	m, err := newMP3Stream(sb)
+	rd := sb.reader()
+	head := readHead(rd, 512)
+	_, _ = rd.Seek(0, io.SeekStart)
+	m, err := newMP3Stream(sb, rd, head)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -244,5 +247,44 @@ func BenchmarkResampleRead(b *testing.B) {
 				}
 			}
 		})
+	}
+}
+
+// errPCM gives its frames, then err.
+type errPCM struct {
+	buf []byte
+	err error
+}
+
+func (e *errPCM) Read(p []byte) (int, error) {
+	if len(e.buf) == 0 {
+		return 0, e.err
+	}
+	n := copy(p, e.buf)
+	e.buf = e.buf[n:]
+	return n, nil
+}
+
+func (e *errPCM) Seek(int64, int) (int64, error) { return 0, nil }
+
+// A source's restart reaches Read's caller once the buffered frames are played, at a
+// resampled rate as at the source's own.
+func TestResampleKeepsSourceError(t *testing.T) {
+	for _, rate := range []int{48000, sampleRate} {
+		rs := newResampleStream(&errPCM{buf: makeConst(500, 1000), err: errLiveRestart}, rate, nil)
+		out := make([]byte, 4096)
+		var err error
+		total := 0
+		for i := 0; i < 100 && err == nil; i++ {
+			var n int
+			n, err = rs.Read(out)
+			total += n
+		}
+		if err != errLiveRestart {
+			t.Fatalf("rate %d: Read ended with %v, want errLiveRestart", rate, err)
+		}
+		if total == 0 {
+			t.Fatalf("rate %d: no frames before the restart", rate)
+		}
 	}
 }

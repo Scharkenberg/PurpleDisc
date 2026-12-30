@@ -2,10 +2,14 @@ package engine
 
 import (
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/audio"
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/config"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/control"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/deezer"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/history"
@@ -185,6 +189,78 @@ func TestWebRemoteOffKeepsConnectHostServer(t *testing.T) {
 	}
 }
 
+// "Continue here" finds the song on a host that requires pairing, with the session it gave.
+func TestTakeOverFromAPairedHost(t *testing.T) {
+	config.SetBaseDir(t.TempDir())
+	t.Cleanup(func() { config.SetBaseDir("") })
+	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/pair":
+			_, _ = w.Write([]byte(`{"token":"sess"}`))
+		case r.Header.Get("X-PurpleDisc-Session") != "sess":
+			http.Error(w, `{"error":"pairing required"}`, http.StatusUnauthorized)
+		default:
+			_, _ = w.Write([]byte(`{"state":"playing","track":{"id":"5"}}`))
+		}
+	}))
+	defer host.Close()
+	if got := takeOver("5", "42", []string{host.URL}); got != "" {
+		t.Fatalf("an unpaired host gave %s", got)
+	}
+	if !PairDevice(host.URL, "123456") {
+		t.Fatal("not paired")
+	}
+	if got := takeOver("5", "42", []string{host.URL}); !strings.Contains(got, `"5"`) {
+		t.Fatalf("a paired host gave %q", got)
+	}
+}
+
+// A paired device keeps its session when the web remote goes off and when a control setting
+// changes the server; "Forget paired devices" ends it.
+func TestPairedDeviceOutlivesTheServer(t *testing.T) {
+	config.SetBaseDir(t.TempDir())
+	t.Cleanup(func() { config.SetBaseDir("") })
+	t.Cleanup(closeControlServer)
+	t.Cleanup(paired.Clear)
+	rebuild := func() *control.Server {
+		ctrlMu.Lock()
+		defer ctrlMu.Unlock()
+		s := rebuildControlServer(control.Config{Token: "secret"}, nil, "127.0.0.1:0")
+		if s == nil {
+			t.Fatal("no loopback server")
+		}
+		waitServing(t, s.Addr())
+		return s
+	}
+	s := rebuild()
+	if text, forget := PairingHost("en"); text != Text("pairOff", "en") || forget != "" {
+		t.Errorf("PairingHost on a loopback server = %q, %q", text, forget)
+	}
+	tok, err := control.NewClient("http://"+s.Addr(), "", "").PairAs(s.DeviceCode(), "TV")
+	if err != nil {
+		t.Fatal(err)
+	}
+	WebRemoteSetEnabled(true)
+	WebRemoteSetEnabled(false)
+	s = rebuild()
+	opens := func() bool {
+		c := control.NewClient("http://"+s.Addr(), "", "")
+		c.SetSession(tok, nil)
+		_, err := c.Status()
+		return err == nil
+	}
+	if !opens() {
+		t.Fatal("the device was dropped with the server")
+	}
+	if text, forget := PairingHost("en"); !strings.HasSuffix(text, "TV") || forget == "" {
+		t.Errorf("PairingHost with a paired device = %q, %q", text, forget)
+	}
+	ForgetPairedDevices()
+	if opens() {
+		t.Error("a forgotten device still controls this one")
+	}
+}
+
 // When Start fails (port already bound) the rebuild returns nil and publishes
 // nothing, so ctrlSrv never holds a listener-less server.
 func TestRebuildControlServerNoDeadPublish(t *testing.T) {
@@ -217,7 +293,7 @@ func TestRebuildControlServerNoDeadPublish(t *testing.T) {
 func TestHostAdvancesBumpsEveryFinish(t *testing.T) {
 	t.Cleanup(resetEngineQueue)
 	t.Cleanup(func() { setCurrentTrack(deezer.Track{}) })
-	setHistoryStore(history.New(filepath.Join(t.TempDir(), "history.jsonl")))
+	useHistoryStore(t, history.New(filepath.Join(t.TempDir(), "history.jsonl")))
 	clearRoutedRemote()
 	SetHostAdvances(true)
 	t.Cleanup(func() { SetHostAdvances(false) })

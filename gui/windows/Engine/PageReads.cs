@@ -17,6 +17,13 @@ internal static class PageReads
         DeezerCore.AudioDevices().Devices, DeezerCore.CurrentAudioDevice(), DeezerCore.ControlConfig(),
         DeezerCore.AdsDisabled(), !signedIn ? new ExplicitContent() : kept ?? DeezerCore.Explicit());
 
+    // Each scrobbling service as it stands (Settings › Scrobbling).
+    public static Scrobbling Scrobble() => DeezerCore.Scrobble();
+
+    // My Deezer Year: whether the Favorites banner shows; whether there is a story, and its year.
+    public static bool RecapBanner() => DeezerCore.DZRecapBanner() != 0;
+    public static (bool Available, int Year) Recap() => (DeezerCore.DZRecapAvailable() != 0, DeezerCore.DZRecapYear());
+    
     // Where downloads go, and the media cache's size, age and use.
     public static StorageReads Storage() => new(
         DeezerCore.DownloadDir(), DeezerCore.MediaCacheMB(), DeezerCore.DZMediaCacheMaxAgeDays(), DeezerCore.MediaCacheStats());

@@ -36,33 +36,20 @@ func TestFlowTunerAndMood(t *testing.T) {
 	}
 }
 
-// Flow moods are read in one query, one flowConfig per mood, in the web
-// player's order.
+// Flows are the account's wheels in one query: moods, then genres, each with its wheel.
 func TestFlowMoods(t *testing.T) {
 	f := &pipeFake{ttl: time.Hour, reply: func(string, map[string]any) string {
-		var b strings.Builder
-		b.WriteString(`{"data":{`)
-		for i, id := range flowMoodIDs {
-			if i > 0 {
-				b.WriteByte(',')
-			}
-			fmt.Fprintf(&b, `"m%d":{"id":%q,"title":"T-%s","visuals":{"dynamicPageIcon":{"id":"i","urls":["u-%s"]}}}`, i, id, id, id)
-		}
-		b.WriteString(`}}`)
-		return b.String()
+		return `{"data":{"me":{"id":"7","flowWheels":{"wheels":[` +
+			`{"id":"mood","title":"Moods","flowConfigs":[{"id":"happy","title":"Happy"},{"id":"chill","title":"Chill"}]},` +
+			`{"id":"genre","title":"Genres","flowConfigs":[{"id":"genre-rock","title":"Rock"}]}]}}}}`
 	}}
 	got, err := f.client().FlowMoods()
-	if err != nil || len(got) != len(flowMoodIDs) {
+	want := []FlowMood{{"happy", "Happy", "Moods"}, {"chill", "Chill", "Moods"}, {"genre-rock", "Rock", "Genres"}}
+	if err != nil || fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("%+v, %v", got, err)
 	}
-	for i, m := range got {
-		id := flowMoodIDs[i]
-		if m != (FlowMood{ID: id, Title: "T-" + id}) {
-			t.Fatalf("mood %d: %+v", i, m)
-		}
-	}
-	if len(f.ops) != 1 || f.ops[0] != "FlowMoods" {
-		t.Fatalf("ops %v, want one FlowMoods", f.ops)
+	if len(f.ops) != 1 || f.ops[0] != "GetMyFlowWheels" {
+		t.Fatalf("ops %v, want one GetMyFlowWheels", f.ops)
 	}
 }
 

@@ -3,8 +3,8 @@ import SwiftUI
 /// "Up next" bottom sheet reached from Now Playing: the live play queue with the
 /// current row highlighted, tap-to-jump, swipe-to-remove, drag-to-reorder (via
 /// the toolbar Edit button) and Clear. Every edit routes through
-/// `PlayerController`, which owns the queue and mirrors each change into the
-/// engine (so web/Connect remotes stay in sync).
+/// `PlayerController` to the engine, whose queue this is (in play order while
+/// shuffle is on, when rows do not move).
 struct UpNextView: View {
     @EnvironmentObject private var player: PlayerController
     @EnvironmentObject private var downloads: DownloadStore
@@ -12,6 +12,8 @@ struct UpNextView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var showClearConfirm = false
+    @State private var saving = false
+    @State private var saveTitle = ""
     // Moves so far: each one a tap of the haptics as the row drops.
     @State private var moves = 0
 
@@ -46,12 +48,23 @@ struct UpNextView: View {
                         .tint(.red)
                     }
                 }
+                ToolbarItem(placement: .bottomBar) {
+                    if !savable.isEmpty {
+                        Button { saving = true } label: { Label("Save as playlist", systemImage: "text.badge.plus") }
+                    }
+                }
             }
-            .confirmationDialog("Clear the queue?", isPresented: $showClearConfirm, titleVisibility: .visible) {
-                Button("Clear queue", role: .destructive) { player.clearQueue() }
+            .confirmationDialog("Clear queue?", isPresented: $showClearConfirm, titleVisibility: .visible) {
+                Button("Clear", role: .destructive) { player.clearQueue() }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("This keeps the current song playing and removes the rest.")
+                Text("This will clear all upcoming tracks from your queue.")
+            }
+            .alert("Save as playlist", isPresented: $saving) {
+                TextField("Playlist name", text: $saveTitle)
+                Button("Cancel", role: .cancel) { saveTitle = "" }
+                Button("Save") { save() }
+                    .disabled(saveTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: moves)
@@ -59,11 +72,30 @@ struct UpNextView: View {
         .presentationDragIndicator(.visible)
     }
 
+    /// The queue's songs (a station or an episode is not a playlist's), in the order shown.
+    private var savable: [String] { player.queue.filter { !$0.isLive && !$0.isEpisode }.map(\.id) }
+
+    private func save() {
+        let title = saveTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        saveTitle = ""
+        guard !title.isEmpty else { return }
+        let ids = savable
+        Task {
+            if (try? await Engine.createPlaylist(title, trackIDs: ids)) != nil {
+                downloads.setStatus(String(localized: "Saved as \(title)"))
+                await library.refreshPlaylists()
+            } else {
+                downloads.setStatus(String(localized: "Try again later."))
+            }
+        }
+    }
+
     private var queueList: some View {
         List {
             ForEach(Array(player.queue.enumerated()), id: \.offset) { index, track in
                 row(index: index, track: track)
                     .deleteDisabled(player.isCurrentQueueRow(index))
+                    .moveDisabled(!player.canReorder)
             }
             .onMove { source, destination in
                 player.moveInQueue(fromOffsets: source, toOffset: destination)
@@ -90,7 +122,7 @@ struct UpNextView: View {
                             ZStack {
                                 Color.black.opacity(0.35)
                                 Image(systemName: player.isPlaying ? "speaker.wave.2.fill" : "pause.fill")
-                                    .symbolEffect(.variableColor.iterative, isActive: player.isPlaying)
+                                    .symbolEffect(.variableColor.iterative, options: .repeat(.periodic(4)), isActive: player.isPlaying)
                                     .font(.inter(.caption))
                                     .foregroundStyle(.white)
                             }
@@ -125,6 +157,14 @@ struct UpNextView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .contextMenu {
+            if !track.isLive && !track.isEpisode {
+                Button { LibraryStore.ban(track.id) } label: {
+                    Label("Don't recommend this track", systemImage: "hand.thumbsdown")
+                }
+            }
+        }
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
         .accessibilityElement(children: .contain)
         .accessibilityLabel(isCurrent
             ? String(localized: "Now playing, \(track.name), \(track.artistLine)")

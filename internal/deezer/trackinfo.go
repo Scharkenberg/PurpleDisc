@@ -174,6 +174,16 @@ type restAlbumInfoDTO struct {
 	} `json:"genres"`
 }
 
+// PreviewURL is track id's 30-second preview (the public API's "preview", a plain MP3 on the CDN),
+// "" when it has none.
+func (c *Client) PreviewURL(ctx context.Context, id string) (string, error) {
+	var r struct {
+		Preview string `json:"preview"`
+	}
+	err := c.restDecode(ctx, "/track/"+url.PathEscape(id), &r)
+	return r.Preview, err
+}
+
 // restDecode GETs a REST path and decodes the body into v.
 func (c *Client) restDecode(ctx context.Context, path string, v any) error {
 	b, err := c.restGetCtx(ctx, path)
@@ -186,6 +196,16 @@ func (c *Client) restDecode(ctx context.Context, path string, v any) error {
 func firstString(vals ...string) string {
 	for _, v := range vals {
 		if v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// releaseDate is the first known date; Deezer's "0000-00-00" (no date) counts as none.
+func releaseDate(vals ...string) string {
+	for _, v := range vals {
+		if v != "" && !strings.HasPrefix(v, "0000") {
 			return v
 		}
 	}
@@ -315,7 +335,7 @@ func (c *Client) TrackInfo(id string) (ti TrackInfo, err error) {
 		TrackNumber: int(firstInt(g.TrackNumber, r.TrackPosition)),
 		DiskNumber:  int(firstInt(g.DiskNumber, r.DiskNumber)),
 		DurationMS:  firstInt(g.Duration, r.Duration) * 1000,
-		ReleaseDate: firstString(g.PhysicalReleaseDate, r.ReleaseDate),
+		ReleaseDate: releaseDate(g.PhysicalReleaseDate, r.ReleaseDate),
 		BPM:         r.BPM,
 		Gain:        gain,
 		ISRC:        firstString(g.ISRC, r.ISRC),
@@ -325,7 +345,7 @@ func (c *Client) TrackInfo(id string) (ti TrackInfo, err error) {
 			ID:          firstString(a.ID.String(), r.Album.ID.String(), g.AlbID.String()),
 			Title:       firstString(a.Title, r.Album.Title, g.AlbTitle),
 			CoverURL:    firstString(a.CoverXL, r.Album.CoverXL, gwImageSize("cover", g.AlbPicture, 1000)),
-			ReleaseDate: firstString(a.ReleaseDate, r.Album.ReleaseDate),
+			ReleaseDate: releaseDate(a.ReleaseDate, r.Album.ReleaseDate),
 			Label:       a.Label,
 			TrackCount:  a.NbTracks,
 		},

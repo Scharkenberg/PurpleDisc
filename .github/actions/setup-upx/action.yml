@@ -1,0 +1,24 @@
+name: Set up UPX
+description: Downloads the pinned UPX release for this runner, checks its SHA-256 and sets UPX_EXE (docs/UPX.md).
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        version=5.3.1
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          Linux-X64)   f=upx-$version-amd64_linux.tar.xz; sha=a559745c9de96101f77cab4a71c396556181b748fcade73e51cc5a6268dcecad ;;
+          Linux-ARM64) f=upx-$version-arm64_linux.tar.xz; sha=e227cff8f0458b9754c9fa8747d094237b34be0ad5466d6fc89d7cee542963a8 ;;
+          Windows-X64) f=upx-$version-win64.zip;          sha=9ff51d1646153b33e8c595b02a4f042fe76be6e7f0abcb752918373ac1f9af04 ;;
+          *) echo "::error::No UPX release for $RUNNER_OS-$RUNNER_ARCH"; exit 1 ;;
+        esac
+        cd "$RUNNER_TEMP"
+        curl -fsSL --retry 3 -o "$f" "https://github.com/upx/upx/releases/download/v$version/$f"
+        echo "$sha  $f" | sha256sum -c -
+        if [ "$RUNNER_OS" = Windows ]; then
+          /c/Windows/System32/tar.exe -xf "$f"
+          echo "UPX_EXE=$(cygpath -w "$PWD/${f%.zip}/upx.exe")" >> "$GITHUB_ENV"
+        else
+          tar -xf "$f"
+          echo "UPX_EXE=$PWD/${f%.tar.xz}/upx" >> "$GITHUB_ENV"
+        fi

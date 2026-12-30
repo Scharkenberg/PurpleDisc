@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,11 +46,11 @@ import dev.scharkenberg.purpledisc.ui.theme.CoverFallback
 internal const val COVER_FADE_MS = Motion.COVER
 
 // The cover's dominant color (the engine's), null until it is read; a new cover keeps the
-// last one until its own is read.
+// last one until its own is read, and an item with no cover has none.
 @Composable
 fun rememberCoverTint(url: String?): Color? {
     val tint by produceState<Color?>(null, url) {
-        if (!url.isNullOrBlank()) Engine.coverTint(url)?.let { value = Color(it) }
+        if (url.isNullOrBlank()) value = null else Engine.coverTint(url)?.let { value = Color(it) }
     }
     return tint
 }
@@ -74,7 +75,10 @@ fun rememberWash(url: String?, surface: Color = MaterialTheme.colorScheme.surfac
 @Composable
 fun WashedHeader(wash: Color, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val surface = MaterialTheme.colorScheme.surface
-    Box(modifier.fillMaxWidth().drawBehind { drawRect(Brush.verticalGradient(listOf(wash, surface))) }) { content() }
+    Box(modifier.fillMaxWidth().drawBehind { drawRect(Brush.verticalGradient(listOf(wash, surface))) }) {
+        Grain(fade = 0.9f)
+        content()
+    }
 }
 
 /**
@@ -104,10 +108,12 @@ fun CoverTheme(url: String?, content: @Composable () -> Unit) {
             surface = bottom,
             onSurface = Color.White,
             onSurfaceVariant = Color.White.copy(alpha = 0.72f),
-            surfaceContainerLow = lerp(bottom, Color.White, 0.06f),
-            surfaceContainer = lerp(bottom, Color.White, 0.08f),
-            surfaceContainerHigh = lerp(bottom, Color.White, 0.12f),
-            surfaceContainerHighest = lerp(bottom, Color.White, 0.16f),
+            // White laid over the page, not mixed into its color: on a near-black cover a mix
+            // is as dark as the page, and the chips and cards have no edge.
+            surfaceContainerLow = Color.White.copy(alpha = 0.06f).compositeOver(bottom),
+            surfaceContainer = Color.White.copy(alpha = 0.08f).compositeOver(bottom),
+            surfaceContainerHigh = Color.White.copy(alpha = 0.12f).compositeOver(bottom),
+            surfaceContainerHighest = Color.White.copy(alpha = 0.16f).compositeOver(bottom),
             outline = Color.White.copy(alpha = 0.4f),
             outlineVariant = Color.White.copy(alpha = 0.16f),
             tertiary = lerp(target, Color.White, 0.85f),
@@ -120,7 +126,10 @@ fun CoverTheme(url: String?, content: @Composable () -> Unit) {
                 val c = cover.value
                 drawRect(Brush.verticalGradient(listOf(lerp(c, Color.Black, TOP_SHADE), lerp(c, Color.Black, BOTTOM_SHADE))))
             },
-        ) { content() }
+        ) {
+            Grain()
+            content()
+        }
     }
 }
 
@@ -131,6 +140,8 @@ private const val BOTTOM_SHADE = 0.8f
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WashedBar(title: String, list: LazyListState, wash: Color, onBack: () -> Unit) {
+    // TV keeps the header in view beside the tracks: a bar would hold only the back arrow.
+    if (LocalTv.current) return
     val collapsed by remember(list) { derivedStateOf { list.firstVisibleItemIndex > 0 } }
     TopAppBar(
         title = {

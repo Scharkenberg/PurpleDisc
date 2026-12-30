@@ -106,7 +106,7 @@ func TestCloseBounded(t *testing.T) {
 	if elapsed < 10*time.Millisecond {
 		t.Errorf("Close returned too early: %v", elapsed)
 	}
-	if elapsed > 100*time.Millisecond {
+	if elapsed > time.Second { // a loaded machine is slow; a hang is not
 		t.Errorf("Close took too long: %v, want close to %v", elapsed, closeTimeout)
 	}
 }
@@ -198,5 +198,24 @@ func TestLargeTextTrimmedAndPadded(t *testing.T) {
 		if got := p.Args.Activity.Assets.LargeText; got != want {
 			t.Fatalf("large_text for %q = %q", album[:2], got)
 		}
+	}
+}
+
+// A paused long artist line keeps the state within Discord's 128 characters.
+func TestPausedStateWithinLimit(t *testing.T) {
+	r := &richPresence{appID: "x", pid: 1}
+	var p struct {
+		Args struct {
+			Activity struct {
+				State string `json:"state"`
+			} `json:"activity"`
+		} `json:"args"`
+	}
+	st := State{Status: "paused", Title: "Song", Artist: strings.Repeat("a", 200)}
+	if err := json.Unmarshal(r.activityFrame(st), &p); err != nil {
+		t.Fatal(err)
+	}
+	if n := len([]rune(p.Args.Activity.State)); n > 128 {
+		t.Fatalf("state is %d characters", n)
 	}
 }

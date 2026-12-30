@@ -19,12 +19,11 @@ internal sealed class CollectionView : View
     private readonly Button _download, _more;
     private readonly FavoriteButton _favorite = new();
     // "Available offline" for an album or playlist, with the fetch's progress beside it.
-    internal readonly ToggleSwitch _offline;
     internal readonly TextBlock _offlineProgress = Ui.Text("", TextKind.SecondaryCaption);
-    internal readonly StackPanel _offlineRow;
-    private readonly ListControls<Track> _controls = new("tracks", t => t.Name + " " + t.ArtistLine + " " + t.AlbumName,
-        new("Sort_Default", null), new("Sort_TitleAz", t => t.Name), new("Sort_ArtistAz", t => t.ArtistLine), new("Sort_AlbumAz", t => t.AlbumName));
+    private readonly ListControls<Track> _controls;
     private readonly StateView _state;
+    private readonly Backdrop _backdrop;
+    private readonly ContentControl _versions = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
     private Collection _c = Collection.Liked;
     // The collection's tracks as they came; the list shows them through the search and sort.
     private IReadOnlyList<Track> _tracks = [];
@@ -33,31 +32,33 @@ internal sealed class CollectionView : View
     private bool _own;
     private bool _downloading;
 
-    public override FrameworkElement Root => _state.Root;
+    public override FrameworkElement Root => _backdrop.Root;
     public override ScrollViewer? Scroller => _list.Scroller;
 
     public static void Open(Collection c) => App.Navigator.Go<CollectionView>(c);
 
     public CollectionView()
     {
+        _controls = new("tracks", null, ListControls<Track>.TrackSorts) { Engine = (rows, text, sort) => ListControls<Track>.InOrder(rows, DeezerCore.FilterIds(ListKey, text, sort), t => t.Id) };
         _download = Ui.IconButton(Icons.Download, "Menu_Download", Download);
 
         _more = Menus.MoreButton(FillMore);
-        _offline = Ui.Switch(false, "Offline_Available", on => Menus.SetOffline(OfflineKind, _c.Id, on));
-        _offlineRow = Ui.LabeledSwitch(_offline, "Offline_Available", _offlineProgress);
-        // The switch on a line of its own under the buttons, so a narrow window keeps them whole.
-        _hero = new Hero(ArtShape.Large, Size.HeroArt, Ui.Stack(Space.S,
+        // One row: Play, Shuffle, the favorite, Download, ⋮ (Keep offline is in it), and while a
+        // pin fetches its count; no line of its own under the buttons.
+        _offlineProgress.VerticalAlignment = VerticalAlignment.Center;
+        _hero = new Hero(ArtShape.Large, Size.HeroArt,
             Ui.Row(Space.S,
                 Ui.Button(Loc.S("Btn_Play"), () => Play(false), Icons.Play, accent: true),
                 Ui.Button(Loc.S("Btn_ShufflePlay"), () => Play(true), Icons.Shuffle),
-                _favorite.Root, _download, _more),
-            _offlineRow));
+                _favorite.Root, _download, _more, _offlineProgress));
         _controls.Changed += () => ShowTracks();
         _controls.Root.Margin = Pad.Header;
         _list.Header = Ui.Stack(0, _hero.Washed, _controls.Root, _list.ColumnHeader());
         _list.Reorder = Reorder;
         Ui.PagePadding(_list.Root, p => _list.Padding = p);
+        _list.Footer = _versions;
         _state = new StateView(_list.Root, SkeletonShape.Rows);
+        _backdrop = new Backdrop(_state.Root);
         _list.Root.Loaded += (_, _) =>
         {
             RenderOffline();
@@ -73,19 +74,34 @@ internal sealed class CollectionView : View
 
     private string OfflineKind => _c.Kind == CollectionKind.Album ? "album" : "playlist";
 
-    // The favorite kind of what the page shows ("" for none: liked songs, a mix, one's own playlist).
+    // The list as the engine keeps it for its filter and sort (DZFilterListIDs).
+    private string ListKey => _c.Kind switch
+    {
+        CollectionKind.Liked => "liked",
+        CollectionKind.Playlist => "playlist:" + _c.Id,
+        CollectionKind.Album => "album:" + _c.Id,
+        _ => _c.Id.Length > 0 ? "offline:liked:" + _c.Id : "offline:" + Offline.TrackKind + ":",
+    };
+
+    public override bool FocusFilter() => _controls.Focus();
+
+    // The favorite kind of what the page shows ("" for none: liked songs, a mix, one's own playlist,
+    // a playlist the engine says can't be one, such as a smart tracklist).
     private string FavoriteKind => _c.Kind switch
     {
         CollectionKind.Album => "album",
-        CollectionKind.Playlist when !_own => "playlist",
+        CollectionKind.Playlist when !_own && CanFavoritePlaylist(_c.Id) => "playlist",
         CollectionKind.Podcast => "podcast",
         _ => "",
     };
 
-    // Pinned or not, and how far its fetch has come. Turned off while fetching, the switch unpins,
-    // which stops the fetch; a fetch that stopped (a full disk, canceled) shows off with its count,
-    // and on again pins anew, which fetches the rest. While a pin or unpin is on its way it shows the
-    // value asked for, disabled.
+    private static bool CanFavoritePlaylist(string id)
+    {
+        try { return DeezerCore.DZCanFavorite("playlist", id) != 0; }
+        catch (DllNotFoundException) { return true; } // the harness without the engine
+    }
+
+    // How far a pin's fetch has come, beside the buttons (Keep offline itself is in ⋮).
     internal void RenderOffline()
     {
         // Download needs a paid plan and, as in the menus, is disabled in offline mode and while
@@ -93,12 +109,9 @@ internal sealed class CollectionView : View
         _download.IsEnabled = Session.CanDownload && !App.Offline.Mode && !_downloading;
         Ui.Name(_download, Loc.S(Session.CanDownload ? "Menu_Download" : "Menu_DownloadRequiresPremium"));
         bool pinnable = _c.Kind is CollectionKind.Album or CollectionKind.Playlist;
-        _offlineRow.Visibility = Ui.Show(pinnable);
+        _offlineProgress.Visibility = Ui.Show(pinnable);
         if (!pinnable) return;
         var job = App.Offline.Job(OfflineKind, _c.Id);
-        bool? requested = App.Offline.Requested(OfflineKind, _c.Id);
-        _offline.IsEnabled = Session.CanDownload && requested == null;
-        Ui.Quietly(_offline, () => _offline.IsOn = requested ?? (App.Offline.IsPinned(OfflineKind, _c.Id) && job is not { Error.Length: > 0 }));
         string progress = job is { Total: > 0 } ? Loc.Format("Offline_ProgressFormat", job.Done, job.Total) : "";
         Ui.SetText(_offlineProgress, progress);
         _offlineProgress.Visibility = Ui.Show(progress.Length > 0);
@@ -114,11 +127,12 @@ internal sealed class CollectionView : View
         _own = _c.Kind == CollectionKind.Playlist && Library.IsOwn(_c.OwnerId);
         _list.MenuContext = new TrackMenu(PlaylistId: _own ? _c.Id : "", AlbumId: _c.Kind == CollectionKind.Album ? _c.Id : "");
         _list.ShowAlbum = _c.Kind != CollectionKind.Album;
+        _list.LikedDates = _c.Kind == CollectionKind.Liked;
         _download.Visibility = Ui.Show(_c.Kind is CollectionKind.Album or CollectionKind.Playlist);
         // Liked and Pinned songs have nothing for it to offer.
         _more.Visibility = Ui.Show(_c.Kind is not (CollectionKind.Liked or CollectionKind.Pinned));
-        // A mix plays as it comes: no search or sort.
-        _controls.Root.Visibility = Ui.Show(_c.Kind != CollectionKind.Tracks);
+        // A mix plays as it comes, a podcast as Deezer lists it: no search or sort.
+        _controls.Root.Visibility = Ui.Show(_c.Kind is not (CollectionKind.Tracks or CollectionKind.Podcast));
         if (_c != previous) _controls.Use("tracks:" + _c.Kind);
         RenderOffline();
         _favorite.Bind(FavoriteKind, _c.Id);
@@ -136,7 +150,7 @@ internal sealed class CollectionView : View
             if (await LoadAsync<Reply>(_c.Key, _state) is not { } reply) return;
             Render(reply, _c.TracksOf(reply));
             // An empty collection keeps its hero; the meta line says it is empty.
-            if (reply.Error.Length > 0 && _tracks.Count == 0) _state.ShowFailed(reply.Error, () => Show(_c, false));
+            if (reply.Error.Length > 0 && _tracks.Count == 0) _state.ShowFailed(reply, () => Show(_c, false));
             else _state.ShowContent();
         }
         if (!isBack) Scroller?.ChangeView(null, 0, null, disableAnimation: true);
@@ -172,6 +186,23 @@ internal sealed class CollectionView : View
         if (_c.Kind == CollectionKind.Album && _c.ArtistId.Length == 0
             && tracks.Select(t => t.ArtistId).Where(id => id.Length > 0).Distinct().ToList() is [var only])
             _c = _c with { ArtistId = only };
+        // A page opened by its id alone (a channel card, a link) takes the title, cover and owner it
+        // was not given from the reply; what it was given stays, so nothing flashes.
+        if (data is TracksReply { } head && (_c.Title.Length == 0 || _c.ArtUrl.Length == 0 || _c.Owner.Length == 0 || _c.OwnerId.Length == 0))
+            _c = _c with
+            {
+                Title = _c.Title.Length > 0 ? _c.Title : head.Title,
+                ArtUrl = _c.ArtUrl.Length > 0 ? _c.ArtUrl : head.Picture,
+                Owner = _c.Owner.Length > 0 ? _c.Owner : head.Owner,
+                OwnerId = _c.OwnerId.Length > 0 ? _c.OwnerId : head.OwnerId,
+            };
+        // The owner read with the tracks can make a playlist opened by id one's own: edit and remove.
+        if (_c.Kind == CollectionKind.Playlist && Library.IsOwn(_c.OwnerId) != _own)
+        {
+            _own = !_own;
+            _list.MenuContext = new TrackMenu(PlaylistId: _own ? _c.Id : "", AlbumId: "");
+            _favorite.Bind(FavoriteKind, _c.Id);
+        }
         bool newList = !Same(data);
         if (newList)
         {
@@ -182,9 +213,10 @@ internal sealed class CollectionView : View
     }
 
     // The tracks through the search and sort. Reordering by drag only in the list's own order.
-    private void ShowTracks(bool edit = false)
+    private async void ShowTracks(bool edit = false)
     {
-        var shown = _controls.Apply(_tracks);
+        var shown = await _controls.ApplyAsync(_tracks);
+        if (shown == null) return;
         if (edit) _list.Update(shown);
         else _list.SetItems(shown);
         _list.CanReorder = _own && _controls.IsNatural && !App.Offline.Mode;
@@ -204,6 +236,20 @@ internal sealed class CollectionView : View
         _hero.Set(_c.KindLabel, _c.Title, string.Join(" · ", meta), _c.ArtUrl, generated,
             _c.Kind == CollectionKind.Album && _c.ArtistId.Length > 0 && _c.Owner.Length > 0 && !App.Offline.Mode ? () => ArtistView.Open(_c.ArtistId) : null);
         _hero.Actions.Visibility = Ui.Show(tracks.Count > 0);
+        _backdrop.Set(_c.Kind == CollectionKind.Liked ? "" : _c.ArtUrl);
+        if (_versionsFor == _c.Id) return;
+        _versions.Content = null;
+        _versionsFor = "";
+        if (_c.Kind == CollectionKind.Album && !App.Offline.Mode) LoadVersions(_c.Id);
+    }
+
+    private string _versionsFor = "";
+
+    private async void LoadVersions(string id)
+    {
+        _versionsFor = id;
+        var shelf = await Discover.AlbumVersions(id);
+        if (_c.Id == id) _versions.Content = shelf;
     }
 
     public override void Hide() => Session.AccountChanged -= OnAccountChanged;

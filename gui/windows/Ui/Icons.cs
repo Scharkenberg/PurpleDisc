@@ -15,7 +15,7 @@ internal static class Icons
     public const string HeartFill = "\uEB52";
     public const string Add = "\uE710";
     public const string Download = "\uE896";
-    public const string Lyrics = "\uE7F0";
+    public const string Lyrics = "\uE720"; // a microphone, as Deezer's app
     public const string Queue = "\uE8FD";
     public const string Cast = "\uEC15";
     public const string Volume = "\uE767";
@@ -78,5 +78,17 @@ internal static class Icons
         "" => Devices,
         _ => Cast,
     };
+    // The private session's mark: an eye struck through, as every app shows it.
+    public const string Private = "\uED1A";
+    public const string Stats = "\uE9D2";
+    public const string Recap = "\uE787"; // My Deezer Year: a calendar
+    public const string Month = "\uE8BF"; // My Deezer Month: a calendar's day
+    public const string Bell = "\uEA8F"; // the notification center
+    public const string Quiz = "\uE7FC"; // the music quizzes: a game pad
+    public const string Sparkle = "\uE945"; // Playlist with AI
+    public const string Event = "\uE163"; // a concert
+    public const string People = "\uE716"; // Music Together
+    public const string Tune = "\uE9E9"; // Flow's tuner
+    public const string Flag = "\uE7C1"; // Report a problem
     public const string NoteText = "\u266A";
 }

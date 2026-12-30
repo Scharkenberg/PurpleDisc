@@ -281,9 +281,6 @@ msgstr ""
 msgid "Loudness normalization"
 msgstr ""
 
-#: src/main.c:1815
-msgid "Even out volume across tracks (ReplayGain)"
-msgstr ""
 
 #: src/main.c:1825
 msgid "Gapless playback"
@@ -872,33 +869,6 @@ msgstr ""
 msgid "Downloads require Deezer Premium"
 msgstr ""
 
-#: src/main.c:2429
-msgid "Downloading…"
-msgstr ""
-
-#: src/main.c:2357
-#, c-format
-msgid "Saved “%s” to %s"
-msgstr ""
-
-#: src/main.c:2359
-#, c-format
-msgid "Saved to %s"
-msgstr ""
-
-#: src/main.c:2361
-msgid "Download complete"
-msgstr ""
-
-#: src/main.c:2363
-#, c-format
-msgid "Download failed: %s"
-msgstr ""
-
-#: src/main.c:2364
-msgid "Couldn't download that track"
-msgstr ""
-
 #: src/main.c:5203
 msgid "Free account · standard quality (128 kbps)"
 msgstr ""
@@ -922,10 +892,6 @@ msgstr ""
 
 #: src/main.c:1839
 msgid "Don't report my plays"
-msgstr ""
-
-#: src/main.c:1842
-msgid "Purple Disc plays no ads. It reports your plays to Deezer as Deezer's own player does, which credits the artists. Turning this on stops that: artists get no credit for those plays, and it breaks Deezer's terms of use. Use at your own risk."
 msgstr ""
 
 #: data/dev.scharkenberg.PurpleDisc.desktop.in:3
@@ -961,23 +927,11 @@ msgid "Download playlist"
 msgstr ""
 
 #: src/main.c
-msgid "Downloading album…"
-msgstr ""
-
-#: src/main.c
-msgid "Downloading playlist…"
-msgstr ""
-
-#: src/main.c
-msgid "no tracks were saved"
-msgstr ""
-
-#: src/main.c
 msgid "Stream cache (MB)"
 msgstr ""
 
 #: src/main.c
-msgid "Cache streams on disk to save data (0 = off). Takes effect at the next launch."
+msgid "Keeps the streams you play on disk so they don't download again (0 = off). A change applies at once."
 msgstr ""
 
 #: src/main.c
@@ -989,33 +943,13 @@ msgid "No listening history yet"
 msgstr ""
 
 #: src/main.c
-msgid "Listening stats (last 30 days)"
-msgstr ""
-
-#: src/main.c
-msgid "Total listening time"
-msgstr ""
-
-#: src/main.c
 msgid "Top artists"
-msgstr ""
-
-#: src/main.c
-#, c-format
-msgid "Saved %d tracks, %d failed"
 msgstr ""
 
 #: src/main.c
 #, c-format
 msgid "%lld h %lld min"
 msgstr ""
-
-#: src/main.c
-#, c-format
-msgid "Saved %d track to %s"
-msgid_plural "Saved %d tracks to %s"
-msgstr[0] ""
-msgstr[1] ""
 
 #: src/main.c
 #, c-format
@@ -1149,4 +1083,591 @@ msgid "Stations"
 msgstr ""
 
 msgid "This station can't be played."
+msgstr ""
+
+#: src/main.c
+msgid "Search in this list"
+msgstr ""
+
+#: src/main.c
+msgid "Default order"
+msgstr ""
+
+#: src/main.c
+msgid "Title A–Z"
+msgstr ""
+
+#: src/main.c
+msgid "Artist A–Z"
+msgstr ""
+
+#: src/main.c
+msgid "Album A–Z"
+msgstr ""
+
+#: src/main.c
+msgid "Recently added"
+msgstr ""
+
+#: src/main.c
+msgid "Length"
+msgstr ""
+
+#: src/main.c
+msgid "Sort"
+msgstr ""
+
+#: src/main.c
+msgid "Stats"
+msgstr ""
+
+#: src/main.c
+msgid "Listening time"
+msgstr ""
+
+#: src/main.c
+msgid "Top albums"
+msgstr ""
+
+#: src/main.c
+msgid "By day of the week"
+msgstr ""
+
+#: src/main.c
+msgid "By hour of the day"
+msgstr ""
+
+#: src/main.c
+msgid "Last 4 weeks"
+msgstr ""
+
+#: src/main.c
+msgid "Last 6 months"
+msgstr ""
+
+#: src/main.c
+msgid "This year"
+msgstr ""
+
+#: src/main.c
+msgid "All time"
+msgstr ""
+
+#: src/main.c
+msgid "Listening"
+msgstr ""
+
+#: src/main.c
+msgid "Private session"
+msgstr ""
+
+#: src/main.c
+msgid "Keep my newest liked tracks offline"
+msgstr ""
+
+#: src/main.c
+msgid "Scrobbling"
+msgstr ""
+
+#: src/main.c
+msgid "User token"
+msgstr ""
+
+#: src/main.c
+#, c-format
+msgid "Connected as %s"
+msgstr ""
+
+#: src/main.c
+msgid "Disconnect"
+msgstr ""
+
+#: src/main.c
+msgid "Connect"
+msgstr ""
+
+#: src/main.c
+msgid "Private session: nothing is recorded"
+msgstr ""
+
+#: src/main.c
+msgid "My Deezer Year"
+msgstr ""
+
+#: src/main.c
+msgid "Curious to know which favorites made it into your recap?"
+msgstr ""
+
+#: src/main.c
+msgid "Open"
+msgstr ""
+
+#: src/main.c
+msgid "Close"
+msgstr ""
+
+#: src/main.c
+msgid "No My Deezer Year right now."
+msgstr ""
+
+#: src/main.c
+#, c-format
+msgid "My Deezer Year %s"
+msgstr ""
+
+#: src/main.c
+msgid "Dive into your highlight reel"
+msgstr ""
+
+#: src/main.c
+msgid "Clear queue?"
+msgstr ""
+
+#: src/main.c
+msgid "This will clear all upcoming tracks from your queue."
+msgstr ""
+
+#: src/main.c
+msgid "That user token was not accepted."
+msgstr ""
+
+#: src/main.c
+msgid "Play something and your stats show up here."
+msgstr ""
+
+#: src/main.c
+#, c-format
+msgid "Nothing matches \"%s\"."
+msgstr ""
+
+#: src/main.c
+msgid "Couldn't load My Deezer Year."
+msgstr ""
+
+#: src/main.c
+#, c-format
+msgid "%d track"
+msgid_plural "%d tracks"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/main.c
+msgid "Go to album"
+msgstr ""
+
+#: src/main.c
+msgid "All genres"
+msgstr ""
+
+#: src/main.c
+msgid "Episode speed"
+msgstr ""
+
+#: src/main.c
+msgid "Open Deezer settings"
+msgstr ""
+
+#: src/main.c
+msgid "Not available right now."
+msgstr ""
+
+#: src/main.c
+msgid "Sign out"
+msgstr ""
+
+#: src/main.c
+msgid "Sign out this device?"
+msgstr ""
+
+#: src/main.c
+#, c-format
+msgid "%s recap unlocked!"
+msgstr ""
+
+#: src/main.c
+msgid "A group's link"
+msgstr ""
+
+#: src/main.c
+msgid "AI-generated music is excluded from Flow, mixes, and Deezer playlists."
+msgstr ""
+
+#: src/main.c
+msgid "Biography"
+msgstr ""
+
+#: src/main.c
+msgid "Concerts"
+msgstr ""
+
+#: src/main.c
+msgid "Create a group"
+msgstr ""
+
+#: src/main.c
+msgid "Create your first group"
+msgstr ""
+
+#: src/main.c
+msgid "Dive into your full recap"
+msgstr ""
+
+#: src/main.c
+msgid "Generate a playlist with words"
+msgstr ""
+
+#: src/main.c
+msgid "Group mix"
+msgstr ""
+
+#: src/main.c
+msgid "Group playlist"
+msgstr ""
+
+#: src/main.c
+msgid "Hide AI-generated music from search results"
+msgstr ""
+
+#: src/main.c
+msgid "Invite friends"
+msgstr ""
+
+#: src/main.c
+msgid "Join group"
+msgstr ""
+
+#: src/main.c
+msgid "Launch a music quiz"
+msgstr ""
+
+#: src/main.c
+msgid "Leave the group"
+msgstr ""
+
+#: src/main.c
+msgid "Manage AI content"
+msgstr ""
+
+#: src/main.c
+msgid "Music quizzes"
+msgstr ""
+
+#: src/main.c
+msgid "Music Together"
+msgstr ""
+
+#: src/main.c
+msgid "My Deezer Month"
+msgstr ""
+
+#: src/main.c
+msgid "New mix"
+msgstr ""
+
+#: src/main.c
+msgid "New releases"
+msgstr ""
+
+#: src/main.c
+msgid "Notifications"
+msgstr ""
+
+#: src/main.c
+msgid "Other versions"
+msgstr ""
+
+#: src/main.c
+msgid "Playlist with AI"
+msgstr ""
+
+#: src/main.c
+msgid "Report a problem"
+msgstr ""
+
+#: src/main.c
+msgid "Reset"
+msgstr ""
+
+#: src/main.c
+msgid "Save"
+msgstr ""
+
+#: src/main.c
+#, c-format
+msgid "Select genres for Flow %s"
+msgstr ""
+
+#: src/main.c
+msgid "Test your music knowledge!"
+msgstr ""
+
+#: src/main.c
+msgid "Thanks for your feedback!"
+msgstr ""
+
+#: src/main.c
+msgid "The group mix comes once a friend joins."
+msgstr ""
+
+#: src/main.c
+msgid "Tune this Flow"
+msgstr ""
+
+#: src/main.c
+msgid "You currently have no notifications."
+msgstr ""
+
+#: src/main.c
+#, c-format
+msgid "You didn't stream enough in %s"
+msgstr ""
+
+msgid "Discover"
+msgstr ""
+
+msgid "%lld of %lld"
+msgstr ""
+
+msgid "%s left"
+msgstr ""
+
+msgid "Albums, playlists and tracks you make available offline appear here."
+msgstr ""
+
+msgid "All"
+msgstr ""
+
+msgid "Any age"
+msgstr ""
+
+msgid "Author"
+msgstr ""
+
+msgid "Clear cache"
+msgstr ""
+
+msgid "Clear recent searches"
+msgstr ""
+
+msgid "Collaborative"
+msgstr ""
+
+msgid "Composer"
+msgstr ""
+
+msgid "Copyright"
+msgstr ""
+
+msgid "Description"
+msgstr ""
+
+msgid "Don't recommend explicit content"
+msgstr ""
+
+msgid "Don't recommend this artist"
+msgstr ""
+
+msgid "Don't recommend this track"
+msgstr ""
+
+msgid "Download failed"
+msgstr ""
+
+msgid "Downloaded %s"
+msgstr ""
+
+msgid "Downloaded: %d, failed: %d"
+msgstr ""
+
+msgid "Downloading “%s”…"
+msgstr ""
+
+msgid "Edit details"
+msgstr ""
+
+msgid "Got it. We won't recommend this track again"
+msgstr ""
+
+msgid "Hide explicit content"
+msgstr ""
+
+msgid "Home holds no more pins"
+msgstr ""
+
+msgid "Language"
+msgstr ""
+
+msgid "Liked on %s"
+msgstr ""
+
+msgid "Mark as played"
+msgstr ""
+
+msgid "Mark as unplayed"
+msgstr ""
+
+msgid "Name"
+msgstr ""
+
+msgid "Offline"
+msgstr ""
+
+msgid "Offline mode"
+msgstr ""
+
+msgid "One player at a time"
+msgstr ""
+
+msgid "Other contributors"
+msgstr ""
+
+msgid "Pin to Home"
+msgstr ""
+
+msgid "Pinned"
+msgstr ""
+
+msgid "Played"
+msgstr ""
+
+msgid "Playing in another player"
+msgstr ""
+
+msgid "Private"
+msgstr ""
+
+msgid "Recent searches"
+msgstr ""
+
+msgid "Recently picked"
+msgstr ""
+
+msgid "Released"
+msgstr ""
+
+msgid "Remove from offline"
+msgstr ""
+
+msgid "Remove from search history"
+msgstr ""
+
+msgid "Remove unplayed tracks after"
+msgstr ""
+
+msgid "Save as playlist"
+msgstr ""
+
+msgid "Saved as %s"
+msgstr ""
+
+msgid "Saving “%s” for offline…"
+msgstr ""
+
+msgid "Show explicit content"
+msgstr ""
+
+msgid "Stream cache"
+msgstr ""
+
+msgid "System"
+msgstr ""
+
+msgid "Track"
+msgstr ""
+
+msgid "Track details"
+msgstr ""
+
+msgid "Tracks"
+msgstr ""
+
+msgid "Try again later."
+msgstr ""
+
+msgid "Unpin from Home"
+msgstr ""
+
+msgid "Waiting…"
+msgstr ""
+
+msgid "Edit details…"
+msgstr ""
+
+msgid "Canceled"
+msgstr ""
+
+msgid "Cache cleared"
+msgstr ""
+
+msgid "Cache folder"
+msgstr ""
+
+msgid "Choose…"
+msgstr ""
+
+msgid "Couldn't create a group"
+msgstr ""
+
+msgid "Couldn't join that group"
+msgstr ""
+
+msgid "Couldn't leave the group"
+msgstr ""
+
+msgid "Couldn't make a new mix"
+msgstr ""
+
+msgid "Couldn't play this track"
+msgstr ""
+
+msgid "Default folder"
+msgstr ""
+
+msgid "More"
+msgstr ""
+
+msgid "Nothing downloaded yet"
+msgstr ""
+
+msgid "Nothing saved yet"
+msgstr ""
+
+msgid "Offline music"
+msgstr ""
+
+msgid "Remove from this playlist"
+msgstr ""
+
+msgid "Still playing in the background. Use the media controls or relaunch to reopen."
+msgstr ""
+
+msgid "The language changes at the next start."
+msgstr ""
+
+msgid "%d day"
+msgid_plural "%d days"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "%d new notification"
+msgid_plural "%d new notifications"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "%g minute"
+msgid_plural "%g minutes"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "%g second"
+msgid_plural "%g seconds"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/main.c
+msgid "Who's listening?"
+msgstr ""
+
+#: src/main.c
+msgid "Could not switch to this profile. You are still in the previous one."
 msgstr ""

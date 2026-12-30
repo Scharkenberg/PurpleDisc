@@ -95,9 +95,17 @@ var (
 	writeOffline = func(b []byte) error { return config.WriteFile(offlineFileName, string(b)) }
 )
 
+// offlineVersion moves with every change a host shows of offline music: the store written, a
+// track fetched or failed, a job dropped (PollOfflineVersion).
+var offlineVersion pollVersion
+
+// OfflineVersion is offlineVersion: hosts read the progress and the pins when it moves.
+func OfflineVersion() int64 { return offlineVersion.Load() }
+
 // saveOffline writes the store to offline.json: marshalled under offMu,
 // written outside it, so readers of the store do not wait for the disk.
 func saveOffline() error {
+	defer offlineVersion.bump()
 	saveMu.Lock()
 	defer saveMu.Unlock()
 	offMu.Lock()
@@ -183,7 +191,10 @@ func attachCache(c *mediacache.Cache) {
 		offMu.Lock()
 		d := offlineLocked()
 		for id, t := range d.Tracks {
-			if m, ok := c.GetMetaForTrack(id); ok && t.Meta == nil && c.Pinned(id+"."+m.Format) {
+			if t.Meta != nil {
+				continue // the common case: no scan of the cache's metas
+			}
+			if m, ok := c.GetMetaForTrack(id); ok && c.Pinned(id+"."+m.Format) {
 				t.Meta = &m
 				d.Tracks[id] = t
 			}
@@ -346,6 +357,17 @@ func trackIDs(ts []deezer.Track) []string {
 // fetchCollection lists an album's or a playlist's tracks (the whole list or
 // an error) with its title and cover.
 func fetchCollection(c *deezer.Client, kind, id string) (ts []deezer.Track, title, cover string, err error) {
+	if kind == smartKind { // the newest liked tracks (smart.go)
+		count, _ := SmartDownloads()
+		if ts, err = c.NewestFavorites(count); err != nil {
+			return nil, "", "", err
+		}
+		ts = ts[:min(count, len(ts))]
+		if len(ts) > 0 {
+			cover = ts[0].ArtworkURL
+		}
+		return ts, "", cover, nil
+	}
 	if kind == "album" {
 		ts, err = c.AlbumTracks(id)
 		if len(ts) > 0 {
@@ -372,7 +394,7 @@ func PinOffline(kind, id string) error {
 	if kind == "track" && refusedStation(id) {
 		return errLive
 	}
-	if kind != "track" && kind != "album" && kind != "playlist" {
+	if kind != "track" && kind != "album" && kind != "playlist" && kind != smartKind {
 		return fmt.Errorf("a %q cannot be kept offline", kind)
 	}
 	if id == "" {
@@ -489,12 +511,17 @@ func PlaylistTracks(id string) ([]deezer.Track, error) {
 	offMu.Lock()
 	pinned := findCollLocked(user, "playlist", id) >= 0
 	offMu.Unlock()
+	var ts []deezer.Track
 	if !pinned {
-		return c.PlaylistTracks(id)
+		ts, err = c.PlaylistTracks(id)
+	} else {
+		var total int
+		if ts, total, err = c.PlaylistTracksStrict(id); err == nil {
+			syncPinned(c, "playlist", id, ts, total)
+		}
 	}
-	ts, total, err := c.PlaylistTracksStrict(id)
 	if err == nil {
-		syncPinned(c, "playlist", id, ts, total)
+		rememberList("playlist:"+id, ts)
 	}
 	return ts, err
 }
@@ -509,6 +536,7 @@ func AlbumTracks(id string) ([]deezer.Track, error) {
 	ts, total, err := c.AlbumTracksTotal(id)
 	if err == nil {
 		syncPinned(c, "album", id, ts, total)
+		rememberList("album:"+id, ts)
 	}
 	return ts, err
 }
@@ -632,7 +660,7 @@ func resumeJobs() {
 	offMu.Unlock()
 	for _, coll := range todo {
 		listed := slices.ContainsFunc(jobs, func(j *offlineJob) bool {
-			return !j.dropped && !(j.netStop && !j.running) && j.user == coll.User && j.Kind == coll.Kind && j.ID == coll.ID
+			return !j.dropped && (!j.netStop || j.running) && j.user == coll.User && j.Kind == coll.Kind && j.ID == coll.ID
 		})
 		if !listed {
 			startJobLocked(c, coll)
@@ -668,6 +696,7 @@ loop:
 			switch {
 			case err == nil:
 				j.Done++
+				offlineVersion.bump()
 			case ctx.Err() != nil:
 			case errors.Is(err, audio.ErrWrite), errors.Is(err, errSave), deezer.IsNoNetwork(err):
 				if j.Err == "" {
@@ -677,6 +706,7 @@ loop:
 				j.cancel()
 			default:
 				j.Failed++
+				offlineVersion.bump()
 				pdlog.Warn("offline %s %s: track %s: %v", coll.Kind, coll.ID, id, err)
 			}
 			jobMu.Unlock()
@@ -705,6 +735,20 @@ loop:
 	}
 	jobMu.Unlock()
 	j.cancel()
+}
+
+// CancelOffline stops the account's running offline fetches: the pins stay, marked
+// canceled (OfflineProgress), and fetch the rest when pinned again or at the next start.
+func CancelOffline() {
+	user := offlineUser()
+	clearStoppedJobs()
+	jobMu.Lock()
+	for _, j := range jobs {
+		if j.user == user && !j.dropped {
+			j.cancel()
+		}
+	}
+	jobMu.Unlock()
 }
 
 // pinningCache adopts the fetched body pinned.
@@ -746,13 +790,15 @@ func fetchTrack(ctx context.Context, c *deezer.Client, mc *mediacache.Cache, col
 		if t.Track.Name == "" && c != nil {
 			dto, _ = c.TrackCtx(ctx, id)
 		}
-		if _, named := setTrackFetched(id, dto, m); named {
+		pins, named := setTrackFetched(id, dto, m)
+		if named {
 			if err := saveOffline(); err != nil {
 				return fmt.Errorf("%w: %w", errSave, err)
 			}
 		}
-		// Pinned at once: eviction and the age limit never take it from here on.
-		applyPins(mc)
+		// Pinned at once: eviction and the age limit never take it from here on. The index
+		// reaches disk with the next write; the job's end reconciles every pin (applyPins).
+		mc.SetEntryPins(id+"."+m.Format, pins)
 		return nil
 	}
 	if c == nil {
@@ -789,8 +835,20 @@ func setTrackFetched(id string, dto deezer.Track, m mediacache.StreamMeta) (pins
 	}
 	t.Meta = &m
 	d.Tracks[id] = t
-	all, _ := wantedPinsLocked()
-	return all[id+"."+m.Format], named
+	return pinsOfLocked(id), named
+}
+
+// pinsOfLocked is the pins of track id's body as wantedPinsLocked gives them (each
+// collection holding it, once per holding), without building every entry's.
+func pinsOfLocked(id string) (pins []string) {
+	for _, c := range offlineLocked().Collections {
+		for _, x := range c.Tracks {
+			if x == id {
+				pins = append(pins, c.pin())
+			}
+		}
+	}
+	return pins
 }
 
 // storePictures stores coll's cover and its tracks' pictures, pinned, as many at once as
@@ -887,21 +945,10 @@ func dropJobs(match func(*offlineJob) bool) []*offlineJob {
 		}
 	}
 	jobMu.Unlock()
-	return stopped
-}
-
-// CancelOffline stops every fetch of the signed-in account; each stays
-// listed as canceled until the next pin, unpin or cancel.
-func CancelOffline() {
-	user := offlineUser()
-	clearStoppedJobs()
-	jobMu.Lock()
-	for _, j := range jobs {
-		if j.user == user && !j.dropped {
-			j.cancel()
-		}
+	if len(stopped) > 0 {
+		offlineVersion.bump()
 	}
-	jobMu.Unlock()
+	return stopped
 }
 
 // OfflineJob is one pin's fetch as OfflineProgress reports it.
@@ -942,17 +989,23 @@ type OfflineCollection struct {
 	Cover      string `json:"cover"` // a local file once stored, else the URL
 	TrackCount int    `json:"trackCount"`
 	Fetched    int    `json:"fetched"` // tracks whose body is stored
+	Bytes      int64  `json:"bytes"`   // the stored bodies' size
 	PinnedAt   int64  `json:"pinnedAt"`
 }
 
 // storedLocked reports whether track id's body is in mc.
 func storedLocked(mc *mediacache.Cache, id string) bool {
+	_, ok := storedPathLocked(mc, id)
+	return ok
+}
+
+// storedPathLocked is the file of track id's body in mc, when stored.
+func storedPathLocked(mc *mediacache.Cache, id string) (string, bool) {
 	t := offlineLocked().Tracks[id]
 	if mc == nil || t.Meta == nil {
-		return false
+		return "", false
 	}
-	_, ok := mc.Path(id + "." + t.Meta.Format)
-	return ok
+	return mc.Path(id + "." + t.Meta.Format)
 }
 
 // localPicture is the stored file of the picture at url, else url.
@@ -985,18 +1038,22 @@ func OfflineCollections() []OfflineCollection {
 	defer offMu.Unlock()
 	d := offlineLocked()
 	out := []OfflineCollection{}
-	fetched := func(ids []string) (n int) {
+	fetched := func(ids []string) (n int, size int64) {
 		for _, id := range ids {
-			if storedLocked(mc, id) {
+			if p, ok := storedPathLocked(mc, id); ok {
 				n++
+				if fi, err := os.Stat(p); err == nil {
+					size += fi.Size()
+				}
 			}
 		}
-		return n
+		return n, size
 	}
 	for _, c := range d.Collections {
 		if c.User == user && c.Kind != "track" {
+			n, size := fetched(c.Tracks)
 			out = append(out, OfflineCollection{Kind: c.Kind, ID: c.ID, Title: c.Title, Cover: localPicture(mc, c.Cover),
-				TrackCount: len(c.Tracks), Fetched: fetched(c.Tracks), PinnedAt: c.PinnedAt})
+				TrackCount: len(c.Tracks), Fetched: n, Bytes: size, PinnedAt: c.PinnedAt})
 		}
 	}
 	if singles := singlesLocked(user); len(singles) > 0 {
@@ -1004,8 +1061,9 @@ func OfflineCollections() []OfflineCollection {
 		for i, s := range singles {
 			ids[i] = s.ID
 		}
+		n, size := fetched(ids)
 		out = append(out, OfflineCollection{Kind: "track", Cover: localPicture(mc, d.Tracks[ids[0]].Track.ArtworkURL),
-			TrackCount: len(ids), Fetched: fetched(ids), PinnedAt: singles[0].PinnedAt})
+			TrackCount: len(ids), Fetched: n, Bytes: size, PinnedAt: singles[0].PinnedAt})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].PinnedAt > out[j].PinnedAt })
 	return out
@@ -1035,6 +1093,11 @@ func OfflineTracks(kind, id string) ([]bridge.Track, error) {
 		t.ArtworkURL = localPicture(mc, t.ArtworkURL)
 		out = append(out, t)
 	}
+	key := kind + ":" + id // a pinned album or playlist is the same list offline
+	if kind != "album" && kind != "playlist" {
+		key = "offline:" + key
+	}
+	rememberList(key, out)
 	return out, nil
 }
 

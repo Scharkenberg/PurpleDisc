@@ -27,16 +27,17 @@ internal static class QuickSettings
         return Follow(c, () => Ui.Quietly(c, () => c.SelectedIndex = PlaybackOptions.CrossfadeIndex));
     }
 
-    public static ToggleSwitch ReplayGain()
-    {
-        var sw = Ui.Switch(PlaybackOptions.ReplayGain, "Settings_VolumeNormalization", PlaybackOptions.SetReplayGain);
-        return Follow(sw, () => Ui.Quietly(sw, () => sw.IsOn = PlaybackOptions.ReplayGain));
-    }
+    public static ToggleSwitch ReplayGain() => Toggle(() => PlaybackOptions.ReplayGain, "Settings_VolumeNormalization", PlaybackOptions.SetReplayGain);
 
-    public static ToggleSwitch Gapless()
+    public static ToggleSwitch Gapless() => Toggle(() => PlaybackOptions.Gapless, "Settings_GaplessPlayback", PlaybackOptions.SetGapless);
+
+    public static ToggleSwitch Private() => Toggle(() => PlaybackOptions.Private, "Private_Title", PlaybackOptions.SetPrivate);
+
+    // A switch for one option: it sets it, and shows it as it is wherever it was changed.
+    public static ToggleSwitch Toggle(Func<bool> on, string nameKey, Action<bool> set)
     {
-        var sw = Ui.Switch(PlaybackOptions.Gapless, "Settings_GaplessPlayback", PlaybackOptions.SetGapless);
-        return Follow(sw, () => Ui.Quietly(sw, () => sw.IsOn = PlaybackOptions.Gapless));
+        var sw = Ui.Switch(on(), nameKey, set);
+        return Follow(sw, () => Ui.Quietly(sw, () => sw.IsOn = on()));
     }
 
     // Syncs `e` now and on every change while it is loaded.

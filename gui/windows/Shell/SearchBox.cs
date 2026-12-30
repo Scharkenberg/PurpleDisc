@@ -64,8 +64,27 @@ internal sealed class SearchBox
             }
         };
         // Choosing a suggestion with the keys would put its text in the box: it opens instead.
-        Root.SuggestionChosen += (_, _) => Root.Text = "";
+        Root.SuggestionChosen += (_, e) =>
+        {
+            _highlighted = e.SelectedItem as string;
+            Root.Text = "";
+        };
+        // Delete on a recent query the arrows reached forgets it (the picks have Clear).
+        Root.PreviewKeyDown += async (_, e) =>
+        {
+            if (e.Key != Windows.System.VirtualKey.Delete || !Root.IsSuggestionListOpen || _highlighted is not { } line) return;
+            int i = _recent.Select(Line).ToList().IndexOf(line);
+            if (i < 0 || _recent[i] is not string q) return;
+            e.Handled = true;
+            _highlighted = null;
+            await Task.Run(() => DeezerCore.DZRemoveSearchQuery(q));
+            Toast.Info(Loc.S("Search_QueryRemoved"), q);
+            ShowRecent();
+        };
     }
+
+    // The suggestion the arrows are on, as its line.
+    private string? _highlighted;
 
     private async void ShowRecent()
     {

@@ -27,6 +27,9 @@ internal static class Loc
         ("fr-FR",  "Français"),
         ("ar-SA",  "العربية"),
         ("ru-RU",  "Русский"),
+        ("he-IL",  "עברית"),
+        ("sq-AL",  "Shqip"),
+        ("de-DE",  "Deutsch"),
     };
 
     internal static void SetLanguage(string tag)
@@ -144,6 +147,7 @@ internal static class Loc
                 return "Other"; // no plural distinction
             case "en":
             case "es":
+            case "de":
                 return an == 1 ? "One" : "Other";
             case "fr":
             case "hi":

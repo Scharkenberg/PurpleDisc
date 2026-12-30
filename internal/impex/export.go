@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/deezer"
 )
@@ -26,12 +27,29 @@ func ExportCSV(w io.Writer, name string, tracks []deezer.Track) error {
 		return err
 	}
 	for _, t := range tracks {
-		if err := cw.Write([]string{t.Name, t.ArtistLine(), t.AlbumName, ""}); err != nil {
+		if err := cw.Write([]string{cell(t.Name), cell(t.ArtistLine()), cell(t.AlbumName), ""}); err != nil {
 			return err
 		}
 	}
 	cw.Flush()
 	return cw.Error()
+}
+
+// cell keeps a spreadsheet from reading a name as a formula: one starting with = + - @
+// (or a tab or CR) gets a leading ' (uncell takes it off again on import).
+func cell(s string) string {
+	if s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
+		return "'" + s
+	}
+	return s
+}
+
+// uncell undoes cell.
+func uncell(s string) string {
+	if len(s) > 1 && s[0] == '\'' && strings.ContainsRune("=+-@\t\r", rune(s[1])) {
+		return s[1:]
+	}
+	return s
 }
 
 // ExportM3U writes an extended M3U playlist. Each entry's location is the

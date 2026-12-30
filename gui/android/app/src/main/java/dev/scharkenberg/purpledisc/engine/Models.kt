@@ -48,7 +48,14 @@ data class OfflineCollection(
     val cover: String,
     val trackCount: Int,
     val fetched: Int,
+    val bytes: Long = 0,
 )
+
+/** A playlist import: the new playlist, how many rows matched, the rows found nowhere. */
+data class ImportReport(val playlistId: String, val matched: Int, val unmatched: List<String>)
+
+/** What a playlist could lose: later copies of a listed track, tracks streamed nowhere. */
+data class CleanupReport(val duplicates: List<Track>, val unavailable: List<Track>)
 
 /**
  * A download to the download folder ([kind] "track", "album" or "playlist"): [state] is
@@ -97,6 +104,11 @@ data class Track(
     val reconnecting: Boolean = false,
     // The Deezer track a playing station plays now, "" when none is known.
     val songId: String = "",
+    // The list a queue row was played from (its listen context), "" for none.
+    val ctxType: String = "",
+    val ctxId: String = "",
+    // When it was liked or added to its playlist (unix s), 0 when the list does not say.
+    val addedAt: Long = 0,
 )
 
 /**
@@ -151,6 +163,29 @@ data class Album(
     val artistLine: String,
     val artworkUrl: String,
 )
+
+/** A month of My Deezer Month: [available] once Deezer unlocked it, [seen] once opened. */
+data class MonthRecap(val year: Int, val month: Int, val available: Boolean, val seen: Boolean, val message: String, val picture: String)
+
+/** An entry of the notification center, worded by Deezer; [kind]/[itemId] name what it opens. */
+data class InboxItem(
+    val id: String, val title: String, val subtitle: String, val footer: String, val picture: String,
+    val kind: String, val itemId: String, val date: String, val read: Boolean,
+)
+
+/** The notification center: [unseen] entries came after the last look. */
+data class Inbox(val items: List<InboxItem>, val unseen: Int)
+
+/** An artist's upcoming concert; [date] is RFC 3339. */
+data class Concert(val id: String, val name: String, val date: String, val venue: String, val city: String, val country: String, val where: String = "")
+
+data class ArtistAbout(val bio: String, val concerts: List<Concert>)
+
+/** A Music Together group: [ready] once Deezer made its mix; [playlist] the group playlist; [link] a friend joins by. */
+data class Group(val id: String, val name: String, val ready: Boolean, val members: List<String>, val playlist: String, val link: String)
+
+/** A genre a Flow may draw from, with three of its artists. */
+data class FlowCluster(val id: String, val title: String, val artists: List<String>, val on: Boolean)
 
 data class Playlist(
     val id: String,
@@ -216,9 +251,18 @@ data class Account(
     val loggedIn: Boolean,
 )
 
-data class LyricLine(val timeMs: Long, val text: String, val translated: String = "")
+/** [latin] is the line spelled in Latin letters when it is in another script, else "". */
+data class LyricLine(val timeMs: Long, val text: String, val translated: String = "", val latin: String = "")
 
-data class Lyrics(val plain: String, val lines: List<LyricLine>) {
+/** [source] "lrclib" for the engine's second source; [offer] when the account's offer has none. */
+data class Lyrics(
+    val plain: String,
+    val lines: List<LyricLine>,
+    val source: String = "",
+    val offer: Boolean = false,
+    /** Each line of [plain] in Latin letters ("" for one in them already); empty when none is. */
+    val plainLatin: List<String> = emptyList(),
+) {
     val isSynced: Boolean get() = lines.isNotEmpty()
 }
 
@@ -314,9 +358,11 @@ data class QueueSnapshot(
     val version: Long,
     val index: Int,
     val tracks: List<Track>,
+    // While shuffle is on: the play order from the current row (indexes into tracks).
+    val order: List<Int>? = null,
 )
 
-// Aggregated listening stats over a window (mirrors HistoryStatsJSON).
+// The listening stats over a period (StatsJSON): weekdays Monday first and hours count song plays.
 data class TrackStat(
     val trackId: String,
     val title: String,
@@ -325,7 +371,28 @@ data class TrackStat(
     val totalSec: Long,
     val artworkUrl: String = "",
     val durationMs: Long = 0L,
+    val album: String = "",
+    val albumId: String = "",
 )
+
+data class AlbumStat(val album: String, val albumId: String, val artist: String, val artworkUrl: String, val plays: Int)
+
+data class Stats(
+    val seconds: Long,
+    val tracks: List<TrackStat>,
+    val artists: List<ArtistStat>,
+    val albums: List<AlbumStat>,
+    val weekdays: List<Int>,
+    val hours: List<Int>,
+) {
+    companion object {
+        val EMPTY = Stats(0L, emptyList(), emptyList(), emptyList(), List(7) { 0 }, List(24) { 0 })
+    }
+}
+
+// ListenBrainz's settings row: name the connected account ("" none); error its last refusal;
+// lastfm the Deezer page where the account connects Last.fm.
+data class Scrobbling(val name: String = "", val error: String = "", val lastfm: String = "")
 
 data class ArtistStat(
     val artist: String,
@@ -334,15 +401,6 @@ data class ArtistStat(
     val pictureUrl: String = "",
 )
 
-data class HistoryStats(
-    val topTracks: List<TrackStat>,
-    val topArtists: List<ArtistStat>,
-    val totalSeconds: Long,
-) {
-    companion object {
-        val EMPTY = HistoryStats(emptyList(), emptyList(), 0L)
-    }
-}
 
 // ---- parsing (org.json; tolerant of {"error":...} payloads) ----
 
@@ -384,13 +442,16 @@ object Json {
             albumName = optString("albumName"),
             artworkUrl = optString("artworkUrl"),
             explicit = optBoolean("explicit"),
-            isEpisode = episode,
+            isEpisode = episode || optString("kind") == "episode",
             unavailable = optBoolean("unavailable"),
             albumId = optString("albumId"),
             isLive = optBoolean("live"),
             station = optString("station"),
             reconnecting = optBoolean("reconnecting"),
             songId = optString("songId"),
+            ctxType = optString("ctxType"),
+            ctxId = optString("ctxId"),
+            addedAt = optLong("addedAt"),
         )
     }
 
@@ -477,6 +538,57 @@ object Json {
         return (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let { m -> m.optString("id") to m.optString("title") } }
     }
 
+    // MonthRecapsJSON: a bare array of {year, month, available, seen, message?, picture?}.
+    fun monthRecaps(s: String?): List<MonthRecap>? {
+        val a = arr(s) ?: return null
+        return (0 until a.length()).mapNotNull { i ->
+            a.optJSONObject(i)?.let { MonthRecap(it.optInt("year"), it.optInt("month"), it.optBoolean("available"), it.optBoolean("seen"), it.optString("message"), it.optString("picture")) }
+        }
+    }
+
+    // NotificationsJSON: {items: [{id, title, subtitle?, footer?, picture?, kind?, itemId?, date, read}], unseen}.
+    fun inbox(s: String?): Inbox? {
+        if (hasError(s)) return null
+        val o = obj(s) ?: return null
+        val a = o.optJSONArray("items") ?: JSONArray()
+        val items = (0 until a.length()).mapNotNull { i ->
+            a.optJSONObject(i)?.let {
+                InboxItem(it.optString("id"), it.optString("title"), it.optString("subtitle"), it.optString("footer"),
+                    it.optString("picture"), it.optString("kind"), it.optString("itemId"), it.optString("date"), it.optBoolean("read"))
+            }
+        }
+        return Inbox(items, o.optInt("unseen"))
+    }
+
+    // ArtistAboutJSON: {bio?, concerts: [{id, name, date, venue?, city?, country?}]}.
+    fun artistAbout(s: String?): ArtistAbout? {
+        if (hasError(s)) return null
+        val o = obj(s) ?: return null
+        val a = o.optJSONArray("concerts") ?: JSONArray()
+        return ArtistAbout(o.optString("bio"), (0 until a.length()).mapNotNull { i ->
+            a.optJSONObject(i)?.let { Concert(it.optString("id"), it.optString("name"), it.optString("date"), it.optString("venue"), it.optString("city"), it.optString("country"), it.optString("where")) }
+        })
+    }
+
+    // A Music Together group: {id, name, ready, members, playlist?, link}.
+    private fun JSONObject.toGroup(): Group {
+        val m = optJSONArray("members") ?: JSONArray()
+        return Group(optString("id"), optString("name"), optBoolean("ready"), (0 until m.length()).map(m::optString), optString("playlist"), optString("link"))
+    }
+    fun groups(s: String?): List<Group>? = arr(s)?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.toGroup() } }
+    fun group(s: String?): Group? = if (hasError(s)) null else obj(s)?.toGroup()
+
+    // FlowTuningJSON: a bare array of {id, title, artists, on}.
+    fun flowTuning(s: String?): List<FlowCluster>? {
+        val a = arr(s) ?: return null
+        return (0 until a.length()).mapNotNull { i ->
+            a.optJSONObject(i)?.let { c ->
+                val names = c.optJSONArray("artists") ?: JSONArray()
+                FlowCluster(c.optString("id"), c.optString("title"), (0 until names.length()).map(names::optString), c.optBoolean("on"))
+            }
+        }
+    }
+
     fun tracks(s: String?): List<Track> = tracks(obj(s))
     fun tracks(o: JSONObject?): List<Track> = tracksOf(o?.optJSONArray("tracks"))
 
@@ -500,6 +612,9 @@ object Json {
             .put("unavailable", t.unavailable)
             .put("live", t.isLive)
             .put("station", t.station)
+            .put("kind", t.kind)
+            .put("ctxType", t.ctxType)
+            .put("ctxId", t.ctxId)
     }
 
     fun playlists(s: String?): List<Playlist> = playlistsOf(obj(s)?.optJSONArray("playlists"))
@@ -600,10 +715,23 @@ object Json {
             a.optJSONObject(i)?.let {
                 OfflineCollection(
                     it.optString("kind"), it.optString("id"), it.optString("title"), it.optString("cover"),
-                    it.optInt("trackCount"), it.optInt("fetched"),
+                    it.optInt("trackCount"), it.optInt("fetched"), it.optLong("bytes"),
                 )
             }
         }
+    }
+
+    fun importReport(s: String?): ImportReport? {
+        if (hasError(s)) return null
+        val o = obj(s) ?: return null
+        val a = o.optJSONArray("unmatched") ?: JSONArray()
+        return ImportReport(o.optString("playlistId"), o.optInt("matched"), (0 until a.length()).map(a::optString))
+    }
+
+    fun cleanupReport(s: String?): CleanupReport? {
+        if (hasError(s)) return null
+        val o = obj(s) ?: return null
+        return CleanupReport(tracksOf(o.optJSONArray("duplicates")), tracksOf(o.optJSONArray("unavailable")))
     }
 
     fun offlineProgress(s: String?): OfflineProgress? {
@@ -652,16 +780,21 @@ object Json {
         return Elsewhere(o.optJSONObject("track")?.toTrack(), o.optLong("untilMs"))
     }
 
-    // Lyrics: {"plain": "...", "synced": [{"timeMs":..,"text":..}], "isSynced": ..}.
+    // Lyrics: {"plain": "...", "synced": [{"timeMs":..,"text":..,"translated":..,"latin":..}], "isSynced": .., "plainLatin": [..]}.
     fun lyrics(s: String?): Lyrics {
         val o = obj(s) ?: return Lyrics("", emptyList())
         val plain = o.optString("plain")
         val synced = o.optJSONArray("synced")
         val lines = if (synced == null) emptyList() else (0 until synced.length()).mapNotNull { i ->
-            synced.optJSONObject(i)?.let { LyricLine(it.optLong("timeMs"), it.optString("text"), it.optString("translated")) }
+            synced.optJSONObject(i)?.let { LyricLine(it.optLong("timeMs"), it.optString("text"), it.optString("translated"), it.optString("latin")) }
         }
-        return Lyrics(plain, lines)
+        val latin = o.optJSONArray("plainLatin")
+        val plainLatin = if (latin == null) emptyList() else (0 until latin.length()).map { latin.optString(it) }
+        return Lyrics(plain, lines, o.optString("source"), plainLatin = plainLatin)
     }
+
+    /** The kind of a reply's error (engine.ErrorKind), "" for none. */
+    fun errorKind(s: String?): String = obj(s)?.optString("kind").orEmpty()
 
     fun devices(s: String?): List<ConnectDevice> {
         val arr = arr(s) ?: return emptyList()
@@ -749,40 +882,43 @@ object Json {
             version = o.optLong("version"),
             index = o.optInt("index", -1),
             tracks = tracksOf(o.optJSONArray("tracks")),
+            order = o.optJSONArray("order")?.let { a -> (0 until a.length()).map { a.optInt(it) } },
         )
     }
 
-    fun historyStats(s: String?): HistoryStats {
-        val o = obj(s) ?: return HistoryStats.EMPTY
-        val tt = o.optJSONArray("topTracks")
-        val ta = o.optJSONArray("topArtists")
-        return HistoryStats(
-            topTracks = if (tt == null) emptyList() else (0 until tt.length()).mapNotNull { i ->
-                tt.optJSONObject(i)?.let {
-                    TrackStat(
-                        trackId = it.optString("trackId"),
-                        title = it.optString("title"),
-                        artist = it.optString("artist"),
-                        plays = it.optInt("plays"),
-                        totalSec = it.optLong("totalSec"),
-                        artworkUrl = it.optString("artworkUrl"),
-                        durationMs = it.optLong("durationMs"),
-                    )
-                }
+    fun stats(s: String?): Stats {
+        val o = obj(s) ?: return Stats.EMPTY
+        fun <T> list(key: String, f: (JSONObject) -> T): List<T> =
+            o.optJSONArray(key)?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(f) } }.orEmpty()
+        fun ints(key: String, n: Int): List<Int> = o.optJSONArray(key).let { a -> List(n) { a?.optInt(it) ?: 0 } }
+        return Stats(
+            seconds = o.optLong("seconds"),
+            tracks = list("tracks") {
+                TrackStat(it.optString("trackId"), it.optString("title"), it.optString("artist"), it.optInt("plays"), it.optLong("totalSec"),
+                    it.optString("artworkUrl"), it.optLong("durationMs"), it.optString("album"), it.optString("albumId"))
             },
-            topArtists = if (ta == null) emptyList() else (0 until ta.length()).mapNotNull { i ->
-                ta.optJSONObject(i)?.let {
-                    ArtistStat(
-                        artist = it.optString("artist"),
-                        plays = it.optInt("plays"),
-                        totalSec = it.optLong("totalSec"),
-                        pictureUrl = it.optString("pictureUrl"),
-                    )
-                }
-            },
-            totalSeconds = o.optLong("totalSeconds"),
+            artists = list("artists", ::artistStat),
+            albums = list("albums") { AlbumStat(it.optString("album"), it.optString("albumId"), it.optString("artist"), it.optString("artworkUrl"), it.optInt("plays")) },
+            weekdays = ints("weekdays", 7),
+            hours = ints("hours", 24),
         )
     }
+
+
+    private fun artistStat(o: JSONObject) = ArtistStat(o.optString("artist"), o.optInt("plays"), o.optLong("totalSec"), o.optString("pictureUrl"))
+
+    fun artistStats(s: String?): List<ArtistStat> {
+        val a = arr(s) ?: return emptyList()
+        return (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(::artistStat) }
+    }
+
+    fun scrobbling(s: String?): Scrobbling {
+        val o = obj(s) ?: return Scrobbling()
+        return Scrobbling(o.optString("name"), o.optString("error"), o.optString("lastfm"))
+    }
+
+    /** {"error":...}'s reason, "" for none. */
+    fun error(s: String?): String = obj(s)?.optString("error").orEmpty()
 
     private fun doublesOf(arr: JSONArray?): List<Double> {
         if (arr == null) return emptyList()

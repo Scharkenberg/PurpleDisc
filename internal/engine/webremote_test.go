@@ -20,3 +20,21 @@ func TestSetControlConfigWritesConfigDir(t *testing.T) {
 		}
 	}
 }
+
+// Switching the control API off keeps the web remote's server and its pairing, and the
+// switch reads what was saved, not that a server runs.
+func TestControlSwitchOffKeepsWebRemote(t *testing.T) {
+	config.SetBaseDir(t.TempDir())
+	t.Cleanup(func() { config.SetBaseDir("") })
+	old := lanHost
+	lanHost = "127.0.0.1" // loopback only in tests
+	t.Cleanup(func() { lanHost = old; WebRemoteSetEnabled(false); SetControlConfig(false, "", "") })
+	WebRemoteSetEnabled(true)
+	if on, _ := ControlConfig()["enabled"].(bool); on {
+		t.Fatal("the web remote's server turned the control switch on")
+	}
+	SetControlConfig(false, "", "")
+	if WebRemoteInfo()["enabled"] != true {
+		t.Fatal("switching the control API off ended the web remote")
+	}
+}

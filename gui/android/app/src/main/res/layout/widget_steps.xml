@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Previous, Play/Pause and Next of the one-row widgets; their order stays right to left too (a player's controls do not mirror). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:gravity="center"
+    android:layoutDirection="ltr"
+    android:orientation="horizontal">
+    <ImageButton
+        android:id="@+id/widget_prev"
+        style="@style/WidgetGlyph"
+        android:contentDescription="@string/action_previous"
+        android:src="@drawable/ic_widget_prev" />
+    <ImageButton
+        android:id="@+id/widget_toggle"
+        style="@style/WidgetPlay" />
+    <ImageButton
+        android:id="@+id/widget_next"
+        style="@style/WidgetGlyph"
+        android:contentDescription="@string/action_next"
+        android:src="@drawable/ic_widget_next" />
+</LinearLayout>

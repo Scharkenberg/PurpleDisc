@@ -26,6 +26,11 @@
         <!-- The launcher activity is declared per-flavor:
              src/mobile → .MainActivity (touch), src/tv → .tv.TvActivity (leanback). -->
 
+        <!-- The new-release check that posts the notification center's new entries. -->
+        <service
+            android:name=".player.NewReleaseJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <!-- Keeps the in-process Go audio engine alive while backgrounded and
              hosts the MediaSession (lock-screen / media-button controls). -->
         <service
@@ -39,6 +44,18 @@
             </intent-filter>
         </service>
 
+        <!-- The screensaver: the playing track's cover and its lyric line of the moment. -->
+        <service
+            android:name=".player.LyricsDream"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+
         <!-- A play key while the app is not running picks up the last queue. -->
         <receiver
             android:name=".player.ResumeButtonReceiver"
@@ -47,6 +64,17 @@
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
         </receiver>
+
+        <!-- My Deezer Year's shared pictures (cache/shared), handed to the share sheet. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/shared_files" />
+        </provider>
 
     </application>
 </manifest>

@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Large (4x3 and up): the cover as tall as the space above the controls; beside it the title, artist, the heart, Don't recommend and the song's radio; shuffle, Previous, Play/Pause, Next and repeat below.
+     Nothing here moves on its own: no progress bar, no clock, no animation, since each would
+     need the widget drawn again and again (PlayerWidget draws it on a change only). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:clipToOutline="true">
+
+    <ImageView
+        android:id="@+id/widget_wash"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_wash"
+        android:tint="#00000000"
+        android:tintMode="src_in" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+        <!-- As tall as the row lets it and square (adjustViewBounds), up to 200 dp: the size the
+             launcher draws sets it, not the one it reports. -->
+        <ImageView
+            android:id="@+id/widget_cover"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:adjustViewBounds="true"
+            android:maxWidth="200dp"
+            android:maxHeight="200dp"
+            android:background="@drawable/widget_cover_shape"
+            android:clipToOutline="true"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop"
+            android:src="@drawable/widget_mark" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <include
+                    layout="@layout/widget_text_large"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="2dp"
+                    android:layoutDirection="ltr"
+                    android:orientation="horizontal">
+            <ImageButton
+                android:id="@+id/widget_heart"
+                style="@style/WidgetGlyph.Large"
+                android:contentDescription="@string/cd_like"
+                android:src="@drawable/ic_widget_heart_outline" />
+            <ImageButton
+                android:id="@+id/widget_ban"
+                style="@style/WidgetGlyph.Large"
+                android:contentDescription="@string/ban_track"
+                android:src="@drawable/ic_widget_ban" />
+            <ImageButton
+                android:id="@+id/widget_radio"
+                style="@style/WidgetGlyph.Large"
+                android:contentDescription="@string/action_start_radio"
+                android:src="@drawable/ic_widget_radio" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+        <include
+            layout="@layout/widget_controls"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+    </LinearLayout>
+</FrameLayout>

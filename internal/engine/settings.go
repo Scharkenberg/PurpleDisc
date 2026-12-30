@@ -26,11 +26,16 @@ func applyPlayback(p *audio.Player, c *deezer.Client) {
 		quality.Store(int32(clampQuality(pb.Quality)))
 		playAlongside.Store(pb.PlayAlongside)
 		afterSearch.Store(normalAfterSearch(pb.AfterSearch))
+		noAutoplay.Store(pb.NoAutoplay)
 		if p != nil {
+			if pb.Volume != nil {
+				p.SetVolume(*pb.Volume)
+			}
 			p.SetGapless(pb.Gapless)
 			p.SetCrossfadeMS(pb.CrossfadeMS)
 			p.SetReplayGain(pb.ReplayGain)
 			p.SetReplayGainTarget(pb.GainTarget)
+			_ = p.SetExclusive(pb.Exclusive)
 		}
 	}
 	if c != nil {
@@ -118,6 +123,18 @@ func SetAfterSearch(mode string) {
 	savePlayback(func(pb *config.Playback) { pb.AfterSearch = storedAfterSearch(mode) })
 }
 
+// noAutoplay is Autoplay switched off.
+var noAutoplay atomic.Bool
+
+// Autoplay reports whether the last track's mix follows the end of a queue (on by default).
+func Autoplay() bool { return !noAutoplay.Load() }
+
+// SetAutoplay turns Autoplay on or off and saves it.
+func SetAutoplay(on bool) {
+	noAutoplay.Store(!on)
+	savePlayback(func(pb *config.Playback) { pb.NoAutoplay = !on })
+}
+
 // SearchPick shapes the play of row index of a search's n tracks: the rows from..to (to
 // excluded) to play, starting at index. With radio the host plays the track under its mix's
 // listen context ("track_mix_contextual", the track's id), which the engine tops up behind
@@ -149,6 +166,32 @@ func CrossfadeMS() int {
 	v := 0
 	withPlayer(func(p *audio.Player) { v = p.CrossfadeMS() })
 	return v
+}
+
+// SetExclusive turns exclusive mode on or off (Windows: the output device in WASAPI exclusive
+// mode) and saves it.
+func SetExclusive(on bool) {
+	withPlayer(func(p *audio.Player) {
+		if err := p.SetExclusive(on); err != nil {
+			pdlog.Warn("exclusive mode: %v", err)
+		}
+	})
+	savePlayback(func(pb *config.Playback) { pb.Exclusive = on })
+}
+
+// Exclusive reports whether exclusive mode is on and, while it is, whether the open device
+// runs shared because Windows refused it (in use by another app, or not allowed).
+func Exclusive() (on, shared bool) {
+	asked := false
+	withPlayer(func(p *audio.Player) {
+		asked = true
+		on, shared = p.Exclusive()
+	})
+	if !asked {
+		pb, _ := config.LoadPlayback()
+		on = pb.Exclusive
+	}
+	return on, shared
 }
 
 // SetReplayGain turns loudness normalization on or off and saves it.

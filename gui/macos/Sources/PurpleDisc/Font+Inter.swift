@@ -7,6 +7,11 @@ extension Font {
         return style == .headline ? f.weight(.bold) : f
     }
 
+    /// The titles every app shares, at the macOS body of 13: a page's title (large title, 26) and
+    /// a section's or a panel's (title 3, 15), both semibold.
+    static let pageTitle = inter(size: 26, weight: .semibold)
+    static let sectionTitle = inter(size: 15, weight: .semibold)
+
     /// Inter at a fixed size.
     static func inter(size: CGFloat, weight: Font.Weight = .regular) -> Font {
         .custom("Inter PD", size: size).weight(weight)

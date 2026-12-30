@@ -4,6 +4,7 @@ package audio
 
 import (
 	"fmt"
+	"sync"
 
 	"github.com/ebitengine/oto/v3"
 )
@@ -14,6 +15,8 @@ import (
 type otoOutput struct {
 	ctx    *oto.Context
 	player *oto.Player
+	mu     sync.Mutex
+	down   bool // the context is suspended: let go while idle or for the audio focus
 }
 
 func newOutput() (output, error) {
@@ -48,20 +51,52 @@ func (r *otoReader) Read(p []byte) (int, error) {
 func (o *otoOutput) devices() ([]Device, error) {
 	return []Device{{ID: "", Name: "System default", IsDefault: true}}, nil
 }
-func (o *otoOutput) setDevice(string) error { return nil }
-func (o *otoOutput) currentDevice() string  { return "" }
-func (o *otoOutput) deviceDown() bool       { return false }
+func (o *otoOutput) currentDevice() string { return "" }
 
-// suspend releases/restores the audio context (used on audio-focus loss, e.g.
-// iOS interruptions) without dropping the queued player.
-func (o *otoOutput) suspend(on bool) error {
-	if o.ctx == nil {
+// setDevice opens the default device again after a release.
+func (o *otoOutput) setDevice(string) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if !o.down {
 		return nil
 	}
-	if on {
-		return o.ctx.Suspend()
+	if err := o.ctx.Resume(); err != nil {
+		return err
 	}
-	return o.ctx.Resume()
+	o.down = false
+	return nil
+}
+
+func (o *otoOutput) deviceDown() bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.down
+}
+
+// oto has no exclusive mode (macOS, iOS): the device is always shared.
+func (o *otoOutput) setExclusive(bool) error { return nil }
+func (o *otoOutput) exclusive() (bool, bool) { return false, false }
+
+// A pause ramps out and lets the context go (release).
+func (o *otoOutput) pause(bool) bool { return false }
+func (o *otoOutput) paused() bool    { return false }
+
+// release suspends the audio context, keeping the queued player, until the next play opens it.
+func (o *otoOutput) release() {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if !o.down && o.ctx.Suspend() == nil {
+		o.down = true
+	}
+}
+
+// suspend lets the context go or opens it again (the audio focus, iOS interruptions).
+func (o *otoOutput) suspend(on bool) error {
+	if on {
+		o.release()
+		return nil
+	}
+	return o.setDevice("")
 }
 
 // oto follows the system default device on a device change itself, so there is

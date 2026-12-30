@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -34,7 +34,7 @@ func TestScreenReaderFramesArePlainAndShort(t *testing.T) {
 						m.showSettings(0)
 					}
 					m.screen, m.status = s, status
-					frame := m.View()
+					frame := m.render()
 					name := fmt.Sprintf("screen %v at %dx%d playing %v", s, size[0], size[1], playing)
 					lines := strings.Split(frame, "\n")
 					limit := 3
@@ -70,7 +70,7 @@ func TestScreenReaderFramesArePlainAndShort(t *testing.T) {
 // The focus line names the list, the position and the selected row in words.
 func TestScreenReaderFocusLine(t *testing.T) {
 	m := srModel(80, 24, true)
-	lines := strings.Split(m.View(), "\n")
+	lines := strings.Split(m.render(), "\n")
 	if want := "Liked Songs, 4 of 14: Track d, Artist d, 2:51"; lines[0] != want {
 		t.Fatalf("focus line %q, want %q", lines[0], want)
 	}
@@ -78,15 +78,15 @@ func TestScreenReaderFocusLine(t *testing.T) {
 		t.Fatalf("event line %q, want %q", lines, want)
 	}
 	m.list.Select(2)
-	if got := strings.Split(m.View(), "\n")[0]; got != "Liked Songs, 3 of 14: Track c, Artist c, 2:44, liked, playing" {
+	if got := strings.Split(m.render(), "\n")[0]; got != "Liked Songs, 3 of 14: Track c, Artist c, 2:44, liked, playing" {
 		t.Fatalf("playing row %q", got)
 	}
 	m.list.Select(1)
-	if got := strings.Split(m.View(), "\n")[0]; !strings.HasSuffix(got, "explicit") {
+	if got := strings.Split(m.render(), "\n")[0]; !strings.HasSuffix(got, "explicit") {
 		t.Fatalf("explicit row %q", got)
 	}
 	m.showMenu()
-	if got := strings.Split(m.View(), "\n")[0]; !strings.HasPrefix(got, "Home, 1 of ") || !strings.HasSuffix(got, ": Liked Songs") {
+	if got := strings.Split(m.render(), "\n")[0]; !strings.HasPrefix(got, "Home, 1 of ") || !strings.HasSuffix(got, ": Liked Songs") {
 		t.Fatalf("home %q", got)
 	}
 }
@@ -96,9 +96,9 @@ func TestScreenReaderMoveChangesOnlyFocus(t *testing.T) {
 	for _, s := range []screen{screenList, screenQueue} {
 		m := srModel(80, 24, true)
 		m.screen = s
-		before := strings.Split(m.View(), "\n")
-		_, _ = m.handleKey(tea.KeyMsg{Type: tea.KeyDown})
-		after := strings.Split(m.View(), "\n")
+		before := strings.Split(m.render(), "\n")
+		_, _ = m.handleKey(tea.KeyPressMsg{Code: tea.KeyDown})
+		after := strings.Split(m.render(), "\n")
 		if len(before) != len(after) || before[0] == after[0] {
 			t.Fatalf("screen %v: %q then %q", s, before, after)
 		}
@@ -117,9 +117,9 @@ func TestScreenReaderTickKeepsFrame(t *testing.T) {
 		m := srModel(80, 24, false)
 		m.screen = s
 		_, _ = m.Update(tickMsg{})
-		before := m.View()
+		before := m.render()
 		_, _ = m.Update(tickMsg{})
-		if after := m.View(); after != before {
+		if after := m.render(); after != before {
 			t.Fatalf("screen %v: tick changed %q to %q", s, before, after)
 		}
 	}
@@ -133,8 +133,8 @@ func TestScreenReaderTickKeepsFrame(t *testing.T) {
 // w says the position and state on the event line.
 func TestScreenReaderWhere(t *testing.T) {
 	m := srModel(80, 24, true)
-	_, _ = m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'w'}})
-	lines := strings.Split(m.View(), "\n")
+	_, _ = m.handleKey(keyPress(string('w')))
+	lines := strings.Split(m.render(), "\n")
 	want := "0:00 of 2:44, playing, Track c, Artist c, shuffle, repeat, Volume "
 	if len(lines) != 2 || !strings.HasPrefix(lines[1], want) {
 		t.Fatalf("after w: %q, want %q…", lines, want)
@@ -184,16 +184,16 @@ func TestSignOutDevice(t *testing.T) {
 	if r := m.list.SelectedItem().(row); r.title != "Sign out device" {
 		t.Fatalf("last row %q", r.title)
 	}
-	_, _ = m.handleKey(tea.KeyMsg{Type: tea.KeyEnter})
-	if !m.signOutConfirm || !strings.Contains(m.View(), "Sign out this device?") {
+	_, _ = m.handleKey(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if !m.signOutConfirm || !strings.Contains(m.render(), "Sign out?") {
 		t.Fatal("enter did not ask")
 	}
-	_, _ = m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'n'}})
+	_, _ = m.handleKey(keyPress(string('n')))
 	if m.signOutConfirm || LoadARL() != "secret" {
 		t.Fatalf("n: asking %v, ARL %q", m.signOutConfirm, LoadARL())
 	}
-	_, _ = m.handleKey(tea.KeyMsg{Type: tea.KeyEnter})
-	_, cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'y'}})
+	_, _ = m.handleKey(tea.KeyPressMsg{Code: tea.KeyEnter})
+	_, cmd := m.handleKey(keyPress(string('y')))
 	if LoadARL() != "" || !m.SignedOut() || !sameMsgs(msgs(cmd), tea.Quit()) {
 		t.Fatalf("y: ARL %q, signed out %v, messages %#v", LoadARL(), m.SignedOut(), msgs(cmd))
 	}
@@ -214,18 +214,18 @@ func TestScreenReaderSettingToggles(t *testing.T) {
 		t.Fatal("no Screen reader mode row")
 	}
 	m.list.Select(at)
-	_, cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyEnter})
-	if !m.sr || !sameMsgs(msgs(cmd), tea.ExitAltScreen(), tea.DisableMouse(), tea.ClearScreen()) {
+	_, cmd := m.handleKey(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if v := m.View(); !m.sr || v.AltScreen || v.MouseMode != tea.MouseModeNone || !sameMsgs(msgs(cmd), tea.ClearScreen()) {
 		t.Fatalf("on: sr %v, messages %#v", m.sr, msgs(cmd))
 	}
 	if LoadScreenReader() != "on" {
 		t.Fatalf("saved %q", LoadScreenReader())
 	}
-	if got := strings.Split(m.View(), "\n")[0]; !strings.HasSuffix(got, ": Screen reader mode, on") {
+	if got := strings.Split(m.render(), "\n")[0]; !strings.HasSuffix(got, ": Screen reader mode, on") {
 		t.Fatalf("focus line %q", got)
 	}
-	_, cmd = m.handleKey(tea.KeyMsg{Type: tea.KeyEnter})
-	if m.sr || !sameMsgs(msgs(cmd), tea.EnterAltScreen(), tea.EnableMouseCellMotion()) {
+	_, cmd = m.handleKey(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if v := m.View(); m.sr || !v.AltScreen || v.MouseMode != tea.MouseModeCellMotion || cmd != nil {
 		t.Fatalf("off: sr %v, messages %#v", m.sr, msgs(cmd))
 	}
 	if LoadScreenReader() != "off" || ScreenReaderAtStart() {

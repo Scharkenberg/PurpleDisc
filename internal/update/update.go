@@ -12,12 +12,15 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
 	"unicode/utf8"
+
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/deezer"
 )
 
 // Repo is the GitHub owner/name that publishes releases.
@@ -25,6 +28,9 @@ const Repo = "Scharkenberg/PurpleDisc"
 
 // latestURL is the release API the check reads (a test points it at its own server).
 var latestURL = "https://api.github.com/repos/" + Repo + "/releases/latest"
+
+// versionTag is the shape a release tag must have once "v" is cut: it names files.
+var versionTag = regexp.MustCompile(`^[0-9]+(\.[0-9]+){0,2}(-[0-9A-Za-z.]+)?$`)
 
 // installerSuffix ends the name of the Windows installer asset (PurpleDisc-<ver>-windows-x64.exe).
 const installerSuffix = "-windows-x64.exe"
@@ -72,7 +78,7 @@ func Check(current string) (Info, error) {
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", "PurpleDisc-update-check")
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := deezer.HTTPClient(30 * time.Second).Do(req) // the engine's transport (PRIVACY.md's hosts)
 	if err != nil {
 		return info, err
 	}
@@ -89,6 +95,11 @@ func Check(current string) (Info, error) {
 	}
 
 	info.Latest = strings.TrimPrefix(strings.TrimSpace(rel.TagName), "v")
+	if !versionTag.MatchString(info.Latest) {
+		// The tag names the downloaded installer's file: only a plain version.
+		info.Latest = ""
+		return info, nil
+	}
 	// The URL comes from the network and is opened by the apps: only this repository's
 	// release pages, else its releases page.
 	info.URL = "https://github.com/" + Repo + "/releases"
@@ -131,7 +142,7 @@ func Progress() (done, total int64) { return received.Load(), size.Load() }
 func Download(url, sum, path string) error {
 	received.Store(0)
 	size.Store(0)
-	client := http.Client{Timeout: 10 * time.Minute}
+	client := deezer.HTTPClient(10 * time.Minute)
 	resp, err := client.Get(url)
 	if err != nil {
 		return err
@@ -154,7 +165,7 @@ func Download(url, sum, path string) error {
 		err = fmt.Errorf("download: SHA-256 does not match the release")
 	}
 	if err != nil {
-		os.Remove(path)
+		_ = os.Remove(path)
 	}
 	return err
 }

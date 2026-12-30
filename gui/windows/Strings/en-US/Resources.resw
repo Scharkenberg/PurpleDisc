@@ -68,7 +68,7 @@
     <value>Navigation</value>
   </data>
   <data name="Nav_LikedSongs" xml:space="preserve">
-    <value>Favorite tracks</value>
+    <value>Liked songs</value>
   </data>
   <data name="Nav_Flow" xml:space="preserve">
     <value>Flow</value>
@@ -287,7 +287,7 @@
     <value>HiFi (FLAC)</value>
   </data>
   <data name="Settings_QualityWarnFormat" xml:space="preserve">
-    <value>Your plan ({0}) may not include this quality. Playback uses the best one available.</value>
+    <value>Your plan ({0}) may not include this. The best available plays.</value>
   </data>
   <data name="Settings_OutputDevice" xml:space="preserve">
     <value>Output device</value>
@@ -330,12 +330,6 @@
   </data>
   <data name="Settings_VolumeNormalization" xml:space="preserve">
     <value>Volume normalization</value>
-  </data>
-  <data name="Settings_ReplayGainOn" xml:space="preserve">
-    <value>Normalize loudness across tracks (ReplayGain)</value>
-  </data>
-  <data name="Settings_ReplayGainOff" xml:space="preserve">
-    <value>Play tracks at their original loudness</value>
   </data>
   <data name="Settings_BackgroundPlayback" xml:space="preserve">
     <value>Background playback</value>
@@ -380,7 +374,7 @@
     <value>Installing version {0}. Purple Disc restarts by itself in a moment.</value>
   </data>
   <data name="Settings_UpdateInstallFail" xml:space="preserve">
-    <value>The update couldn't be downloaded or verified. Download it from the release page instead.</value>
+    <value>Couldn't download the update. Get it from the release page.</value>
   </data>
   <data name="Settings_UpdateFail" xml:space="preserve">
     <value>Couldn't check for updates. Try again later.</value>
@@ -427,34 +421,10 @@
   <data name="Tracks_Other" xml:space="preserve">
     <value>{0} tracks</value>
   </data>
-  <data name="Tracks_Zero" xml:space="preserve">
-    <value>{0} tracks</value>
-  </data>
-  <data name="Tracks_Two" xml:space="preserve">
-    <value>{0} tracks</value>
-  </data>
-  <data name="Tracks_Few" xml:space="preserve">
-    <value>{0} tracks</value>
-  </data>
-  <data name="Tracks_Many" xml:space="preserve">
-    <value>{0} tracks</value>
-  </data>
   <data name="Episodes_One" xml:space="preserve">
     <value>{0} episode</value>
   </data>
   <data name="Episodes_Other" xml:space="preserve">
-    <value>{0} episodes</value>
-  </data>
-  <data name="Episodes_Zero" xml:space="preserve">
-    <value>{0} episodes</value>
-  </data>
-  <data name="Episodes_Two" xml:space="preserve">
-    <value>{0} episodes</value>
-  </data>
-  <data name="Episodes_Few" xml:space="preserve">
-    <value>{0} episodes</value>
-  </data>
-  <data name="Episodes_Many" xml:space="preserve">
     <value>{0} episodes</value>
   </data>
   <data name="Fans_One" xml:space="preserve">
@@ -463,52 +433,16 @@
   <data name="Fans_Other" xml:space="preserve">
     <value>{0} fans</value>
   </data>
-  <data name="Fans_Zero" xml:space="preserve">
-    <value>{0} fans</value>
-  </data>
-  <data name="Fans_Two" xml:space="preserve">
-    <value>{0} fans</value>
-  </data>
-  <data name="Fans_Few" xml:space="preserve">
-    <value>{0} fans</value>
-  </data>
-  <data name="Fans_Many" xml:space="preserve">
-    <value>{0} fans</value>
-  </data>
   <data name="Minutes_One" xml:space="preserve">
     <value>{0} minute</value>
   </data>
   <data name="Minutes_Other" xml:space="preserve">
     <value>{0} minutes</value>
   </data>
-  <data name="Minutes_Zero" xml:space="preserve">
-    <value>{0} minutes</value>
-  </data>
-  <data name="Minutes_Two" xml:space="preserve">
-    <value>{0} minutes</value>
-  </data>
-  <data name="Minutes_Few" xml:space="preserve">
-    <value>{0} minutes</value>
-  </data>
-  <data name="Minutes_Many" xml:space="preserve">
-    <value>{0} minutes</value>
-  </data>
   <data name="Seconds_One" xml:space="preserve">
     <value>{0} second</value>
   </data>
   <data name="Seconds_Other" xml:space="preserve">
-    <value>{0} seconds</value>
-  </data>
-  <data name="Seconds_Zero" xml:space="preserve">
-    <value>{0} seconds</value>
-  </data>
-  <data name="Seconds_Two" xml:space="preserve">
-    <value>{0} seconds</value>
-  </data>
-  <data name="Seconds_Few" xml:space="preserve">
-    <value>{0} seconds</value>
-  </data>
-  <data name="Seconds_Many" xml:space="preserve">
     <value>{0} seconds</value>
   </data>
   <data name="Menu_Download" xml:space="preserve">
@@ -542,7 +476,7 @@
     <value>Don&apos;t report my plays</value>
   </data>
   <data name="Settings_DisableAdsDisclaimer" xml:space="preserve">
-    <value>Stops reporting your plays to Deezer. Artists get no credit for those plays, and it breaks Deezer&apos;s terms of use. Purple Disc plays no ads either way.</value>
+    <value>Artists aren't paid for these plays. Breaks Deezer's terms.</value>
   </data>
   <data name="Nav_Recent" xml:space="preserve">
     <value>Recent</value>
@@ -572,18 +506,6 @@
     <value>{0} play</value>
   </data>
   <data name="Plays_Other" xml:space="preserve">
-    <value>{0} plays</value>
-  </data>
-  <data name="Plays_Zero" xml:space="preserve">
-    <value>{0} plays</value>
-  </data>
-  <data name="Plays_Two" xml:space="preserve">
-    <value>{0} plays</value>
-  </data>
-  <data name="Plays_Few" xml:space="preserve">
-    <value>{0} plays</value>
-  </data>
-  <data name="Plays_Many" xml:space="preserve">
     <value>{0} plays</value>
   </data>
   <data name="Dialog_DownloadBatchDoneFormat" xml:space="preserve">
@@ -644,7 +566,7 @@
     <value>libdeezercore.dll couldn't be loaded. Reinstall Purple Disc.</value>
   </data>
   <data name="Error_NoAudio" xml:space="preserve">
-    <value>No audio output was found. Connect speakers or headphones, then try again.</value>
+    <value>No audio output found. Connect speakers or headphones.</value>
   </data>
   <data name="Account_Title" xml:space="preserve">
     <value>Account</value>
@@ -662,7 +584,7 @@
     <value>Sign out on this PC? Playback stops.</value>
   </data>
   <data name="Account_UnknownTier" xml:space="preserve">
-    <value>Couldn't load your plan. Download, offline and quality options may be wrong until it loads.</value>
+    <value>Couldn't load your plan. Some options may be off until it loads.</value>
   </data>
   <data name="Playback_FailTitle" xml:space="preserve">
     <value>Playback failed</value>
@@ -772,9 +694,6 @@
   <data name="Nav_GroupLibrary" xml:space="preserve">
     <value>Library</value>
   </data>
-  <data name="Recent_ListenTimeLabel" xml:space="preserve">
-    <value>Listening time, last {0} days</value>
-  </data>
   <data name="Search_FilterAll" xml:space="preserve">
     <value>All</value>
   </data>
@@ -783,6 +702,15 @@
   </data>
   <data name="Settings_GroupAbout" xml:space="preserve">
     <value>About</value>
+  </data>
+  <data name="Settings_RequirePairing" xml:space="preserve">
+    <value>Require pairing</value>
+  </data>
+  <data name="Settings_RequirePairingLine" xml:space="preserve">
+    <value>Other devices need a code before they can control this one. While this is off, anyone on your network who knows your Deezer user ID can.</value>
+  </data>
+  <data name="Settings_PairDevice" xml:space="preserve">
+    <value>Pair a device</value>
   </data>
   <data name="Settings_PhoneRemote" xml:space="preserve">
     <value>Phone remote</value>
@@ -824,7 +752,7 @@
     <value>New playlist…</value>
   </data>
   <data name="Empty_Liked" xml:space="preserve">
-    <value>No favorite tracks yet</value>
+    <value>No liked songs yet</value>
   </data>
   <data name="Empty_Playlist" xml:space="preserve">
     <value>This playlist is empty</value>
@@ -921,7 +849,7 @@
     <value>Clear cache</value>
   </data>
   <data name="Settings_ClearCacheConfirm" xml:space="preserve">
-    <value>Remove the tracks kept in the stream cache? Offline music stays unless you remove it too.</value>
+    <value>Clear the stream cache? Offline music stays.</value>
   </data>
   <data name="Btn_Clear" xml:space="preserve">
     <value>Clear</value>
@@ -969,18 +897,6 @@
     <value>{0} day</value>
   </data>
   <data name="Days_Other" xml:space="preserve">
-    <value>{0} days</value>
-  </data>
-  <data name="Days_Zero" xml:space="preserve">
-    <value>{0} days</value>
-  </data>
-  <data name="Days_Two" xml:space="preserve">
-    <value>{0} days</value>
-  </data>
-  <data name="Days_Few" xml:space="preserve">
-    <value>{0} days</value>
-  </data>
-  <data name="Days_Many" xml:space="preserve">
     <value>{0} days</value>
   </data>
   <data name="Error_FolderRefused" xml:space="preserve">
@@ -1032,7 +948,7 @@
     <value>One player at a time</value>
   </data>
   <data name="Settings_SingleDeviceOn" xml:space="preserve">
-    <value>Pauses when another player on your account starts; playing here pauses the others</value>
+    <value>Only one player on your account plays at a time.</value>
   </data>
   <data name="Settings_SingleDeviceOff" xml:space="preserve">
     <value>Plays alongside your account&apos;s other players</value>
@@ -1089,13 +1005,13 @@
     <value>Couldn't add to queue</value>
   </data>
   <data name="Queue_ClearTitle" xml:space="preserve">
-    <value>Clear the queue?</value>
+    <value>Clear queue?</value>
   </data>
   <data name="Queue_ClearBody" xml:space="preserve">
-    <value>This will clear all the tracks in your queue.</value>
+    <value>This will clear all upcoming tracks from your queue.</value>
   </data>
   <data name="Queue_ClearAll" xml:space="preserve">
-    <value>Clear all</value>
+    <value>Clear</value>
   </data>
   <data name="Btn_Open" xml:space="preserve">
     <value>Open</value>
@@ -1197,7 +1113,7 @@
     <value>Favorites</value>
   </data>
   <data name="Empty_Favorites" xml:space="preserve">
-    <value>Nothing here yet. Select the heart on an album, artist or podcast to keep it here.</value>
+    <value>Nothing here yet. Use the heart on an album, artist or podcast.</value>
   </data>
   <data name="Menu_AddFavorite" xml:space="preserve">
     <value>Add to favorites</value>
@@ -1429,5 +1345,437 @@
   </data>
   <data name="Radio_Play" xml:space="preserve">
     <value>Play station</value>
+  </data>
+  <data name="Private_Title" xml:space="preserve">
+    <value>Private session</value>
+  </data>
+  <data name="Private_Desc" xml:space="preserve">
+    <value>Nothing is recorded: no history, listens, scrobbles or searches.</value>
+  </data>
+  <data name="Private_Mark" xml:space="preserve">
+    <value>Private session: nothing is recorded</value>
+  </data>
+  <data name="Stats_Title" xml:space="preserve">
+    <value>Stats</value>
+  </data>
+  <data name="Stats_Period4w" xml:space="preserve">
+    <value>Last 4 weeks</value>
+  </data>
+  <data name="Stats_Period6m" xml:space="preserve">
+    <value>Last 6 months</value>
+  </data>
+  <data name="Stats_PeriodYear" xml:space="preserve">
+    <value>This year</value>
+  </data>
+  <data name="Stats_PeriodAll" xml:space="preserve">
+    <value>All time</value>
+  </data>
+  <data name="Stats_Time" xml:space="preserve">
+    <value>Listening time</value>
+  </data>
+  <data name="Stats_TopAlbums" xml:space="preserve">
+    <value>Top albums</value>
+  </data>
+  <data name="Stats_ByWeekday" xml:space="preserve">
+    <value>By day of the week</value>
+  </data>
+  <data name="Stats_ByHour" xml:space="preserve">
+    <value>By hour of the day</value>
+  </data>
+  <data name="Sort_Length" xml:space="preserve">
+    <value>Length</value>
+  </data>
+  <data name="Smart_Title" xml:space="preserve">
+    <value>Keep my newest liked tracks offline</value>
+  </data>
+  <data name="Smart_Desc" xml:space="preserve">
+    <value>Newly liked tracks are kept offline; the oldest make room.</value>
+  </data>
+  <data name="Smart_Collection" xml:space="preserve">
+    <value>Liked tracks (smart)</value>
+  </data>
+  <data name="Exclusive_Title" xml:space="preserve">
+    <value>Exclusive mode</value>
+  </data>
+  <data name="Exclusive_Desc" xml:space="preserve">
+    <value>Other apps are silent; the system volume is bypassed.</value>
+  </data>
+  <data name="Format_Exclusive" xml:space="preserve">
+    <value>Exclusive</value>
+  </data>
+  <data name="Format_Shared" xml:space="preserve">
+    <value>Shared</value>
+  </data>
+  <data name="Settings_GroupListening" xml:space="preserve">
+    <value>Listening</value>
+  </data>
+  <data name="Scrobble_Title" xml:space="preserve">
+    <value>Scrobbling</value>
+  </data>
+  <data name="Scrobble_TokenField" xml:space="preserve">
+    <value>User token</value>
+  </data>
+  <data name="Scrobble_Connect" xml:space="preserve">
+    <value>Connect</value>
+  </data>
+  <data name="Scrobble_Disconnect" xml:space="preserve">
+    <value>Disconnect</value>
+  </data>
+  <data name="Scrobble_ConnectedAsFormat" xml:space="preserve">
+    <value>Connected as {0}</value>
+  </data>
+  <data name="Quick_Normalize" xml:space="preserve">
+    <value>Normalize</value>
+  </data>
+  <data name="Recap_Title" xml:space="preserve">
+    <value>My Deezer Year</value>
+  </data>
+  <data name="Recap_Banner" xml:space="preserve">
+    <value>Curious to know which favorites made it into your recap?</value>
+  </data>
+  <data name="Recap_Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="Recap_EntryTitleFormat" xml:space="preserve">
+    <value>My Deezer Year {0}</value>
+  </data>
+  <data name="Recap_EntryText" xml:space="preserve">
+    <value>Dive into your highlight reel</value>
+  </data>
+  <data name="Scrobble_BadToken" xml:space="preserve">
+    <value>That user token was not accepted.</value>
+  </data>
+  <data name="Stats_Empty" xml:space="preserve">
+    <value>Play something and your stats show up here.</value>
+  </data>
+  <data name="Exclusive_Shared" xml:space="preserve">
+    <value>Exclusive mode unavailable: playing in shared mode.</value>
+  </data>
+  <data name="Recap_Failed" xml:space="preserve">
+    <value>Couldn't load My Deezer Year.</value>
+  </data>
+  <data name="List_NoMatchFormat" xml:space="preserve">
+    <value>Nothing matches "{0}".</value>
+  </data>
+  <data name="List_Clear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="Smart_ProgressFormat" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="Scrobble_LastFMLine" xml:space="preserve">
+    <value>Last.fm: connect it in your Deezer account; Deezer scrobbles what you play here.</value>
+  </data>
+  <data name="Scrobble_OpenDeezer" xml:space="preserve">
+    <value>Open Deezer settings</value>
+  </data>
+  <data name="Month_UnlockedFormat" xml:space="preserve">
+    <value>{0} recap unlocked!</value>
+  </data>
+  <data name="Month_Banner" xml:space="preserve">
+    <value>Dive into your full recap</value>
+  </data>
+  <data name="Inbox_Title" xml:space="preserve">
+    <value>Notifications</value>
+  </data>
+  <data name="Inbox_Empty" xml:space="preserve">
+    <value>You currently have no notifications.</value>
+  </data>
+  <data name="Inbox_NewFormat" xml:space="preserve">
+    <value>New notifications: {0}</value>
+  </data>
+  <data name="Quiz_Title" xml:space="preserve">
+    <value>Music quizzes</value>
+  </data>
+  <data name="Quiz_Text" xml:space="preserve">
+    <value>Test your music knowledge!</value>
+  </data>
+  <data name="Quiz_Playlist" xml:space="preserve">
+    <value>Launch a music quiz</value>
+  </data>
+  <data name="AiPlaylist_Title" xml:space="preserve">
+    <value>Playlist with AI</value>
+  </data>
+  <data name="AiPlaylist_Text" xml:space="preserve">
+    <value>Generate a playlist with words</value>
+  </data>
+  <data name="Web_None" xml:space="preserve">
+    <value>Not available right now.</value>
+  </data>
+  <data name="Section_NewReleases" xml:space="preserve">
+    <value>New releases</value>
+  </data>
+  <data name="Section_AlbumVersions" xml:space="preserve">
+    <value>Other versions</value>
+  </data>
+  <data name="Section_Biography" xml:space="preserve">
+    <value>Biography</value>
+  </data>
+  <data name="Section_Concerts" xml:space="preserve">
+    <value>Concerts</value>
+  </data>
+  <data name="Ai_Filter" xml:space="preserve">
+    <value>Hide AI-generated music from search results</value>
+  </data>
+  <data name="Ai_FilterText" xml:space="preserve">
+    <value>AI-generated music is excluded from Flow, mixes, and Deezer playlists.</value>
+  </data>
+  <data name="Report_Title" xml:space="preserve">
+    <value>Report a problem</value>
+  </data>
+  <data name="Report_Sent" xml:space="preserve">
+    <value>Thanks for your feedback!</value>
+  </data>
+  <data name="Flow_Tune" xml:space="preserve">
+    <value>Tune this Flow</value>
+  </data>
+  <data name="Flow_TuneTextFormat" xml:space="preserve">
+    <value>Select genres for Flow {0}</value>
+  </data>
+  <data name="Btn_Reset" xml:space="preserve">
+    <value>Reset</value>
+  </data>
+  <data name="Together_Title" xml:space="preserve">
+    <value>Music Together</value>
+  </data>
+  <data name="Together_Create" xml:space="preserve">
+    <value>Create a group</value>
+  </data>
+  <data name="Together_Join" xml:space="preserve">
+    <value>Join group</value>
+  </data>
+  <data name="Together_JoinHint" xml:space="preserve">
+    <value>A group's link</value>
+  </data>
+  <data name="Together_Invite" xml:space="preserve">
+    <value>Invite friends</value>
+  </data>
+  <data name="Together_Leave" xml:space="preserve">
+    <value>Leave the group</value>
+  </data>
+  <data name="Together_Mix" xml:space="preserve">
+    <value>Group mix</value>
+  </data>
+  <data name="Together_Playlist" xml:space="preserve">
+    <value>Group playlist</value>
+  </data>
+  <data name="Together_Refresh" xml:space="preserve">
+    <value>New mix</value>
+  </data>
+  <data name="Together_Waiting" xml:space="preserve">
+    <value>The group mix comes once a friend joins.</value>
+  </data>
+  <data name="Together_Empty" xml:space="preserve">
+    <value>Create your first group</value>
+  </data>
+  <data name="Recap_Stories" xml:space="preserve">
+    <value>My Deezer recaps</value>
+  </data>
+  <data name="Track_LikedOnFormat" xml:space="preserve">
+    <value>Liked on {0}</value>
+  </data>
+  <data name="Tracks_Zero" xml:space="preserve">
+    <value>{0} tracks</value>
+  </data>
+  <data name="Tracks_Two" xml:space="preserve">
+    <value>{0} tracks</value>
+  </data>
+  <data name="Tracks_Few" xml:space="preserve">
+    <value>{0} tracks</value>
+  </data>
+  <data name="Tracks_Many" xml:space="preserve">
+    <value>{0} tracks</value>
+  </data>
+  <data name="Episodes_Zero" xml:space="preserve">
+    <value>{0} episodes</value>
+  </data>
+  <data name="Episodes_Two" xml:space="preserve">
+    <value>{0} episodes</value>
+  </data>
+  <data name="Episodes_Few" xml:space="preserve">
+    <value>{0} episodes</value>
+  </data>
+  <data name="Episodes_Many" xml:space="preserve">
+    <value>{0} episodes</value>
+  </data>
+  <data name="Fans_Zero" xml:space="preserve">
+    <value>{0} fans</value>
+  </data>
+  <data name="Fans_Two" xml:space="preserve">
+    <value>{0} fans</value>
+  </data>
+  <data name="Fans_Few" xml:space="preserve">
+    <value>{0} fans</value>
+  </data>
+  <data name="Fans_Many" xml:space="preserve">
+    <value>{0} fans</value>
+  </data>
+  <data name="Minutes_Zero" xml:space="preserve">
+    <value>{0} minutes</value>
+  </data>
+  <data name="Minutes_Two" xml:space="preserve">
+    <value>{0} minutes</value>
+  </data>
+  <data name="Minutes_Few" xml:space="preserve">
+    <value>{0} minutes</value>
+  </data>
+  <data name="Minutes_Many" xml:space="preserve">
+    <value>{0} minutes</value>
+  </data>
+  <data name="Seconds_Zero" xml:space="preserve">
+    <value>{0} seconds</value>
+  </data>
+  <data name="Seconds_Two" xml:space="preserve">
+    <value>{0} seconds</value>
+  </data>
+  <data name="Seconds_Few" xml:space="preserve">
+    <value>{0} seconds</value>
+  </data>
+  <data name="Seconds_Many" xml:space="preserve">
+    <value>{0} seconds</value>
+  </data>
+  <data name="Plays_Zero" xml:space="preserve">
+    <value>{0} plays</value>
+  </data>
+  <data name="Plays_Two" xml:space="preserve">
+    <value>{0} plays</value>
+  </data>
+  <data name="Plays_Few" xml:space="preserve">
+    <value>{0} plays</value>
+  </data>
+  <data name="Plays_Many" xml:space="preserve">
+    <value>{0} plays</value>
+  </data>
+  <data name="Days_Zero" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="Days_Two" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="Days_Few" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="Days_Many" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="PhoneRemote_StartFailed" xml:space="preserve">
+    <value>Couldn't start the phone remote</value>
+  </data>
+  <data name="PhoneRemote_StartFailedBody" xml:space="preserve">
+    <value>The address may be in use by another app.</value>
+  </data>
+  <data name="Search_QueryRemoved" xml:space="preserve">
+    <value>Removed from search history</value>
+  </data>
+  <data name="Settings_Autoplay" xml:space="preserve">
+    <value>Autoplay</value>
+  </data>
+  <data name="Settings_AutoplayDesc" xml:space="preserve">
+    <value>When your music ends, similar songs keep playing</value>
+  </data>
+  <data name="Playlist_Import" xml:space="preserve">
+    <value>Import playlist</value>
+  </data>
+  <data name="Playlist_Importing" xml:space="preserve">
+    <value>Importing…</value>
+  </data>
+  <data name="Playlist_ImportMissing" xml:space="preserve">
+    <value>Not found on Deezer:</value>
+  </data>
+  <data name="Playlist_ImportFailed" xml:space="preserve">
+    <value>Nothing in this file was found on Deezer.</value>
+  </data>
+  <data name="Playlist_Cleanup" xml:space="preserve">
+    <value>Clean up</value>
+  </data>
+  <data name="Playlist_CleanupNothing" xml:space="preserve">
+    <value>Nothing to clean up.</value>
+  </data>
+  <data name="History_Export" xml:space="preserve">
+    <value>Export history</value>
+  </data>
+  <data name="Playlist_Imported_One" xml:space="preserve">
+    <value>{0} song imported</value>
+  </data>
+  <data name="Playlist_Imported_Other" xml:space="preserve">
+    <value>{0} songs imported</value>
+  </data>
+  <data name="Playlist_Imported_Zero" xml:space="preserve">
+    <value>{0} songs imported</value>
+  </data>
+  <data name="Playlist_Imported_Two" xml:space="preserve">
+    <value>{0} songs imported</value>
+  </data>
+  <data name="Playlist_Imported_Few" xml:space="preserve">
+    <value>{0} songs imported</value>
+  </data>
+  <data name="Playlist_Imported_Many" xml:space="preserve">
+    <value>{0} songs imported</value>
+  </data>
+  <data name="Cleanup_Duplicates_One" xml:space="preserve">
+    <value>{0} duplicate</value>
+  </data>
+  <data name="Cleanup_Duplicates_Other" xml:space="preserve">
+    <value>{0} duplicates</value>
+  </data>
+  <data name="Cleanup_Duplicates_Zero" xml:space="preserve">
+    <value>{0} duplicates</value>
+  </data>
+  <data name="Cleanup_Duplicates_Two" xml:space="preserve">
+    <value>{0} duplicates</value>
+  </data>
+  <data name="Cleanup_Duplicates_Few" xml:space="preserve">
+    <value>{0} duplicates</value>
+  </data>
+  <data name="Cleanup_Duplicates_Many" xml:space="preserve">
+    <value>{0} duplicates</value>
+  </data>
+  <data name="Cleanup_Unavailable_One" xml:space="preserve">
+    <value>{0} song no longer available</value>
+  </data>
+  <data name="Cleanup_Unavailable_Other" xml:space="preserve">
+    <value>{0} songs no longer available</value>
+  </data>
+  <data name="Cleanup_Unavailable_Zero" xml:space="preserve">
+    <value>{0} songs no longer available</value>
+  </data>
+  <data name="Cleanup_Unavailable_Two" xml:space="preserve">
+    <value>{0} songs no longer available</value>
+  </data>
+  <data name="Cleanup_Unavailable_Few" xml:space="preserve">
+    <value>{0} songs no longer available</value>
+  </data>
+  <data name="Cleanup_Unavailable_Many" xml:space="preserve">
+    <value>{0} songs no longer available</value>
+  </data>
+  <data name="Cleanup_Removed_One" xml:space="preserve">
+    <value>{0} song removed</value>
+  </data>
+  <data name="Cleanup_Removed_Other" xml:space="preserve">
+    <value>{0} songs removed</value>
+  </data>
+  <data name="Cleanup_Removed_Zero" xml:space="preserve">
+    <value>{0} songs removed</value>
+  </data>
+  <data name="Cleanup_Removed_Two" xml:space="preserve">
+    <value>{0} songs removed</value>
+  </data>
+  <data name="Cleanup_Removed_Few" xml:space="preserve">
+    <value>{0} songs removed</value>
+  </data>
+  <data name="Cleanup_Removed_Many" xml:space="preserve">
+    <value>{0} songs removed</value>
+  </data>
+  <data name="Btn_Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="Profile_Who" xml:space="preserve">
+    <value>Who's listening?</value>
+  </data>
+  <data name="Profile_Current" xml:space="preserve">
+    <value>Listening now</value>
+  </data>
+  <data name="Profile_Failed" xml:space="preserve">
+    <value>Could not switch to this profile. You are still in the previous one.</value>
   </data>
 </root>

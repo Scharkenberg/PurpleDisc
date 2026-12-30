@@ -7,6 +7,7 @@ package pictures
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -24,7 +25,11 @@ var cache struct {
 	sync.Mutex
 	counted bool
 	size    int64
+	keeps   int // pictures kept by this app since start
 }
+
+// remeasureEvery keeps the folder is measured again (other apps add to it too).
+const remeasureEvery = 50
 
 // path is where url's picture is kept, "" without a cache folder.
 func path(url string) string {
@@ -36,18 +41,29 @@ func path(url string) string {
 	return filepath.Join(base, "pictures", hex.EncodeToString(sum[:20]))
 }
 
-// Load returns url's picture when it is kept, marking it as recently used.
+// Load returns url's picture when it is kept, marking it as recently used: its time moves
+// when it is over an hour old, not on every show (the pruning's order needs no finer).
 func Load(url string) ([]byte, bool) {
 	p := path(url)
 	if p == "" {
 		return nil, false
 	}
-	b, err := os.ReadFile(p)
+	f, err := os.Open(p)
 	if err != nil {
 		return nil, false
 	}
-	now := time.Now()
-	_ = os.Chtimes(p, now, now)
+	defer func() { _ = f.Close() }()
+	fi, err := f.Stat()
+	if err != nil {
+		return nil, false
+	}
+	b := make([]byte, fi.Size())
+	if _, err := io.ReadFull(f, b); err != nil {
+		return nil, false
+	}
+	if now := time.Now(); now.Sub(fi.ModTime()) > time.Hour {
+		_ = os.Chtimes(p, now, now)
+	}
 	return b, true
 }
 
@@ -67,16 +83,26 @@ func Keep(url string, b []byte) {
 		return
 	}
 	_, werr := tmp.Write(b)
-	if cerr := tmp.Close(); werr != nil || cerr != nil || os.Rename(tmp.Name(), p) != nil {
+	cerr := tmp.Close()
+	cache.Lock()
+	defer cache.Unlock()
+	// What the target held before (a second fetch of one cover): the size grows by the
+	// difference. Read and replaced under the lock, so two keeps of one cover count it once.
+	var held int64
+	if fi, err := os.Stat(p); err == nil {
+		held = fi.Size()
+	}
+	if werr != nil || cerr != nil || os.Rename(tmp.Name(), p) != nil {
 		_ = os.Remove(tmp.Name())
 		return
 	}
-	cache.Lock()
-	defer cache.Unlock()
-	if !cache.counted {
+	// Other apps write to the folder too: it is measured again every remeasureEvery keeps,
+	// so their pictures count before the folder grows far past the limit.
+	cache.keeps++
+	if !cache.counted || cache.keeps%remeasureEvery == 0 {
 		cache.counted, cache.size = true, prune(dir, maxSize)
 	} else {
-		cache.size += int64(len(b))
+		cache.size += int64(len(b)) - held
 	}
 	if cache.size > maxSize {
 		cache.size = prune(dir, maxSize*3/4)

@@ -18,6 +18,7 @@ type resampleStream struct {
 	inBase int64   // source-frame index of in[0]
 	pos    float64 // source-frame position (absolute) of the next output frame
 	srcEOF bool
+	srcErr error  // the source's error that ended it (io.EOF or a restart): returned once the buffer is used up
 	rbuf   []byte // scratch for reading from src
 }
 
@@ -51,8 +52,17 @@ func (rs *resampleStream) fill() {
 		// for the next fill).
 	}
 	if err != nil {
-		rs.srcEOF = true
+		rs.srcEOF, rs.srcErr = true, err
 	}
+}
+
+// end is what Read returns when no buffered frame is left: the source's own error, so a
+// live restart or a format change reaches the decoder's caller, not a plain end.
+func (rs *resampleStream) end() error {
+	if rs.srcErr != nil {
+		return rs.srcErr
+	}
+	return io.EOF
 }
 
 // compactTo drops buffered frames before absolute index idx (bounding memory).
@@ -105,7 +115,7 @@ func (rs *resampleStream) Read(p []byte) (int, error) {
 			rs.pos += float64(c / frameBytes)
 		}
 		if n == 0 {
-			return 0, io.EOF
+			return 0, rs.end()
 		}
 		return n, nil
 	}
@@ -117,7 +127,7 @@ func (rs *resampleStream) Read(p []byte) (int, error) {
 			if n > 0 {
 				return n, nil
 			}
-			return 0, io.EOF
+			return 0, rs.end()
 		}
 		l1, r1, ok := rs.frameAt(i0 + 1)
 		if !ok {
@@ -154,6 +164,6 @@ func (rs *resampleStream) Seek(off int64, whence int) (int64, error) {
 	rs.in = rs.in[:0]
 	rs.inBase = srcFrame
 	rs.pos = float64(srcFrame)
-	rs.srcEOF = false
+	rs.srcEOF, rs.srcErr = false, nil
 	return off, nil
 }

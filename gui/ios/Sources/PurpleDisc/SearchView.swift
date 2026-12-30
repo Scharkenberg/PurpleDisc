@@ -39,12 +39,19 @@ struct SearchView: View {
         }
         .navigationTitle("Search")
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Songs, artists, albums")
+        .onSubmit(of: .search) { Engine.addSearchQuery(query) }
         .task(id: query) { await search(query) }
+    }
+
+    /// A result opened: its query and the pick are kept (this device's queries, the account's picks).
+    private func picked(_ type: String, _ id: String) {
+        Engine.addSearchQuery(query)
+        Engine.addSearchHistory(type, id)
     }
 
     @ViewBuilder private var content: some View {
         if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            ContentUnavailableMessage(systemImage: "magnifyingglass", title: "Search Deezer", message: String(localized: "Find songs, artists, albums and playlists."))
+            SearchHistoryList(query: $query)
         } else if isLoading {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let error = errorText {
@@ -67,6 +74,7 @@ struct SearchView: View {
                     case .tracks:
                         ForEach(results.tracks) { track in
                             TrackRow(track: track, tracks: results.tracks, fromSearch: true)
+                                .simultaneousGesture(TapGesture().onEnded { picked("Track", track.id) })
                         }
                     case .artists:
                         ForEach(results.artists ?? []) { artistRow($0) }
@@ -101,6 +109,7 @@ struct SearchView: View {
     @ViewBuilder private func topRow(_ b: SearchItem, in r: SearchResponse) -> some View {
         if let t = r.tracks.first(where: { $0.id == b.id }), b.type == "Track" {
             TrackRow(track: t, tracks: r.tracks, fromSearch: true)
+                .simultaneousGesture(TapGesture().onEnded { picked("Track", t.id) })
         } else if let a = r.albums.first(where: { $0.id == b.id }), b.type == "Album" {
             albumRow(a)
         } else if let a = r.artists?.first(where: { $0.id == b.id }), b.type == "Artist" {
@@ -120,6 +129,7 @@ struct SearchView: View {
             }
         }
         .itemMenu("artist", artist.id, artist.name)
+        .simultaneousGesture(TapGesture().onEnded { picked("Artist", artist.id) })
     }
 
     private func albumRow(_ album: Album) -> some View {
@@ -134,6 +144,7 @@ struct SearchView: View {
             }
         }
         .itemMenu("album", album.id, album.name)
+        .simultaneousGesture(TapGesture().onEnded { picked("Album", album.id) })
     }
 
     private func playlistRow(_ playlist: Playlist) -> some View {
@@ -148,6 +159,7 @@ struct SearchView: View {
             }
         }
         .itemMenu("playlist", playlist.id, playlist.name)
+        .simultaneousGesture(TapGesture().onEnded { picked("Playlist", playlist.id) })
     }
 
     private func search(_ text: String) async {
@@ -172,11 +184,12 @@ struct SearchView: View {
             async let found = Engine.searchStations(trimmed)
             let response = try await Engine.search(trimmed)
             let topResult = await top
-            stations = await found
+            let foundStations = await found
             guard !Task.isCancelled,
                   trimmed == query.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
             results = response
             best = topResult
+            stations = foundStations
             errorText = nil
         } catch {
             guard !Task.isCancelled,
@@ -194,6 +207,86 @@ struct SearchView: View {
         case .albums: return results.albums.count
         case .playlists: return results.playlists.count
         case .stations: return stations.count
+        }
+    }
+}
+
+/// The empty search: the queries searched on this device (a tap searches again, a swipe removes
+/// one) and the account's last picks, which open as they did; Clear empties both.
+private struct SearchHistoryList: View {
+    @Binding var query: String
+    @EnvironmentObject private var player: PlayerController
+    @State private var queries: [String] = []
+    @State private var picks: [SearchItem] = []
+    @State private var loaded = false
+
+    var body: some View {
+        Group {
+            if loaded && queries.isEmpty && picks.isEmpty {
+                ContentUnavailableMessage(systemImage: "magnifyingglass", title: "Search Deezer", message: String(localized: "Find songs, artists, albums and playlists."))
+            } else {
+                List {
+                    if !queries.isEmpty {
+                        Section("Recent searches") {
+                            ForEach(queries, id: \.self) { q in
+                                Button { query = q } label: { Label(q, systemImage: "clock.arrow.circlepath") }
+                                    .foregroundStyle(.primary)
+                                    .swipeActions {
+                                        Button(role: .destructive) { remove(q) } label: { Label("Remove", systemImage: "trash") }
+                                    }
+                                    .accessibilityAction(named: Text("Remove")) { remove(q) }
+                            }
+                        }
+                    }
+                    if !picks.isEmpty {
+                        Section("Recently picked") {
+                            ForEach(picks, id: \.self) { item in pickRow(item) }
+                        }
+                    }
+                    Section {
+                        Button("Clear recent searches", role: .destructive) {
+                            Task {
+                                if await Engine.clearSearchHistory() { queries = []; picks = [] }
+                                else { DownloadStore.shared.setStatus(String(localized: "Try again later.")) }
+                            }
+                        }
+                    }
+                }
+                .listStyle(.insetGrouped)
+                .scrollDismissesKeyboard(.interactively)
+            }
+        }
+        .task {
+            async let q = Engine.searchQueries(10)
+            async let p = Engine.searchHistory(10)
+            (queries, picks) = await (q, p)
+            loaded = true
+        }
+    }
+
+    private func remove(_ q: String) {
+        queries.removeAll { $0 == q }
+        Task { _ = await Engine.removeSearchQuery(q) }
+    }
+
+    @ViewBuilder private func pickRow(_ item: SearchItem) -> some View {
+        let label = HStack(spacing: 12) {
+            RemoteArtwork(url: item.picture ?? "", cornerRadius: item.type == "Artist" ? 22 : 6)
+                .frame(width: 44, height: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: item.title ?? "")
+                if let s = item.subtitle, !s.isEmpty { Text(verbatim: s).font(.inter(.caption)).foregroundStyle(.secondary) }
+            }
+        }
+        if item.type == "Track" {
+            Button {
+                player.play(Track(id: item.id, name: item.title ?? "", durationMs: 0, artistLine: item.subtitle, artworkUrl: item.picture ?? ""))
+            } label: { label }
+            .buttonStyle(.plain)
+        } else {
+            NavigationLink {
+                LinkedItem(kind: item.type.lowercased(), id: item.id, title: item.title ?? "", picture: item.picture ?? "").destination
+            } label: { label }
         }
     }
 }

@@ -1,5 +1,9 @@
 # Flathub submission — Purple Disc (unified Qt/KDE build)
 
+> **Blocked: do not submit.** This is a draft for local test builds. Flathub's policy and
+> naming clearance is still needed (see [`packaging/README.md`](../../README.md)), and the
+> source is the working tree until a release tag is pinned at submission.
+
 This directory holds the files needed to publish Purple Disc on Flathub. The
 submitted app is the **unified** Linux client (`dev.scharkenberg.PurpleDisc.unified`,
 Qt6/KDE runtime, GTK desktops run it fine too).

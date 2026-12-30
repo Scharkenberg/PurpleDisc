@@ -1,11 +1,12 @@
 package dev.scharkenberg.purpledisc.ui.screens
 
-import dev.scharkenberg.purpledisc.ui.components.GradientButton
+import dev.scharkenberg.purpledisc.ui.components.AppButton
 import dev.scharkenberg.purpledisc.ui.components.FramedButton
 import android.annotation.SuppressLint
 import android.webkit.CookieManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -33,13 +34,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.scharkenberg.purpledisc.R
 import dev.scharkenberg.purpledisc.ui.theme.Space
 
 private const val LOGIN_URL = "https://www.deezer.com/login"
 
-private fun readArl(): String? {
+/** The `arl` cookie Deezer's login set in the WebView (the phone's and the TV's sign-in). */
+internal fun readArl(): String? {
     val cm = CookieManager.getInstance()
     val raw = cm.getCookie("https://www.deezer.com") ?: cm.getCookie(".deezer.com") ?: return null
     // Cookie string is "k=v; k2=v2; ...". The arl cookie is httpOnly but CookieManager exposes it.
@@ -62,6 +65,13 @@ fun LoginScreen(
     var manual by rememberSaveable { mutableStateOf(false) }
     // Never put a bearer credential into Compose's saved-state Bundle.
     var arlField by remember { mutableStateOf("") }
+    // Back on the ARL page returns to the web sign-in, as its button does, not out of the app;
+    // on the web sign-in it goes back a step there (a provider or a page picked by mistake), so
+    // another way to sign in, the ARL included, can be chosen.
+    BackHandler(enabled = manual) { manual = false }
+    var web by remember { mutableStateOf<WebView?>(null) }
+    var webBack by remember { mutableStateOf(false) }
+    BackHandler(enabled = !manual && webBack) { web?.goBack() }
 
     Column(Modifier.fillMaxSize().systemBarsPadding()) {
         Column(
@@ -103,8 +113,9 @@ fun LoginScreen(
                     modifier = Modifier.fillMaxWidth(),
                     // A token: no suggestions, nothing learned by the keyboard.
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, imeAction = ImeAction.Done),
+                    visualTransformation = PasswordVisualTransformation(),
                 )
-                GradientButton(
+                AppButton(
                     onClick = { onArl(arlField.trim(), false) },
                     enabled = !busy && arlField.isNotBlank(),
                     modifier = Modifier.fillMaxWidth(),
@@ -127,10 +138,31 @@ fun LoginScreen(
                         setAcceptCookie(true)
                     }
                     WebView(ctx).apply {
+                        web = this
+                        // The full size, not wrap_content: a web view sized to its content gives the page 0 for
+                        // 100vh, and the cookie notice (max-height: calc(100vh - 32px)) showed only its title.
+                        layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
                         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         webViewClient = object : WebViewClient() {
+                            // Deezer's own pages stay here; any other site (Google's sign-in
+                            // refuses a web view) opens in the browser, where its address shows.
+                            override fun shouldOverrideUrlLoading(view: WebView?, request: android.webkit.WebResourceRequest?): Boolean {
+                                val uri = request?.url ?: return false
+                                val host = uri.host.orEmpty().lowercase()
+                                if (uri.scheme == "https" && (host == "deezer.com" || host.endsWith(".deezer.com") || host.endsWith(".dzcdn.net"))) return false
+                                runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri)) }
+                                return true
+                            }
+                            // Back goes back through the sign-in page's own steps first (BackHandler above).
+                            override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
+                                super.doUpdateVisitedHistory(view, url, isReload)
+                                webBack = view?.canGoBack() == true
+                            }
+                            // The page's trackers get nothing; sign-in works as before (PageTrackers).
+                            override fun shouldInterceptRequest(view: WebView?, request: android.webkit.WebResourceRequest?): android.webkit.WebResourceResponse? =
+                                request?.let { r -> view?.context?.let { dev.scharkenberg.purpledisc.ui.PageTrackers.intercept(it.filesDir, r) } }
                             // Redirect chains fire onPageFinished repeatedly;
                             // submit each captured token at most once.
                             private var sent: String? = null
@@ -156,9 +188,15 @@ fun LoginScreen(
                     it.destroy()
                 },
             )
+            Text(
+                stringResource(R.string.login_other_sites),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = Space.l, vertical = Space.s),
+            )
             FramedButton(
                 onClick = { manual = true },
-                modifier = Modifier.fillMaxWidth().padding(Space.l),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Space.l).padding(bottom = Space.l),
             ) { Text(stringResource(R.string.login_paste_manual)) }
         }
     }

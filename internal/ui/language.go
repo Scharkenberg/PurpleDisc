@@ -5,10 +5,15 @@ import (
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/i18n"
 )
 
-// languageOrder is the cycle the Language setting steps through. "" is Auto
-// (detect from the environment); the rest are shipped locale codes in the same
-// order as i18n.Available().
-var languageOrder = []string{"", "en", "zh", "hi", "es", "fr", "ar", "ru"}
+// languageOrder is the cycle the Language setting steps through: "" is Auto (detect from
+// the environment), then the shipped locales in i18n.Available's order.
+var languageOrder = func() []string {
+	out := []string{""}
+	for _, l := range i18n.Available() {
+		out = append(out, l.Code)
+	}
+	return out
+}()
 
 // applyLanguage activates a saved language code, falling back to environment
 // detection when it is empty (Auto).

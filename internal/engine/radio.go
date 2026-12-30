@@ -231,10 +231,13 @@ func liveSong(gen uint64) (deezer.Track, bool) {
 	return liveNow.song, liveNow.reconnecting
 }
 
-// liveTick is how often a playing station's title and connection are looked at;
-// fingerprintTick how often Deezer is asked for a fingerprinted station's song.
+// The stream tells when a title or the connection changes (LiveNews); liveStartTick is how often
+// the follower looks while the stream has yet to start, liveTick how often it looks otherwise
+// (the station stopped or replaced), fingerprintTick how often Deezer is asked for a
+// fingerprinted station's song.
 const (
-	liveTick        = time.Second
+	liveStartTick   = time.Second
+	liveTick        = 15 * time.Second
 	fingerprintTick = 30 * time.Second
 )
 
@@ -244,9 +247,30 @@ const (
 func followStation(gen uint64, id string, fingerprinted bool) {
 	var seenSeq uint64
 	var lastAsk time.Time
-	t := time.NewTicker(liveTick)
+	t := time.NewTimer(liveStartTick)
 	defer t.Stop()
-	for range t.C {
+	var news <-chan struct{}
+	for {
+		select {
+		case <-t.C:
+		case <-news:
+			t.Stop()
+		}
+		// The next look: at the stream's news, else after liveTick, or while the stream has yet
+		// to start, liveStartTick; a fingerprinted station's next ask.
+		next := liveTick
+		playing := false
+		if p := Player(); p != nil {
+			news = p.LiveNews()
+			playing = p.State() == audio.Playing
+		}
+		if news == nil {
+			next = liveStartTick
+		}
+		if fingerprinted && playing {
+			next = min(next, max(fingerprintTick-time.Since(lastAsk), liveStartTick))
+		}
+		t.Reset(next)
 		curMu.Lock()
 		still := curGen == gen
 		curMu.Unlock()
@@ -379,14 +403,15 @@ func findSong(artist, name string) string {
 	if c == nil || artist == "" || name == "" {
 		return ""
 	}
-	r, err := c.Search(artist + " " + name)
-	if err != nil || r == nil {
+	// Tracks only: one search, not the four of a full Search (albums, artists, playlists).
+	tracks, err := c.SearchTracks("", artist+" "+name)
+	if err != nil {
 		return ""
 	}
 	is := func(t deezer.Track, title, by string) bool {
 		return strings.EqualFold(t.Name, title) && strings.Contains(strings.ToLower(t.ArtistLine()), strings.ToLower(by))
 	}
-	for _, t := range r.Tracks {
+	for _, t := range tracks {
 		if is(t, name, artist) || is(t, artist, name) {
 			return t.ID
 		}

@@ -1,17 +1,21 @@
 package engine
 
-// Downloads (premium only, full tracks to disk) as jobs: one runs at a time, the
-// others wait their turn; each reports its progress and can be canceled. Hosts start
+// Downloads (premium only, full tracks to disk) as jobs: up to three track jobs, or one
+// album or playlist job (which saves three tracks at a time), run at once; the others wait
+// their turn. Each reports its progress and can be canceled. Hosts start
 // them, read the list when its version moves, and cancel them.
 
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io/fs"
 	"sync"
-	"sync/atomic"
 
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/config"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/deezer"
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/i18n"
+	pdlog "github.com/Scharkenberg/PurpleDisc/v4/internal/log"
 )
 
 // Download job states.
@@ -38,9 +42,11 @@ type DownloadJob struct {
 	Total  int    `json:"total"`
 	Saved  int    `json:"saved"`
 	Failed int    `json:"failed"`
-	Error  string `json:"error,omitempty"`
-	Dir    string `json:"dir"`
-	Path   string `json:"path,omitempty"` // a track's file
+	Error  string `json:"error,omitempty"` // the sentence to show, in the engine's language
+	// ErrorKind is the failure's kind (ErrorKind: "network", "server", …) for a host's own text.
+	ErrorKind string `json:"errorKind,omitempty"`
+	Dir       string `json:"dir"`
+	Path      string `json:"path,omitempty"` // a track's file
 }
 
 // dlJob is a job with what runs it; hosts see only its DownloadJob.
@@ -56,8 +62,9 @@ var (
 	dlMu      sync.Mutex
 	dlJobs    []*dlJob // oldest first
 	dlNextID  int64
-	dlWorking bool // a worker runs the queued jobs, oldest first
-	dlVersion atomic.Int64
+	dlRunning int  // jobs running: up to three tracks, or one batch (which saves three at a time)
+	dlBatch   bool // the running job is an album or a playlist
+	dlVersion pollVersion
 )
 
 // For tests: the signed-in client, and the save of one job.
@@ -80,10 +87,38 @@ var (
 
 var errDownloadKind = errors.New("unknown download kind")
 
+// downloadTitle is the name of the item a job saves, "" when it cannot be read (a test
+// replaces it, as it does dlSave).
+var downloadTitle = func(ctx context.Context, c *deezer.Client, kind, id string) string {
+	if c == nil {
+		return ""
+	}
+	switch kind {
+	case "track":
+		if t, err := c.TrackCtx(ctx, id); err == nil {
+			return t.Name
+		}
+	case "playlist":
+		if p, err := c.PlaylistInfo(id); err == nil {
+			return p.Name
+		}
+	case "album":
+		if ts, err := AlbumTracks(id); err == nil && len(ts) > 0 {
+			return ts[0].AlbumName
+		}
+	}
+	return ""
+}
+
 // StartDownload queues a download of kind ("track", "album", "playlist") and id into
 // the download folder and returns its job id. The same item already queued or running
 // returns that job. It fails at once when there is no signed-in client.
 func StartDownload(kind, id, title string) (int64, error) {
+	return startDownloadIn(kind, id, title, config.LoadDownloadDir())
+}
+
+// startDownloadIn is StartDownload into dir.
+func startDownloadIn(kind, id, title, dir string) (int64, error) {
 	if kind != "track" && kind != "album" && kind != "playlist" {
 		return 0, errDownloadKind
 	}
@@ -96,7 +131,7 @@ func StartDownload(kind, id, title string) (int64, error) {
 	}
 	dlMu.Lock()
 	for _, j := range dlJobs {
-		if j.Kind == kind && j.ItemID == id && (j.State == DownloadQueued || j.State == DownloadRunning) {
+		if j.Kind == kind && j.ItemID == id && j.Dir == dir && (j.State == DownloadQueued || j.State == DownloadRunning) {
 			dlMu.Unlock()
 			return j.ID, nil
 		}
@@ -104,41 +139,43 @@ func StartDownload(kind, id, title string) (int64, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	dlNextID++
 	j := &dlJob{DownloadJob: DownloadJob{ID: dlNextID, Kind: kind, ItemID: id, Title: title, State: DownloadQueued,
-		Dir: config.LoadDownloadDir()}, ctx: ctx, cancel: cancel, ended: make(chan struct{}), client: c}
+		Dir: dir}, ctx: ctx, cancel: cancel, ended: make(chan struct{}), client: c}
 	if kind == "track" {
 		j.Total = 1
 	}
 	dlJobs = append(dlJobs, j)
 	trimDownloadsLocked()
-	if !dlWorking {
-		dlWorking = true
-		go downloadWorker()
-	}
+	pumpDownloadsLocked()
 	dlMu.Unlock()
-	dlVersion.Add(1)
+	dlVersion.bump()
 	return j.ID, nil
 }
 
-// downloadWorker runs the queued jobs one at a time, oldest first, until none is left.
-func downloadWorker() {
-	for {
-		dlMu.Lock()
-		var j *dlJob
-		for _, x := range dlJobs {
-			if x.State == DownloadQueued {
-				j = x
-				break
-			}
+// pumpDownloadsLocked starts the queued jobs, oldest first: three tracks at a time, as a batch
+// saves three of its tracks at a time, and a batch alone. Each ended job starts the next.
+func pumpDownloadsLocked() {
+	for _, j := range dlJobs {
+		if j.State != DownloadQueued {
+			continue
 		}
-		if j == nil {
-			dlWorking = false
-			dlMu.Unlock()
-			return
+		batch := j.Kind != "track"
+		if dlRunning > 0 && (batch || dlBatch) || dlRunning >= 3 {
+			return // the oldest waits for room; none skips ahead of it
 		}
 		j.State = DownloadRunning
-		dlMu.Unlock()
-		dlVersion.Add(1)
-		runDownload(j)
+		dlRunning++
+		dlBatch = dlBatch || batch
+		go func() {
+			dlVersion.bump()
+			runDownload(j)
+			dlMu.Lock()
+			dlRunning--
+			if batch {
+				dlBatch = false
+			}
+			pumpDownloadsLocked()
+			dlMu.Unlock()
+		}()
 	}
 }
 
@@ -149,6 +186,11 @@ func runDownload(j *dlJob) {
 	if ctx.Err() != nil {
 		endDownload(j, nil, ctx.Err())
 		return
+	}
+	if j.Title == "" { // a job started without one (the blocking calls) names its item
+		if title := downloadTitle(ctx, j.client, j.Kind, j.ItemID); title != "" {
+			updateDownload(j, func() { j.Title = title })
+		}
 	}
 	opts := deezer.DownloadOptions{SkipExisting: true, Progress: func(p deezer.DownloadProgress) {
 		updateDownload(j, func() {
@@ -177,7 +219,16 @@ func endDownload(j *dlJob, saved []string, err error) {
 		case errors.Is(err, context.Canceled):
 			j.State = DownloadCanceled
 		case err != nil:
-			j.State, j.Error = DownloadFailed, err.Error()
+			pdlog.Warn("download %s %s: %v", j.Kind, j.ItemID, err)
+			msg := ErrorText(err, "")
+			if msg == "" {
+				msg = err.Error()
+			}
+			// A file system error is about the folder: it is named.
+			if pe := (*fs.PathError)(nil); errors.As(err, &pe) {
+				msg = i18n.Tf("Could not write to %s", j.Dir) + " (" + pe.Err.Error() + ")"
+			}
+			j.State, j.Error, j.ErrorKind = DownloadFailed, msg, ErrorKind(err)
 		default:
 			j.State = DownloadDone
 		}
@@ -188,7 +239,7 @@ func updateDownload(j *dlJob, fn func()) {
 	dlMu.Lock()
 	fn()
 	dlMu.Unlock()
-	dlVersion.Add(1)
+	dlVersion.bump()
 }
 
 // trimDownloadsLocked drops the oldest ended jobs beyond keptDownloads. Caller holds dlMu.
@@ -224,6 +275,32 @@ func DownloadJobs() []DownloadJob {
 // DownloadJobsVersion moves whenever a job starts, progresses or ends.
 func DownloadJobsVersion() int64 { return dlVersion.Load() }
 
+// StatusLine is the job as the Go hosts' status line says it: its progress while it runs, how it
+// ended after (where it saved, with saved of total when some tracks failed).
+func (j DownloadJob) StatusLine() string {
+	switch j.State {
+	case DownloadQueued, DownloadRunning:
+		line := i18n.Tf("Downloading %s…", j.Title)
+		if j.Total > 1 {
+			line += fmt.Sprintf(" %d/%d", j.Done, j.Total)
+		}
+		return line
+	case DownloadCanceled:
+		return i18n.Tf("Download canceled: %s", j.Title)
+	case DownloadFailed:
+		return i18n.Tf("Download failed: %s", j.Error)
+	}
+	where := j.Path
+	if where == "" {
+		where = j.Dir
+	}
+	line := i18n.Tf("Saved to %s", where)
+	if j.Failed > 0 {
+		line += fmt.Sprintf(" (%d/%d)", j.Saved, j.Saved+j.Failed)
+	}
+	return line
+}
+
 // CancelDownload stops job id (between tracks for a batch); false when it had ended
 // or does not exist.
 func CancelDownload(id int64) bool {
@@ -253,7 +330,7 @@ func cancelJob(j *dlJob) {
 	dlMu.Unlock()
 	if queued {
 		close(j.ended)
-		dlVersion.Add(1)
+		dlVersion.bump()
 	}
 }
 
@@ -292,16 +369,13 @@ func waitDownload(id int64) DownloadJob {
 }
 
 // DownloadTrack saves a track into dir ("" = the download folder) and returns its
-// path. Blocking; premium only. A dir of its own runs outside the job list.
+// path. Blocking; premium only. A dir of its own is a job like any other (sign-out
+// cancels it, a station is refused).
 func DownloadTrack(id, dir string) (string, error) {
-	if dir != "" && dir != config.LoadDownloadDir() {
-		c, err := dlOnline()
-		if err != nil {
-			return "", err
-		}
-		return c.SaveTrack(context.Background(), id, dir)
+	if dir == "" {
+		dir = config.LoadDownloadDir()
 	}
-	jid, err := StartDownload("track", id, "")
+	jid, err := startDownloadIn("track", id, "", dir)
 	if err != nil {
 		return "", err
 	}

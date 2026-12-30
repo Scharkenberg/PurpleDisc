@@ -16,6 +16,7 @@ echo "==> building Go c-archive (lib/libdeezercore.a)"
 # CGO is required: oto/v3 links ALSA, so libasound2-dev must be installed.
 ( cd "$ROOT" && CGO_ENABLED=1 go build -buildmode=c-archive \
     -o "gui/kde/lib/libdeezercore.a" ./corelib )
+sh "$ROOT/corelib/musl/patch.sh" "$HERE/lib/libdeezercore.a"
 
 echo "==> configuring (cmake)"
 cmake -S "$HERE" -B "$HERE/build" -DCMAKE_BUILD_TYPE=Release

@@ -263,3 +263,22 @@ func TestConcurrentChanges(t *testing.T) {
 		t.Fatalf("%d queries and %d stations, want 10 and 5", q, s)
 	}
 }
+
+// A file that cannot be read (locked, a drive gone) is not "no file": a change fails instead
+// of writing its edit of nothing over it.
+func TestUnreadableFileIsNotOverwritten(t *testing.T) {
+	useDir(t)
+	p, err := path("7")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(p, 0o700); err != nil { // reading a folder fails, as a locked file does
+		t.Fatal(err)
+	}
+	if err := SetScrobbles("7", nil); err == nil {
+		t.Fatal("a change went through over a file that could not be read")
+	}
+	if fi, err := os.Stat(p); err != nil || !fi.IsDir() {
+		t.Fatal("the unreadable file was replaced")
+	}
+}

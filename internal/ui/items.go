@@ -1,10 +1,12 @@
 package ui
 
 import (
+	"strings"
+
+	"charm.land/bubbles/v2/list"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/deezer"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/discovery"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/i18n"
-	"github.com/charmbracelet/bubbles/list"
 )
 
 // rowKind identifies what a list row represents.
@@ -25,6 +27,7 @@ const (
 	rowInfo    // non-activatable info line (stats totals, top artists)
 	rowSetting // a Settings row (settings()[row.setting])
 	rowStation // a radio station (row.station)
+	rowProfile // a Family plan member (row.deviceID is its user id)
 )
 
 // kindGlyphs mark the rows that open something other than a track.
@@ -47,13 +50,39 @@ const (
 	actSettings     // the Settings screen
 	actUpdate       // open the available update's release page
 	actNewPlaylist  // "New playlist…" entry in the add-to-playlist picker
-	actStats        // local listening stats (history + top tracks/artists)
+	actStats        // the local history: recent plays, and the stats by period
 	actFlowMoods    // list Flow's moods
 	actFlowMood     // play the mood in row.id
 	actChartGenres  // list the chart genres
 	actChartGenre   // open the charts of the genre in row.id
 	actRadio        // the Live radio page
 	actDisconnect   // Connect: play on this device again
+	actStatsPeriod  // the listening stats of the period in row.id (an index in statsPeriods)
+	actRecap        // My Deezer Year's deck
+	actChannel      // the Deezer channel whose page is row.id ("channels/mydeezeryear")
+
+	// The actions of discover.go (discoverAction).
+	actInbox         // the notification center
+	actReleases      // the account's new releases
+	actMonths        // My Deezer Month's months
+	actMonth         // the month in row.id ("<year>-<month>")
+	actWeb           // the web page of kind row.id (on the item row.text), in the browser
+	actVersions      // the other versions of the album in row.id
+	actFlowTunes     // the Flows, to pick one to tune
+	actFlowTune      // the genres of the Flow in row.id
+	actLink          // the address in row.text, in the browser
+	actFlowCluster   // turn the genre in row.id of the Flow tuned on or off
+	actFlowReset     // give the Flow tuned Deezer's own genres back
+	actReport        // report the picked track with the problem in row.id
+	actGroups        // Music Together's groups
+	actGroupCreate   // make a group
+	actGroupJoin     // join a group by its link
+	actGroup         // row.group's actions
+	actGroupMix      // play row.group's mix
+	actGroupPlaylist // open row.group's playlist
+	actGroupInvite   // copy row.group's invite link
+	actGroupRefresh  // ask a new mix for row.group
+	actGroupLeave    // leave row.group (y/n)
 )
 
 // row is a single list entry. It implements bubbles/list.Item.
@@ -74,8 +103,11 @@ type row struct {
 	deviceID string            // for rowDevice ("" = system default)
 	peerAddr string            // for rowPeer (host:port)
 	histID   string            // for rowHistory (Deezer track id; may be "")
-	id       string            // for actFlowMood (mood id) and actChartGenre (genre id)
+	id       string            // for actFlowMood (mood id), actChartGenre (genre id) and discover.go's actions
 	setting  int               // for rowSetting
+	text     string            // for actLink and actWeb; a setting's engine line key
+	on       bool              // for actFlowCluster
+	group    *deezer.Group     // for the Music Together rows (a pointer: rows are copied often)
 }
 
 func (r row) Title() string       { return r.title }
@@ -109,7 +141,11 @@ func withSection(items []list.Item, title string) []list.Item {
 }
 
 func trackRow(t deezer.Track) row {
-	r := row{kind: rowTrack, title: t.Name, desc: t.ArtistLine() + " · " + t.AlbumName, track: t}
+	desc := t.ArtistLine()
+	if t.AlbumName != "" { // a track from a card or a link may come without its album
+		desc = strings.TrimPrefix(desc+" · "+t.AlbumName, " · ")
+	}
+	r := row{kind: rowTrack, title: t.Name, desc: desc, track: t}
 	if t.DurationMS > 0 {
 		r.right = fmtMS(t.DurationMS)
 	}
@@ -197,6 +233,15 @@ func deviceRow(id, name string, current bool) row {
 		desc = i18n.T("current")
 	}
 	return row{kind: rowDevice, title: title, desc: desc, deviceID: id}
+}
+
+// profileRow is a Family plan member in the "Who's listening?" picker.
+func profileRow(p deezer.Profile) row {
+	title, desc := p.Name, ""
+	if p.Current {
+		title, desc = "● "+p.Name, i18n.T("Listening now")
+	}
+	return row{kind: rowProfile, title: title, desc: desc, deviceID: p.UserID}
 }
 
 // peerRow renders a discovered Connect device with its client, version and address.

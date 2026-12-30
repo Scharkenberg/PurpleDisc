@@ -4,6 +4,7 @@ package ui
 
 import (
 	"image"
+	"sync"
 	"time"
 
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/audio"
@@ -15,12 +16,12 @@ import (
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/mpris"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/update"
 
-	"github.com/charmbracelet/bubbles/key"
-	"github.com/charmbracelet/bubbles/list"
-	"github.com/charmbracelet/bubbles/spinner"
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/key"
+	"charm.land/bubbles/v2/list"
+	"charm.land/bubbles/v2/spinner"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 )
 
 // screen is the current top-level view.
@@ -54,6 +55,15 @@ const (
 	plCreateWithTrack              // "New playlist…" from the add-to-playlist picker
 	plCreateEmpty                  // 'N' on the playlists screen
 	plRename                       // 'R' on the playlists screen
+	plFilter                       // ctrl+f on a track list: the engine's filter (filterList)
+	plScrobble                     // ListenBrainz's user token (settings)
+	plDownloadDir                  // the folder downloads are saved to (settings)
+	plJoinGroup                    // a Music Together group's link
+	plDescribe                     // an own playlist's description (the actions picker)
+	plSaveQueue                    // the title of a playlist made from the queue (S on the queue)
+	plCacheDir                     // the stream cache's folder (settings)
+	plSwitchAccount                // another account's ARL (settings)
+	plImportCSV                    // the CSV file a playlist is made of ('I' on the playlists screen)
 )
 
 // Model is the root Bubble Tea model.
@@ -68,19 +78,66 @@ type Model struct {
 	spinner    spinner.Model
 	status     string // transient status / error line
 	statusSeq  int    // counts status changes; an expiry for an older one does nothing
-	theme      int    // index in palettes
-	helpOffset int    // first keybinding shown on the scrollable help screen
-	loading    bool   // a network request is in flight
-	ready      bool
+	// The playback another player of the account announced (engine.ElsewhereJSON), read
+	// again when its version moves: what plays there and until when (unix ms).
+	elseVer   int64
+	elseTrack string
+	elseID    string // the track playing there, which space takes over
+	elseUntil int64
+	theme     int  // index in palettes
+	lightBg   bool // the terminal's background is light: the palettes' light variant
+	sideFocus bool // the sidebar has the keyboard (tab)
+	sideSel   int  // the sidebar's cursor (an index in sideEntries)
+	sideAt    int  // the sidebar entry last opened, marked
+	// The cover of the album or playlist shown (collhead.go): for which list, and drawn.
+	collImg image.Image
+	collFor string
+	collArt string
+	// compactHead: the header is its one-line form (a short window).
+	compactHead bool
+	// twoLine: the list's rows take two lines (framed albums, playlists, artists, ...).
+	twoLine bool
+	// The progress' blend from the accent to the tint (frame.go), for which pair.
+	blend    []lipgloss.Style
+	blendKey string
+	// The page a picker opens over (its lines, plain, and its title), shown dimmed under it.
+	under      []string
+	underTitle string
+	// The page last drawn and its title, for a picker to open over (capturePage).
+	lastBody  []string
+	lastTitle string
+	// The progress' partial cells and track (frame.go), made with the blend.
+	blendOn    []lipgloss.Style
+	blendTrack lipgloss.Style
+	// tilesFor: the plays Home's tiles' covers were asked for (their count and the newest);
+	// homeFor: what Home's rows were made for (homeSig).
+	tilesFor, homeFor string
+	remoteRead        time.Time // when the web remote was last read (refresh)
+	// The sidebar's entries, made again only when the language changes.
+	sideCache []sideEntry
+	sideLang  string
+	pins      []deezer.SearchHistoryItem // what the account pinned to Home, for the sidebar
+	// rowsMemo: what the list holds, kept while its rows are the same (layout reads it per frame).
+	rowsMemo rowsMemo
+	// Home's tiles' covers by address (nil while on their way) and drawn.
+	tileImg    map[string]image.Image
+	tileArt    map[string]string
+	helpOffset int  // first keybinding shown on the scrollable help screen
+	loading    bool // a network request is in flight
 	sr         bool // screen-reader mode: a short plain-text frame (see screenreader.go)
 	width      int
 	height     int
+	labels     struct { // labelWidths' answer for the list it measured
+		first *list.Item
+		n     int
+		w     [2]int
+	}
 
 	// artwork for the current track
 	curImg      image.Image
 	curImgTrack string
 	covers      map[[2]int]string // the cover rendered per size (see coverAt)
-	tint        lipgloss.Color    // the cover's lifted mean color, "" before a render
+	tint        hexCol            // the cover's lifted mean color, "" before a render
 
 	// browse holds the tracks of the list currently being browsed (album, liked songs,
 	// search results, episodes). It becomes the engine queue only on an explicit play (see
@@ -99,9 +156,21 @@ type Model struct {
 	devSavedItems []list.Item
 	devSavedTitle string
 	devSavedIndex int
+	// The row the actions picker (.) acts on, its place, its list and an own playlist's details.
+	pickRow     row
+	pickIndex   int
+	pickList    string
+	pickDetails deezer.PlaylistDetails
+	libRows     []list.Item // a favorites list's rows as read, for its filter and sort
+	lastSearch  *searchMsg  // the search results shown, for F's kinds
+	saveARL     bool        // Switch account: the new ARL is saved once it signs in
+	searchKind  int         // an index in searchKinds
+	// The list's engine key, title, filter and sort a picker borrowed the list from.
+	devSavedKey, devSavedListTitle, devSavedFilter, devSavedSort string
 
 	// lyrics for the current track (lazily fetched on the lyrics screen)
 	lyrics      *deezer.Lyrics
+	lyricsNote  string // under the lyrics: why there are none, or their source
 	lyricsTrack string
 
 	recent []history.Entry // the latest plays, for the idle side panel
@@ -120,10 +189,17 @@ type Model struct {
 	pickFrom       *row         // album or playlist row pending add-to-playlist (else the track)
 	plPrompt       plPromptKind // what the playlist-title prompt is for
 	plTarget       deezer.Playlist
-	plConfirm      bool   // 'X' delete confirmation pending (y/n)
-	signOutConfirm bool   // Sign out device awaiting y/n
-	signedOut      bool   // the program ended by signing out
-	plReturn       screen // screen restored when the title prompt closes
+	plConfirm      bool             // 'X' delete confirmation pending (y/n)
+	cleanup        *cleanupAsk      // a playlist's clean-up waiting for y/n
+	changeGen      int64            // the engine's change generation the last wait returned
+	signOutConfirm bool             // Sign out device awaiting y/n
+	profiles       []deezer.Profile // the Family plan's members; nil without one
+	clearConfirm   bool             // Clear queue awaiting y/n
+	signedOut      bool             // the program ended by signing out
+	plReturn       screen           // screen restored when the title prompt closes
+	// The track list shown as the engine keeps it (listKey, "" for none), its title, and the
+	// filter and sort over it (ctrl+f, o).
+	listKey, listTitle, filterText, sortKey string
 
 	queueSel     int // queue-view cursor (row navigation on the 'u' screen)
 	lyricsOffset int // manual wheel-scroll offset for plain (unsynced) lyrics
@@ -151,6 +227,21 @@ type Model struct {
 	// phone web remote and control API, as the engine has them (webremote.go)
 	webRemote     webRemoteState
 	ctrlEditToken bool // Web Remote screen: editing the control-API token
+	// pairAddr, pairName: the device whose pairing code the address entry's screen asks
+	// for; "" while it asks for an address.
+	pairAddr, pairName string
+
+	// Home's news (discover.go): the notifications since the last look, the newest month
+	// while it is unlocked and not opened, whether there is a My Deezer Year story, the
+	// AI-music filter (nil unknown).
+	unseen   int
+	month    *deezer.MonthRecap
+	recap    bool
+	deck     *deck // My Deezer Year's deck while it shows
+	aiFilter *bool
+
+	tuneFlow, tuneTitle string        // the Flow whose genres show
+	leaveGroup          *deezer.Group // the group to leave, awaiting y/n
 }
 
 // mediaCmdMsg is a media-key/overlay command received from the desktop.
@@ -180,7 +271,7 @@ func (m *Model) publishMedia() {
 	}
 	var s mpris.State
 	switch m.ev.state {
-	case audio.Playing:
+	case audio.Playing, audio.Loading: // loading: the next song starting
 		s.Status = "Playing"
 	case audio.Paused:
 		s.Status = "Paused"
@@ -200,10 +291,22 @@ func (m *Model) publishMedia() {
 
 // sleepMinutes maps the sleep-timer cycle step to a duration (0 = off, -1 slot
 // used for end-of-track). Steps: off → 5 → 10 → 20 → 30 → 45 → 60 → end-of-track → off.
-var sleepMinutes = []int{0, 5, 10, 20, 30, 45, 60, -1}
+var sleepMinutes = ints(engine.Choices("sleep"))
+
+// ints is the engine's choice values as whole numbers.
+func ints(fs []float64) []int {
+	out := make([]int, len(fs))
+	for i, f := range fs {
+		out[i] = int(f)
+	}
+	return out
+}
 
 // cycleSleepTimer advances the sleep-timer selection and gives it to the engine.
 func (m *Model) cycleSleepTimer() {
+	if !m.ev.sleepOn { // a timer that fired or was cancelled elsewhere: start from "off" again
+		m.sleepStep = 0
+	}
 	m.sleepStep = (m.sleepStep + 1) % len(sleepMinutes)
 	switch mins := sleepMinutes[m.sleepStep]; {
 	case mins == 0:
@@ -268,7 +371,7 @@ func New(arl string) *Model {
 		screen:  screenLoading,
 		search:  ti,
 		spinner: sp,
-		status:  "Logging in…",
+		status:  i18n.T("Logging in…"), // the language is applied before New
 		loading: true,
 	}
 	m.list = newBrowseList(m)
@@ -286,14 +389,21 @@ type tracksMsg struct {
 	tracks    []deezer.Track
 	ctx       listens.Context // the list, for the listen log
 	favorites bool            // the Liked Songs list
+	list      string          // the list as the engine keeps it for its filter (engine.FilterRows)
+	status    string          // what an edit of the list did (an own playlist's row removed or moved)
+	picture   string          // an album's or playlist's own picture, for its header
 }
 type playlistsMsg struct {
 	title     string
 	playlists []deezer.Playlist
 }
 
-// artistPageMsg carries a full artist profile (top tracks + albums + related).
-type artistPageMsg struct{ page *deezer.ArtistPage }
+// artistPageMsg carries a full artist profile (top tracks + albums + related) and the artist's
+// biography and concerts.
+type artistPageMsg struct {
+	page  *deezer.ArtistPage
+	about deezer.ArtistAbout
+}
 
 // favSetMsg reports adding or removing a favorite or a like.
 type favSetMsg struct {
@@ -356,6 +466,30 @@ type statusExpiredMsg int
 var statusTTL = 4 * time.Second
 
 type devicesMsg struct{ devices []audio.Device }
+
+// profilesMsg is the Family plan's members (nil without one), read after each sign-in.
+type profilesMsg []deezer.Profile
+
+// pickProfileMsg opens the "Who's listening?" picker (after Settings has redrawn its rows).
+type pickProfileMsg struct{}
+
+// profileDoneMsg is a profile switch's result: ok, and the sign-in's LoginErrorKind.
+type profileDoneMsg struct {
+	ok   bool
+	kind int
+}
+
+func profilesCmd() tea.Cmd {
+	return func() tea.Msg { return profilesMsg(engine.Profiles()) }
+}
+
+func switchProfileCmd(id string) tea.Cmd {
+	return func() tea.Msg {
+		ok := engine.SwitchProfile(id)
+		return profileDoneMsg{ok, engine.LoginErrorKind()}
+	}
+}
+
 type tickMsg time.Time
 type artMsg struct {
 	trackID string
@@ -366,7 +500,16 @@ type artMsg struct {
 // and never delays startup. The UI tick starts with playback (Update).
 func (m *Model) Init() tea.Cmd {
 	m.spinning = true
-	return tea.Batch(m.loginCmd(), m.spinner.Tick, m.updateCheckCmd())
+	return tea.Batch(m.loginCmd(), m.spinner.Tick, m.updateCheckCmd(), tea.RequestBackgroundColor)
+}
+
+// changeMsg ends a wait for the engine's change (WaitChange), with the generation to wait on next.
+type changeMsg int64
+
+// waitChangeCmd waits until the engine reports a change (its state, the favorites, offline music,
+// downloads, a Connect device) or a minute passes: the tick while nothing moves on screen.
+func waitChangeCmd(gen int64) tea.Cmd {
+	return func() tea.Msg { return changeMsg(engine.WaitChange(gen, time.Minute)) }
 }
 
 func tickCmd(d time.Duration) tea.Cmd {
@@ -390,7 +533,7 @@ func (m *Model) favoritesCmd() tea.Cmd {
 		if err != nil {
 			return errMsg{err}
 		}
-		return tracksMsg{title: i18n.T("Liked Songs"), tracks: ts, favorites: true,
+		return tracksMsg{title: i18n.T("Liked Songs"), tracks: ts, favorites: true, list: engine.ListLiked,
 			ctx: listens.Context{Type: "profile_loved", ID: engine.UserID()}}
 	}
 }
@@ -408,32 +551,44 @@ func (m *Model) playlistsCmd() tea.Cmd {
 // playlistTracksCmd and albumTracksCmd read a list as the engine has it: pinned ones offline.
 func (m *Model) playlistTracksCmd(p deezer.Playlist) tea.Cmd {
 	return func() tea.Msg {
-		ts, err := engine.PlaylistTracks(p.ID)
+		// The tracks with the playlist's own title and picture, read beside them.
+		ts, h, err := engine.PlaylistPage(p.ID)
 		if err != nil {
 			return errMsg{err}
 		}
-		return tracksMsg{title: p.Name, tracks: ts, ctx: listens.Context{Type: "playlist_page", ID: p.ID}}
+		if p.Name == "" { // opened by its id alone (a link, a channel card)
+			p.Name = h.Title
+		}
+		return tracksMsg{title: p.Name, tracks: ts, picture: h.Picture, ctx: listens.Context{Type: "playlist_page", ID: p.ID}, list: "playlist:" + p.ID}
 	}
 }
 
 func (m *Model) albumTracksCmd(a deezer.Album) tea.Cmd {
 	return func() tea.Msg {
-		ts, err := engine.AlbumTracks(a.ID)
+		ts, h, err := engine.AlbumPage(a.ID)
 		if err != nil {
 			return errMsg{err}
 		}
-		return tracksMsg{title: a.Name, tracks: ts, ctx: listens.Context{Type: "album_page", ID: a.ID}}
+		if a.Name == "" { // opened by its id alone (a notification)
+			a.Name = h.Title
+		}
+		return tracksMsg{title: a.Name, tracks: ts, picture: h.Picture, ctx: listens.Context{Type: "album_page", ID: a.ID}, list: "album:" + a.ID}
 	}
 }
 
 func (m *Model) searchCmd(q string) tea.Cmd {
 	return func() tea.Msg {
+		// The three reads at once: the page waits for the slowest, not their sum.
+		var best *deezer.SearchHistoryItem
+		var stations []deezer.Station
+		var wg sync.WaitGroup
+		wg.Go(func() { best, _ = engine.BestResult(q) }) // no top result is no reason to fail the search
+		wg.Go(func() { stations, _ = engine.SearchStations(q, 20) })
 		r, err := engine.Search(q)
+		wg.Wait()
 		if err != nil {
 			return errMsg{err}
 		}
-		best, _ := engine.BestResult(q) // no top result is no reason to fail the search
-		stations, _ := engine.SearchStations(q, 20)
 		return searchMsg{results: r, best: best, stations: stations, ctx: listens.Context{Type: "search_track", ID: q}}
 	}
 }
@@ -466,15 +621,19 @@ func (m *Model) genresCmd() tea.Cmd {
 }
 
 // artistPageCmd fetches the full artist profile (top tracks + albums + related
-// artists) rendered as a sectioned list. Sub-list failures are tolerated by
-// the client, so a partial page still opens.
+// artists) and, at once, the biography and concerts, rendered as a sectioned list.
+// Sub-list failures are tolerated by the client, so a partial page still opens.
 func (m *Model) artistPageCmd(a deezer.ArtistInfo) tea.Cmd {
 	return func() tea.Msg {
+		var about deezer.ArtistAbout
+		var wg sync.WaitGroup
+		wg.Go(func() { about, _ = engine.ArtistAbout(a.ID) }) // a page without them still opens
 		p, err := engine.ArtistProfile(a.ID)
+		wg.Wait()
 		if err != nil {
 			return errMsg{err}
 		}
-		return artistPageMsg{page: p}
+		return artistPageMsg{page: p, about: about}
 	}
 }
 
@@ -598,11 +757,6 @@ func (m *Model) favSetCmd(kind, id, name string, on bool) tea.Cmd {
 	return func() tea.Msg {
 		return favSetMsg{name: name, on: on, like: kind == "track", err: engine.SetItemFavorite(kind, id, on)}
 	}
-}
-
-// likeCmd likes or unlikes a track.
-func (m *Model) likeCmd(t deezer.Track, on bool) tea.Cmd {
-	return m.favSetCmd("track", t.ID, t.Name, on)
 }
 
 // playlistPickCmd fetches the user's playlists for the add-to-playlist picker.

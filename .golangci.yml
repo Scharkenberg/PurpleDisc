@@ -46,3 +46,8 @@ linters:
       - path: corelib/deezercore.go
         linters:
           - errcheck
+      # cgo names its helpers for C.malloc (_cgo_cmalloc, _Cfunc__Cmalloc) in the code it generates.
+      - path: corelib/webremote.go
+        linters:
+          - staticcheck
+        text: "^ST1003: .*(_cgo_|__cgofn_)"

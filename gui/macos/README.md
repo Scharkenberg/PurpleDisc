@@ -8,10 +8,11 @@ decode, playback) is the Go core compiled to a C static archive
 ## Look
 
 - **Liquid Glass (macOS 26):** the floating player bar, play button, hero
-  Play/Shuffle buttons and search field use `.glassEffect` / `.buttonStyle(.glass)`;
+  Play/Shuffle buttons and search field are Liquid Glass;
   the play button is interactive tinted glass and the bar morphs inside a
   `GlassEffectContainer`. Hero artwork bleeds under the glass toolbar via
-  `.backgroundExtensionEffect()`.
+  `.backgroundExtensionEffect()`. macOS 13 to 15 draw materials and bordered buttons instead:
+  whatever needs macOS 14 or later goes through `Fallbacks.swift`, never straight from a view.
 - **Theme:** Deezer "Electric Violet" `#A238FF` accent on a deep purple-black
   `#14041E`, defined in `Palette.swift`.
 - **Layout:** source-list sidebar (Search / Library) with a pinned account row,
@@ -28,23 +29,43 @@ make run          # builds the Go archive + app bundle, then opens PurpleDisc.ap
 ```
 
 Targets: `make corelib` (Go → `Clib/libdeezercore.a`), `make build`
-(`swift build -c release`), `make app` (assemble `PurpleDisc.app`), `make run`.
+(`swift build -c release`), `make app` (assemble and sign `PurpleDisc.app`; ad hoc unless
+`SIGN_ID` names a Developer ID), `make run`.
 
-Needs **macOS 26 (Tahoe)** + Xcode 26 (Swift 6.2) for the Liquid Glass APIs, and
-Go 1.27+. ARL is read from `$DEEZER_ARL` or `~/.config/purpledisc/arl.txt` (same
-as the TUI).
+The app runs on macOS 13 and later. Releases are built with Xcode 27, which
+needs macOS 26.6 or later; Xcode 26 builds it too (`Package.swift` sets `swift-tools-version: 6.2`).
+Building also needs Go 1.27+. The sign-in (ARL) is kept
+by the engine in `~/Library/Application Support/purpledisc/`, the same file the terminal app
+reads on a Mac (`$DEEZER_ARL` overrides it); an older `~/.config/purpledisc` is moved there once.
 
 ## Architecture
 
 ```
 Sources/PurpleDisc/
-  App.swift        sidebar, detail routing, hero header, track table, grid, search
-  PlayerBar.swift  floating transport bar
-  AppState.swift   @MainActor store; polls the engine; queue + shuffle/repeat
-  Bridge.swift     thin Swift wrapper over the C API (DZ* functions)
-  Models.swift     Codable wire models (match corelib JSON)
-  Palette.swift    Deezer brand colors
-Clib/              module map + the generated libdeezercore.{a,h}
+  App.swift                 sidebar, detail routing, hero header, track table, grid
+  AppState.swift            @MainActor store; polls the engine; queue, shuffle, repeat
+  Bridge.swift              the Swift wrapper over the C API (DZ* functions)
+  Models.swift              Codable wire models (match corelib's JSON)
+  PlayerBar.swift           floating transport bar
+  HomeView.swift            Home: shelves, pins, Flow
+  ChartsView.swift          charts by genre
+  PodcastsView.swift        shows and episodes
+  RadioView.swift           live stations
+  RecentlyPlayedView.swift  history and stats
+  QueueView.swift           the queue
+  LyricsArtistViews.swift   lyrics and artist pages
+  AddToPlaylistSheet.swift  add to a playlist
+  DevicePickerView.swift    Connect devices
+  Discover.swift            notifications, months, quizzes, Music Together
+  Recap.swift, RecapDeck.swift  My Deezer Year and Month, channels
+  Settings.swift            settings
+  DeezerLogin.swift         web sign-in
+  MediaCenter.swift         Now Playing and media keys
+  DockMenu.swift, Tray.swift  Dock menu and menu bar item
+  Covers.swift              cover cache
+  Palette.swift, Font+Inter.swift, L.swift  colors, Inter, strings
+  Fallbacks.swift           newer macOS calls and what older systems get instead
+Clib/                       module map + the generated libdeezercore.{a,h}
 ```
 
 The C API is defined in `../../corelib/deezercore.go`

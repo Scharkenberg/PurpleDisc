@@ -100,11 +100,12 @@ internal sealed class Backdrop
         if (!Uri.TryCreate(Ui.SizedArt(url, Size.CdnArt[0]), UriKind.Absolute, out var uri)) return null;
         try
         {
-            // A local picture (a file: URI) is not served by RandomAccessStreamReference.
-            using var stream = uri.IsFile
+            // A local picture (a file: URI) from its file; another through the engine (its cache, its
+            // offline rule), never fetched here.
+            using IRandomAccessStream? stream = uri.IsFile
                 ? await FileRandomAccessStream.OpenAsync(uri.LocalPath, Windows.Storage.FileAccessMode.Read)
-                : await RandomAccessStreamReference.CreateFromUri(uri).OpenReadAsync();
-            return await Blur(stream);
+                : await Ui.PictureStream(uri.AbsoluteUri);
+            return stream == null ? null : await Blur(stream);
         }
         catch (Exception e)
         {

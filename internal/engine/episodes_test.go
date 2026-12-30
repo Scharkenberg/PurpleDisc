@@ -79,6 +79,10 @@ func TestPlayEpisodeErrorAndBookmarkReads(t *testing.T) {
 		t.Fatalf("bookmarks %+v %v", marks, err)
 	}
 	menus := fd.menus.Load()
+	queueMu.Lock()
+	engineQ.Set([]deezer.Track{{ID: "1"}, {ID: "2"}}, 1)
+	queueMu.Unlock()
+	t.Cleanup(resetEngineQueue)
 	for i := 0; i < 2; i++ {
 		if PlayEpisode("77", 0) != PlayFailed {
 			t.Fatal("an episode Deezer does not serve played")
@@ -89,5 +93,12 @@ func TestPlayEpisodeErrorAndBookmarkReads(t *testing.T) {
 	}
 	if got := fd.menus.Load(); got != menus {
 		t.Fatalf("two episode plays fetched the user menu %d times", got-menus)
+	}
+	// A play that never started leaves the user's queue alone.
+	queueMu.Lock()
+	n := len(engineQ.Tracks())
+	queueMu.Unlock()
+	if n != 2 {
+		t.Fatalf("a failed episode play replaced the queue (%d rows)", n)
 	}
 }

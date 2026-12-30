@@ -22,8 +22,9 @@ echo "==> Binding ./mobile -> app/libs/pdmobile.aar"
 mkdir -p "$SCRIPT_DIR/app/libs"
 # 64-bit ARM phones and x86_64 emulators (the workflows bind all four CPU types); 16 KB
 # aligned ELF segments, as Android 15+ devices with 16 KB pages require; packed relocations
-# (Android 6+) and the engine's CPU profile.
-export CGO_LDFLAGS="-Wl,-z,max-page-size=16384 -Wl,--pack-dyn-relocs=android"
+# (Android 6+), the DT_INIT entry UPX packs through (mobile/upx_init_android.go) and the
+# engine's CPU profile.
+export CGO_LDFLAGS="-Wl,-z,max-page-size=16384 -Wl,--pack-dyn-relocs=android -Wl,-init=pd_upx_init"
 export GOFLAGS="-pgo=$REPO_ROOT/corelib/default.pgo"
 ( cd "$REPO_ROOT" && gomobile bind -trimpath -ldflags="-s -w" -target=android/arm64,android/amd64 -androidapi 24 \
     -o gui/android/app/libs/pdmobile.aar ./mobile )

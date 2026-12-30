@@ -1,3 +1,4 @@
+import CoreSpotlight
 import SwiftUI
 
 /// Apple-Music-style shell: Home / Search / Library tabs with the now-playing
@@ -13,6 +14,8 @@ struct MainTabView: View {
     private enum Tab { case home, search, library }
     @State private var selectedTab: Tab = .home
     @State private var showNowPlaying = false
+    @State private var web: WebPage? // one of Deezer's pages, over the tabs
+    @State private var linked: [Tab: LinkedItem] = [:] // what such a page or a Spotlight result opens, per tab
     @Namespace private var nowPlayingZoom
 
     var body: some View {
@@ -26,7 +29,18 @@ struct MainTabView: View {
                     .zoomTarget(nowPlayingZoom)
                     .presentationDragIndicator(.visible)
             }
+            .fullScreenCover(item: $web) { page in WebPageView(page: page) { item in LinkedItem.open(item) { linked[selectedTab] = $0 } } }
+            .environment(\.openWebPage, OpenWebPage { web = $0 })
             .task { updates.checkOnce() }
+            // The home-screen widget's cover or text: Now Playing (purpledisc://now-playing).
+            .onOpenURL { url in
+                if url.scheme == "purpledisc", url.host == "now-playing", player.hasNowPlaying { showNowPlaying = true }
+            }
+            .onContinueUserActivity(CSSearchableItemActionType) { activity in
+                guard let item = Spotlight.playlist(activity) else { return }
+                selectedTab = .library
+                linked[.library] = item
+            }
     }
 
     /// Transient download-status note (saved path / error / in-flight), docked
@@ -52,14 +66,14 @@ struct MainTabView: View {
         if #available(iOS 26.0, *) {
             tabs
                 .tabViewBottomAccessory {
-                    if player.hasNowPlaying {
+                    if player.hasNowPlaying || player.showElsewhere {
                         MiniPlayerView(accessory: true, zoom: nowPlayingZoom) { showNowPlaying = true }
                     }
                 }
         } else {
             tabs
                 .safeAreaInset(edge: .bottom, spacing: 0) {
-                    if player.hasNowPlaying {
+                    if player.hasNowPlaying || player.showElsewhere {
                         MiniPlayerView(zoom: nowPlayingZoom) { showNowPlaying = true }
                             .padding(.horizontal, 8)
                             .padding(.bottom, 6)
@@ -71,20 +85,24 @@ struct MainTabView: View {
 
     private var tabs: some View {
         TabView(selection: $selectedTab) {
-            NavigationStack { HomeView() }
+            NavigationStack { HomeView().navigationDestination(item: linkedItem(in: .home)) { $0.destination } }
                 .tabItem { Label("Home", systemImage: "house.fill") }
                 .tag(Tab.home)
 
-            NavigationStack { SearchView() }
+            NavigationStack { SearchView().navigationDestination(item: linkedItem(in: .search)) { $0.destination } }
                 .tabItem { Label("Search", systemImage: "magnifyingglass") }
                 .tag(Tab.search)
 
-            NavigationStack { LibraryView() }
+            NavigationStack { LibraryView().navigationDestination(item: linkedItem(in: .library)) { $0.destination } }
                 .tabItem { Label("Library", systemImage: "music.note.list") }
                 .tag(Tab.library)
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             UpdateBanner()
         }
+    }
+
+    private func linkedItem(in tab: Tab) -> Binding<LinkedItem?> {
+        Binding(get: { linked[tab] }, set: { linked[tab] = $0 })
     }
 }

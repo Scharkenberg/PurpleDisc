@@ -11,26 +11,43 @@ type LyricLine struct {
 	TimeMS     int64  `json:"timeMs"`
 	Text       string `json:"text"`
 	Translated string `json:"translated,omitempty"`
+	Latin      string `json:"latin,omitempty"` // the line in Latin letters
 }
 
 // The wire shapes both native shells answer with, from the engine's typed values. Each takes
 // the engine's error along, so a shell writes `jsonStr(bridge.X(engine.Y()))`.
 
+// TracksWith is Tracks with the collection's own title, picture and owner, so a page opened by
+// its id alone can draw its header.
+func TracksWith(ts []deezer.Track, err error, title, picture, owner, ownerID string) (any, error) {
+	return struct {
+		Tracks  trackList `json:"tracks"`
+		Title   string    `json:"title,omitempty"`
+		Picture string    `json:"picture,omitempty"`
+		Owner   string    `json:"owner,omitempty"`
+		OwnerID string    `json:"ownerId,omitempty"`
+	}{ts, title, picture, owner, ownerID}, err
+}
+
 // Tracks is {"tracks":[...]}.
 func Tracks(ts []deezer.Track, err error) (any, error) {
-	return map[string]any{"tracks": FromTracks(ts)}, err
+	return struct {
+		Tracks trackList `json:"tracks"`
+	}{ts}, err
 }
 
 // QueueReply is the engine queue on the wire.
 type QueueReply struct {
-	Version uint64  `json:"version"`
-	Index   int     `json:"index"`
-	Tracks  []Track `json:"tracks"`
+	Version uint64    `json:"version"`
+	Index   int       `json:"index"`
+	Tracks  trackList `json:"tracks"`
+	Order   []int     `json:"order,omitempty"` // the shuffled play order from the current row on
 }
 
-// Queue is the engine queue (engine.QueueSnapshot) as {"version":N,"index":I,"tracks":[...]}.
-func Queue(ts []deezer.Track, index int, version uint64) (any, error) {
-	return QueueReply{Version: version, Index: index, Tracks: FromTracks(ts)}, nil
+// Queue is the engine queue (engine.QueueSnapshot) as {"version":N,"index":I,"tracks":[...]},
+// with "order" (engine.QueueOrder) while shuffle is on.
+func Queue(ts []deezer.Track, index int, version uint64, order []int) (any, error) {
+	return QueueReply{Version: version, Index: index, Tracks: ts, Order: order}, nil
 }
 
 // Playlists is {"playlists":[...]}.
@@ -65,16 +82,25 @@ func Library(kind string, albums []deezer.Album, artists []deezer.ArtistInfo, po
 	return map[string]any{"podcasts": FromPodcasts(podcasts)}, err
 }
 
-// Lyrics is {plain, synced:[{timeMs,text,translated}], isSynced}.
+// Lyrics is {plain, synced:[{timeMs,text,translated,latin}], isSynced, source, plainLatin}:
+// plainLatin, when there, is each line of plain in Latin letters ("" for one in them already).
 func Lyrics(l *deezer.Lyrics, err error) (any, error) {
 	if err != nil {
 		return nil, err
 	}
 	synced := make([]LyricLine, len(l.Synced))
 	for i, s := range l.Synced {
-		synced[i] = LyricLine{TimeMS: s.TimeMS, Text: s.Text, Translated: s.Translated}
+		synced[i] = LyricLine{TimeMS: s.TimeMS, Text: s.Text, Translated: s.Translated, Latin: s.Latin}
 	}
-	return map[string]any{"plain": l.Plain, "synced": synced, "isSynced": l.IsSynced()}, nil
+	source := l.Source
+	if source == "" {
+		source = "deezer"
+	}
+	out := map[string]any{"plain": l.Plain, "synced": synced, "isSynced": l.IsSynced(), "source": source}
+	if l.PlainLatin != nil {
+		out["plainLatin"] = l.PlainLatin
+	}
+	return out, nil
 }
 
 // ArtistPage is {artist,top,albums,related,albumsNext} (albumsNext: the next page's index, 0
@@ -106,14 +132,6 @@ func CreatedPlaylist(id string, err error) (any, error) {
 		return nil, err
 	}
 	return map[string]string{"id": id}, nil
-}
-
-// TrackInfoOf is a track's details on the wire.
-func TrackInfoOf(ti deezer.TrackInfo, err error) (any, error) {
-	if err != nil {
-		return nil, err
-	}
-	return FromTrackInfo(ti), nil
 }
 
 // IDs reads a JSON array of ids ("" or "[]" for none).

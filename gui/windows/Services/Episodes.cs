@@ -3,6 +3,7 @@
 // at. UI thread only.
 
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
@@ -12,7 +13,8 @@ namespace PurpleDisc;
 internal static class Episodes
 {
     // The speeds Deezer's app cycles through, in that order.
-    public static readonly double[] Speeds = [1.0, 1.25, 1.5, 1.75, 2.0, 0.5, 0.75];
+    // The engine's speeds, in the order the button steps through them: from normal up, then the slower ones.
+    public static readonly double[] Speeds = [.. DeezerCore.Choices("speed").Where(s => s >= 1), .. DeezerCore.Choices("speed").Where(s => s < 1)];
 
     private static readonly ConditionalWeakTable<Track, Episode> s_info = new();
     private static IReadOnlyDictionary<string, EpisodeBookmark> s_marks = new Dictionary<string, EpisodeBookmark>();

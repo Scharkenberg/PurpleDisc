@@ -13,3 +13,18 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+
+  - package-ecosystem: gradle
+    directory: "/gui/android"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: nuget
+    directory: "/gui/windows"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker
+    directory: "/.clusterfuzzlite"
+    schedule:
+      interval: weekly

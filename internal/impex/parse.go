@@ -19,13 +19,19 @@ type Row struct {
 	ID     string // Deezer track id, when the source carries one (an M3U of deezer.com URLs)
 }
 
+// maxImport is the largest playlist file read: far past any real one.
+const maxImport = 32 << 20
+
 // ParseCSV reads a playlist from r: a CSV with an Exportify-style header (any column
 // order, common aliases), or plain "Artist - Title" lines ('#' and blank lines
 // skipped). Rows without a title are dropped; no rows is an error.
 func ParseCSV(r io.Reader) ([]Row, error) {
-	data, err := io.ReadAll(r)
+	data, err := io.ReadAll(io.LimitReader(r, maxImport+1))
 	if err != nil {
 		return nil, err
+	}
+	if len(data) > maxImport {
+		return nil, fmt.Errorf("the file is larger than %d MB", maxImport>>20)
 	}
 	if rows, ok := parseHeaderedCSV(data); ok {
 		return rows, nil
@@ -78,7 +84,7 @@ func parseHeaderedCSV(data []byte) ([]Row, bool) {
 		if i < 0 || i >= len(rec) {
 			return ""
 		}
-		return strings.TrimSpace(rec[i])
+		return uncell(strings.TrimSpace(rec[i]))
 	}
 	var rows []Row
 	for {

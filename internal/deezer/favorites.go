@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 )
 
 // favPage is the web player's page of liked songs (song.getFavoriteIds,
@@ -69,18 +70,14 @@ func (c *Client) FavoriteIDs() ([]string, error) {
 // Favorites lists the account's liked songs, all of them, in pages of 10 000
 // (gw favorite_song.getList, as the web player's profile page reads them).
 func (c *Client) Favorites() ([]Track, error) {
-	extra := fmt.Sprintf(`"user_id":%s`, jsonEsc(c.uid()))
-	var all []Track
-	for start := 0; ; start += favPage {
-		page, total, err := c.gwTrackPage("favorite_song.getList", extra, start, favPage)
-		if err != nil {
-			return nil, err
-		}
-		all = append(all, page...)
-		if len(page) < favPage || (total > 0 && len(all) >= total) {
-			return all, nil
-		}
-	}
+	ts, _, err := c.gwTracks("favorite_song.getList", fmt.Sprintf(`"user_id":%s`, jsonEsc(c.uid())), favPage, true)
+	return ts, err
+}
+
+// NewestFavorites lists the account's n newest liked songs: one page of n.
+func (c *Client) NewestFavorites(n int) ([]Track, error) {
+	ts, _, err := c.gwTrackPage("favorite_song.getList", fmt.Sprintf(`"user_id":%s`, jsonEsc(c.uid())), 0, n)
+	return ts, err
 }
 
 // FavoriteAlbums lists the account's favorite albums, newest first (gw
@@ -238,11 +235,14 @@ func (c *Client) SetFavorite(kind, id string, on bool) error {
 // the account's own playlists. Two reads (FavoriteIDs, FavoriteKeys); an error only when the
 // liked songs fail. Stations are kept on the device and added by the caller (internal/accountdata).
 func (c *Client) FavoriteSet() (map[string]bool, error) {
+	var keys, own map[string]bool
+	var wg sync.WaitGroup
+	wg.Go(func() { keys, own = c.FavoriteKeys() }) // at once with the liked songs
 	ids, err := c.FavoriteIDs()
+	wg.Wait()
 	if err != nil {
 		return nil, err
 	}
-	keys, own := c.FavoriteKeys()
 	if keys == nil {
 		keys = map[string]bool{}
 	}
@@ -257,25 +257,36 @@ func (c *Client) FavoriteSet() (map[string]bool, error) {
 
 // FavoriteKeys reads the account's favorite albums, artists, podcasts and other people's
 // playlists as "kind:id" (FavAlbum, ...), and the ids of its own playlists, which are not
-// favorites. A list that fails to read is left out.
+// favorites. A list that fails to read is left out. The four reads run at once.
 func (c *Client) FavoriteKeys() (favs, own map[string]bool) {
 	favs, own = map[string]bool{}, map[string]bool{}
-	if al, err := c.FavoriteAlbums(); err == nil {
+	var al []Album
+	var ar []ArtistInfo
+	var ps []Podcast
+	var pl []Playlist
+	var e1, e2, e3, e4 error
+	var wg sync.WaitGroup
+	wg.Go(func() { al, e1 = c.FavoriteAlbums() })
+	wg.Go(func() { ar, e2 = c.FavoriteArtists() })
+	wg.Go(func() { ps, e3 = c.FavoritePodcasts() })
+	wg.Go(func() { pl, e4 = c.Playlists() })
+	wg.Wait()
+	if e1 == nil {
 		for _, x := range al {
 			favs[FavAlbum+":"+x.ID] = true
 		}
 	}
-	if ar, err := c.FavoriteArtists(); err == nil {
+	if e2 == nil {
 		for _, x := range ar {
 			favs[FavArtist+":"+x.ID] = true
 		}
 	}
-	if ps, err := c.FavoritePodcasts(); err == nil {
+	if e3 == nil {
 		for _, x := range ps {
 			favs[FavPodcast+":"+x.ID] = true
 		}
 	}
-	if pl, err := c.Playlists(); err == nil {
+	if e4 == nil {
 		me := c.UserID()
 		for _, x := range pl {
 			if x.OwnerID != "" && x.OwnerID == me {
@@ -311,14 +322,14 @@ func (c *Client) SetRecommendationBan(kind, id string, on bool) error {
 
 // opName is the operation name a GraphQL text declares.
 func opName(q string) string {
-	var kind, name string
-	fmt.Sscanf(q, "%s %s", &kind, &name)
-	for i, r := range name {
-		if r == '(' || r == '{' {
-			return name[:i]
-		}
+	words := strings.Fields(q) // the kind, then the name and what follows it
+	if len(words) < 2 {
+		return ""
 	}
-	return name
+	if i := strings.IndexAny(words[1], "({"); i >= 0 {
+		return words[1][:i]
+	}
+	return words[1]
 }
 
 // SearchHistoryItem is a search history entry or a search's best result: its type
@@ -572,22 +583,6 @@ func (c *Client) ReorderPlaylist(id string, trackIDs []string) error {
 	b, _ := json.Marshal(map[string]any{"playlist_id": id, "position": "0", "order": trackIDs})
 	_, err := c.gw("playlist.updateOrder", string(b))
 	return err
-}
-
-// IsFavorite reports whether an album, artist, playlist or podcast (kind:
-// FavAlbum, ...) is among the account's favorites.
-func (c *Client) IsFavorite(kind, id string) (bool, error) {
-	if _, ok := favMutations[kind]; !ok {
-		return false, fmt.Errorf("favorite: unknown kind %q", kind)
-	}
-	var r struct {
-		Item struct {
-			IsFavorite bool `json:"isFavorite"`
-		} `json:"item"`
-	}
-	q := fmt.Sprintf(`query IsFavorite($id: String!) { item: %[1]s(%[1]sId: $id) { id isFavorite } }`, kind)
-	err := c.pipe("IsFavorite", q, map[string]any{"id": id}, &r)
-	return r.Item.IsFavorite, err
 }
 
 // AddSearchHistory records that item was picked from a search.

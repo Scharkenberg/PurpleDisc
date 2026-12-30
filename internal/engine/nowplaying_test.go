@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/audio"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/control"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/deezer"
 )
@@ -41,4 +42,18 @@ func TestNowPlayingVersionFollowsPayload(t *testing.T) {
 	step("the device's same state", func() { setRemoteState(rc, control.State{State: "playing", Track: &control.Track{ID: "2"}}) }, false, `"id":"2"`)
 	step("the device stopping", func() { setRemoteState(rc, control.State{State: "stopped"}) }, true, `{}`)
 	step("the route ending", DisconnectDevice, true, `"name":"One"`)
+}
+
+// A routed device that stops answering shows as failed, not as playing with a frozen position.
+func TestLostDeviceShowsFailed(t *testing.T) {
+	rc := control.NewClient("http://127.0.0.1:1", "", "")
+	mu.Lock()
+	remoteCli = rc
+	mu.Unlock()
+	t.Cleanup(func() { mu.Lock(); remoteCli = nil; remoteSt = control.State{}; mu.Unlock() })
+	setRemoteState(rc, control.State{State: "playing", Track: &control.Track{ID: "2"}})
+	remoteLost(rc)
+	if State() != int(audio.Errored) {
+		t.Fatalf("state %d, want Errored", State())
+	}
 }

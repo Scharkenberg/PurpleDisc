@@ -38,7 +38,7 @@ internal sealed class Offline
 
     private readonly IOfflineEngine _engine;
     private readonly Library _library;
-    private readonly DispatcherQueueTimer _poll;
+    private long _version = long.MinValue;
     internal HashSet<string> _ids = new();
     internal IReadOnlyList<OfflineJob> _jobs = [];
     // Stopped fetches already toasted, as kind:id:reason, while they stay listed so.
@@ -55,9 +55,6 @@ internal sealed class Offline
     {
         _engine = engine ?? new NativeOfflineEngine();
         _library = library;
-        _poll = dq.CreateTimer();
-        _poll.Interval = TimeSpan.FromMilliseconds(Timing.OfflineProgressMs);
-        _poll.Tick += async (_, _) => await PollAsync();
         // Fetched online, a pinned collection is kept in step by the engine: new tracks are fetched.
         library.Stored += async (key, _) =>
         {
@@ -73,6 +70,10 @@ internal sealed class Offline
 
     // The offline track ids, the collections or the mode changed.
     public event Action? Changed;
+    // The mode changed (raised with Changed), for what follows the mode only.
+    public event Action? ModeChanged;
+    // Moves when the offline ids or the collections changed (what they hold on disk may differ).
+    public int Version { get; private set; }
     // The fetch moved on, or a pin call started or ended.
     public event Action? Progress;
 
@@ -107,7 +108,9 @@ internal sealed class Offline
         if (idsChanged || listChanged) _library.Drop(TrackKind);
         if (modeChanged) _library.Drop("playlist", "album");
         SetJobs(progress);
+        if (idsChanged || listChanged) Version++;
         if (idsChanged || listChanged || modeChanged) Changed?.Invoke();
+        if (modeChanged) ModeChanged?.Invoke();
     }
 
     // "" when the engine took it, else the reason.
@@ -138,8 +141,7 @@ internal sealed class Offline
     {
         if (visible == _visible) return;
         _visible = visible;
-        if (!visible) _poll.Stop();
-        else if (_active) _ = LoadAsync();
+        if (visible && _active) _ = LoadAsync();
     }
 
     // Another account, or none: nothing of the last one shows.
@@ -147,14 +149,26 @@ internal sealed class Offline
     {
         _gen++;
         _active = false;
-        _poll.Stop();
+        _version = long.MinValue;
         _ids = new();
         _jobs = [];
         _reported.Clear();
         Collections = [];
+        bool modeChanged = _mode;
         _mode = false;
+        Version++;
         Changed?.Invoke();
+        if (modeChanged) ModeChanged?.Invoke();
         Progress?.Invoke();
+    }
+
+    // The engine's offline version moved (the player's poll): while a fetch runs, its progress.
+    public void Follow(long version)
+    {
+        if (version == _version) return;
+        bool first = _version == long.MinValue;
+        _version = version;
+        if (!first && (_active || _visible)) _ = PollAsync();
     }
 
     // While a fetch runs: its progress only; the lists reload when tracks landed or it ended.
@@ -172,8 +186,6 @@ internal sealed class Offline
     {
         _jobs = progress.Jobs;
         _active = progress.Active;
-        if (_active && _visible && !_poll.IsRunning) _poll.Start();
-        else if (!_active || !_visible) _poll.Stop();
         // A fetch that stopped (a full disk) says why, once while it stays listed with that reason.
         var stopped = new HashSet<string>();
         foreach (var j in _jobs)

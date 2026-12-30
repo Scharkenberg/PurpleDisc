@@ -3,9 +3,8 @@
 package main
 
 import (
+	"unicode/utf16"
 	"unsafe"
-
-	"golang.org/x/sys/windows"
 
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/engine"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/i18n"
@@ -25,7 +24,7 @@ var (
 
 // setClipboard puts s on the clipboard as Unicode text.
 func (a *app) setClipboard(s string) bool {
-	u := windows.StringToUTF16(s)
+	u := append(utf16.Encode([]rune(s)), 0) // a NUL in s ends the text, never a panic
 	size := uintptr(len(u) * 2)
 	h, _, _ := procGlobalAlloc.Call(0x0002, size) // GMEM_MOVEABLE
 	if h == 0 {

@@ -329,8 +329,9 @@ func (r *richPresence) activityFrame(s State) []byte {
 		act["timestamps"] = map[string]any{"start": start, "end": start + s.DurationMS/1000}
 	case s.Status == "paused":
 		// Discord rejects a 1-char state; avoid the doubled "Paused · paused".
-		if v := asStr(act["state"]); v != "" {
-			act["state"] = v + " · paused"
+		if s.Artist != "" {
+			// Trimmed with the suffix: a state over 128 characters rejects the whole update.
+			act["state"] = trim("by "+s.Artist+" · paused", 128)
 		} else {
 			act["state"] = "Paused"
 		}
@@ -410,9 +411,4 @@ func firstNonEmpty(vals ...string) string {
 		}
 	}
 	return ""
-}
-
-func asStr(v any) string {
-	s, _ := v.(string)
-	return s
 }

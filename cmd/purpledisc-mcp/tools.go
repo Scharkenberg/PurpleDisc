@@ -5,14 +5,24 @@ import (
 	"fmt"
 	"math"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/config"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/control"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/discovery"
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/lan"
 )
+
+// localAddress reports whether base (http://host:port) names this computer or the local
+// network.
+func localAddress(base string) bool {
+	u, err := url.Parse(base)
+	return err == nil && lan.LocalHost(u.Hostname())
+}
 
 // tool is one MCP tool: a name + JSON-Schema for its arguments + a handler.
 type tool struct {
@@ -45,6 +55,50 @@ type target struct {
 
 	// Defaults from the environment, restored by select_device without a url.
 	defBase, defToken, defAccount string
+
+	discovered map[string]bool // host:port of every device list_devices reported
+}
+
+// noteDevices remembers what discovery found, so select_device accepts it.
+func (t *target) noteDevices(devices []discovery.Device) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.discovered == nil {
+		t.discovered = make(map[string]bool)
+	}
+	for _, d := range devices {
+		t.discovered[d.Addr] = true
+	}
+}
+
+// deviceBase checks a select_device address and returns its base URL. An agent can be
+// talked into sending requests anywhere, so only this computer, the default device, a
+// device list_devices reported and a peer the user configured are reachable.
+func (t *target) deviceBase(addr string) (string, error) {
+	if !strings.Contains(addr, "://") {
+		addr = "http://" + addr
+	}
+	u, err := url.Parse(addr)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" ||
+		u.User != nil || strings.Trim(u.Path, "/") != "" || u.RawQuery != "" || u.Fragment != "" {
+		return "", fmt.Errorf("not a device address: want host:port or http(s)://host:port")
+	}
+	if u.Port() == "" && u.Scheme == "https" {
+		u.Host += ":443" // the scheme's own port, not the control API's
+	}
+	_, hp := config.NormalizePeer(u.Host)
+	def := t.defBase
+	if d, err := url.Parse(def); err == nil && d.Port() == "" && d.Scheme == "https" {
+		def = d.Host + ":443"
+	}
+	_, def = config.NormalizePeer(def)
+	t.mu.Lock()
+	known := hp == def || t.discovered[hp]
+	t.mu.Unlock()
+	if !known && !config.IsLoopbackAddr(hp) && !slices.Contains(config.PeerHostPorts(), hp) {
+		return "", fmt.Errorf("%s is not a known device: run list_devices first, or add it to connect-peers.txt or $PURPLEDISC_CONNECT_PEERS", hp)
+	}
+	return u.Scheme + "://" + hp, nil
 }
 
 func newTarget(base, token, account string) *target {
@@ -430,10 +484,11 @@ func buildTools(tgt *target) []tool {
 				if err != nil {
 					return "", err
 				}
+				tgt.noteDevices(devices)
 				b, _ := json.MarshalIndent(map[string]any{"count": len(devices), "devices": devices}, "", "  ")
 				return string(b), nil
 			}},
-		{"select_device", "Point all other tools at another Purple Disc device. Give the device url (host:port from list_devices, or a full http URL) plus credentials for its auth mode; the local account id from the environment is reused by default (same-account auth). Omit url to go back to the default local device.",
+		{"select_device", "Point all other tools at another Purple Disc device. Give the device url (host:port from list_devices, of a peer the user configured, or on this computer) plus credentials for its auth mode; the local account id from the environment is reused by default (same-account auth) for a device on this computer or the local network. Omit url to go back to the default local device.",
 			objSchema(map[string]any{
 				"url":     map[string]any{"type": "string", "description": "Device control address: host:port or http://host:port. Omit to reselect the default device from the environment"},
 				"token":   map[string]any{"type": "string", "description": "Bearer token when the device uses token auth"},
@@ -454,13 +509,16 @@ func buildTools(tgt *target) []tool {
 				}
 				base, tok, acct := tgt.defBase, tgt.defToken, tgt.defAccount
 				if hasURL {
-					base = urlArg
-					if !strings.Contains(base, "://") {
-						base = "http://" + base
+					if base, err = tgt.deviceBase(urlArg); err != nil {
+						return "", err
 					}
-					// Never send the local token to a different device; the
-					// account id IS shared across devices (same-account auth).
+					// Never send the local token to a different device. The account id
+					// (same-account auth) goes only to an address on this computer or the
+					// local network; elsewhere only when passed.
 					tok = ""
+					if !localAddress(base) {
+						acct = ""
+					}
 				}
 				if hasToken {
 					tok = token

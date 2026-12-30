@@ -92,6 +92,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import dev.scharkenberg.purpledisc.engine.ListenContext
+import dev.scharkenberg.purpledisc.player.WidgetViews
 import dev.scharkenberg.purpledisc.player.eventMessage
 import dev.scharkenberg.purpledisc.ui.LocalFoldState
 import dev.scharkenberg.purpledisc.ui.components.LocalOfflineMode
@@ -114,6 +115,14 @@ import dev.scharkenberg.purpledisc.ui.screens.DownloadedScreen
 import dev.scharkenberg.purpledisc.ui.screens.EpisodesScreen
 import dev.scharkenberg.purpledisc.ui.screens.EqualizerScreen
 import dev.scharkenberg.purpledisc.ui.screens.HistoryScreen
+import dev.scharkenberg.purpledisc.ui.screens.StatsScreen
+import dev.scharkenberg.purpledisc.ui.screens.RecapScreen
+import dev.scharkenberg.purpledisc.ui.screens.RecapMonthScreen
+import dev.scharkenberg.purpledisc.ui.screens.RecapYearScreen
+import dev.scharkenberg.purpledisc.ui.screens.MonthsScreen
+import dev.scharkenberg.purpledisc.ui.screens.LocalNavigate
+import dev.scharkenberg.purpledisc.ui.screens.InboxScreen
+import dev.scharkenberg.purpledisc.ui.screens.GroupsScreen
 import dev.scharkenberg.purpledisc.ui.screens.HomeScreen
 import dev.scharkenberg.purpledisc.ui.screens.LibraryListScreen
 import dev.scharkenberg.purpledisc.ui.screens.LibraryScreen
@@ -135,6 +144,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import dev.scharkenberg.purpledisc.ui.components.TrackHeart
 import dev.scharkenberg.purpledisc.data.Favorites
 import dev.scharkenberg.purpledisc.ui.components.LocalFavoriteKeys
+import dev.scharkenberg.purpledisc.engine.Engine
 
 private const val TRANSITION_MS = 260
 
@@ -142,6 +152,8 @@ private const val TRANSITION_MS = 260
 private const val SHORTCUT_FLOW = "dev.scharkenberg.purpledisc.FLOW"
 private const val SHORTCUT_LIKED = "dev.scharkenberg.purpledisc.LIKED"
 private const val SHORTCUT_SEARCH = "dev.scharkenberg.purpledisc.SEARCH"
+// A new-release notification's tap (NewReleaseJob).
+const val SHORTCUT_INBOX = "dev.scharkenberg.purpledisc.INBOX"
 
 @Composable
 fun PurpleDiscApp(vm: AppViewModel, launchMark: Boolean = true) {
@@ -164,6 +176,7 @@ fun PurpleDiscApp(vm: AppViewModel, launchMark: Boolean = true) {
                 AuthStage.NO_INTERNET -> NoInternetScreen(
                     busy = vm.busy,
                     onRetry = vm::retry,
+                    message = if (vm.noAudio) Engine.text("errornoaudio") else null,
                 )
 
                 AuthStage.READY -> MainScaffold(vm)
@@ -297,8 +310,12 @@ private fun MainScaffold(vm: AppViewModel) {
     // A launcher shortcut: Flow plays, Liked songs and Search open.
     LaunchedEffect(vm.shortcut) {
         when (vm.shortcut) {
-            SHORTCUT_FLOW -> player.playFlow()
+            // Plays or resumes Flow, never pauses it (playFlow toggles while Flow is current).
+            SHORTCUT_FLOW -> if (player.playingFrom() == player.flowContext()) { if (!player.state.value.isPlaying) player.resume() } else player.playFlow()
             SHORTCUT_LIKED -> nav(Routes.LIKED)
+            SHORTCUT_INBOX -> nav(Routes.INBOX)
+            // The home-screen widget's cover or text.
+            WidgetViews.OPEN_NOW_PLAYING -> if (player.state.value.current != null) nav(Routes.NOW_PLAYING)
             SHORTCUT_SEARCH -> { currentTab = Routes.SEARCH; tab(Routes.SEARCH) }
             else -> return@LaunchedEffect
         }
@@ -327,6 +344,7 @@ private fun MainScaffold(vm: AppViewModel) {
         LocalTrackSheet provides { sheet = it },
         LocalCollectionSheet provides { collectionSheet = it },
         LocalOfflineMode provides vm.offlineMode,
+        LocalNavigate provides ::nav,
     ) {
         // Each page's own Scaffold takes the system bars, so a page can draw under them;
         // the bars' height reaches it as consumed padding.
@@ -416,7 +434,16 @@ private fun MainScaffold(vm: AppViewModel) {
                 composable(Routes.PODCASTS) { LibraryListScreen("podcast", back, ::nav) }
         composable(Routes.RADIO) { RadioScreen(player, back) }
                 composable(Routes.DOWNLOADED) { DownloadedScreen(player, back, ::nav) }
-                composable(Routes.HISTORY) { HistoryScreen(player = player, onBack = back) }
+                composable(Routes.HISTORY) { HistoryScreen(player = player, onBack = back, onStats = { nav(Routes.STATS) }) }
+        composable(Routes.STATS) { StatsScreen(player, back, ::nav) }
+        composable(Routes.WEB) { e -> RecapScreen(e.arg("kind"), e.arg("id").trim(), back, ::nav) }
+        composable(Routes.RECAP) { RecapYearScreen(back, ::nav) }
+        composable(Routes.CHANNEL) { e -> dev.scharkenberg.purpledisc.ui.screens.ChannelScreen(e.arg("page"), back, ::nav) }
+        composable(Routes.MONTH) { e -> RecapMonthScreen(e.arg("year").toIntOrNull() ?: 0, e.arg("month").toIntOrNull() ?: 0, player, back, ::nav) }
+        composable(Routes.MONTHS) { MonthsScreen(back, ::nav) }
+        composable(Routes.INBOX) { InboxScreen(back, ::nav) }
+        composable(Routes.GROUPS) { GroupsScreen(player, back, ::nav) }
+        composable(Routes.SMART) { CollectionScreen("smart", "smart", stringResource(R.string.smart_collection), player, back) }
                 composable(Routes.PLAYLIST) { e -> CollectionScreen("playlist", e.arg("id"), e.arg("name"), player, back) }
                 composable(Routes.ALBUM) { e -> CollectionScreen("album", e.arg("id"), e.arg("name"), player, back) }
                 composable(Routes.ARTIST) { e -> ArtistProfileScreen(e.arg("id"), e.arg("name"), player, back, ::nav) }
@@ -451,6 +478,8 @@ private fun MainScaffold(vm: AppViewModel) {
                         onBack = back,
                         onEqualizer = { nav(Routes.EQUALIZER) },
                         onLogout = vm::logout,
+                        onSwitchAccount = vm::switchAccount,
+                        onSwitchProfile = vm::switchProfile,
                     )
                 }
                 composable(Routes.EQUALIZER) { EqualizerScreen(onBack = back) }

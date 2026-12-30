@@ -56,6 +56,7 @@ func waitServing(t *testing.T, addr string) {
 // TestEngineQueueAutoAdvance checks that a loaded playlist walks every track on
 // successive natural finishes and stops at the end under RepeatOff.
 func TestEngineQueueAutoAdvance(t *testing.T) {
+	t.Cleanup(resetEngineQueue)
 	ts := []deezer.Track{{ID: "1"}, {ID: "2"}, {ID: "3"}}
 
 	queueMu.Lock()
@@ -94,6 +95,8 @@ func TestEngineQueueAutoAdvance(t *testing.T) {
 // the first track when the queue is in RepeatAll (honored for free via the
 // shared queue.Queue).
 func TestEngineQueueRepeatAllWraps(t *testing.T) {
+	t.Cleanup(resetEngineQueue) // RepeatOff again whatever happens below
+	t.Cleanup(func() { setCurrentTrack(deezer.Track{}) })
 	queueMu.Lock()
 	engineQ.Set([]deezer.Track{{ID: "a"}, {ID: "b"}}, 1) // start on the last track
 	engineQ.SetRepeat(queue.RepeatAll)
@@ -105,16 +108,13 @@ func TestEngineQueueRepeatAllWraps(t *testing.T) {
 		t.Fatalf("RepeatAll finish at end -> %q ok=%v, want wrap to \"a\"", next.ID, ok)
 	}
 
-	// Restore default so other tests see RepeatOff.
-	queueMu.Lock()
-	engineQ.SetRepeat(queue.RepeatOff)
-	queueMu.Unlock()
 }
 
 // TestEngineQueueAdvanceIgnoresAdHocTrack proves that finishing a track which is
 // NOT the engine queue's current track (e.g. a direct DZPlay that bypassed the
 // engine queue) does not trigger a stale auto-advance into a loaded playlist.
 func TestEngineQueueAdvanceIgnoresAdHocTrack(t *testing.T) {
+	t.Cleanup(resetEngineQueue)
 	queueMu.Lock()
 	engineQ.Set([]deezer.Track{{ID: "10"}, {ID: "11"}}, 0)
 	queueMu.Unlock()
@@ -122,6 +122,15 @@ func TestEngineQueueAdvanceIgnoresAdHocTrack(t *testing.T) {
 	if _, ok := engineQueueAdvance("999"); ok {
 		t.Fatal("finish of a non-queued track must not auto-advance the engine queue")
 	}
+}
+
+// useHistoryStore makes s the history store for the test and brings the previous one back.
+func useHistoryStore(t *testing.T, s *history.Store) {
+	histMu.Lock()
+	prev, pinned := histStore, histPinned
+	histMu.Unlock()
+	setHistoryStore(s)
+	t.Cleanup(func() { histMu.Lock(); histStore, histPinned = prev, pinned; histMu.Unlock() })
 }
 
 // resetEngineQueue restores the engine queue to its pristine (unsynced) state
@@ -404,7 +413,8 @@ func TestEngineCommandsWiresExtendedHooks(t *testing.T) {
 }
 
 // TestEngineQueueInsertNextAndAppend checks that "play next" inserts after the cursor,
-// add appends, and both show in engineState and bump the queue version.
+// Add to queue after the rows placed there, and both show in engineState and bump the
+// queue version.
 func TestEngineQueueInsertNextAndAppend(t *testing.T) {
 	t.Cleanup(resetEngineQueue)
 
@@ -419,7 +429,7 @@ func TestEngineQueueInsertNextAndAppend(t *testing.T) {
 	for i, tr := range st.Queue {
 		got[i] = tr.ID
 	}
-	want := []string{"1", "X", "2", "3", "Y"}
+	want := []string{"1", "X", "Y", "2", "3"}
 	if len(got) != len(want) {
 		t.Fatalf("queue after add = %v, want %v", got, want)
 	}
@@ -501,17 +511,14 @@ func TestEngineQueueJumpRequiresEngine(t *testing.T) {
 	}
 }
 
-// TestEngineQueueRemoveGuards proves QueueRemove rejects the playing row and
-// out-of-range indices, and otherwise edits the queue /status reports.
+// TestEngineQueueRemoveGuards proves QueueRemove rejects out-of-range indices and
+// otherwise edits the queue /status reports, the playing row too (the next takes its place).
 func TestEngineQueueRemoveGuards(t *testing.T) {
 	t.Cleanup(resetEngineQueue)
 
 	engineQueueSet([]deezer.Track{{ID: "a"}, {ID: "b"}, {ID: "c"}})
 	QueueSetIndex(1)
 
-	if err := QueueRemove(1); err == nil {
-		t.Fatal("removing the playing row must be rejected")
-	}
 	if err := QueueRemove(3); err == nil {
 		t.Fatal("out-of-range remove must error")
 	}
@@ -524,6 +531,12 @@ func TestEngineQueueRemoveGuards(t *testing.T) {
 	}
 	if QueueIndex() != 1 {
 		t.Fatalf("cursor = %d after removing a later row, want 1", QueueIndex())
+	}
+	if err := QueueRemove(1); err != nil { // the playing row, the last: the cursor comes back to a
+		t.Fatalf("removing the playing row: %v", err)
+	}
+	if st := engineState(); len(st.Queue) != 1 || QueueIndex() != 0 {
+		t.Fatalf("after removing the playing row: %+v at %d", st.Queue, QueueIndex())
 	}
 }
 
@@ -582,7 +595,7 @@ func TestEnginePlayFetchedRejectsEmpty(t *testing.T) {
 // TestEngineHistoryRecentReturnsJSON checks that /history/recent's hook returns valid
 // JSON (newest first) from the history store, and [] (not null) for an empty log.
 func TestEngineHistoryRecentReturnsJSON(t *testing.T) {
-	setHistoryStore(history.New(filepath.Join(t.TempDir(), "history.jsonl")))
+	useHistoryStore(t, history.New(filepath.Join(t.TempDir(), "history.jsonl")))
 
 	raw, err := engineHistoryRecent(10)
 	if err != nil {
@@ -620,7 +633,7 @@ func TestEngineHistoryRecentReturnsJSON(t *testing.T) {
 // song Kind="", and that the kind reaches the /history/recent JSON.
 func TestEpisodeListenRecordsKind(t *testing.T) {
 	t.Cleanup(func() { setCurrentTrack(deezer.Track{}) })
-	setHistoryStore(history.New(filepath.Join(t.TempDir(), "history.jsonl")))
+	useHistoryStore(t, history.New(filepath.Join(t.TempDir(), "history.jsonl")))
 
 	// Play an episode, then swap away: the transition (player still Playing)
 	// records the outgoing episode via currentTrackSnapshot -> recordListen.
@@ -721,7 +734,7 @@ func TestGaplessPromoteUnsyncedQueueUsesArmedPreload(t *testing.T) {
 	resetEngineQueue() // this test depends on an EMPTY (unsynced) engine queue
 	t.Cleanup(resetEngineQueue)
 	t.Cleanup(func() { setCurrentTrack(deezer.Track{}) })
-	setHistoryStore(history.New(filepath.Join(t.TempDir(), "history.jsonl")))
+	useHistoryStore(t, history.New(filepath.Join(t.TempDir(), "history.jsonl")))
 
 	a := deezer.Track{ID: "A", Name: "First", DurationMS: 3000}
 	b := deezer.Track{ID: "B", Name: "Second", DurationMS: 4000}
@@ -823,7 +836,7 @@ func TestRepeatShuffleToggleClearsArmedPreload(t *testing.T) {
 // Stop (already Stopped) records nothing.
 func TestStopRecordsOutgoingListenOnce(t *testing.T) {
 	t.Cleanup(func() { setCurrentTrack(deezer.Track{}) })
-	setHistoryStore(history.New(filepath.Join(t.TempDir(), "history.jsonl")))
+	useHistoryStore(t, history.New(filepath.Join(t.TempDir(), "history.jsonl")))
 
 	setCurrentTrack(deezer.Track{ID: "77", Name: "Stopped Song", DurationMS: 240000})
 
@@ -979,7 +992,7 @@ func TestBlockingReplanDoesNotHoldNewerPlay(t *testing.T) {
 	free := make(chan struct{})
 	go func() {
 		plays.startMu.Lock()
-		plays.startMu.Unlock()
+		defer plays.startMu.Unlock()
 		close(free)
 	}()
 	select {
@@ -1018,7 +1031,7 @@ func TestFinishDuringUserPlayDoesNotAdvance(t *testing.T) {
 // auto-advanced, while a clean finish (and an error deep into the track) records.
 func TestErroredFinishNotRecorded(t *testing.T) {
 	t.Cleanup(func() { setCurrentTrack(deezer.Track{}) })
-	setHistoryStore(history.New(filepath.Join(t.TempDir(), "history.jsonl")))
+	useHistoryStore(t, history.New(filepath.Join(t.TempDir(), "history.jsonl")))
 
 	prev := deezer.Track{ID: "E", Name: "Failed", DurationMS: 200000}
 	setCurrentTrack(prev)
@@ -1034,6 +1047,12 @@ func TestErroredFinishNotRecorded(t *testing.T) {
 	recordFinished(prev, "", audio.Stopped, 0, true)
 	if entries := waitHistory(t, 1); entries[0].TrackID != "E" {
 		t.Fatalf("clean finish recorded %q, want E", entries[0].TrackID)
+	}
+
+	// An error deep into the track records what was heard.
+	recordFinished(prev, "", audio.Errored, 90000, true)
+	if entries := waitHistory(t, 2); entries[0].TrackID != "E" {
+		t.Fatalf("an error at 90 s recorded %q, want E", entries[0].TrackID)
 	}
 }
 
@@ -1188,7 +1207,7 @@ func TestSetQueueCommandHookReplacesEngineQueue(t *testing.T) {
 func TestOnNaturalFinishNotifiesControlServer(t *testing.T) {
 	t.Cleanup(resetEngineQueue)
 	hist := history.New(filepath.Join(t.TempDir(), "history.jsonl"))
-	setHistoryStore(hist)
+	useHistoryStore(t, hist)
 	clearRoutedRemote()
 
 	// Empty engine queue: engineAdvanceOnFinish returns false, so the GUI
@@ -1334,10 +1353,7 @@ func TestQueueEditExportsMutateEngineQueue(t *testing.T) {
 		t.Fatal("insert-next did not bump the queue version")
 	}
 
-	// Remove guards the playing row (index 0), removes a non-playing row.
-	if err := QueueRemove(0); err == nil {
-		t.Fatal("removing the playing row must error")
-	}
+	// Remove drops a row that is not playing.
 	if err := QueueRemove(1); err != nil { // drop "X"
 		t.Fatalf("QueueRemove(1): %v", err)
 	}
@@ -1580,24 +1596,24 @@ func TestListenEntryKeepsArtworkAndLength(t *testing.T) {
 	}
 }
 
-// Songs recorded without artwork or length get them from a track lookup, once
-// per id, also when the lookup fails; episodes are not looked up.
-func TestHistoryStatsTopTracksCarryArtwork(t *testing.T) {
-	setHistoryStore(history.New(filepath.Join(t.TempDir(), "history.jsonl")))
+// Top tracks carry their latest play's artwork and length; the top artist's picture comes
+// through their latest track's artist of that name.
+func TestStatsTopRowsCarryArtwork(t *testing.T) {
+	useHistoryStore(t, history.New(filepath.Join(t.TempDir(), "history.jsonl")))
 	trackMetaMu.Lock()
+	prevMeta, prevPics := trackMeta, artistPics
+	t.Cleanup(func() { trackMetaMu.Lock(); trackMeta, artistPics = prevMeta, prevPics; trackMetaMu.Unlock() })
 	trackMeta = map[string]deezer.Track{"7": {ArtworkURL: "pic7", DurationMS: 200000, Artists: []deezer.Artist{{ID: "98", Name: "Guest"}, {ID: "99", Name: "A"}}}}
 	artistPics = map[string]string{"99": "picA"}
 	trackMetaMu.Unlock()
-	if err := historyStore().Record(history.Entry{TrackID: "7", Title: "Seven", Artist: "A", StartedAt: time.Now().Unix(), DurationPlayedSec: 60}); err != nil {
+	if err := historyStore().Record(history.Entry{TrackID: "7", Title: "Seven", Artist: "A", ArtworkURL: "pic7", DurationMS: 200000, StartedAt: time.Now().Unix(), DurationPlayedSec: 60}); err != nil {
 		t.Fatal(err)
 	}
-	stats := HistoryStats(0)
-	top := stats["topTracks"].([]jTrackStat)
-	if len(top) != 1 || top[0].ArtworkURL != "pic7" || top[0].DurationMS != 200000 {
+	stats := Stats(StatsAll)
+	if top := stats.Tracks; len(top) != 1 || top[0].ArtworkURL != "pic7" || top[0].DurationMS != 200000 {
 		t.Fatalf("top tracks = %+v, want track 7 with its artwork and length", top)
 	}
-	// The top artist's picture comes through their latest track's artist of that name.
-	if artists := stats["topArtists"].([]jArtistStat); len(artists) != 1 || artists[0].PictureURL != "picA" {
+	if artists := stats.Artists; len(artists) != 1 || artists[0].PictureURL != "picA" {
 		t.Fatalf("top artists = %+v, want A with their picture", artists)
 	}
 }

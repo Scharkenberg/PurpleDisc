@@ -121,12 +121,12 @@ func (a *app) updateThumbPlay(playing bool) {
 // thumbCommand runs a thumbnail button's click.
 func (a *app) thumbCommand(id int) {
 	switch id {
-	case idThumbPrev:
-		a.skip(-1)
+	case idThumbPrev: // the bar's Previous and Next, which step the queue or an episode list
+		a.command(idPrev)
 	case idThumbPlay:
 		a.command(idPlayPause)
 	case idThumbNext:
-		a.skip(1)
+		a.command(idNext)
 	}
 }
 
@@ -216,27 +216,71 @@ func (a *app) tintStatus(url string) {
 	}()
 }
 
+// glassBrush is the status band's material, as the other apps' plates have it: base under a
+// sheen falling from the top, a hairline lit along the top edge and a fine grain, as a pattern
+// one tile wide and the band's height (0 before the band is laid out).
+func (a *app) glassBrush(base pictures.RGB) uintptr {
+	h := int(a.band.Bottom - a.band.Top)
+	if h <= 0 {
+		return 0
+	}
+	const w = 128
+	px := make([]uint32, w*h) // 0x00RRGGBB, top-down
+	seed := uint32(7)
+	rim := int(max(1, a.scale))
+	for y := range h {
+		light := 0.0 // the sheen: up to glassSheen at the top, gone halfway down
+		if f := float64(y) / float64(h); f < 0.5 {
+			light = (0.5 - f) / 0.5 * glassSheen
+		}
+		if y < rim {
+			light = glassRim
+		}
+		for x := range w {
+			seed = seed*1664525 + 1013904223
+			grain := (float64(seed>>24)/255 - 0.5) * glassGrain
+			ch := func(v uint8) uint32 {
+				f := float64(v) / 255
+				f = min(1, max(0, f+(1-f)*light+grain))
+				return uint32(f*255 + 0.5)
+			}
+			px[y*w+x] = ch(base[0])<<16 | ch(base[1])<<8 | ch(base[2])
+		}
+	}
+	bmp, _, _ := procCreateBitmap.Call(w, uintptr(h), 1, 32, uintptr(unsafe.Pointer(&px[0])))
+	brush, _, _ := procCreatePattern.Call(bmp)
+	procDeleteObject.Call(bmp) // the brush keeps its own copy
+	return brush
+}
+
+// The band's glass: the sheen's and the rim's share of white, the grain's spread.
+const glassSheen, glassRim, glassGrain = 0.07, 0.16, 0.035
+
 // setStatusTint mixes tint (nil for none) into the window's color as far as the status
-// text keeps a contrast of 4.5:1, and repaints the status band.
+// text keeps a contrast of 4.5:1, lays it as the band's glass, and repaints the status band.
 func (a *app) setStatusTint(tint *pictures.RGB) {
 	if a.hwnd == 0 {
 		return
 	}
+	a.statusTint = tint
 	if a.statusBrush != 0 {
 		procDeleteObject.Call(a.statusBrush)
 		a.statusBrush = 0
 	}
-	if tint != nil && !a.highContrast {
+	if !a.highContrast {
 		back, text := uint32(0x202020), uint32(0xf0f0f0) // COLORREF, 0x00BBGGRR
 		if !a.dark {
 			b, _, _ := procGetSysColor.Call(5) // COLOR_WINDOW
 			t, _, _ := procGetSysColor.Call(8) // COLOR_WINDOWTEXT
 			back, text = uint32(b), uint32(t)
 		}
-		if alpha := pictures.WashAlpha(*tint, rgbOf(back), rgbOf(text)); alpha > 0 {
-			m := pictures.Mix(rgbOf(back), *tint, alpha)
-			a.statusBrush, _, _ = procCreateBrush.Call(uintptr(m[0]) | uintptr(m[1])<<8 | uintptr(m[2])<<16)
+		base := rgbOf(back)
+		if tint != nil {
+			if alpha := pictures.WashAlpha(*tint, base, rgbOf(text)); alpha > 0 {
+				base = pictures.Mix(base, *tint, alpha)
+			}
 		}
+		a.statusBrush = a.glassBrush(base)
 	}
 	procInvalidateRect.Call(a.hwnd, uintptr(unsafe.Pointer(&a.band)), 1)
 	procInvalidateRect.Call(a.status, 0, 1)

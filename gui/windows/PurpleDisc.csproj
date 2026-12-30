@@ -44,21 +44,21 @@
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
     <Features>$(Features);runtime-async=on</Features>
     <!-- The locales under Strings. -->
-    <SatelliteResourceLanguages>en-US;zh-CN;hi-IN;es-ES;fr-FR;ar-SA;ru-RU</SatelliteResourceLanguages>
+    <SatelliteResourceLanguages>en-US;zh-CN;hi-IN;es-ES;fr-FR;ar-SA;ru-RU;he-IL;sq-AL;de-DE</SatelliteResourceLanguages>
     <!-- Program.cs owns Main (single-instance redirect before XAML starts). -->
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="CommunityToolkit.WinUI.Controls.Primitives" Version="8.3.260402-preview2" />
-    <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.3.260402-preview2" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.Primitives" Version="8.3.261208" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.3.261208" />
     <!-- The Windows App SDK components the app uses; the metapackage would also bring ML, AI,
          Search and Widgets (about 125 MB of unused ONNX and DirectML files). -->
-    <PackageReference Include="Microsoft.WindowsAppSDK.Base" Version="2.7.0" />
-    <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="2.7.0" />
-    <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" Version="2.7.0" />
-    <PackageReference Include="Microsoft.WindowsAppSDK.InteractiveExperiences" Version="2.7.0" />
-    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.0" />
-    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2957" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Base" Version="2.7.2" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="2.7.2" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" Version="2.7.2" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.InteractiveExperiences" Version="2.7.2" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
   </ItemGroup>
   <ItemGroup>
     <!-- The engine build.ps1 makes, beside the exe of every build. -->
@@ -111,12 +111,12 @@
   </Target>
   <!-- Files of the Windows App SDK the app never uses, removed from the publish folder by name (a name
        a later SDK no longer ships is skipped): WinUI's strings in the 79 languages the app does not
-       have (it ships seven: SatelliteResourceLanguages), the .winmd metadata a Native AOT app never
+       have (it ships ten: SatelliteResourceLanguages), the .winmd metadata a Native AOT app never
        reads, DLLs no import, manifest entry or name string points at, and helpers for features the
        app does not have. -->
   <Target Name="RemoveUnusedFromPublish" AfterTargets="CopyXamlAndPriToPublish">
     <ItemGroup>
-      <_UnusedMui Include="$(PublishDir)*\*.mui" Exclude="$(PublishDir)en-us\*.mui;$(PublishDir)zh-CN\*.mui;$(PublishDir)hi-IN\*.mui;$(PublishDir)es-ES\*.mui;$(PublishDir)fr-FR\*.mui;$(PublishDir)ar-SA\*.mui;$(PublishDir)ru-RU\*.mui" />
+      <_UnusedMui Include="$(PublishDir)*\*.mui" Exclude="$(PublishDir)en-us\*.mui;$(PublishDir)zh-CN\*.mui;$(PublishDir)hi-IN\*.mui;$(PublishDir)es-ES\*.mui;$(PublishDir)fr-FR\*.mui;$(PublishDir)ar-SA\*.mui;$(PublishDir)ru-RU\*.mui;$(PublishDir)he-IL\*.mui;$(PublishDir)sq-AL\*.mui;$(PublishDir)de-DE\*.mui" />
       <_UnusedMuiDir Include="@(_UnusedMui->'%(RootDir)%(Directory)')" />
       <_Unused Include="@(_UnusedMui);$(PublishDir)*.winmd" />
       <_Unused Include="$(PublishDir)DWriteCore.dll;$(PublishDir)Microsoft.WindowsAppRuntime.Bootstrap.dll;$(PublishDir)WebView2Loader.dll;$(PublishDir)PushNotificationsLongRunningTask.ProxyStub.dll" />
@@ -124,7 +124,7 @@
       <_Unused Include="$(PublishDir)Microsoft.UI.Xaml.Controls.pri" />
     </ItemGroup>
     <Delete Files="@(_Unused)" />
-    <RemoveDir Directories="@(_UnusedMuiDir->Distinct())" />
+    <RemoveDir Directories="@(_UnusedMuiDir-&gt;Distinct())" />
   </Target>
   <!-- obj\Version.g.cs: the version as a constant (Config.AppVersion), compiled in. -->
   <ItemGroup>

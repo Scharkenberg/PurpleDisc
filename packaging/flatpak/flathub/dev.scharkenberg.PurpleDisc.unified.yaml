@@ -9,7 +9,7 @@
 # The runtime `--share=network` stays: the app itself must reach Deezer.
 app-id: dev.scharkenberg.PurpleDisc.unified
 runtime: org.kde.Platform
-runtime-version: "6.8"
+runtime-version: "6.12"
 sdk: org.kde.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.golang
@@ -21,7 +21,7 @@ finish-args:
   - --socket=pulseaudio
   - --device=dri
   - --talk-name=org.freedesktop.Notifications
-  - --own-name=org.mpris.MediaPlayer2.PurpleDisc
+  - --own-name=org.mpris.MediaPlayer2.purpledisc
 build-options:
   append-path: /usr/lib/sdk/golang/bin
   env:
@@ -45,10 +45,10 @@ modules:
       - install -Dm644 packaging/flatpak/flathub/dev.scharkenberg.PurpleDisc.unified.metainfo.xml
           /app/share/metainfo/dev.scharkenberg.PurpleDisc.unified.metainfo.xml
     sources:
-      - type: git
-        url: https://github.com/Scharkenberg/PurpleDisc.git
-        tag: v2.1.0
-        commit: 91a10327175fdeb58ca7e9e0b7e103f36fcf6606
+      # The working tree while the draft is blocked; at submission this becomes the release's
+      # git tag and commit (scripts/bump-version.sh does not move a pin).
+      - type: dir
+        path: ../../..
       # Vendored Go modules (offline). Regenerate with gen-and-build.sh when go.mod
       # changes. flatpak-go-mod writes vendor/ + this sources file.
       - go.mod.yml

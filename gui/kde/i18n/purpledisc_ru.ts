@@ -68,6 +68,10 @@
         <source>Login failed — the session was invalid or expired. Please try again.</source>
         <translation>Не удалось войти — сессия недействительна или истекла. Повторите попытку.</translation>
     </message>
+    <message>
+        <source>The sign-in window closed unexpectedly. Start Purple Disc with PURPLEDISC_WEB_NO_GPU=1 or PURPLEDISC_WEB_NO_SANDBOX=1, or paste your ARL below instead.</source>
+        <translation>Окно входа неожиданно закрылось. Запустите Purple Disc с PURPLEDISC_WEB_NO_GPU=1 или PURPLEDISC_WEB_NO_SANDBOX=1 либо вставьте ARL ниже.</translation>
+    </message>
 </context>
 <context>
     <name>LoginHelper</name>
@@ -80,6 +84,22 @@
         <location filename="../src/loginhelper.cpp" line="51"/>
         <source>Log in to Deezer — Purple Disc</source>
         <translation>Вход в Deezer — Purple Disc</translation>
+    </message>
+    <message>
+        <source>My Deezer Year</source>
+        <translation>My Deezer Year</translation>
+    </message>
+    <message>
+        <source>Couldn't load My Deezer Year.</source>
+        <translation>Не удалось загрузить My Deezer Year.</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Повторить</translation>
+    </message>
+    <message>
+        <source>Not available right now.</source>
+        <translation>Сейчас недоступно.</translation>
     </message>
 </context>
 <context>
@@ -674,35 +694,6 @@
         <translation>Не удалось скачать для офлайна</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="2381"/>
-        <source>Downloading album…</source>
-        <translation>Загрузка альбома…</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2382"/>
-        <source>Downloading playlist…</source>
-        <translation>Загрузка плейлиста…</translation>
-    </message>
-    <message numerus="yes">
-        <location filename="../src/mainwindow.cpp" line="2396"/>
-        <source>Saved %n track(s) to %1</source>
-        <translation>
-            <numerusform>Сохранено %n трек в %1</numerusform>
-            <numerusform>Сохранено %n трека в %1</numerusform>
-            <numerusform>Сохранено %n треков в %1</numerusform>
-        </translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2399"/>
-        <source>Saved %1, %2 failed</source>
-        <translation>Сохранено %1, не удалось %2</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2401"/>
-        <source>Downloaded &quot;%1&quot;: %2 saved, %3 failed.</source>
-        <translation>Загружено &quot;%1&quot;: сохранено %2, не удалось %3.</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="2435"/>
         <source>Download playlist</source>
         <translation>Скачать плейлист</translation>
@@ -878,19 +869,9 @@
         <translation>Выпуски</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="2970"/>
-        <source>Listening stats</source>
-        <translation>Статистика прослушивания</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="2996"/>
         <source>Top artists</source>
         <translation>Топ исполнителей</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="3044"/>
-        <source>Listening time (last 30 days): %1h %2m</source>
-        <translation>Время прослушивания (за последние 30 дней): %1 ч %2 мин</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/mainwindow.cpp" line="3059"/>
@@ -901,12 +882,6 @@
             <numerusform>(%n воспроизведения)</numerusform>
             <numerusform>(%n воспроизведений)</numerusform>
         </translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="3065"/>
-        <location filename="../src/mainwindow.cpp" line="3076"/>
-        <source>No data yet.</source>
-        <translation>Пока нет данных.</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/mainwindow.cpp" line="3079"/>
@@ -946,11 +921,6 @@
         <location filename="../src/mainwindow.cpp" line="3365"/>
         <source>Nothing is playing on the remote device</source>
         <translation>На удалённом устройстве ничего не воспроизводится</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="3305"/>
-        <source>No lyrics available.</source>
-        <translation>Текст песни недоступен.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3370"/>
@@ -1136,11 +1106,6 @@
         <translation>Скачивание…</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="2290"/>
-        <source>Saved to %1</source>
-        <translation>Сохранено в %1</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="2292"/>
         <location filename="../src/mainwindow.cpp" line="2294"/>
         <location filename="../src/mainwindow.cpp" line="2405"/>
@@ -1216,6 +1181,522 @@
     <message>
         <source>No stations here right now.</source>
         <translation>Сейчас здесь нет станций.</translation>
+    </message>
+    <message>
+        <source>Search in this list</source>
+        <translation>Поиск в этом списке</translation>
+    </message>
+    <message>
+        <source>Default order</source>
+        <translation>Порядок по умолчанию</translation>
+    </message>
+    <message>
+        <source>Title A–Z</source>
+        <translation>Название А–Я</translation>
+    </message>
+    <message>
+        <source>Artist A–Z</source>
+        <translation>Исполнитель А–Я</translation>
+    </message>
+    <message>
+        <source>Album A–Z</source>
+        <translation>Альбом А–Я</translation>
+    </message>
+    <message>
+        <source>Recently added</source>
+        <translation>Недавно добавленные</translation>
+    </message>
+    <message>
+        <source>Length</source>
+        <translation>Длительность</translation>
+    </message>
+    <message>
+        <source>Sort</source>
+        <translation>Сортировка</translation>
+    </message>
+    <message>
+        <source>Stats</source>
+        <translation>Статистика</translation>
+    </message>
+    <message>
+        <source>Top albums</source>
+        <translation>Топ альбомов</translation>
+    </message>
+    <message>
+        <source>By day of the week</source>
+        <translation>По дням недели</translation>
+    </message>
+    <message>
+        <source>By hour of the day</source>
+        <translation>По часам</translation>
+    </message>
+    <message>
+        <source>Last 4 weeks</source>
+        <translation>Последние 4 недели</translation>
+    </message>
+    <message>
+        <source>Last 6 months</source>
+        <translation>Последние 6 месяцев</translation>
+    </message>
+    <message>
+        <source>This year</source>
+        <translation>Этот год</translation>
+    </message>
+    <message>
+        <source>All time</source>
+        <translation>За всё время</translation>
+    </message>
+    <message>
+        <source>Listening time: %1 h %2 min</source>
+        <translation>Время прослушивания: %1 ч %2 мин</translation>
+    </message>
+    <message>
+        <source>Private session</source>
+        <translation>Приватный сеанс</translation>
+    </message>
+    <message>
+        <source>Private session: nothing is recorded</source>
+        <translation>Приватный сеанс: ничего не записывается</translation>
+    </message>
+    <message>
+        <source>Clear queue</source>
+        <translation>Очистить очередь</translation>
+    </message>
+    <message>
+        <source>My Deezer Year</source>
+        <translation>My Deezer Year</translation>
+    </message>
+    <message>
+        <source>Dive into your highlight reel</source>
+        <translation>Посмотрите свои главные моменты</translation>
+    </message>
+    <message>
+        <source>My Deezer Year %1</source>
+        <translation>My Deezer Year %1</translation>
+    </message>
+    <message>
+        <source>Curious to know which favorites made it into your recap?</source>
+        <translation>Хотите узнать, что из любимого попало в ваши итоги?</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <source>No My Deezer Year right now.</source>
+        <translation>My Deezer Year сейчас недоступен.</translation>
+    </message>
+    <message>
+        <source>Couldn't open My Deezer Year.</source>
+        <translation>Не удалось открыть My Deezer Year.</translation>
+    </message>
+    <message>
+        <source>Clear queue?</source>
+        <translation>Очистить очередь?</translation>
+    </message>
+    <message>
+        <source>This will clear all upcoming tracks from your queue.</source>
+        <translation>Все следующие треки будут удалены из очереди.</translation>
+    </message>
+    <message>
+        <source>Play something and your stats show up here.</source>
+        <translation>Включите что-нибудь, и здесь появится ваша статистика.</translation>
+    </message>
+    <message>
+        <source>Nothing matches "%1".</source>
+        <translation>Ничего не найдено по запросу «%1».</translation>
+    </message>
+    <message>
+        <source>Go to album</source>
+        <translation>Перейти к альбому</translation>
+    </message>
+    <message>
+        <source>All genres</source>
+        <translation>Все жанры</translation>
+    </message>
+    <message>
+        <source>Not available right now.</source>
+        <translation>Сейчас недоступно.</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>Выйти</translation>
+    </message>
+    <message>
+        <source>Sign out this device?</source>
+        <translation>Выйти на этом устройстве?</translation>
+    </message>
+    <message>
+        <source>%1 recap unlocked!</source>
+        <translation>Итоги за %1 доступны!</translation>
+    </message>
+    <message>
+        <source>A group&apos;s link</source>
+        <translation>Ссылка на группу</translation>
+    </message>
+    <message>
+        <source>Biography</source>
+        <translation>Биография</translation>
+    </message>
+    <message>
+        <source>Concerts</source>
+        <translation>Концерты</translation>
+    </message>
+    <message>
+        <source>Create a group</source>
+        <translation>Создать группу</translation>
+    </message>
+    <message>
+        <source>Create your first group</source>
+        <translation>Создайте свою первую группу</translation>
+    </message>
+    <message>
+        <source>Dive into your full recap</source>
+        <translation>Посмотрите свои итоги целиком</translation>
+    </message>
+    <message>
+        <source>Generate a playlist with words</source>
+        <translation>Создайте плейлист по словам</translation>
+    </message>
+    <message>
+        <source>Group mix</source>
+        <translation>Микс группы</translation>
+    </message>
+    <message>
+        <source>Group playlist</source>
+        <translation>Плейлист группы</translation>
+    </message>
+    <message>
+        <source>Invite friends</source>
+        <translation>Пригласить друзей</translation>
+    </message>
+    <message>
+        <source>Join group</source>
+        <translation>Вступить в группу</translation>
+    </message>
+    <message>
+        <source>Launch a music quiz</source>
+        <translation>Начать музыкальную викторину</translation>
+    </message>
+    <message>
+        <source>Leave the group</source>
+        <translation>Выйти из группы</translation>
+    </message>
+    <message>
+        <source>More options</source>
+        <translation>Другие параметры</translation>
+    </message>
+    <message>
+        <source>Music quizzes</source>
+        <translation>Музыкальные викторины</translation>
+    </message>
+    <message>
+        <source>Music Together</source>
+        <translation>Music Together</translation>
+    </message>
+    <message>
+        <source>My Deezer Month</source>
+        <translation>My Deezer Month</translation>
+    </message>
+    <message>
+        <source>New mix</source>
+        <translation>Новый микс</translation>
+    </message>
+    <message>
+        <source>New notifications: %1</source>
+        <translation>Новые уведомления: %1</translation>
+    </message>
+    <message>
+        <source>New releases</source>
+        <translation>Новинки</translation>
+    </message>
+    <message>
+        <source>Notifications</source>
+        <translation>Уведомления</translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation>Другое</translation>
+    </message>
+    <message>
+        <source>Other versions</source>
+        <translation>Другие версии</translation>
+    </message>
+    <message>
+        <source>Playlist with AI</source>
+        <translation>Плейлист с ИИ</translation>
+    </message>
+    <message>
+        <source>Report a problem</source>
+        <translation>Сообщить о проблеме</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>Сбросить</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Сохранить</translation>
+    </message>
+    <message>
+        <source>Select genres for Flow %1</source>
+        <translation>Выберите жанры для Flow «%1»</translation>
+    </message>
+    <message>
+        <source>Test your music knowledge!</source>
+        <translation>Проверьте свои знания музыки!</translation>
+    </message>
+    <message>
+        <source>Thanks for your feedback!</source>
+        <translation>Спасибо за отзыв!</translation>
+    </message>
+    <message>
+        <source>The group mix comes once a friend joins.</source>
+        <translation>Микс группы появится, когда вступит друг.</translation>
+    </message>
+    <message>
+        <source>The lyrics are missing.</source>
+        <translation>Нет текста песни.</translation>
+    </message>
+    <message>
+        <source>There&apos;s an audio problem.</source>
+        <translation>Проблема со звуком.</translation>
+    </message>
+    <message>
+        <source>This track wasn&apos;t recorded by the artist shown.</source>
+        <translation>Этот трек записал не указанный исполнитель.</translation>
+    </message>
+    <message>
+        <source>Tune this Flow</source>
+        <translation>Настроить этот Flow</translation>
+    </message>
+    <message>
+        <source>Undesirable content.</source>
+        <translation>Нежелательный контент.</translation>
+    </message>
+    <message>
+        <source>You currently have no notifications.</source>
+        <translation>Сейчас у вас нет уведомлений.</translation>
+    </message>
+    <message>
+        <source>You didn&apos;t stream enough in %1</source>
+        <translation>В %1 вы слушали слишком мало</translation>
+    </message>
+    <message>
+        <source>Discover</source>
+        <translation>Обзор</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Медиатека</translation>
+    </message>
+    <message>
+        <source>%1 left</source>
+        <translation>Осталось %1</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 из %2</translation>
+    </message>
+    <message>
+        <source>Albums, playlists and tracks you make available offline appear here.</source>
+        <translation>Здесь появятся альбомы, плейлисты и треки, доступные офлайн.</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Все</translation>
+    </message>
+    <message>
+        <source>Artists</source>
+        <translation>Исполнители</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>Clear recent searches</source>
+        <translation>Очистить недавние запросы</translation>
+    </message>
+    <message>
+        <source>Collaborative</source>
+        <translation>Совместный</translation>
+    </message>
+    <message>
+        <source>Delete removes a search from the list</source>
+        <translation>Delete удаляет запрос из списка</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Описание</translation>
+    </message>
+    <message>
+        <source>Don't recommend this artist</source>
+        <translation>Не рекомендовать этого исполнителя</translation>
+    </message>
+    <message>
+        <source>Don't recommend this track</source>
+        <translation>Не рекомендовать этот трек</translation>
+    </message>
+    <message>
+        <source>Downloading “%1”…</source>
+        <translation>Загрузка «%1»…</translation>
+    </message>
+    <message>
+        <source>Downloads</source>
+        <translation>Загрузки</translation>
+    </message>
+    <message>
+        <source>Edit details</source>
+        <translation>Изменить сведения</translation>
+    </message>
+    <message>
+        <source>Edit details…</source>
+        <translation>Изменить сведения…</translation>
+    </message>
+    <message>
+        <source>Episode speed: %1</source>
+        <translation>Скорость выпуска: %1</translation>
+    </message>
+    <message>
+        <source>Got it. We won't recommend this artist again</source>
+        <translation>Понятно. Больше не будем рекомендовать этого исполнителя</translation>
+    </message>
+    <message>
+        <source>Got it. We won't recommend this track again</source>
+        <translation>Понятно. Мы больше не будем рекомендовать этот трек</translation>
+    </message>
+    <message>
+        <source>Home holds no more pins</source>
+        <translation>На главной больше нет места</translation>
+    </message>
+    <message>
+        <source>Leave the group?</source>
+        <translation>Выйти из группы?</translation>
+    </message>
+    <message>
+        <source>Liked on %1</source>
+        <translation>Понравилось %1</translation>
+    </message>
+    <message>
+        <source>Mark as played</source>
+        <translation>Отметить как прослушанный</translation>
+    </message>
+    <message>
+        <source>Mark as unplayed</source>
+        <translation>Отметить как непрослушанный</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Название</translation>
+    </message>
+    <message>
+        <source>No results</source>
+        <translation>Ничего не найдено</translation>
+    </message>
+    <message>
+        <source>Nothing downloaded yet</source>
+        <translation>Пока ничего не скачано</translation>
+    </message>
+    <message>
+        <source>Nothing saved yet</source>
+        <translation>Пока ничего не сохранено.</translation>
+    </message>
+    <message>
+        <source>Offline music</source>
+        <translation>Офлайн-музыка</translation>
+    </message>
+    <message>
+        <source>Only the music kept offline plays.</source>
+        <translation>Воспроизводится только музыка, сохранённая офлайн.</translation>
+    </message>
+    <message>
+        <source>Pin to Home</source>
+        <translation>Закрепить на главной</translation>
+    </message>
+    <message>
+        <source>Pinned</source>
+        <translation>Закреплённое</translation>
+    </message>
+    <message>
+        <source>Play here</source>
+        <translation>Играть здесь</translation>
+    </message>
+    <message>
+        <source>Played</source>
+        <translation>Прослушано</translation>
+    </message>
+    <message>
+        <source>Playing in another player</source>
+        <translation>Играет в другом плеере</translation>
+    </message>
+    <message>
+        <source>Private</source>
+        <translation>Личный</translation>
+    </message>
+    <message>
+        <source>Recent searches</source>
+        <translation>Недавние запросы</translation>
+    </message>
+    <message>
+        <source>Recently picked</source>
+        <translation>Недавно открытые</translation>
+    </message>
+    <message>
+        <source>Remove from offline</source>
+        <translation>Убрать из офлайна</translation>
+    </message>
+    <message>
+        <source>Remove from search history</source>
+        <translation>Удалить из истории поиска</translation>
+    </message>
+    <message>
+        <source>Save as playlist</source>
+        <translation>Сохранить как плейлист</translation>
+    </message>
+    <message>
+        <source>Saved as %1</source>
+        <translation>Сохранено как «%1»</translation>
+    </message>
+    <message>
+        <source>Saving “%1” for offline…</source>
+        <translation>Сохранение «%1» для офлайн…</translation>
+    </message>
+    <message>
+        <source>Search Deezer</source>
+        <translation>Поиск в Deezer</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Показать</translation>
+    </message>
+    <message>
+        <source>Songs</source>
+        <translation>Треки</translation>
+    </message>
+    <message>
+        <source>Track details</source>
+        <translation>Сведения о треке</translation>
+    </message>
+    <message>
+        <source>Try again later.</source>
+        <translation>Повторите попытку позже.</translation>
+    </message>
+    <message>
+        <source>Unpin from Home</source>
+        <translation>Открепить с главной</translation>
+    </message>
+    <message>
+        <source>Waiting…</source>
+        <translation>В очереди…</translation>
+    </message>
+    <message>
+        <source>Who's listening?</source>
+        <translation>Кто слушает?</translation>
+    </message>
+    <message>
+        <source>Could not switch to this profile. You are still in the previous one.</source>
+        <translation>Не удалось переключиться на этот профиль. Вы остаётесь в прежнем профиле.</translation>
     </message>
 </context>
 <context>
@@ -1376,11 +1857,6 @@
         <translation>Кэш потока (МБ), 0 — выкл.</translation>
     </message>
     <message>
-        <location filename="../src/settingsdialog.cpp" line="268"/>
-        <source>Caches decoded streams on disk to avoid re-downloading. Takes effect at the next launch.</source>
-        <translation>Кэширует декодированные потоки на диске, чтобы не загружать их повторно. Вступает в силу при следующем запуске.</translation>
-    </message>
-    <message>
         <location filename="../src/settingsdialog.cpp" line="336"/>
         <source>Equalizer</source>
         <translation>Эквалайзер</translation>
@@ -1531,9 +2007,180 @@
         <translation>Не сообщать о моих прослушиваниях</translation>
     </message>
     <message>
-        <location filename="../src/settingsdialog.cpp" line="316"/>
-        <source>Purple Disc plays no ads. It reports your plays to Deezer as Deezer&apos;s own player does, which credits the artists. Turning this on stops that: artists get no credit for those plays, and it breaks Deezer&apos;s terms of use. Use at your own risk.</source>
-        <translation>Purple Disc не показывает рекламу. Он сообщает Deezer о ваших прослушиваниях, как плеер Deezer, и так они засчитываются исполнителям. Если включить этот параметр, этого не будет: исполнители не получат эти прослушивания в зачёт, а условия использования Deezer будут нарушены. На ваш риск.</translation>
+        <source>Listening</source>
+        <translation>Прослушивание</translation>
+    </message>
+    <message>
+        <source>Private session</source>
+        <translation>Приватный сеанс</translation>
+    </message>
+    <message>
+        <source>Keep my newest liked tracks offline</source>
+        <translation>Хранить офлайн мои последние любимые треки</translation>
+    </message>
+    <message>
+        <source>Scrobbling</source>
+        <translation>Скробблинг</translation>
+    </message>
+    <message>
+        <source>User token</source>
+        <translation>Токен пользователя</translation>
+    </message>
+    <message>
+        <source>Connected as %1</source>
+        <translation>Подключено как %1</translation>
+    </message>
+    <message>
+        <source>Disconnect</source>
+        <translation>Отключить</translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation>Подключить</translation>
+    </message>
+    <message>
+        <source>That user token was not accepted.</source>
+        <translation>Этот токен пользователя не принят.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n track(s)</source>
+        <translation>
+            <numerusform>%n трек</numerusform>
+            <numerusform>%n трека</numerusform>
+            <numerusform>%n треков</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Open Deezer settings</source>
+        <translation>Открыть настройки Deezer</translation>
+    </message>
+    <message>
+        <source>AI-generated music is excluded from Flow, mixes, and Deezer playlists.</source>
+        <translation>Музыка, созданная ИИ, не попадает во Flow, миксы и плейлисты Deezer.</translation>
+    </message>
+    <message>
+        <source>Hide AI-generated music from search results</source>
+        <translation>Скрывать музыку, созданную ИИ, в результатах поиска</translation>
+    </message>
+    <message>
+        <source>Manage AI content</source>
+        <translation>Управление ИИ-контентом</translation>
+    </message>
+    <message>
+        <source>Account</source>
+        <translation>Аккаунт</translation>
+    </message>
+    <message>
+        <source>Any age</source>
+        <translation>Без ограничения</translation>
+    </message>
+    <message>
+        <source>Cache cleared</source>
+        <translation>Кэш очищен</translation>
+    </message>
+    <message>
+        <source>Cache folder</source>
+        <translation>Папка кэша</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>Выбрать…</translation>
+    </message>
+    <message>
+        <source>Clear cache</source>
+        <translation>Очистить кэш</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Тёмная</translation>
+    </message>
+    <message>
+        <source>Don't recommend explicit content</source>
+        <translation>Не рекомендовать</translation>
+    </message>
+    <message>
+        <source>Downloads…</source>
+        <translation>Загрузки…</translation>
+    </message>
+    <message>
+        <source>Explicit content</source>
+        <translation>Откровенный контент</translation>
+    </message>
+    <message>
+        <source>Hide explicit content</source>
+        <translation>Скрывать</translation>
+    </message>
+    <message>
+        <source>Keeps the streams you play on disk so they don't download again. A change applies at once.</source>
+        <translation>Сохраняет прослушанное на диске, чтобы не скачивать заново. Изменение действует сразу.</translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation>Язык</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>Светлая</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>Офлайн</translation>
+    </message>
+    <message>
+        <source>Offline mode</source>
+        <translation>Офлайн-режим</translation>
+    </message>
+    <message>
+        <source>Offline music…</source>
+        <translation>Офлайн-музыка…</translation>
+    </message>
+    <message>
+        <source>One player at a time</source>
+        <translation>Один плеер за раз</translation>
+    </message>
+    <message>
+        <source>Remove unplayed tracks after</source>
+        <translation>Удалять непрослушанные треки через</translation>
+    </message>
+    <message>
+        <source>Show explicit content</source>
+        <translation>Показывать</translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation>Как в системе</translation>
+    </message>
+    <message>
+        <source>That folder can't be used for downloads. Choose another one.</source>
+        <translation>Эту папку нельзя использовать для загрузок. Выберите другую.</translation>
+    </message>
+    <message>
+        <source>The language and theme change at the next start.</source>
+        <translation>Язык и тема изменятся при следующем запуске.</translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation>Тема</translation>
+    </message>
+    <message>
+        <source>Try again later.</source>
+        <translation>Повторите попытку позже.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n day(s)</source>
+        <translation>
+            <numerusform>%n день</numerusform>
+            <numerusform>%n дня</numerusform>
+            <numerusform>%n дней</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n second(s)</source>
+        <translation>
+            <numerusform>%n секунда</numerusform>
+            <numerusform>%n секунды</numerusform>
+            <numerusform>%n секунд</numerusform>
+        </translation>
     </message>
 </context>
 </TS>

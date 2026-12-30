@@ -2,11 +2,7 @@ package dev.scharkenberg.purpledisc.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -17,6 +13,7 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -167,26 +164,31 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBars(color: Col
     }
 }
 
+// A few beats when a track starts or resumes, then at rest: bouncing on would redraw the screen at
+// its full rate for the whole track.
 @Composable
 private fun BouncingBars(modifier: Modifier, color: Color) {
-    val transition = rememberInfiniteTransition(label = "bars")
-    val heights = List(3) { i ->
-        val period = Motion.BARS + i * Motion.BARS_STEP
-        transition.animateFloat(
-            initialValue = 0.3f,
-            targetValue = 0.3f,
-            animationSpec = infiniteRepeatable(
-                keyframes {
-                    durationMillis = period
-                    0.3f at 0
-                    1f at period * 35 / 100
-                    0.5f at period * 60 / 100
-                    0.85f at period * 80 / 100
-                },
-                RepeatMode.Restart,
-            ),
-            label = "bar$i",
-        )
+    val heights = remember { List(3) { Animatable(restHeights[it]) } }
+    LaunchedEffect(Unit) {
+        heights.forEachIndexed { i, height ->
+            val period = Motion.BARS + i * Motion.BARS_STEP
+            launch {
+                repeat(BEATS) {
+                    height.animateTo(
+                        0.3f,
+                        keyframes {
+                            durationMillis = period
+                            1f at period * 35 / 100
+                            0.5f at period * 60 / 100
+                            0.85f at period * 80 / 100
+                        },
+                    )
+                }
+                height.animateTo(restHeights[i], tween(Motion.SMALL))
+            }
+        }
     }
     Canvas(modifier.size(14.dp)) { drawBars(color) { heights[it].value } }
 }
+
+private const val BEATS = 4

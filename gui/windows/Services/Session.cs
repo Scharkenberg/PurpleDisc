@@ -35,8 +35,8 @@ internal sealed class Session
         _saveTimer.IsRepeating = false;
         _saveTimer.Tick += (_, _) =>
         {
-            var s = _settings;
-            Task.Run(() => Config.SaveSettings(s));
+            string json = Config.SettingsText(_settings); // read here, on the thread that changes them
+            Task.Run(() => Config.SaveSettingsText(json));
         };
         _library.Stored += OnStored;
     }
@@ -90,7 +90,17 @@ internal sealed class Session
         // After an in-app sign-in or sign-out, %DEEZER_ARL% must not bring the old account back.
         bool envIgnored = _settings.IgnoredEnvArlHash.Length > 0 && Config.EnvArlHash() == _settings.IgnoredEnvArlHash;
         bool fromEnv = false;
-        string arl = envIgnored ? Config.LoadArlFile() : Config.LoadArl(out fromEnv);
+        string arl;
+        try
+        {
+            arl = envIgnored ? Config.LoadArlFile() : Config.LoadArl(out fromEnv);
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException)
+        {
+            // A missing or outdated engine: the window opens and says so, instead of a bare box.
+            _startup = Task.FromResult(SignInResult.EngineMissing);
+            return;
+        }
         if (arl.Length == 0) return;
         _startup = Task.Run(async () =>
         {
@@ -234,6 +244,24 @@ internal sealed class Session
         return r;
     }
 
+    // Signs in again as another member of the Family plan. The engine keeps the choice; on a
+    // failure its session is the one before, signed in again, and what plays stays.
+    public async Task<bool> SwitchProfileAsync(string userId)
+    {
+        if (Busy) return false;
+        int g = ++_gen;
+        Busy = true;
+        Toast.Info(Loc.S("Account_Title"), Loc.S("Status_LoggingIn"), sticky: true);
+        bool ok = await Task.Run(() => DeezerCore.SwitchProfile(userId));
+        Busy = false;
+        if (g != _gen) return ok;
+        Toast.Hide();
+        Account next = await Task.Run(DeezerCore.Account);
+        await FinishAsync(reset: next.UserId != Account.UserId, known: next);
+        if (!ok) Toast.Error(Loc.S("Account_Title"), Loc.S("Profile_Failed"));
+        return ok;
+    }
+
     public static string FailureText(SignInResult r) => r switch
     {
         SignInResult.Expired => Loc.S("Login_Expired"),
@@ -243,6 +271,10 @@ internal sealed class Session
         _ => Loc.S("Login_ErrorBody"),
     };
 
+    // The ARL the engine's session started with (the saved one, DEEZER_ARL's, or one pasted): the
+    // story page signs in with it.
+    internal static string SignedInArl { get; private set; } = "";
+
     private static async Task<SignInResult> TryLogin(string arl)
     {
         try
@@ -251,9 +283,15 @@ internal sealed class Session
             {
                 // Connect names this instance from the client info set before DZInit.
                 DeezerCore.DZSetClientInfo("windows", Config.DeviceName());
+                // Deezer's texts (and the engine's own sentences) in the app's language.
+                DeezerCore.DZSetLanguage(Loc.Culture.Name);
                 // The GUI owns play order; the engine only records the shuffle flag for remotes.
                 DeezerCore.DZSetShuffleHostOwned(1);
-                if (DeezerCore.DZInit(arl) != 0) return SignInResult.Ok;
+                if (DeezerCore.DZInit(arl) != 0)
+                {
+                    SignedInArl = arl;
+                    return SignInResult.Ok;
+                }
                 return DeezerCore.DZLoginErrorKind() switch
                 {
                     1 => SignInResult.Expired,
@@ -305,7 +343,7 @@ internal sealed class Session
         var acct = await account;
         if (g != _gen) return;
         SetAccount(acct);
-        _player.Restore(acct.UserId);
+        _ = _player.Restore(acct.UserId);
         if (!AccountKnown) Toast.Show(InfoBarSeverity.Warning, Loc.S("Account_Title"), Loc.S("Account_UnknownTier"));
         if (acct.UserId.Length > 0 && acct.UserId != s.LastUserId)
         {
@@ -323,7 +361,9 @@ internal sealed class Session
         if (g == _gen) _player.RefreshLikes();
     }
 
-    // The engine has no logout export: sign-out forgets the login, wipes the web profile and restarts.
+    // Sign-out forgets the login, the caches and the web profile, then restarts the app, which
+    // starts the engine with no account (a restart rather than DZLogout: the web profile can only
+    // be wiped while no WebView2 holds it).
     public void SignOut()
     {
         _gen++;
@@ -347,6 +387,7 @@ internal sealed class Session
         _settings.IgnoredEnvArlHash = Config.EnvArlHash();
         _settings.WipeWebProfile = true;
         if (App.Restart()) return;
+        DeezerCore.DZLogout(); // no restart: the old account's session ends here
         SignedInChanged?.Invoke();
     }
 
@@ -390,7 +431,20 @@ internal sealed class Session
     // The release's installer into %TEMP%, checked against its SHA-256 and, when this exe is signed,
     // signed by the same publisher, then started; it quits this app (Installer.QuitEvent). Progress
     // gets the percent downloaded. False when a step failed.
-    public static async Task<bool> InstallUpdateAsync(UpdateInfo info, Action<int> progress)
+    // One install at a time, whichever Settings page asked: a second gets the running one (two
+    // downloads wrote the same %TEMP% file).
+    private static Task<bool>? s_install;
+    private static Action<int> s_installProgress = _ => { };
+    public static bool InstallingUpdate => s_install is { IsCompleted: false };
+
+    public static Task<bool> InstallUpdateAsync(UpdateInfo info, Action<int> progress)
+    {
+        s_installProgress = progress;
+        if (s_install is { IsCompleted: false } running) return running;
+        return s_install = InstallUpdateOnceAsync(info, p => s_installProgress(p));
+    }
+
+    private static async Task<bool> InstallUpdateOnceAsync(UpdateInfo info, Action<int> progress)
     {
         string path = Path.Combine(Path.GetTempPath(), Installer.DownloadPrefix + info.Latest + Installer.DownloadSuffix);
         var download = Task.Run(() => DeezerCore.DownloadUpdate(info.Installer, info.InstallerSha256, path));
@@ -401,7 +455,7 @@ internal sealed class Session
             return false;
         }
         progress(100);
-        if (!await Task.Run(() => Signature.Signer(Environment.ProcessPath!) is not { } own || Signature.Signer(path) == own))
+        if (!await Task.Run(() => Signature.AcceptsInstaller(Signature.Signer(Environment.ProcessPath!, checkRevocation: false), Signature.Signer(path))))
         {
             AppLog.Write("update: the installer is not signed by this app's publisher");
             File.Delete(path);

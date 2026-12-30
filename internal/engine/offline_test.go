@@ -37,10 +37,18 @@ type fakeDeezer struct {
 	mu        sync.Mutex
 	playlists map[string][]string
 	albums    map[string][]string
-	gone      map[string]bool   // tracks Deezer does not serve
-	fallback  map[string]string // refused track -> the version Deezer serves instead
-	history   []map[string]any  // user.getSongsHistory, newest first
-	logs      []string          // "method body" of each listen log call
+	gone      map[string]bool        // tracks Deezer does not serve
+	fallback  map[string]string      // refused track -> the version Deezer serves instead
+	history   []map[string]any       // user.getSongsHistory, newest first
+	logs      []string               // "method body" of each listen log call
+	liked     []string               // favorite_song.getList, newest first
+	searches  []string               // REST track searches, by query
+	found     map[string]string      // query -> the JSON of its REST track search (garbage allowed)
+	slow      string                 // a query whose REST track search answers after 2 s
+	pipeFails int                    // Pipe answers 503 this many times, then the story
+	story     string                 // the My Deezer Year cards Pipe answers, a JSON array ("" none)
+	pipe      func(op string) string // answers a Pipe operation when set ("" for the story)
+	pipeOps   []string               // Pipe operations asked
 
 	calls    atomic.Int32 // requests through deezer.Transport
 	menus    atomic.Int32 // deezer.userMenu calls (episode bookmarks)
@@ -126,6 +134,52 @@ func newFakeDeezer(t *testing.T) *fakeDeezer {
 					"album":  map[string]any{"title": "Album " + id, "cover_medium": "https://e-cdns-images.dzcdn.net/images/cover/album" + id + "/250x250.jpg"}})
 			}
 			write(w, map[string]any{"data": data, "total": len(ids) + int(fd.unlisted.Load())})
+		case p == "/search":
+			q := r.URL.Query().Get("q")
+			fd.mu.Lock()
+			fd.searches = append(fd.searches, q)
+			reply, ok := fd.found[q]
+			slow := q == fd.slow
+			fd.mu.Unlock()
+			if slow {
+				time.Sleep(2 * time.Second)
+			}
+			if !ok {
+				reply = `{"data":[]}`
+			}
+			_, _ = w.Write([]byte(reply))
+		case strings.HasPrefix(p, "/search/"):
+			_, _ = w.Write([]byte(`{"data":[]}`))
+		case p == "/login/arl":
+			_, _ = w.Write([]byte(`{"jwt":"h.e30.s","refresh_token":"r"}`))
+		case p == "/api": // Pipe: the My Deezer Year story
+			fd.mu.Lock()
+			fail := fd.pipeFails > 0
+			if fail {
+				fd.pipeFails--
+			}
+			story, answer := fd.story, fd.pipe
+			var q struct {
+				Op string `json:"operationName"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&q)
+			fd.pipeOps = append(fd.pipeOps, q.Op)
+			fd.mu.Unlock()
+			if fail {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			if answer != nil {
+				if reply := answer(q.Op); reply != "" {
+					_, _ = w.Write([]byte(reply))
+					return
+				}
+			}
+			if story == "" {
+				_, _ = w.Write([]byte(`{"data":{"me":{"id":"1","personalStats":null}}}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"data":{"me":{"id":"1","personalStats":{"campaignTitle":"mdy","cards":` + story + `}}}}`))
 		default:
 			raw, _ := io.ReadAll(r.Body)
 			var body map[string]json.RawMessage
@@ -180,6 +234,14 @@ func newFakeDeezer(t *testing.T) *fakeDeezer {
 					}
 				}
 				write(w, map[string]any{"error": map[string]any{}, "results": map[string]any{"data": data, "total": len(ids) + int(fd.unlisted.Load())}})
+			case "favorite_song.getList":
+				fd.mu.Lock()
+				var data []any
+				for _, id := range fd.liked {
+					data = append(data, gwTrack(id))
+				}
+				fd.mu.Unlock()
+				write(w, map[string]any{"error": map[string]any{}, "results": map[string]any{"data": data, "total": len(data)}})
 			case "deezer.userMenu":
 				fd.menus.Add(1)
 				write(w, map[string]any{"error": map[string]any{}, "results": map[string]any{"EPISODE_BOOKMARKS": map[string]any{
@@ -198,9 +260,9 @@ func newFakeDeezer(t *testing.T) *fakeDeezer {
 						"64":  map[string]any{"mp3": fd.srv.URL + "/live/" + id + "/64", "aac": fd.srv.URL + "/live/" + id + "/aac"},
 						"128": map[string]any{"mp3": fd.srv.URL + "/live/" + id + "/128"},
 					}}}})
-			case "playlist.getData":
-				write(w, map[string]any{"error": map[string]any{}, "results": map[string]any{"TITLE": "Playlist " + str("playlist_id"),
-					"PLAYLIST_PICTURE": "pl" + str("playlist_id"), "PICTURE_TYPE": "playlist"}})
+			case "deezer.pagePlaylist": // a playlist's header (the web player's page call)
+				write(w, map[string]any{"error": map[string]any{}, "results": map[string]any{"DATA": map[string]any{"TITLE": "Playlist " + str("playlist_id"),
+					"PLAYLIST_PICTURE": "pl" + str("playlist_id"), "PICTURE_TYPE": "playlist"}}})
 			default:
 				http.NotFound(w, r)
 			}
@@ -235,6 +297,11 @@ func offlineEngine(t *testing.T, user string) *fakeDeezer {
 		fd.calls.Add(1)
 		if fd.down.Load() {
 			return nil, &net.DNSError{Err: "no such host", Name: r.URL.Host}
+		}
+		// A test's own server on loopback (LRCLIB, ListenBrainz stand-ins) is reached as it is;
+		// every internet host goes to the fake Deezer.
+		if h := r.URL.Hostname(); h == "localhost" || net.ParseIP(h) != nil && net.ParseIP(h).IsLoopback() {
+			return orig.RoundTrip(r)
 		}
 		r = r.Clone(r.Context())
 		r.URL.Scheme, r.URL.Host = target.Scheme, target.Host
@@ -1078,7 +1145,7 @@ func TestCancelOffline(t *testing.T) {
 	if active, _ := OfflineProgress(); !active {
 		t.Fatal("no active fetch")
 	}
-	CancelOffline()
+	cancelJobs()
 	waitJobsDone(t)
 	active, jobs := OfflineProgress()
 	if active || len(jobs) != 1 || jobs[0].Error != "canceled" {
@@ -1452,7 +1519,7 @@ func TestPinCancelPinRunsOneJob(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-started
-	CancelOffline()
+	cancelJobs()
 	if err := PinOffline("playlist", "9"); err != nil {
 		t.Fatal(err)
 	}
@@ -1664,3 +1731,7 @@ func elsewhereWatching() bool {
 	defer elseMu.Unlock()
 	return elseStop != nil && elseAnnounce != nil
 }
+
+// cancelJobs stops every fetch of the signed-in account, as a sign-out's or a host's cancel
+// does; each stays listed as canceled until the next pin or unpin.
+func cancelJobs() { CancelOffline() }

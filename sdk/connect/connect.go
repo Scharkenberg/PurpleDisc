@@ -83,7 +83,8 @@ type RemoteClient = sdkcontrol.Client
 
 // NewRemoteClient builds a client for the device at addr ([Device.Addr]). Pass token
 // for token auth or accountID (your Deezer user id) for account auth, both "" for none.
-// Devices in "session" auth (web remote) cannot be controlled with it.
+// A device in "session" auth takes paired controllers only: call Pair with the code it shows,
+// then SetSession.
 func NewRemoteClient(addr, token, accountID string) *RemoteClient {
 	return sdkcontrol.NewClient("http://"+addr, token, accountID)
 }

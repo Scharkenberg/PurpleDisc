@@ -62,6 +62,7 @@ struct ArtistView: View {
                         SectionHeader(title: "Fans also like")
                         ArtistRail(artists: profile.related)
                     }
+                    ArtistAboutSection(artistID: artistID)
                 }
                 .padding(.vertical, 16)
             }
@@ -69,7 +70,7 @@ struct ArtistView: View {
         .navigationTitle(artistName)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { FavoriteToolbarHeart(kind: "artist", id: artistID) } }
         .navigationBarTitleDisplayMode(.inline)
-        .task { await load() }
+        .task { if profile == nil { await load() } }
         .refreshable { await load() }
     }
 

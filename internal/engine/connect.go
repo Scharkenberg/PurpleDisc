@@ -5,9 +5,9 @@ package engine
 // its status.
 
 import (
+	"context"
 	"encoding/json"
 	"net"
-	"net/http"
 	"reflect"
 	"strconv"
 	"sync"
@@ -150,11 +150,15 @@ func npUpdate() {
 	t, ok := NowPlaying()
 	f := Format()
 	np.Lock()
-	if !np.seen || ok != np.ok || f != np.format || !reflect.DeepEqual(t, np.t) {
+	moved := !np.seen || ok != np.ok || f != np.format || !reflect.DeepEqual(t, np.t)
+	if moved {
 		np.t, np.ok, np.seen, np.js, np.format = t, ok, true, "", f
 		npVersion.Add(1)
 	}
 	np.Unlock()
+	if moved {
+		signalChange()
+	}
 }
 
 // DiscoverDevices returns the LAN devices and the configured peers
@@ -204,8 +208,8 @@ const takeOverWait = 2 * time.Second
 // trackID.
 func takeOver(trackID, userID string, bases []string) string {
 	for _, base := range bases {
-		rc := control.NewClient(base, "", userID)
-		rc.HTTP = &http.Client{Timeout: takeOverWait}
+		rc := control.PeerClient(base, "", userID)
+		rc.HTTP.Timeout = takeOverWait
 		st, err := rc.Status()
 		if err != nil || st.Track == nil || st.Track.ID != trackID {
 			continue
@@ -230,9 +234,52 @@ func takeOver(trackID, userID string, bases []string) string {
 	return ""
 }
 
+// connectNeedsPairing: the last ConnectDevice failed because the host only takes paired
+// devices.
+var connectNeedsPairing atomic.Bool
+
+// ConnectNeedsPairing reports whether the last ConnectDevice failed because that device
+// requires pairing, so an app asks for its code instead of showing a plain failure.
+func ConnectNeedsPairing() bool { return connectNeedsPairing.Load() }
+
+// PairDevice trades the 6-digit code the device at addr shows (PairingHost's) for a
+// session kept for later ConnectDevice calls, and reports whether it paired. It blocks
+// for the request.
+func PairDevice(addr, code string) bool {
+	_, device := clientInfo()
+	if err := control.PairPeer(addr, code, device); err != nil {
+		pdlog.Warn("pair %s: %v", addr, err)
+		return false
+	}
+	return true
+}
+
+// RequirePairing reports whether other machines must pair with a code (or send the
+// token) before they control this one. Off by default.
+func RequirePairing() bool { return config.LoadControl().RequirePairing }
+
+// SetRequirePairing keeps that setting and applies it to the running server; false when
+// it could not be saved. $PURPLEDISC_CONTROL_REQUIRE_PAIRING wins over it.
+func SetRequirePairing(on bool) bool {
+	ctrlMu.Lock() // not between a rebuild's read of the setting and its publish
+	defer ctrlMu.Unlock()
+	if err := config.SaveRequirePairing(on); err != nil {
+		pdlog.Warn("save the pairing setting: %v", err)
+		return false
+	}
+	mu.Lock()
+	srv := ctrlSrv
+	mu.Unlock()
+	if srv != nil {
+		srv.SetRequirePairing(RequirePairing())
+	}
+	return true
+}
+
 // ConnectDevice routes playback to the device at addr ("host", "host:port" or a URL;
 // port 7654 by default), stopping local playback, and reports whether it is routed.
 func ConnectDevice(addr string) bool {
+	connectNeedsPairing.Store(false)
 	base, hp := config.NormalizePeer(addr)
 	c := Client()
 	if c == nil || base == "" {
@@ -241,11 +288,14 @@ func ConnectDevice(addr string) bool {
 	// Authenticate to discovered devices with the (non-secret) account id only:
 	// never the control token: a discovery reply is unauthenticated and spoofable,
 	// so sending the shared token would leak it to an attacker's fake device.
-	rc := control.NewClient(base, "", c.UserID())
+	// The session of an earlier PairDevice goes along: it opens only the device that
+	// issued it.
+	rc := control.PeerClient(base, "", c.UserID())
 	// /whoami is unauthenticated, so require an authenticated /status before stopping
 	// local playback: a peer that rejects our auth would leave dead audio and a UI that
 	// drives nothing.
 	st, err := rc.Status()
+	connectNeedsPairing.Store(rc.NeedsPairing(err))
 	if err != nil {
 		pdlog.Warn("connect %s: %v", hp, err)
 		return false
@@ -273,7 +323,7 @@ func ConnectDevice(addr string) bool {
 	remoteStop = make(chan struct{})
 	stop := remoteStop
 	remoteCli = rc
-	remoteSt = st
+	remoteSt, remoteAt = st, time.Now()
 	remoteAddr = hp
 	mu.Unlock()
 
@@ -322,43 +372,131 @@ func ConnectedDevice() string {
 	return remoteAddr
 }
 
-// remotePoller refreshes the cached remote status once a second until stopped, also
-// syncing the engine's current track with the remote's.
+// remoteLostAfter is how long a routed device may not answer before it shows as failed.
+const remoteLostAfter = 5 * time.Second
+
+// remoteLost marks the routed device rc as failed, once.
+func remoteLost(rc *control.Client) {
+	mu.Lock()
+	changed := remoteCli == rc && remoteSt.State != "error"
+	if changed {
+		remoteSt.State = "error"
+	}
+	mu.Unlock()
+	if changed {
+		pdlog.Warn("connect: the device stopped answering")
+		npUpdate()
+	}
+}
+
+// remoteQuietCheck is how long a Connect device's event stream may stay silent before the
+// device is asked whether it is still there (its keepalives come every 25 s, below this level).
+const remoteQuietCheck = 30 * time.Second
+
+// remotePoller follows the routed device's state until stopped, also syncing the engine's
+// current track with the remote's: through the device's event stream, which sends a frame only
+// when something changes (the position is counted here, remotePosition), else by asking once
+// a second (a device without the stream, or while it reconnects).
 func remotePoller(rc *control.Client, stop chan struct{}) {
-	t := time.NewTicker(time.Second)
-	defer t.Stop()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		select {
+		case <-stop:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+	lastOK := time.Now()
 	for {
+		if states, err := rc.Events(ctx); err == nil {
+			quiet := time.NewTimer(remoteQuietCheck)
+		stream:
+			for {
+				select {
+				case st, ok := <-states:
+					if !ok {
+						break stream
+					}
+					lastOK = time.Now()
+					applyRemoteStatus(rc, st)
+					quiet.Reset(remoteQuietCheck)
+				case <-quiet.C:
+					if _, err := rc.Status(); err != nil {
+						remoteLost(rc)
+					} else {
+						lastOK = time.Now()
+					}
+					quiet.Reset(remoteQuietCheck)
+				}
+			}
+			quiet.Stop()
+		}
 		select {
 		case <-stop:
 			return
-		case <-t.C:
-			st, err := rc.Status()
-			if err != nil {
-				continue
+		case <-time.After(time.Second):
+		}
+		st, err := rc.Status()
+		if err != nil {
+			// A device gone for good shows as failed (no frozen "playing" position);
+			// it comes back by itself when it answers again.
+			if time.Since(lastOK) > remoteLostAfter {
+				remoteLost(rc)
 			}
-			mu.Lock()
-			active := remoteCli == rc // still the active device?
-			if active {
-				// The remote plays single tracks we send and this device owns the queue. A remote
-				// going playing -> stopped near the end bumps the finished counter to auto-advance;
-				// the position guard ignores a mid-track stop.
-				if remoteSt.State == "playing" && st.State == "stopped" &&
-					remoteSt.DurationMS > 0 && remoteSt.PositionMS >= remoteSt.DurationMS-2000 {
-					finished++
-				}
-				remoteSt = st
-			}
-			mu.Unlock()
-			// A new track becomes the current one outside the lock (setCurrentTrack takes its own);
-			// the same track again only refreshes now-playing.
-			cur, _ := currentTrackSnapshot()
-			if active && st.Track != nil && st.Track.ID != cur.ID {
-				setCurrentTrack(remoteTrack(st.Track))
-			} else if active {
-				npUpdate()
-			}
+			continue
+		}
+		lastOK = time.Now()
+		applyRemoteStatus(rc, st)
+	}
+}
+
+// applyRemoteStatus takes a state the routed device reported.
+func applyRemoteStatus(rc *control.Client, st control.State) {
+	mu.Lock()
+	active := remoteCli == rc // still the active device?
+	if active {
+		// The remote plays single tracks we send and this device owns the queue. A remote
+		// going playing -> stopped near the end bumps the finished counter to auto-advance;
+		// the position guard ignores a mid-track stop.
+		if remoteSt.State == "playing" && st.State == "stopped" &&
+			remoteSt.DurationMS > 0 && remotePositionLocked() >= remoteSt.DurationMS-2000 {
+			finished++
+		}
+		remoteSt, remoteAt = st, time.Now()
+	}
+	mu.Unlock()
+	// A new track becomes the current one outside the lock (setCurrentTrack takes its own);
+	// the same track again only refreshes now-playing.
+	cur, _ := currentTrackSnapshot()
+	if active && st.Track != nil && st.Track.ID != cur.ID {
+		setCurrentTrack(remoteTrack(st.Track))
+	} else if active {
+		npUpdate()
+	}
+}
+
+// remoteAt is when remoteSt was taken; mu guards it.
+var remoteAt time.Time
+
+// remotePositionLocked is the routed device's position now: what it last said, plus the time
+// since while it plays, up to the track's end. Caller holds mu.
+func remotePositionLocked() int64 {
+	pos := remoteSt.PositionMS
+	if remoteSt.State == "playing" && !remoteAt.IsZero() {
+		pos += time.Since(remoteAt).Milliseconds()
+		if remoteSt.DurationMS > 0 {
+			pos = min(pos, remoteSt.DurationMS)
 		}
 	}
+	return pos
+}
+
+// remotePosition is remotePositionLocked for a caller without mu.
+func remotePosition() int64 {
+	mu.Lock()
+	defer mu.Unlock()
+	return remotePositionLocked()
 }
 
 // setRemoteState caches a status returned by a command to rc, so the UI updates
@@ -370,10 +508,10 @@ func setRemoteState(rc *control.Client, st control.State) {
 		// stopped near the end), so bump finished here too; the next poll would only see
 		// stopped -> stopped. The position guard ignores a user stop.
 		if remoteSt.State == "playing" && st.State == "stopped" &&
-			remoteSt.DurationMS > 0 && remoteSt.PositionMS >= remoteSt.DurationMS-2000 {
+			remoteSt.DurationMS > 0 && remotePositionLocked() >= remoteSt.DurationMS-2000 {
 			finished++
 		}
-		remoteSt = st
+		remoteSt, remoteAt = st, time.Now()
 	}
 	mu.Unlock()
 	npUpdate()

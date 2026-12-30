@@ -1,0 +1,438 @@
+/* Purple Disc — עברית */
+
+/* Sidebar / navigation */
+"Home" = "בית";
+"Search" = "חיפוש";
+"Library" = "ספרייה";
+"Liked Songs" = "שירים שאהבתי";
+"Playlists" = "פלייליסטים";
+"Charts" = "מצעדים";
+"Podcasts" = "פודקאסטים";
+
+/* App menu / account row */
+"About Purple Disc" = "אודות Purple Disc";
+"Settings…" = "הגדרות…";
+"Log in / Switch account…" = "התחברות / החלפת חשבון…";
+"Settings" = "הגדרות";
+
+/* Update banner */
+"Purple Disc %@ is available" = "Purple Disc %@ זמין";
+"Hide notes" = "הסתרת הערות";
+"Release notes" = "הערות גרסה";
+"Download" = "הורדה";
+"Later" = "אחר כך";
+
+/* Login gate */
+"Logging in…" = "מתחבר…";
+"Log in with Deezer" = "התחברות עם Deezer";
+"Hide manual ARL" = "הסתרת ARL ידני";
+"Enter ARL manually" = "הזנת ARL ידנית";
+"Paste your ARL cookie" = "הדבקת ה-cookie של ה-ARL";
+"Sign in" = "התחברות";
+
+/* Free-account gate */
+"Quit Purple Disc" = "יציאה מ-Purple Disc";
+
+/* Explicit badge */
+"Explicit" = "בוטה";
+
+/* Account label */
+"user %@" = "משתמש %@";
+
+/* Credits / About */
+"v%@ · Unofficial open-source client for Deezer" = "v%@ · לקוח קוד פתוח לא רשמי ל-Deezer";
+"by Scharkenberg, based on OpenDeezer by Cycl0o0" = "מאת Scharkenberg, מבוסס על OpenDeezer מאת Cycl0o0";
+"Signed in as %@" = "מחובר בתור %@";
+"Built with SwiftUI + a Go engine" = "נבנה עם SwiftUI + מנוע Go";
+"Audio is decrypted and decoded on this device. Your ARL goes only to Deezer." = "השמע מפוענח ומעובד במכשיר הזה. ה-ARL שלך נשלח רק ל-Deezer.";
+"AGPL-3.0 · Not affiliated with Deezer." = "AGPL-3.0 · אין קשר ל-Deezer.";
+"Checking…" = "בודק…";
+"Check for updates" = "בדיקת עדכונים";
+"Download v%@" = "הורדת v%@";
+"Done" = "סיום";
+
+/* Hero header + track table */
+"Play" = "השמעה";
+"Shuffle" = "ערבוב";
+"Title" = "כותרת";
+"Album" = "אלבום";
+"Time" = "זמן";
+"Unlike" = "ביטול לייק";
+"Like" = "לייק";
+"Add to playlist…" = "הוספה לפלייליסט…";
+"Go to artist" = "מעבר לאמן";
+
+/* Playlist grid + create/rename/delete */
+"New playlist" = "פלייליסט חדש";
+"Open" = "פתיחה";
+"Rename…" = "שינוי שם…";
+"Delete…" = "מחיקה…";
+"Playlist name" = "שם הפלייליסט";
+"Create" = "יצירה";
+"Cancel" = "ביטול";
+"Name your new playlist." = "יש לתת שם לפלייליסט החדש.";
+"Rename playlist" = "שינוי שם הפלייליסט";
+"Save" = "שמירה";
+"Enter a new name." = "יש להזין שם חדש.";
+"Delete “%@”?" = "למחוק את “%@”?";
+"Delete" = "מחיקה";
+"This can't be undone." = "אי אפשר לבטל את הפעולה.";
+
+/* Search */
+"Search tracks, albums, playlists" = "חיפוש שירים, אלבומים, פלייליסטים";
+"Tracks" = "שירים";
+"Artists" = "אמנים";
+"Artist" = "אמן";
+"Albums" = "אלבומים";
+
+/* Settings — audio */
+"Audio quality" = "איכות שמע";
+"Normal · MP3 128" = "רגילה · MP3 128";
+"High · MP3 320" = "גבוהה · MP3 320";
+"HiFi · FLAC lossless" = "HiFi · FLAC ללא אובדן";
+"Applied immediately and on next launch." = "מוחל מיד ובהפעלה הבאה.";
+"Gapless playback" = "השמעה ללא הפסקות";
+"Preloads the next track so albums play with no silence between songs." = "טוען מראש את השיר הבא כדי שאלבומים יתנגנו בלי שקט בין השירים.";
+"Crossfade" = "מעבר הדרגתי";
+"Off" = "כבוי";
+"Fades the end of one track into the start of the next." = "מעבר הדרגתי מסוף שיר אחד לתחילת השיר הבא.";
+"After a track from search" = "אחרי שיר מהחיפוש";
+"What plays once a track you picked in search results ends" = "מה יושמע כשמסתיים שיר שנבחר מתוצאות החיפוש";
+"The next results" = "התוצאות הבאות";
+"Nothing" = "כלום";
+"Radio from that track" = "רדיו מהשיר הזה";
+"Sleep timer" = "טיימר שינה";
+"%d min" = "%d דק׳";
+"End of track" = "סוף השיר";
+"Volume normalization" = "נרמול עוצמת שמע";
+"Equalizer" = "אקולייזר";
+"Custom" = "מותאם אישית";
+"Preamp" = "הגברה מוקדמת";
+"Mono audio" = "שמע מונו";
+"Plays both channels as one — helpful with a single speaker or hearing in one ear." = "משמיע את שני הערוצים כאחד — שימושי עם רמקול יחיד או שמיעה באוזן אחת.";
+"Keep playing in background" = "המשך השמעה ברקע";
+"Closing the window hides it to the menu bar instead of quitting." = "סגירת החלון מסתירה אותו בשורת התפריטים במקום לצאת.";
+
+/* Settings — remote control */
+"Remote control" = "שליטה מרחוק";
+"Lets other devices control playback over the network." = "מאפשר למכשירים אחרים לשלוט בהשמעה דרך הרשת.";
+"Enable" = "הפעלה";
+"Allow on local network (LAN)" = "התרה ברשת המקומית (LAN)";
+"Access token" = "אסימון גישה";
+"None" = "ללא";
+"Phone remote" = "שלט מהטלפון";
+"Scan with your phone (same Wi-Fi), then enter the code." = "יש לסרוק בטלפון (אותה רשת Wi-Fi) ואז להזין את הקוד.";
+"Stored in %@" = "מאוחסן ב-%@";
+
+/* Settings — sleep timer captions */
+"Playback pauses when the current track ends." = "ההשמעה תושהה בסוף השיר הנוכחי.";
+"Fades out and pauses in %@." = "דעיכה והשהיה בעוד %@.";
+"Automatically pause playback after a set time." = "השהיה אוטומטית של ההשמעה אחרי זמן מוגדר.";
+
+/* Player bar */
+"Nothing playing" = "שום דבר לא מתנגן";
+"Lyrics" = "מילים";
+"Connected — choose a device" = "מחובר — יש לבחור מכשיר";
+"Connect to a device" = "חיבור למכשיר";
+/* Casting chip: names the Connect device audio is routed to. */
+"Playing on %@" = "מתנגן ב-%@";
+
+/* Transport accessibility (VoiceOver labels + current value) */
+"Repeat" = "חזרה על השמעה";
+"On" = "פעיל";
+"All" = "הכול";
+"One" = "אחד";
+
+/* Lyrics / artist */
+"Couldn't load this artist." = "לא ניתן לטעון את האמן הזה.";
+"Top tracks" = "שירים מובילים";
+"Related artists" = "אמנים קשורים";
+
+/* Podcasts */
+"Search podcasts" = "חיפוש פודקאסטים";
+"Search for podcasts" = "חיפוש פודקאסטים";
+"Podcast" = "פודקאסט";
+
+/* Charts */
+"Top albums" = "אלבומים מובילים";
+"Top artists" = "אמנים מובילים";
+"Top playlists" = "פלייליסטים מובילים";
+
+/* Device picker */
+"Connect to a Device" = "חיבור למכשיר";
+"Play on another device on your network" = "השמעה במכשיר אחר ברשת שלך";
+"Refresh" = "רענון";
+"This computer" = "המחשב הזה";
+"Play here" = "השמעה כאן";
+"Looking for devices…" = "מחפש מכשירים…";
+"No devices found on your network." = "לא נמצאו מכשירים ברשת שלך.";
+"Devices" = "מכשירים";
+"Device" = "מכשיר";
+
+/* Add to playlist */
+"Add to playlist" = "הוספה לפלייליסט";
+"New playlist…" = "פלייליסט חדש…";
+"Your playlists" = "הפלייליסטים שלך";
+
+/* Home greeting */
+"Good morning" = "בוקר טוב";
+"Good afternoon" = "צהריים טובים";
+"Good evening" = "ערב טוב";
+
+/* Login sheet */
+"Signing in…" = "מתחבר…";
+
+/* Tray menu */
+"Show Purple Disc" = "הצגת Purple Disc";
+"Play / Pause" = "השמעה / השהיה";
+"Next" = "הבא";
+"Previous" = "הקודם";
+
+/* AppState — status / errors / list subtitles */
+"Login failed — invalid or expired ARL." = "ההתחברות נכשלה — ARL לא תקין או שפג תוקפו.";
+"Purple Disc %@ is available." = "Purple Disc %@ זמין.";
+"You're up to date." = "הכול מעודכן.";
+"plan" = "מינוי";
+"%@ plan" = "מינוי %@";
+"Your %@ doesn't include HiFi (FLAC)." = "ה-%@ שלך לא כולל HiFi (FLAC).";
+"Your %@ doesn't include High (MP3 320)." = "ה-%@ שלך לא כולל איכות גבוהה (MP3 320).";
+"Playlist" = "פלייליסט";
+"Playlist · %@" = "פלייליסט · %@";
+"Top worldwide" = "המובילים בעולם";
+"Album · %@" = "אלבום · %@";
+
+/* No-Internet gate */
+"No Internet Connection" = "אין חיבור לאינטרנט";
+"Check your connection and try again." = "יש לבדוק את החיבור ולנסות שוב.";
+"Retry" = "ניסיון חוזר";
+
+/* Downloads + preview + free tier */
+"Downloads" = "הורדות";
+"Where downloaded tracks are saved." = "המקום שבו נשמרים שירים שהורדו.";
+"Default folder" = "תיקיית ברירת מחדל";
+"Choose…" = "בחירה…";
+"Choose" = "בחירה";
+"Requires a paid Deezer plan" = "דורש מינוי Deezer בתשלום";
+"Downloading “%@”…" = "מוריד את “%@”…";
+"Download failed." = "ההורדה נכשלה.";
+"Preview" = "תצוגה מקדימה";
+"Free account · standard quality (128 kbps)" = "חשבון חינמי · איכות רגילה (128 kbps)";
+"Don't report my plays" = "לא לדווח על ההשמעות שלי";
+
+/* Radio / mixes */
+"Start radio" = "הפעלת רדיו";
+"%@ Radio" = "רדיו %@";
+
+/* Recently played + stats */
+"Recently played" = "הושמעו לאחרונה";
+"No listening history yet" = "עדיין אין היסטוריית האזנה";
+"Play something and it'll show up here." = "אחרי השמעה של משהו, הוא יופיע כאן.";
+
+/* Album / playlist download */
+"Download album" = "הורדת אלבום";
+"Download playlist" = "הורדת פלייליסט";
+
+/* Stream cache setting */
+"Stream cache" = "מטמון סטרימינג";
+"%d MB" = "%d MB";
+"On-disk cache for streamed audio (0 = off). Applies at next launch." = "מטמון בדיסק לשמע בסטרימינג (0 = כבוי). ייכנס לתוקף בהפעלה הבאה.";
+
+/* Up-Next editor + queue edits */
+"Up next" = "הבאים בתור";
+"Clear" = "ניקוי";
+"%d in queue" = "%d בתור";
+"Nothing in the queue" = "אין כלום בתור";
+"Play a track and it'll show up here." = "אחרי השמעת שיר, הוא יופיע כאן.";
+"Play next" = "השמעה כשיר הבא";
+"Add to queue" = "הוספה לתור";
+"Added to queue" = "נוסף לתור";
+"Remove from queue" = "הסרה מהתור";
+
+/* Download for offline */
+"Keep offline" = "שמירה אופליין";
+"Available offline" = "זמין אופליין";
+"Saving “%@” for offline…" = "שומר את “%@” לאופליין…";
+"“%@” is available offline" = "“%@” זמין אופליין";
+"Flow" = "Flow";
+"Share…" = "שיתוף…";
+"Add to favorites" = "הוספה למועדפים";
+"Remove from favorites" = "הסרה מהמועדפים";
+"Top result" = "התוצאה המובילה";
+"Couldn't update Like — check your connection." = "לא ניתן לעדכן את הלייק — יש לבדוק את החיבור.";
+
+/* Queue and item menus */
+"No playable tracks" = "אין שירים שניתן להשמיע";
+"Couldn't load results" = "לא ניתן לטעון תוצאות";
+"Playing next" = "הבא בתור";
+"More" = "עוד";
+
+/* Live radio */
+"Live radio" = "רדיו חי";
+"LIVE" = "LIVE";
+"Reconnecting…" = "מתחבר מחדש…";
+"Favorite stations" = "תחנות מועדפות";
+"Stations" = "תחנות";
+"This station can't be played." = "אי אפשר להשמיע את התחנה הזו.";
+"No stations here right now." = "אין כאן תחנות כרגע.";
+"Play station" = "השמעת התחנה";
+"Private session" = "סשן פרטי";
+"Private session: nothing is recorded" = "סשן פרטי: שום דבר לא נרשם";
+"Keep my newest liked tracks offline" = "שמירת השירים האחרונים שאהבתי אופליין";
+"Scrobbling" = "Scrobbling";
+"User token" = "אסימון משתמש";
+"Connected as %@" = "מחובר בתור %@";
+"Disconnect" = "התנתקות";
+"Connect" = "חיבור";
+"Stats" = "נתונים";
+"Listening time" = "זמן האזנה";
+"By day of the week" = "לפי יום בשבוע";
+"By hour of the day" = "לפי שעה ביום";
+"Last 4 weeks" = "4 השבועות האחרונים";
+"Last 6 months" = "6 החודשים האחרונים";
+"This year" = "השנה";
+"All time" = "כל הזמנים";
+"Default order" = "סדר ברירת מחדל";
+"Title A–Z" = "כותרת א–ת";
+"Artist A–Z" = "אמן א–ת";
+"Album A–Z" = "אלבום א–ת";
+"Recently added" = "נוספו לאחרונה";
+"Length" = "אורך";
+"Sort" = "מיון";
+"Search in this list" = "חיפוש ברשימה הזו";
+"Clear queue" = "ניקוי התור";
+"My Deezer Year" = "My Deezer Year";
+"Close" = "סגירה";
+"Curious to know which favorites made it into your recap?" = "רוצה לדעת אילו מהמועדפים שלך נכנסו לסיכום?";
+"My Deezer Year %@" = "My Deezer Year %@";
+"Dive into your highlight reel" = "צלילה לרגעים הבולטים שלך";
+"Clear queue?" = "לנקות את התור?";
+"This will clear all upcoming tracks from your queue." = "פעולה זו תנקה את כל השירים הבאים מהתור.";
+"That user token was not accepted." = "אסימון המשתמש הזה לא התקבל.";
+"Play something and your stats show up here." = "אחרי השמעה של משהו, הנתונים שלך יופיעו כאן.";
+"Nothing matches \"%@\"." = "אין התאמות ל-\"%@\".";
+"Go to album" = "מעבר לאלבום";
+"All genres" = "כל הז׳אנרים";
+"Episode speed" = "מהירות הפרק";
+"Open Deezer settings" = "פתיחת ההגדרות של Deezer";
+"Not available right now." = "לא זמין כרגע.";
+"Sign out" = "התנתקות";
+"Sign out this device?" = "לנתק את המכשיר הזה?";
+
+/* Discover: My Deezer Month, notifications, Deezer's web pages, Flow's tuner, Music Together */
+"My Deezer Month" = "My Deezer Month";
+"%@ recap unlocked!" = "הסיכום של %@ נפתח!";
+"Dive into your full recap" = "צללו לסיכום המלא שלכם";
+"Notifications" = "התראות";
+"You currently have no notifications." = "אין לכם התראות כרגע.";
+"New notifications: %d" = "התראות חדשות: %d";
+"Music quizzes" = "חידוני מוזיקה";
+"Test your music knowledge!" = "בחנו את הידע המוזיקלי שלכם!";
+"Launch a music quiz" = "הפעלת חידון מוזיקה";
+"Playlist with AI" = "פלייליסט עם AI";
+"Generate a playlist with words" = "צרו פלייליסט ממילים";
+"New releases" = "יציאות חדשות";
+"Other versions" = "גרסאות נוספות";
+"Biography" = "ביוגרפיה";
+"Concerts" = "הופעות";
+"Manage AI content" = "ניהול תוכן AI";
+"Hide AI-generated music from search results" = "הסתרת מוזיקה שנוצרה ב-AI מתוצאות החיפוש";
+"AI-generated music is excluded from Flow, mixes, and Deezer playlists." = "מוזיקה שנוצרה ב-AI לא נכללת ב-Flow, במיקסים ובפלייליסטים של Deezer.";
+"Report a problem" = "דיווח על בעיה";
+"This track wasn't recorded by the artist shown." = "הרצועה הזו לא הוקלטה על ידי האמן שמוצג.";
+"There's an audio problem." = "יש בעיה בשמע.";
+"Undesirable content." = "תוכן לא רצוי.";
+"The lyrics are missing." = "המילים חסרות.";
+"Other" = "אחר";
+"Thanks for your feedback!" = "תודה על המשוב!";
+"Tune this Flow" = "כוונון ה-Flow הזה";
+"Select genres for Flow %@" = "בחרו ז'אנרים ל-Flow %@";
+"Reset" = "איפוס";
+"Music Together" = "Music Together";
+"Create a group" = "יצירת קבוצה";
+"Join group" = "הצטרפות לקבוצה";
+"A group's link" = "קישור לקבוצה";
+"Invite friends" = "הזמנת חברים";
+"Leave the group" = "יציאה מהקבוצה";
+"Group mix" = "מיקס הקבוצה";
+"Group playlist" = "פלייליסט הקבוצה";
+"New mix" = "מיקס חדש";
+"The group mix comes once a friend joins." = "מיקס הקבוצה יגיע כשחבר יצטרף.";
+"Create your first group" = "צרו את הקבוצה הראשונה שלכם";
+"Couldn't load this page." = "לא ניתן לטעון את הדף הזה.";
+"Try again later." = "יש לנסות שוב מאוחר יותר.";
+"Remove from playlist" = "הסרה מרשימת ההשמעה";
+"Discover" = "גילוי";
+"%@ left" = "נותרו %@";
+"%@ of %@" = "%1$@ מתוך %2$@";
+"Albums, playlists and tracks you make available offline appear here." = "אלבומים, פלייליסטים ושירים שהפכת לזמינים אופליין יופיעו כאן.";
+"Any age" = "ללא הגבלה";
+"Author" = "יוצר";
+"Clear cache" = "ניקוי המטמון";
+"Clear recent searches" = "ניקוי חיפושים אחרונים";
+"Composer" = "מלחין";
+"Copyright" = "זכויות יוצרים";
+"Dark" = "כהה";
+"Deezer refused this ARL. You are still signed in as before." = "Deezer דחתה את ה־ARL הזה. אתה עדיין מחובר כמו קודם.";
+"Don't recommend explicit content" = "בלי המלצות על תוכן בוטה";
+"Don't recommend this artist" = "בלי המלצות על האמן הזה";
+"Don't recommend this track" = "בלי המלצות על השיר הזה";
+"Downloaded %@" = "הורד %@";
+"Explicit content" = "תוכן בוטה";
+"Got it. We won't recommend this track again" = "הבנו. לא נמליץ שוב על השיר הזה";
+"Hide explicit content" = "הסתרת תוכן בוטה";
+"Home holds no more pins" = "אין מקום לעוד הצמדות בדף הבית";
+"Language" = "שפה";
+"Light" = "בהיר";
+"Liked on %@" = "סומן בלייק ב-%@";
+"Mark as played" = "סימון כהושמע";
+"Mark as unplayed" = "סימון כלא הושמע";
+"Offline mode" = "מצב אופליין";
+"One player at a time" = "נגן אחד בכל פעם";
+"Other contributors" = "תורמים נוספים";
+"Pin to Home" = "הצמדה לדף הבית";
+"Playing in another player" = "מתנגן בנגן אחר";
+"Recent searches" = "חיפושים אחרונים";
+"Recently picked" = "נפתחו לאחרונה";
+"Released" = "יצא לאור";
+"Remove" = "הסרה";
+"Remove from offline" = "הסרה מאופליין";
+"Remove unplayed tracks after" = "הסרת שירים שלא הושמעו אחרי";
+"Save as playlist" = "שמירה כפלייליסט";
+"Saved as %@" = "נשמר בשם %@";
+"Show explicit content" = "הצגת תוכן בוטה";
+"System" = "מערכת";
+"Theme" = "ערכת נושא";
+"Track" = "שיר";
+"Track details" = "פרטי השיר";
+"Unpin from Home" = "ביטול ההצמדה לדף הבית";
+"Waiting…" = "ממתין…";
+"Move up" = "הזזה למעלה";
+"Move down" = "הזזה למטה";
+"Volume" = "עוצמת שמע";
+"Terminal" = "מסוף";
+"Description" = "תיאור";
+"Private" = "פרטי";
+"Collaborative" = "שיתופי";
+"Pinned" = "מוצמד";
+"Albums you add to your favorites show up here." = "אלבומים שתוסיף למועדפים יופיעו כאן.";
+"Artists you add to your favorites show up here." = "אמנים שתוסיף למועדפים יופיעו כאן.";
+"Canceled" = "בוטל";
+"Edit details" = "עריכת פרטים";
+"Offline" = "לא מקוון";
+"Played" = "הושמע";
+"Your podcasts" = "הפודקאסטים שלך";
+"Name" = "שם";
+"Downloaded: %1$d, failed: %2$d" = "הורדו: %1$d, נכשלו: %2$d";
+"Added to playlist" = "נוסף לפלייליסט";
+"Cache folder" = "תיקיית המטמון";
+"Controls" = "פקדים";
+"Couldn't connect to %@." = "לא ניתן להתחבר אל %@.";
+"Filter" = "סינון";
+"Pause" = "השהיה";
+"Position" = "מיקום";
+"Volume up" = "הגברת עוצמה";
+"Volume down" = "הנמכת עוצמה";
+"iPhone/iPad" = "iPhone/iPad";
+"Copy link" = "העתקת קישור";
+"Who's listening?" = "מי מקשיב?";
+"Could not switch to this profile. You are still in the previous one." = "לא ניתן לעבור לפרופיל הזה. נשארת בפרופיל הקודם.";

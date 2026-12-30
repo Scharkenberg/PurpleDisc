@@ -33,13 +33,17 @@ struct RadioView: View {
         }
         .background(DZ.windowBG)
         // A favorite added or removed: the favorites row is read again.
-        .onChange(of: app.favoriteKeys.filter { $0.hasPrefix("livestream:") }) { app.loadRadio() }
+        // (the keys are filtered when they change, not at every render)
+        .onChanged(of: app.favoriteKeys) { old, new in
+            let stations = { (keys: Set<String>) in keys.filter { $0.hasPrefix("livestream:") } }
+            if stations(old) != stations(new) { app.loadRadio() }
+        }
     }
 
     @ViewBuilder private func row(_ title: String, _ stations: [Station]) -> some View {
         if !stations.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                Text(title).font(.inter(size: 16, weight: .bold)).foregroundStyle(DZ.textPri)
+                Text(title).font(.sectionTitle).foregroundStyle(DZ.textPri)
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(alignment: .top, spacing: 18) {
                         ForEach(stations) { s in

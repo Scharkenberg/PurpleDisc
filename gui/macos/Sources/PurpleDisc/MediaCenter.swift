@@ -87,7 +87,21 @@ final class NowPlayingController {
         }
     }
 
+    /// At sign-out: the commands go and the system shows nothing playing.
+    func unregister() {
+        let cc = MPRemoteCommandCenter.shared()
+        for cmd in [cc.playCommand, cc.pauseCommand, cc.togglePlayPauseCommand,
+                    cc.nextTrackCommand, cc.previousTrackCommand, cc.changePlaybackPositionCommand] {
+            cmd.removeTarget(nil)
+            cmd.isEnabled = false
+        }
+        update(track: nil, state: .stopped, positionMs: 0, durationMs: 0)
+    }
+
     // MARK: now-playing info
+
+    // An episode plays at its own speed, which the elapsed time runs at.
+    private var episode = false
 
     /// Full metadata push — call on each track change. Artwork loads async.
     func update(track: Track?, state: PlayerState, positionMs: Int64, durationMs: Int64) {
@@ -97,6 +111,7 @@ final class NowPlayingController {
             info.playbackState = .stopped
             return
         }
+        episode = track.isEpisode
         var d: [String: Any] = [:]
         d[MPMediaItemPropertyTitle] = track.name
         d[MPMediaItemPropertyArtist] = track.artistLine
@@ -106,7 +121,7 @@ final class NowPlayingController {
         d[MPNowPlayingInfoPropertyIsLiveStream] = track.isLive
         MPRemoteCommandCenter.shared().changePlaybackPositionCommand.isEnabled = Core.allows(track.kind, "seek")
         d[MPNowPlayingInfoPropertyElapsedPlaybackTime] = Double(max(0, positionMs)) / 1000.0
-        d[MPNowPlayingInfoPropertyPlaybackRate] = (state == .playing) ? 1.0 : 0.0
+        d[MPNowPlayingInfoPropertyPlaybackRate] = (state == .playing) ? (episode ? Core.playbackSpeed : 1.0) : 0.0
         info.nowPlayingInfo = d
         info.playbackState = Self.mpState(state)
         loadArtwork(url: track.artworkUrl)
@@ -121,7 +136,7 @@ final class NowPlayingController {
             return
         }
         d[MPNowPlayingInfoPropertyElapsedPlaybackTime] = Double(max(0, positionMs)) / 1000.0
-        d[MPNowPlayingInfoPropertyPlaybackRate] = (state == .playing) ? 1.0 : 0.0
+        d[MPNowPlayingInfoPropertyPlaybackRate] = (state == .playing) ? (episode ? Core.playbackSpeed : 1.0) : 0.0
         if durationMs > 0 {
             d[MPMediaItemPropertyPlaybackDuration] = Double(durationMs) / 1000.0
         }
@@ -134,9 +149,10 @@ final class NowPlayingController {
     private func loadArtwork(url: String) {
         artworkToken += 1
         let token = artworkToken
-        guard let u = URL(string: url) else { return }
+        guard !url.isEmpty else { return }
         DispatchQueue.global(qos: .userInitiated).async {
-            guard let data = try? Data(contentsOf: u), let img = NSImage(data: data) else { return }
+            // Through the engine (its pictures cache, its offline rule), at the CDN's 500.
+            guard let data = Core.fetch(CoverSize.sized(url, px: 500)), let img = NSImage(data: data) else { return }
             let art = MPMediaItemArtwork(boundsSize: img.size) { size in
                 let out = NSImage(size: size)
                 out.lockFocus()

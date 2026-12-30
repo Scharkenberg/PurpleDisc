@@ -75,7 +75,8 @@ type eqConfig struct {
 	gainsDB  [eqBands]float64
 	preset   string
 	coeffs   [eqBands]biquad
-	active   [eqBands]bool
+	bands    [eqBands]int // the bands with a gain, in order: bands[:nBands]
+	nBands   int
 }
 
 func newEQConfig(enabled, mono bool, preampDB float64, gains [eqBands]float64, preset string) *eqConfig {
@@ -84,26 +85,11 @@ func newEQConfig(enabled, mono bool, preampDB float64, gains [eqBands]float64, p
 	for i, g := range gains {
 		if g != 0 {
 			c.coeffs[i] = peakingCoeffs(eqFreqs[i], g)
-			c.active[i] = true
+			c.bands[c.nBands] = i
+			c.nBands++
 		}
 	}
 	return c
-}
-
-// process runs one sample through the active band cascade + preamp. z is the
-// per-channel filter memory (direct form II transposed).
-func (c *eqConfig) process(z *[eqBands][2]float64, x float64) float64 {
-	for b := 0; b < eqBands; b++ {
-		if !c.active[b] {
-			continue
-		}
-		co := &c.coeffs[b]
-		y := co.b0*x + z[b][0]
-		z[b][0] = co.b1*x - co.a1*y + z[b][1]
-		z[b][1] = co.b2*x - co.a2*y
-		x = y
-	}
-	return x * c.preampF
 }
 
 // applyEQ runs mono downmix + the EQ cascade over interleaved s16 stereo PCM in
@@ -125,8 +111,13 @@ func (p *Player) applyEQ(b []byte) {
 	if !cfg.enabled && !cfg.mono {
 		return
 	}
+	if cfg.enabled {
+		flushDenormals(&p.eqZ)
+	}
 	samples := pcm16(b)
 	numFrames := len(samples) / channels
+	bands := cfg.bands[:cfg.nBands]
+	zl, zr := &p.eqZ[0], &p.eqZ[1]
 	for i := 0; i < numFrames; i++ {
 		off := i * channels
 		l := float64(samples[off])
@@ -136,11 +127,39 @@ func (p *Player) applyEQ(b []byte) {
 			l, r = m, m
 		}
 		if cfg.enabled {
-			l = cfg.process(&p.eqZ[0], l)
-			r = cfg.process(&p.eqZ[1], r)
+			// Each sample through the bands with a gain in order (direct form II transposed, the
+			// filter memory per channel), both channels per band; the preamp after.
+			for _, b := range bands {
+				co := &cfg.coeffs[b]
+				y := co.b0*l + zl[b][0]
+				zl[b][0] = co.b1*l - co.a1*y + zl[b][1]
+				zl[b][1] = co.b2*l - co.a2*y
+				l = y
+				y = co.b0*r + zr[b][0]
+				zr[b][0] = co.b1*r - co.a1*y + zr[b][1]
+				zr[b][1] = co.b2*r - co.a2*y
+				r = y
+			}
+			l *= cfg.preampF
+			r *= cfg.preampF
 		}
 		samples[off] = clampS16(l)
 		samples[off+1] = clampS16(r)
+	}
+}
+
+// flushDenormals zeroes filter memory below 1e-30, once per buffer: over silence it decays into
+// denormal numbers, which the CPU computes about a hundred times slower (BenchmarkApplyEQDenormal);
+// at 1e-30 it is far below one step of a 16-bit sample.
+func flushDenormals(z *[channels][eqBands][2]float64) {
+	for c := range z {
+		for b := range z[c] {
+			for k := range z[c][b] {
+				if v := z[c][b][k]; v < 1e-30 && v > -1e-30 {
+					z[c][b][k] = 0
+				}
+			}
+		}
 	}
 }
 
@@ -256,7 +275,10 @@ func (p *Player) SetEQPreset(name string) error {
 func (p *Player) EQPreset() string { return p.eqSnapshot().preset }
 
 // EQBands returns the band center frequencies in Hz.
-func (p *Player) EQBands() []float64 {
+func (p *Player) EQBands() []float64 { return EQBands() }
+
+// EQBands returns the band center frequencies in Hz.
+func EQBands() []float64 {
 	out := make([]float64, eqBands)
 	copy(out, eqFreqs[:])
 	return out

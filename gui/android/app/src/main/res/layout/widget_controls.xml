@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shuffle, Previous, Play/Pause, Next and repeat of the two-row widgets in even cells; their order stays right to left too. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center"
+    android:layoutDirection="ltr"
+    android:orientation="horizontal">
+    <ImageButton
+        android:id="@+id/widget_shuffle"
+        style="@style/WidgetControl"
+        android:layout_width="0dp"
+        android:layout_weight="1"
+        android:contentDescription="@string/cd_shuffle"
+        android:src="@drawable/ic_widget_shuffle" />
+    <ImageButton
+        android:id="@+id/widget_prev"
+        style="@style/WidgetControl"
+        android:layout_width="0dp"
+        android:layout_weight="1"
+        android:contentDescription="@string/action_previous"
+        android:src="@drawable/ic_widget_prev" />
+    <FrameLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1">
+
+        <ImageButton
+            android:id="@+id/widget_toggle"
+            style="@style/WidgetPlay.Large"
+            android:layout_gravity="center" />
+    </FrameLayout>
+    <ImageButton
+        android:id="@+id/widget_next"
+        style="@style/WidgetControl"
+        android:layout_width="0dp"
+        android:layout_weight="1"
+        android:contentDescription="@string/action_next"
+        android:src="@drawable/ic_widget_next" />
+    <ImageButton
+        android:id="@+id/widget_repeat"
+        style="@style/WidgetControl"
+        android:layout_width="0dp"
+        android:layout_weight="1"
+        android:contentDescription="@string/cd_repeat_off"
+        android:src="@drawable/ic_widget_repeat" />
+</LinearLayout>

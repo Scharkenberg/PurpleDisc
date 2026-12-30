@@ -17,6 +17,11 @@ func TestFetchKeepsPictures(t *testing.T) {
 	var hits atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hits.Add(1)
+		if r.URL.Path == "/portal.jpg" { // a captive portal's page
+			_, _ = w.Write([]byte("<html><body>Sign in to the Wi-Fi</body></html>"))
+			return
+		}
+		w.Header().Set("Content-Type", "image/jpeg")
 		_, _ = w.Write([]byte("picture " + r.URL.Path))
 	}))
 	defer srv.Close()
@@ -29,6 +34,9 @@ func TestFetchKeepsPictures(t *testing.T) {
 	}
 	if n := hits.Load(); n != 1 {
 		t.Fatalf("server hit %d times, want 1", n)
+	}
+	if _, err := Fetch(srv.URL + "/portal.jpg"); err == nil {
+		t.Fatal("a web page was taken for a picture")
 	}
 	if entries, _ := os.ReadDir(filepath.Join(base, "pictures")); len(entries) != 1 || strings.HasSuffix(entries[0].Name(), ".part") {
 		t.Fatalf("pictures folder holds %v", entries)
@@ -43,4 +51,3 @@ func TestFetchKeepsPictures(t *testing.T) {
 		t.Fatalf("offline, new picture: %v, want ErrOfflineMode", err)
 	}
 }
-

@@ -6,32 +6,24 @@
 #include <QIcon>
 #include <QLibraryInfo>
 #include <QLocale>
+#include <QSettings>
+#include <QStandardPaths>
+#include <QStyleHints>
 #include <QTranslator>
 
 #include "mainwindow.h"
+
+extern "C" {
+#include "libdeezercore.h"
+}
 
 // Exported so the unified Linux launcher (gui/linux) can dlopen this backend as
 // libpurpledisc-qt.so and call purpledisc_run; the standalone purpledisc-kde
 // executable wraps it with a trivial main (standalone.cpp).
 extern "C" __attribute__((visibility("default")))
 int purpledisc_run(int argc, char **argv) {
-    // QtWebEngine (the embedded Deezer login web view) crashes on click in two
-    // common situations: (1) the Chromium GPU process on Wayland/KDE, and (2) the
-    // Chromium sandbox/zygote when the whole Qt app is dlopen'd by the unified
-    // launcher — it can't fork the zygote from a dlopen'd library, so the window
-    // closes. Disable the sandbox and force software GPU so the web view starts.
-    // The sandbox only guards the login page (the user's own Deezer session);
-    // manual-ARL login never touches QtWebEngine. Both respect a user override.
-    if (qEnvironmentVariableIsEmpty("QTWEBENGINE_CHROMIUM_FLAGS"))
-        qputenv("QTWEBENGINE_CHROMIUM_FLAGS", "--no-sandbox --disable-gpu --disable-gpu-compositing");
-    if (qEnvironmentVariableIsEmpty("QTWEBENGINE_DISABLE_SANDBOX"))
-        qputenv("QTWEBENGINE_DISABLE_SANDBOX", "1");
-
-    // QtWebEngine (the embedded Deezer login webview, src/logindialog.cpp) shares
-    // an OpenGL context with the GUI; this attribute must be set before the
-    // QApplication is constructed. Harmless when the webview is never opened.
-    QApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
-
+    // The app hosts no web view: the sign-in and the story run in purpledisc-login, a process of
+    // their own (loginhelper.cpp), which sets up QtWebEngine itself.
     QApplication app(argc, argv);
     QApplication::setApplicationName("PurpleDisc");
     QApplication::setApplicationDisplayName("Purple Disc");
@@ -48,29 +40,54 @@ int purpledisc_run(int argc, char **argv) {
 
     // App/window icon: the embedded resource works for the single binary; fall
     // back to the installed theme icon if present.
-    QIcon icon(QStringLiteral(":/purpledisc.png"));
-    if (icon.isNull())
-        icon = QIcon::fromTheme("dev.scharkenberg.PurpleDisc");
-    QApplication::setWindowIcon(icon);
+    QApplication::setWindowIcon(appIcon());
 
     // Background playback: hiding the window to the tray must not quit the app.
     // Exit happens only on an explicit Quit (MainWindow::quitApp / closeEvent).
     QApplication::setQuitOnLastWindowClosed(false);
 
-    // Localization: install the embedded catalog for the current system locale
-    // (RESOURCE_PREFIX /i18n, filenames purpledisc_<lang>.qm). With no matching
-    // .qm the English source strings are used unchanged. Qt Widgets mirror their
-    // layouts for right-to-left locales once the layout direction is set.
+    // The language and theme chosen in Settings (settings.ini beside arl.txt), "" the system's.
+    const QSettings ini(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) +
+                            QStringLiteral("/purpledisc/settings.ini"),
+                        QSettings::IniFormat);
+    const QString lang = ini.value(QStringLiteral("app/language")).toString();
+    if (!lang.isEmpty())
+        QLocale::setDefault(QLocale(lang));
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+    const QString theme = ini.value(QStringLiteral("app/theme")).toString();
+    if (theme == QLatin1String("light"))
+        QGuiApplication::styleHints()->setColorScheme(Qt::ColorScheme::Light);
+    else if (theme == QLatin1String("dark"))
+        QGuiApplication::styleHints()->setColorScheme(Qt::ColorScheme::Dark);
+#endif
+
+    // Localization: install the embedded catalog for the app's locale (RESOURCE_PREFIX /i18n,
+    // filenames purpledisc_<lang>.qm). With no matching .qm the English source strings are used
+    // unchanged, laid out left to right; a catalog in a right-to-left language mirrors the layout.
     auto *translator = new QTranslator(&app);
+    bool rtl = false;
     if (translator->load(QLocale(), QStringLiteral("purpledisc"),
-                         QStringLiteral("_"), QStringLiteral(":/i18n")))
+                         QStringLiteral("_"), QStringLiteral(":/i18n"))) {
         app.installTranslator(translator);
+        rtl = QLocale(translator->language()).textDirection() == Qt::RightToLeft;
+    }
+    // The engine's own texts (the deck, refusals, settings lines) in the same language.
+    {
+        const QByteArray loc = QLocale().name().toUtf8();
+        DZSetLanguage(const_cast<char *>(loc.constData()));
+    }
+    // The engine's list of trackers on Deezer's pages, for the web helper (purpledisc-login, which
+    // does not load the engine): it inherits this environment.
+    if (char *rules = DZTrackerRulesJSON()) {
+        qputenv("PURPLEDISC_PAGE_TRACKERS", QByteArray(rules));
+        DZFree(rules);
+    }
     // Stock dialog buttons (OK/Cancel/…) come from Qt's own catalog; best-effort.
     auto *qtBase = new QTranslator(&app);
     if (qtBase->load(QLocale(), QStringLiteral("qtbase"), QStringLiteral("_"),
                      QLibraryInfo::path(QLibraryInfo::TranslationsPath)))
         app.installTranslator(qtBase);
-    QApplication::setLayoutDirection(QLocale().textDirection());
+    QApplication::setLayoutDirection(rtl ? Qt::RightToLeft : Qt::LeftToRight);
 
     MainWindow w;
     w.resize(1100, 720);

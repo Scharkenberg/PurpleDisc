@@ -1,0 +1,73 @@
+name: build Windows app
+
+# The WinUI 3 app (C#, Native AOT, x64) with the Go engine beside it, as a zip.
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: WinUI 3 x64
+    runs-on: windows-latest
+    env:
+      # Signed only when the Azure secrets are present (docs/WINDOWS_SIGNING.md).
+      SIGN: ${{ secrets.AZURE_CLIENT_ID != '' && secrets.TRUSTED_SIGNING_ACCOUNT_NAME != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5"
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: "11.0.x"
+      - name: Build (engine DLL + dotnet publish)
+        shell: pwsh
+        run: gui/windows/build.ps1
+      - name: Locate the publish folder
+        id: pub
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem gui/windows/bin -Filter PurpleDisc.exe -Recurse -File |
+                 Where-Object { $_.FullName -match '\\publish\\' } | Select-Object -First 1
+          if (-not $exe) { throw 'publish folder not found' }
+          "dir=$($exe.Directory.FullName)" >> $env:GITHUB_OUTPUT
+      - uses: ./.github/actions/setup-upx
+      - name: Pack the engine DLL with UPX and load it
+        # Before signing. Only the engine: the app's own exe and Microsoft's signed files stay as they are.
+        shell: pwsh
+        run: |
+          $dll = Join-Path '${{ steps.pub.outputs.dir }}' 'libdeezercore.dll'
+          & $env:UPX_EXE -q --best --lzma $dll
+          if ($LASTEXITCODE) { throw "upx failed ($LASTEXITCODE)" }
+          & $env:UPX_EXE -q -t $dll
+          if ($LASTEXITCODE) { throw "upx -t failed ($LASTEXITCODE)" }
+          $null = [Runtime.InteropServices.NativeLibrary]::Load($dll)
+      - name: Sign PurpleDisc.exe (Azure Trusted Signing)
+        # The launcher exe only: SmartScreen assesses the exe the user runs.
+        if: env.SIGN == 'true'
+        uses: azure/trusted-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ secrets.TRUSTED_SIGNING_ENDPOINT }}
+          trusted-signing-account-name: ${{ secrets.TRUSTED_SIGNING_ACCOUNT_NAME }}
+          certificate-profile-name: ${{ secrets.TRUSTED_SIGNING_CERT_PROFILE }}
+          files-folder: ${{ steps.pub.outputs.dir }}
+          files-folder-filter: exe
+          files-folder-recurse: false
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive -Path (Join-Path '${{ steps.pub.outputs.dir }}' '*') -DestinationPath PurpleDisc-windows-x64.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PurpleDisc-windows-x64
+          path: PurpleDisc-windows-x64.zip
+          compression-level: 0
+          if-no-files-found: error

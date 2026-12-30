@@ -5,12 +5,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -42,15 +44,126 @@ type Client struct {
 	// HTTP sends the requests; NewClient's has a 15 s whole-request timeout. Set
 	// before the first call.
 	HTTP *http.Client
+
+	// The last queue a state reply carried, by its version: every state request asks with
+	// ?since=, and a reply that leaves the unchanged queue out gets it from here.
+	mu           sync.Mutex
+	queue        []Track
+	queueVersion uint64
+	session      string // X-PurpleDisc-Session from Pair (optional)
+	onExpired    func() // called once when the server refuses session
 }
+
+var (
+	// ErrUnauthorized is the error of a server that refuses the credentials.
+	ErrUnauthorized = errors.New("not authorized")
+	// ErrPairingRequired is the ErrUnauthorized of a server that wants this controller
+	// to pair first (Pair).
+	ErrPairingRequired = fmt.Errorf("%w: %s", ErrUnauthorized, pairingRequired)
+)
+
+// noRedirect: the control API never redirects, and following one would hand the
+// credential headers to the host it names.
+func noRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
 // NewClient builds a control client. base is the server's URL; token/account are
 // the credentials (send whichever the server requires; empty ones are omitted).
 func NewClient(base, token, account string) *Client {
 	return &Client{
 		base: base, token: token, account: account,
-		HTTP: &http.Client{Timeout: 15 * time.Second},
+		HTTP: &http.Client{Timeout: 15 * time.Second, CheckRedirect: noRedirect},
 	}
+}
+
+// SetSession sends token, from an earlier Pair, with every request. One the server no
+// longer accepts is dropped, onExpired (optional) is called, and the request is sent
+// again with the client's other credentials.
+func (c *Client) SetSession(token string, onExpired func()) {
+	c.mu.Lock()
+	c.session, c.onExpired = token, onExpired
+	c.mu.Unlock()
+}
+
+// dropSession forgets token, unless a newer one replaced it.
+func (c *Client) dropSession(token string) {
+	c.mu.Lock()
+	var notify func()
+	if c.session == token {
+		c.session, notify, c.onExpired = "", c.onExpired, nil
+	}
+	c.mu.Unlock()
+	if notify != nil {
+		notify()
+	}
+}
+
+// Pair trades the 6-digit code the host shows for a session token (SetSession uses it).
+// The code is the only credential sent.
+func (c *Client) Pair(code string) (string, error) { return c.PairAs(code, "") }
+
+// PairAs is Pair with the name the host lists this device under ("": its address).
+func (c *Client) PairAs(code, device string) (string, error) {
+	body, err := json.Marshal(map[string]string{"code": strings.TrimSpace(code), "device": device})
+	if err != nil {
+		return "", err
+	}
+	req, err := http.NewRequest(http.MethodPost, c.base+"/pair", bytes.NewReader(body))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	b, err := c.rawRequest(req)
+	if err != nil {
+		return "", err
+	}
+	var r struct {
+		Token string `json:"token"`
+	}
+	if err := json.Unmarshal(b, &r); err != nil {
+		return "", err
+	}
+	if r.Token == "" {
+		return "", errors.New("control: the device returned no session")
+	}
+	return r.Token, nil
+}
+
+// NeedsPairing reports whether err, from this client, means the host wants it to pair.
+func (c *Client) NeedsPairing(err error) bool { return errors.Is(err, ErrPairingRequired) }
+
+// do sends req. A server checks a session before anything else and never falls
+// through, so a refused one is dropped and the request sent again without it.
+func (c *Client) do(hc *http.Client, req *http.Request) (*http.Response, error) {
+	resp, err := hc.Do(req)
+	sent := req.Header.Get("X-PurpleDisc-Session")
+	if err != nil || resp.StatusCode != http.StatusUnauthorized || sent == "" {
+		return resp, err
+	}
+	c.dropSession(sent)
+	if req.Body != nil && req.GetBody == nil {
+		return resp, nil // the body is spent: the caller sends the request again
+	}
+	_ = resp.Body.Close()
+	retry := req.Clone(req.Context())
+	retry.Header.Del("X-PurpleDisc-Session")
+	if req.GetBody != nil {
+		if retry.Body, err = req.GetBody(); err != nil {
+			return nil, err
+		}
+	}
+	return hc.Do(retry)
+}
+
+// statusError describes an answer that is not 2xx; it never holds request headers.
+func statusError(method, uri string, resp *http.Response, body []byte) error {
+	err := fmt.Errorf("control %s %s: %s: %s", method, uri, resp.Status, string(body))
+	if resp.StatusCode != http.StatusUnauthorized {
+		return err
+	}
+	if bytes.Contains(body, []byte(pairingRequired)) {
+		return fmt.Errorf("%w (%w)", err, ErrPairingRequired)
+	}
+	return fmt.Errorf("%w (%w)", err, ErrUnauthorized)
 }
 
 func (c *Client) req(method, path string) (*http.Request, error) {
@@ -61,6 +174,15 @@ func (c *Client) reqBody(method, path string, body io.Reader) (*http.Request, er
 	r, err := http.NewRequest(method, c.base+path, body)
 	if err != nil {
 		return nil, err
+	}
+	if path == "/whoami" {
+		return r, nil // answered to anyone: a probe carries no credentials
+	}
+	c.mu.Lock()
+	session := c.session
+	c.mu.Unlock()
+	if session != "" {
+		r.Header.Set("X-PurpleDisc-Session", session)
 	}
 	if c.token != "" {
 		r.Header.Set("X-PurpleDisc-Token", c.token)
@@ -73,7 +195,7 @@ func (c *Client) reqBody(method, path string, body io.Reader) (*http.Request, er
 
 // rawRequest issues req and returns the response body, erroring on non-2xx.
 func (c *Client) rawRequest(req *http.Request) ([]byte, error) {
-	resp, err := c.HTTP.Do(req)
+	resp, err := c.do(c.HTTP, req)
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +203,7 @@ func (c *Client) rawRequest(req *http.Request) ([]byte, error) {
 	// Cap the response so a malicious/compromised peer can't exhaust memory.
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, maxControlResponseBytes))
 	if resp.StatusCode/100 != 2 {
-		return nil, fmt.Errorf("control %s %s: %s: %s", req.Method, req.URL.RequestURI(), resp.Status, string(b))
+		return nil, statusError(req.Method, req.URL.RequestURI(), resp, b)
 	}
 	return b, nil
 }
@@ -96,6 +218,15 @@ func (c *Client) raw(method, path string) ([]byte, error) {
 }
 
 func (c *Client) stateRequest(req *http.Request) (State, error) {
+	c.mu.Lock()
+	sent := c.queueVersion
+	c.mu.Unlock()
+	if sent != 0 {
+		if req.URL.RawQuery != "" {
+			req.URL.RawQuery += "&"
+		}
+		req.URL.RawQuery += "since=" + strconv.FormatUint(sent, 10)
+	}
 	b, err := c.rawRequest(req)
 	if err != nil {
 		return State{}, err
@@ -103,6 +234,15 @@ func (c *Client) stateRequest(req *http.Request) (State, error) {
 	var st State
 	if err := json.Unmarshal(b, &st); err != nil {
 		return State{}, err
+	}
+	if st.QueueVersion != 0 {
+		c.mu.Lock()
+		if st.Queue == nil && st.QueueVersion == c.queueVersion {
+			st.Queue = c.queue
+		} else {
+			c.queue, c.queueVersion = st.Queue, st.QueueVersion
+		}
+		c.mu.Unlock()
 	}
 	return st, nil
 }
@@ -147,14 +287,14 @@ func (c *Client) EventsTyped(ctx context.Context) (<-chan Event, error) {
 		CheckRedirect: c.HTTP.CheckRedirect,
 		Jar:           c.HTTP.Jar,
 	}
-	resp, err := streamClient.Do(req)
+	resp, err := c.do(streamClient, req)
 	if err != nil {
 		return nil, err
 	}
 	if resp.StatusCode/100 != 2 {
 		defer resp.Body.Close()
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, maxControlResponseBytes))
-		return nil, fmt.Errorf("control %s %s: %s: %s", http.MethodGet, "/events", resp.Status, string(b))
+		return nil, statusError(http.MethodGet, "/events", resp, b)
 	}
 
 	events := make(chan Event, 16)
@@ -414,6 +554,11 @@ func (c *Client) QueueJump(index int) (State, error) {
 
 func (c *Client) QueueRemove(index int) (State, error) {
 	return c.state(http.MethodPost, "/queue/remove?i="+strconv.Itoa(index))
+}
+
+// QueueClear removes what follows the peer's playing track (its Clear queue), in one request.
+func (c *Client) QueueClear() (State, error) {
+	return c.state(http.MethodPost, "/queue/clear")
 }
 
 func (c *Client) QueueMove(from, to int) (State, error) {

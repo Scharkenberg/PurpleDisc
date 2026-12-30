@@ -1,11 +1,20 @@
 // Display text for engine values.
 
+using System;
 using System.Globalization;
 
 namespace PurpleDisc;
 
 internal static class Fmt
 {
+    // An exception's message without a COM error's first line, the HRESULT's own text ("Unspecified
+    // error"), which says nothing a user can act on.
+    internal static string ErrorText(Exception ex)
+    {
+        string m = ex.Message.Replace("\r\n", "\n").Trim();
+        int cut = m.IndexOf("\n\n", StringComparison.Ordinal);
+        return ex is System.Runtime.InteropServices.COMException && cut > 0 ? m[(cut + 2)..].Trim() : m;
+    }
     public static string Time(long ms)
     {
         long s = ms < 0 ? 0 : ms / 1000;
@@ -38,6 +47,7 @@ internal static class Fmt
 
     public static string Preset(string id)
     {
+        if (DeezerCore.Text("eq." + id) is { Length: > 0 } named) return named; // the engine's, translated
         var parts = id.Split('-');
         for (int i = 0; i < parts.Length; i++)
             if (parts[i].Length > 0) parts[i] = char.ToUpperInvariant(parts[i][0]) + parts[i][1..];

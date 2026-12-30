@@ -1,0 +1,156 @@
+name: build macOS app
+
+# SwiftUI, universal (arm64 + x86_64). Not packed: UPX has no macOS support (docs/UPX.md).
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: Runner image. xcode-27 builds the release; macos-26 (Xcode 26.6) has more free runners and finds the same compiler errors.
+        type: choice
+        options: [xcode-27, macos-26]
+        default: xcode-27
+      force:
+        description: Build even when nothing changed since the last build
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      optional:
+        description: A failure does not fail the calling workflow
+        type: boolean
+        default: false
+      image:
+        type: string
+        default: xcode-27
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  # Xcode 27 runners are scarce: an app whose code did not change is not built again.
+  reuse:
+    name: macOS, already built?
+    if: ${{ !inputs.force && inputs.image != 'macos-26' }}
+    runs-on: ubuntu-latest
+    continue-on-error: true # then it is built
+    outputs:
+      artifact: ${{ steps.reuse.outputs.artifact }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - id: reuse
+        uses: ./.github/actions/reuse-build
+        with:
+          name: PurpleDisc-macos-universal
+          paths: |
+            gui/macos
+            corelib
+            internal
+            third_party
+            assets
+            go.mod
+            go.sum
+            .github/workflows/build-macos.yml
+            :(exclude)*.md
+            :(exclude)*_test.go
+
+  build:
+    needs: reuse
+    if: ${{ !cancelled() && !needs.reuse.outputs.artifact }}
+    name: macOS universal
+    runs-on: ${{ inputs.image || 'xcode-27' }}
+    timeout-minutes: 90
+    continue-on-error: ${{ inputs.optional == true }}
+    env:
+      # Signed and notarized only when the secrets are present (docs/MACOS_SIGNING.md); else
+      # signed ad hoc by the Makefile.
+      SIGN: ${{ secrets.MACOS_CERTIFICATE_P12 != '' && secrets.APPLE_API_KEY_P8 != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Select Xcode
+        # A fixed version, as build-ios.yml selects. latest-stable is the
+        # newest that is not a beta, which can be a release candidate without its platform.
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+        with:
+          xcode-version: ${{ inputs.image == 'macos-26' && '26.6' || '27.2' }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5"
+      - name: Build universal app bundle (arm64 + x86_64)
+        shell: bash # with pipefail: the build's exit code, not tee's
+        run: make -C gui/macos app 2>&1 | tee "$RUNNER_TEMP/build.log"
+      - name: List the compiler errors
+        if: failure()
+        uses: ./.github/actions/build-errors
+        with:
+          log: ${{ runner.temp }}/build.log
+          name: build-log-macos
+
+      # ---- code signing + notarization (see docs/MACOS_SIGNING.md) ----
+      - name: Import Developer ID certificate
+        if: env.SIGN == 'true'
+        env:
+          CERT_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          CERT_PW: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/app-signing.keychain-db"
+          KPW="$(uuidgen)"
+          security create-keychain -p "$KPW" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KPW" "$KEYCHAIN"
+          echo "$CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -P "$CERT_PW" \
+            -A -t cert -f pkcs12 -k "$KEYCHAIN" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "$KPW" "$KEYCHAIN" >/dev/null
+          # Put the temp keychain on the search list so codesign can find the identity.
+          security list-keychains -d user -s "$KEYCHAIN" \
+            $(security list-keychains -d user | sed s/\"//g)
+          rm -f "$RUNNER_TEMP/cert.p12"
+
+      - name: Sign app (Developer ID, hardened runtime)
+        if: env.SIGN == 'true'
+        env:
+          SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+        run: |
+          cd gui/macos
+          # Sign inside-out: the nested Mach-O executable first, then seal the
+          # bundle. Hardened runtime (--options runtime) is required to notarize.
+          codesign --force --timestamp --options runtime \
+            --sign "$SIGN_IDENTITY" PurpleDisc.app/Contents/MacOS/PurpleDisc
+          codesign --force --timestamp --options runtime \
+            --sign "$SIGN_IDENTITY" PurpleDisc.app
+          codesign --verify --strict --verbose=2 PurpleDisc.app
+
+      - name: Zip
+        run: cd gui/macos && ditto -c -k --keepParent PurpleDisc.app ../../PurpleDisc-macos-universal.zip
+
+      - name: Notarize and staple
+        if: env.SIGN == 'true'
+        env:
+          API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          API_ISSUER: ${{ secrets.APPLE_API_ISSUER_ID }}
+          API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          echo "$API_KEY_P8" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
+          # --wait blocks until Apple accepts or refuses it; a refusal fails the job, so a
+          # broken build is never uploaded.
+          xcrun notarytool submit PurpleDisc-macos-universal.zip \
+            --key "$RUNNER_TEMP/AuthKey.p8" --key-id "$API_KEY_ID" --issuer "$API_ISSUER" \
+            --wait
+          # Staple the ticket into the .app, then re-zip so the offline ticket ships.
+          xcrun stapler staple gui/macos/PurpleDisc.app
+          xcrun stapler validate gui/macos/PurpleDisc.app
+          rm -f PurpleDisc-macos-universal.zip
+          cd gui/macos && ditto -c -k --keepParent PurpleDisc.app ../../PurpleDisc-macos-universal.zip
+          rm -f "$RUNNER_TEMP/AuthKey.p8"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          # A test build is no release build, so it is never used again as one.
+          name: ${{ inputs.image == 'macos-26' && 'test-build-macos' || 'PurpleDisc-macos-universal' }}
+          path: PurpleDisc-macos-universal.zip
+          compression-level: 0
+          if-no-files-found: error

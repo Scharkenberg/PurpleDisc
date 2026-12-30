@@ -37,12 +37,23 @@ func New(player func() *audio.Player, resolve Resolver) *Preloader {
 
 // Attach makes pl run Resolve once its playing track has max(30 s,
 // crossfade + 20 s) left (at once for a shorter track or one of unknown
-// length).
+// length). Out of sight (pl.Background) it runs as the track starts: the next
+// track's download then shares the radio's wake with this one's and with the
+// listen log sent at the start, instead of waking it again 30 s before the end.
+// A phone's cellular radio stays on at full power for seconds after each
+// transfer, so one wake per track is about half the cost of two.
 func (l *Preloader) Attach(pl *audio.Player) {
 	pl.OnNearEnd(func() time.Duration {
+		if pl.Background() {
+			return BackgroundLead
+		}
 		return max(30*time.Second, time.Duration(pl.CrossfadeMS())*time.Millisecond+20*time.Second)
 	}, l.Resolve)
 }
+
+// BackgroundLead is the near-end lead out of sight: longer than any track, so
+// the hook runs as a track starts.
+const BackgroundLead = 24 * time.Hour
 
 // Request records id as the track to preload after the playing one; the
 // near-end hook resolves it. A request for the track already recorded or

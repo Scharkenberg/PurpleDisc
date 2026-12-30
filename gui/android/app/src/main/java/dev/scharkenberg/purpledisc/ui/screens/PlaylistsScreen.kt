@@ -1,5 +1,6 @@
 package dev.scharkenberg.purpledisc.ui.screens
 
+import dev.scharkenberg.purpledisc.ui.components.BackButton
 import dev.scharkenberg.purpledisc.ui.components.LocalCollectionSheet
 import dev.scharkenberg.purpledisc.ui.components.CollectionSheetRequest
 import dev.scharkenberg.purpledisc.ui.components.AppChip
@@ -43,6 +44,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
@@ -59,6 +62,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -86,7 +90,9 @@ import dev.scharkenberg.purpledisc.ui.components.rememberLoad
 import dev.scharkenberg.purpledisc.ui.theme.Size
 import dev.scharkenberg.purpledisc.ui.theme.Space
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import dev.scharkenberg.purpledisc.data.Favorites
 
 /** A top bar with a back arrow, the frame of every Library page. */
@@ -105,11 +111,7 @@ fun PageBar(title: String, onBack: () -> Unit, badge: Int? = null, actions: @Com
                 }
             }
         },
-        navigationIcon = {
-            AppIconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
-            }
-        },
+        navigationIcon = { BackButton(onBack) },
         actions = { actions() },
     )
 }
@@ -178,22 +180,29 @@ fun PlaylistsScreen(onBack: () -> Unit, onNavigate: (String) -> Unit, onMessage:
     var actionsFor by remember { mutableStateOf<Playlist?>(null) }
     var renaming by remember { mutableStateOf<Playlist?>(null) }
     var deleting by remember { mutableStateOf<Playlist?>(null) }
+    var cleaning by remember { mutableStateOf<Playlist?>(null) }
     // A change drops the kept list, which loads it again.
     fun changed(ok: Boolean) {
         if (ok) {
             Library.drop("playlists")
+            Library.drop("ownPlaylists") // the Add-to-playlist picker's list
         } else {
             onMessage(context.getString(R.string.load_failed))
         }
     }
+    val importPlaylist = rememberPlaylistImport(scope) { changed(true) }
     var query by rememberSaveable { mutableStateOf("") }
     var owner by rememberSaveable { mutableIntStateOf(0) } // 0 all, 1 the account's own, 2 others'
-    var byName by rememberSaveable { mutableStateOf(false) }
+    // The sort is kept by the engine, as every list's: the same after a restart.
+    var byName by remember { mutableStateOf(Engine.listSort("playlists") == "title") }
     val count = (load as? Load.Ready)?.value?.size
     Scaffold(
         topBar = {
             PageBar(stringResource(R.string.playlists_title), onBack, badge = count) {
                 if (!offlineMode) {
+                    AppIconButton(onClick = importPlaylist) {
+                        Icon(Icons.Filled.FileOpen, contentDescription = stringResource(R.string.playlist_import))
+                    }
                     AppIconButton(onClick = { creating = true }) {
                         Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.menu_new_playlist))
                     }
@@ -206,11 +215,15 @@ fun PlaylistsScreen(onBack: () -> Unit, onNavigate: (String) -> Unit, onMessage:
             fun own(p: Playlist) = p.ownerId.isNotEmpty() && p.ownerId == me
             // The owner chips only when both kinds are there, as on Windows.
             val both = all.any(::own) && all.any { !own(it) }
-            val shown = remember(all, query, owner, byName, both) {
-                all.filter { p ->
-                    (!both || owner == 0 || own(p) == (owner == 1)) &&
-                        (query.isBlank() || p.name.contains(query, ignoreCase = true) || p.owner.contains(query, ignoreCase = true))
-                }.let { if (byName) it.sortedBy { p -> p.name.lowercase() } else it }
+            // The engine's matcher, as every list filter (case, accents and across scripts), off the
+            // main thread; the list as it was shows until it answers.
+            val shown by produceState(all, all, query, owner, byName, both) {
+                value = withContext(Dispatchers.Default) {
+                    val kept = all.filter { p -> !both || owner == 0 || own(p) == (owner == 1) }
+                    val found = if (query.isBlank()) kept
+                    else Engine.filterTexts(query, kept.map { "${it.name} ${it.owner}" }).map { kept[it] }
+                    if (byName) found.sortedBy { p -> p.name.lowercase() } else found
+                }
             }
             LazyVerticalGrid(
                 GridCells.Adaptive(Size.card),
@@ -238,7 +251,7 @@ fun PlaylistsScreen(onBack: () -> Unit, onNavigate: (String) -> Unit, onMessage:
                             }
                             AppChip(
                                 selected = byName,
-                                onClick = { byName = !byName },
+                                onClick = { byName = !byName; Engine.setListSort("playlists", if (byName) "title" else "") },
                                 label = { Text(stringResource(if (byName) R.string.sort_title_az else R.string.sort_added)) },
                                 leadingIcon = { Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) },
                             )
@@ -258,6 +271,7 @@ fun PlaylistsScreen(onBack: () -> Unit, onNavigate: (String) -> Unit, onMessage:
                         onClick = { onNavigate(Routes.playlist(p.id, p.name)) },
                         onLongClick = if (!offlineMode && own(p)) { { actionsFor = p } } else null,
                         favorite = ("playlist" to p.id).takeUnless { own(p) },
+                        more = own(p),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -272,7 +286,14 @@ fun PlaylistsScreen(onBack: () -> Unit, onNavigate: (String) -> Unit, onMessage:
     actionsFor?.let { p ->
         ActionSheet(onDismiss = { actionsFor = null }) { close ->
             SheetItem(Icons.Filled.Edit, stringResource(R.string.action_rename)) { close { renaming = p } }
+            SheetItem(Icons.Filled.CleaningServices, stringResource(R.string.playlist_cleanup)) { close { cleaning = p } }
             SheetItem(Icons.Filled.Delete, stringResource(R.string.action_delete)) { close { deleting = p } }
+        }
+    }
+    cleaning?.let { p ->
+        PlaylistCleanupDialog(p, scope, onDismiss = { cleaning = null }) { removed ->
+            changed(removed > 0)
+            if (removed > 0) onMessage(context.resources.getQuantityString(R.plurals.playlist_cleanup_removed, removed, removed))
         }
     }
     if (creating) {

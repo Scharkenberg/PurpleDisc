@@ -1,0 +1,438 @@
+/* Purple Disc — Deutsch */
+
+/* Sidebar / navigation */
+"Home" = "Startseite";
+"Search" = "Suchen";
+"Library" = "Bibliothek";
+"Liked Songs" = "Lieblingssongs";
+"Playlists" = "Playlists";
+"Charts" = "Charts";
+"Podcasts" = "Podcasts";
+
+/* App menu / account row */
+"About Purple Disc" = "Über Purple Disc";
+"Settings…" = "Einstellungen…";
+"Log in / Switch account…" = "Anmelden / Konto wechseln…";
+"Settings" = "Einstellungen";
+
+/* Update banner */
+"Purple Disc %@ is available" = "Purple Disc %@ ist verfügbar";
+"Hide notes" = "Notizen ausblenden";
+"Release notes" = "Versionshinweise";
+"Download" = "Herunterladen";
+"Later" = "Später";
+
+/* Login gate */
+"Logging in…" = "Anmeldung läuft…";
+"Log in with Deezer" = "Mit Deezer anmelden";
+"Hide manual ARL" = "Manuellen ARL ausblenden";
+"Enter ARL manually" = "ARL manuell eingeben";
+"Paste your ARL cookie" = "Füge dein ARL-Cookie ein";
+"Sign in" = "Anmelden";
+
+/* Free-account gate */
+"Quit Purple Disc" = "Purple Disc beenden";
+
+/* Explicit badge */
+"Explicit" = "Explizit";
+
+/* Account label */
+"user %@" = "Benutzer %@";
+
+/* Credits / About */
+"v%@ · Unofficial open-source client for Deezer" = "v%@ · Inoffizieller Open-Source-Client für Deezer";
+"by Scharkenberg, based on OpenDeezer by Cycl0o0" = "von Scharkenberg, basierend auf OpenDeezer von Cycl0o0";
+"Signed in as %@" = "Angemeldet als %@";
+"Built with SwiftUI + a Go engine" = "Entwickelt mit SwiftUI und einer Go-Engine";
+"Audio is decrypted and decoded on this device. Your ARL goes only to Deezer." = "Audio wird auf diesem Gerät entschlüsselt und dekodiert. Dein ARL wird nur an Deezer gesendet.";
+"AGPL-3.0 · Not affiliated with Deezer." = "AGPL-3.0 · Steht in keiner Verbindung zu Deezer.";
+"Checking…" = "Wird geprüft…";
+"Check for updates" = "Nach Updates suchen";
+"Download v%@" = "v%@ herunterladen";
+"Done" = "Fertig";
+
+/* Hero header + track table */
+"Play" = "Abspielen";
+"Shuffle" = "Zufallswiedergabe";
+"Title" = "Titel";
+"Album" = "Album";
+"Time" = "Zeit";
+"Unlike" = "Gefällt mir nicht mehr";
+"Like" = "Gefällt mir";
+"Add to playlist…" = "Zur Playlist hinzufügen…";
+"Go to artist" = "Zum Künstler";
+
+/* Playlist grid + create/rename/delete */
+"New playlist" = "Neue Playlist";
+"Open" = "Öffnen";
+"Rename…" = "Umbenennen…";
+"Delete…" = "Löschen…";
+"Playlist name" = "Name der Playlist";
+"Create" = "Erstellen";
+"Cancel" = "Abbrechen";
+"Name your new playlist." = "Gib deiner neuen Playlist einen Namen.";
+"Rename playlist" = "Playlist umbenennen";
+"Save" = "Speichern";
+"Enter a new name." = "Gib einen neuen Namen ein.";
+"Delete “%@”?" = "„%@“ löschen?";
+"Delete" = "Löschen";
+"This can't be undone." = "Das kann nicht rückgängig gemacht werden.";
+
+/* Search */
+"Search tracks, albums, playlists" = "Songs, Alben, Playlists suchen";
+"Tracks" = "Songs";
+"Artists" = "Künstler";
+"Artist" = "Künstler";
+"Albums" = "Alben";
+
+/* Settings — audio */
+"Audio quality" = "Klangqualität";
+"Normal · MP3 128" = "Normal · MP3 128";
+"High · MP3 320" = "Hoch · MP3 320";
+"HiFi · FLAC lossless" = "HiFi · FLAC verlustfrei";
+"Applied immediately and on next launch." = "Wird sofort und beim nächsten Start angewendet.";
+"Gapless playback" = "Lückenlose Wiedergabe";
+"Preloads the next track so albums play with no silence between songs." = "Lädt den nächsten Song vorab, damit Alben ohne Stille zwischen den Songs abgespielt werden.";
+"Crossfade" = "Crossfade";
+"Off" = "Aus";
+"Fades the end of one track into the start of the next." = "Blendet das Ende eines Songs in den Anfang des nächsten über.";
+"After a track from search" = "Nach einem Song aus der Suche";
+"What plays once a track you picked in search results ends" = "Was abgespielt wird, wenn ein Song endet, den du in den Suchergebnissen ausgewählt hast";
+"The next results" = "Die nächsten Ergebnisse";
+"Nothing" = "Nichts";
+"Radio from that track" = "Radio zu diesem Song";
+"Sleep timer" = "Sleep-Timer";
+"%d min" = "%d Min.";
+"End of track" = "Nach Ende des Titels";
+"Volume normalization" = "Lautstärkenormalisierung";
+"Equalizer" = "Equalizer";
+"Custom" = "Benutzerdefiniert";
+"Preamp" = "Vorverstärkung";
+"Mono audio" = "Mono-Audio";
+"Plays both channels as one — helpful with a single speaker or hearing in one ear." = "Spielt beide Kanäle als einen ab — hilfreich bei einem einzelnen Lautsprecher oder wenn du auf einem Ohr hörst.";
+"Keep playing in background" = "Im Hintergrund weiterspielen";
+"Closing the window hides it to the menu bar instead of quitting." = "Beim Schließen wird das Fenster in die Menüleiste verschoben, statt die App zu beenden.";
+
+/* Settings — remote control */
+"Remote control" = "Fernbedienung";
+"Lets other devices control playback over the network." = "Ermöglicht anderen Geräten, die Wiedergabe über das Netzwerk zu steuern.";
+"Enable" = "Aktivieren";
+"Allow on local network (LAN)" = "Im lokalen Netzwerk erlauben (LAN)";
+"Access token" = "Zugriffstoken";
+"None" = "Keine";
+"Phone remote" = "Smartphone-Fernbedienung";
+"Scan with your phone (same Wi-Fi), then enter the code." = "Scanne mit deinem Smartphone (gleiches WLAN) und gib dann den Code ein.";
+"Stored in %@" = "Gespeichert in %@";
+
+/* Settings — sleep timer captions */
+"Playback pauses when the current track ends." = "Die Wiedergabe pausiert, wenn der aktuelle Song endet.";
+"Fades out and pauses in %@." = "Wird ausgeblendet und pausiert in %@.";
+"Automatically pause playback after a set time." = "Wiedergabe nach einer festgelegten Zeit automatisch pausieren.";
+
+/* Player bar */
+"Nothing playing" = "Keine Wiedergabe";
+"Lyrics" = "Songtext";
+"Connected — choose a device" = "Verbunden — wähle ein Gerät";
+"Connect to a device" = "Mit einem Gerät verbinden";
+/* Casting chip: names the Connect device audio is routed to. */
+"Playing on %@" = "Wiedergabe auf %@";
+
+/* Transport accessibility (VoiceOver labels + current value) */
+"Repeat" = "Wiederholen";
+"On" = "An";
+"All" = "Alle";
+"One" = "Ein Song";
+
+/* Lyrics / artist */
+"Couldn't load this artist." = "Dieser Künstler konnte nicht geladen werden.";
+"Top tracks" = "Top-Titel";
+"Related artists" = "Ähnliche Künstler";
+
+/* Podcasts */
+"Search podcasts" = "Podcasts durchsuchen";
+"Search for podcasts" = "Nach Podcasts suchen";
+"Podcast" = "Podcast";
+
+/* Charts */
+"Top albums" = "Top-Alben";
+"Top artists" = "Top-Künstler";
+"Top playlists" = "Top-Playlists";
+
+/* Device picker */
+"Connect to a Device" = "Mit einem Gerät verbinden";
+"Play on another device on your network" = "Auf einem anderen Gerät in deinem Netzwerk abspielen";
+"Refresh" = "Aktualisieren";
+"This computer" = "Dieser Computer";
+"Play here" = "Hier abspielen";
+"Looking for devices…" = "Suche nach Geräten…";
+"No devices found on your network." = "Keine Geräte in deinem Netzwerk gefunden.";
+"Devices" = "Geräte";
+"Device" = "Gerät";
+
+/* Add to playlist */
+"Add to playlist" = "Zur Playlist hinzufügen";
+"New playlist…" = "Neue Playlist…";
+"Your playlists" = "Deine Playlists";
+
+/* Home greeting */
+"Good morning" = "Guten Morgen";
+"Good afternoon" = "Guten Tag";
+"Good evening" = "Guten Abend";
+
+/* Login sheet */
+"Signing in…" = "Anmeldung läuft…";
+
+/* Tray menu */
+"Show Purple Disc" = "Purple Disc anzeigen";
+"Play / Pause" = "Abspielen / Pausieren";
+"Next" = "Weiter";
+"Previous" = "Vorherige";
+
+/* AppState — status / errors / list subtitles */
+"Login failed — invalid or expired ARL." = "Anmeldung fehlgeschlagen — ungültiger oder abgelaufener ARL.";
+"Purple Disc %@ is available." = "Purple Disc %@ ist verfügbar.";
+"You're up to date." = "Du bist auf dem neuesten Stand.";
+"plan" = "Abo";
+"%@ plan" = "Abo: %@";
+"Your %@ doesn't include HiFi (FLAC)." = "HiFi (FLAC) ist in %@ nicht enthalten.";
+"Your %@ doesn't include High (MP3 320)." = "Hoch (MP3 320) ist in %@ nicht enthalten.";
+"Playlist" = "Playlist";
+"Playlist · %@" = "Playlist · %@";
+"Top worldwide" = "Top weltweit";
+"Album · %@" = "Album · %@";
+
+/* No-Internet gate */
+"No Internet Connection" = "Keine Internetverbindung";
+"Check your connection and try again." = "Überprüfe deine Verbindung und versuche es erneut.";
+"Retry" = "Erneut versuchen";
+
+/* Downloads + preview + free tier */
+"Downloads" = "Downloads";
+"Where downloaded tracks are saved." = "Speicherort für heruntergeladene Songs.";
+"Default folder" = "Standardordner";
+"Choose…" = "Auswählen…";
+"Choose" = "Auswählen";
+"Requires a paid Deezer plan" = "Erfordert ein kostenpflichtiges Deezer-Abo";
+"Downloading “%@”…" = "„%@“ wird heruntergeladen…";
+"Download failed." = "Download fehlgeschlagen.";
+"Preview" = "Vorschau";
+"Free account · standard quality (128 kbps)" = "Kostenloses Konto · Standardqualität (128 kbps)";
+"Don't report my plays" = "Meine Wiedergaben nicht melden";
+
+/* Radio / mixes */
+"Start radio" = "Radio starten";
+"%@ Radio" = "Radio: %@";
+
+/* Recently played + stats */
+"Recently played" = "Zuletzt gehört";
+"No listening history yet" = "Noch kein Hörverlauf";
+"Play something and it'll show up here." = "Spiele etwas ab, dann erscheint es hier.";
+
+/* Album / playlist download */
+"Download album" = "Album herunterladen";
+"Download playlist" = "Playlist herunterladen";
+
+/* Stream cache setting */
+"Stream cache" = "Stream-Cache";
+"%d MB" = "%d MB";
+"On-disk cache for streamed audio (0 = off). Applies at next launch." = "Festplatten-Cache für gestreamtes Audio (0 = aus). Wird beim nächsten Start angewendet.";
+
+/* Up-Next editor + queue edits */
+"Up next" = "Als Nächstes";
+"Clear" = "Leeren";
+"%d in queue" = "%d in der Warteschlange";
+"Nothing in the queue" = "Nichts in der Warteschlange";
+"Play a track and it'll show up here." = "Spiele einen Song ab, dann erscheint er hier.";
+"Play next" = "Danach hören";
+"Add to queue" = "Zur Warteschlange hinzufügen";
+"Added to queue" = "Zur Warteschlange hinzugefügt";
+"Remove from queue" = "Aus Warteschlange entfernen";
+
+/* Download for offline */
+"Keep offline" = "Offline behalten";
+"Available offline" = "Offline verfügbar";
+"Saving “%@” for offline…" = "„%@“ wird offline gespeichert…";
+"“%@” is available offline" = "„%@“ ist offline verfügbar";
+"Flow" = "Flow";
+"Share…" = "Teilen…";
+"Add to favorites" = "Zu Favoriten hinzufügen";
+"Remove from favorites" = "Aus Favoriten entfernen";
+"Top result" = "Top-Ergebnis";
+"Couldn't update Like — check your connection." = "„Gefällt mir“ konnte nicht aktualisiert werden — überprüfe deine Verbindung.";
+
+/* Queue and item menus */
+"No playable tracks" = "Keine abspielbaren Songs";
+"Couldn't load results" = "Ergebnisse konnten nicht geladen werden";
+"Playing next" = "Als Nächstes";
+"More" = "Mehr";
+
+/* Live radio */
+"Live radio" = "Radiosender";
+"LIVE" = "LIVE";
+"Reconnecting…" = "Verbindung wird wiederhergestellt…";
+"Favorite stations" = "Lieblingssender";
+"Stations" = "Sender";
+"This station can't be played." = "Dieser Sender kann nicht abgespielt werden.";
+"No stations here right now." = "Hier gibt es gerade keine Sender.";
+"Play station" = "Sender abspielen";
+"Private session" = "Private Sitzung";
+"Private session: nothing is recorded" = "Private Sitzung: Es wird nichts aufgezeichnet";
+"Keep my newest liked tracks offline" = "Meine neuesten Lieblingssongs offline behalten";
+"Scrobbling" = "Scrobbling";
+"User token" = "Benutzertoken";
+"Connected as %@" = "Verbunden als %@";
+"Disconnect" = "Trennen";
+"Connect" = "Verbinden";
+"Stats" = "Statistiken";
+"Listening time" = "Hörzeit";
+"By day of the week" = "Nach Wochentag";
+"By hour of the day" = "Nach Tageszeit";
+"Last 4 weeks" = "Letzte 4 Wochen";
+"Last 6 months" = "Letzte 6 Monate";
+"This year" = "Dieses Jahr";
+"All time" = "Gesamter Zeitraum";
+"Default order" = "Standardreihenfolge";
+"Title A–Z" = "Titel A–Z";
+"Artist A–Z" = "Künstler A–Z";
+"Album A–Z" = "Album A–Z";
+"Recently added" = "Kürzlich hinzugefügt";
+"Length" = "Dauer";
+"Sort" = "Sortieren";
+"Search in this list" = "In dieser Liste suchen";
+"Clear queue" = "Warteschlange leeren";
+"My Deezer Year" = "My Deezer Year";
+"Close" = "Schließen";
+"Curious to know which favorites made it into your recap?" = "Neugierig, welche Favoriten es in deinen Rückblick geschafft haben?";
+"My Deezer Year %@" = "My Deezer Year %@";
+"Dive into your highlight reel" = "Tauche ein in deine Highlights";
+"Clear queue?" = "Warteschlange leeren?";
+"This will clear all upcoming tracks from your queue." = "Dadurch werden alle kommenden Songs aus deiner Warteschlange entfernt.";
+"That user token was not accepted." = "Dieses Benutzertoken wurde nicht akzeptiert.";
+"Play something and your stats show up here." = "Spiele etwas ab, dann erscheinen deine Statistiken hier.";
+"Nothing matches \"%@\"." = "Keine Treffer für „%@“.";
+"Go to album" = "Zum Album";
+"All genres" = "Alle Genres";
+"Episode speed" = "Wiedergabegeschwindigkeit für Folgen";
+"Open Deezer settings" = "Deezer-Einstellungen öffnen";
+"Not available right now." = "Gerade nicht verfügbar.";
+"Sign out" = "Abmelden";
+"Sign out this device?" = "Dieses Gerät abmelden?";
+
+/* Discover: My Deezer Month, notifications, Deezer's web pages, Flow's tuner, Music Together */
+"My Deezer Month" = "My Deezer Month";
+"%@ recap unlocked!" = "Rückblick für %@ freigeschaltet!";
+"Dive into your full recap" = "Tauch ein in deinen ganzen Rückblick";
+"Notifications" = "Benachrichtigungen";
+"You currently have no notifications." = "Du hast derzeit keine Benachrichtigungen.";
+"New notifications: %d" = "Neue Benachrichtigungen: %d";
+"Music quizzes" = "Musikquiz";
+"Test your music knowledge!" = "Teste dein Musikwissen!";
+"Launch a music quiz" = "Musikquiz starten";
+"Playlist with AI" = "Playlist mit KI";
+"Generate a playlist with words" = "Erstelle eine Playlist aus Worten";
+"New releases" = "Neuerscheinungen";
+"Other versions" = "Andere Versionen";
+"Biography" = "Biografie";
+"Concerts" = "Konzerte";
+"Manage AI content" = "KI-Inhalte verwalten";
+"Hide AI-generated music from search results" = "KI-generierte Musik in Suchergebnissen ausblenden";
+"AI-generated music is excluded from Flow, mixes, and Deezer playlists." = "KI-generierte Musik ist von Flow, Mixes und Deezer-Playlists ausgeschlossen.";
+"Report a problem" = "Problem melden";
+"This track wasn't recorded by the artist shown." = "Dieser Titel stammt nicht vom angezeigten Künstler.";
+"There's an audio problem." = "Es gibt ein Audioproblem.";
+"Undesirable content." = "Unerwünschte Inhalte.";
+"The lyrics are missing." = "Der Songtext fehlt.";
+"Other" = "Sonstiges";
+"Thanks for your feedback!" = "Danke für dein Feedback!";
+"Tune this Flow" = "Diesen Flow anpassen";
+"Select genres for Flow %@" = "Wähle Genres für Flow %@";
+"Reset" = "Zurücksetzen";
+"Music Together" = "Music Together";
+"Create a group" = "Gruppe erstellen";
+"Join group" = "Gruppe beitreten";
+"A group's link" = "Link einer Gruppe";
+"Invite friends" = "Freunde einladen";
+"Leave the group" = "Gruppe verlassen";
+"Group mix" = "Gruppenmix";
+"Group playlist" = "Gruppen-Playlist";
+"New mix" = "Neuer Mix";
+"The group mix comes once a friend joins." = "Der Gruppenmix kommt, sobald ein Freund beitritt.";
+"Create your first group" = "Erstelle deine erste Gruppe";
+"Couldn't load this page." = "Diese Seite konnte nicht geladen werden.";
+"Try again later." = "Versuche es später erneut.";
+"Remove from playlist" = "Aus Playlist entfernen";
+"Discover" = "Entdecken";
+"%@ left" = "%@ übrig";
+"%@ of %@" = "%1$@ von %2$@";
+"Albums, playlists and tracks you make available offline appear here." = "Alben, Playlists und Songs, die du offline verfügbar machst, erscheinen hier.";
+"Any age" = "Beliebig lange";
+"Author" = "Autor";
+"Clear cache" = "Cache leeren";
+"Clear recent searches" = "Zuletzt gesucht löschen";
+"Composer" = "Komponist";
+"Copyright" = "Copyright";
+"Dark" = "Dunkel";
+"Deezer refused this ARL. You are still signed in as before." = "Deezer hat diesen ARL abgelehnt. Du bist weiter wie vorher angemeldet.";
+"Don't recommend explicit content" = "Keine expliziten Inhalte empfehlen";
+"Don't recommend this artist" = "Künstler nicht wieder vorschlagen";
+"Don't recommend this track" = "Titel nicht wieder vorschlagen";
+"Downloaded %@" = "%@ heruntergeladen";
+"Explicit content" = "Explizite Inhalte";
+"Got it. We won't recommend this track again" = "Alles klar. Wir empfehlen diesen Song nicht mehr";
+"Hide explicit content" = "Explizite Inhalte verbergen";
+"Home holds no more pins" = "Auf der Startseite ist kein Platz für weitere angeheftete Elemente";
+"Language" = "Sprache";
+"Light" = "Hell";
+"Liked on %@" = "Geliked am %@";
+"Mark as played" = "Als gehört markieren";
+"Mark as unplayed" = "Als ungehört markieren";
+"Offline mode" = "Offline-Modus";
+"One player at a time" = "Nur ein Player gleichzeitig";
+"Other contributors" = "Weitere Mitwirkende";
+"Pin to Home" = "An Startseite anheften";
+"Playing in another player" = "Wird in einem anderen Player abgespielt";
+"Recent searches" = "Zuletzt gesucht";
+"Recently picked" = "Kürzlich geöffnet";
+"Released" = "Veröffentlicht";
+"Remove" = "Entfernen";
+"Remove from offline" = "Aus Offline-Musik entfernen";
+"Remove unplayed tracks after" = "Nicht gespielte Titel entfernen nach";
+"Save as playlist" = "Als Playlist speichern";
+"Saved as %@" = "Gespeichert als %@";
+"Show explicit content" = "Explizite Inhalte anzeigen";
+"System" = "System";
+"Theme" = "Design";
+"Track" = "Song";
+"Track details" = "Songdetails";
+"Unpin from Home" = "Von der Startseite lösen";
+"Waiting…" = "Wird gewartet…";
+"Move up" = "Nach oben verschieben";
+"Move down" = "Nach unten verschieben";
+"Volume" = "Lautstärke";
+"Terminal" = "Terminal";
+"Description" = "Beschreibung";
+"Private" = "Privat";
+"Collaborative" = "Gemeinsam bearbeitbar";
+"Pinned" = "Angeheftet";
+"Albums you add to your favorites show up here." = "Alben, die du zu deinen Favoriten hinzufügst, erscheinen hier.";
+"Artists you add to your favorites show up here." = "Künstler, die du zu deinen Favoriten hinzufügst, erscheinen hier.";
+"Canceled" = "Abgebrochen";
+"Edit details" = "Details bearbeiten";
+"Offline" = "Offline";
+"Played" = "Gehört";
+"Your podcasts" = "Deine Podcasts";
+"Name" = "Name";
+"Downloaded: %1$d, failed: %2$d" = "Heruntergeladen: %1$d, fehlgeschlagen: %2$d";
+"Added to playlist" = "Zur Playlist hinzugefügt";
+"Cache folder" = "Cache-Ordner";
+"Controls" = "Steuerung";
+"Couldn't connect to %@." = "Verbindung zu %@ nicht möglich.";
+"Filter" = "Filter";
+"Pause" = "Pause";
+"Position" = "Position";
+"Volume up" = "Lauter";
+"Volume down" = "Leiser";
+"iPhone/iPad" = "iPhone/iPad";
+"Copy link" = "Link kopieren";
+"Who's listening?" = "Wer hört zu?";
+"Could not switch to this profile. You are still in the previous one." = "Wechsel zu diesem Profil nicht möglich. Du bleibst im bisherigen Profil.";

@@ -18,4 +18,6 @@ internal static class Rules
     public static string ItemKey(string kind, string id) => (kind switch { "live" => "livestream", "" => "track", _ => kind }) + ":" + id;
 
     public static string ItemShareUrl(string kind, string id) => "";
+
+    public static bool GiveUp(int failures) => failures >= 3;
 }

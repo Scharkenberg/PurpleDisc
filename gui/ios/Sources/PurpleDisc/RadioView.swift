@@ -33,7 +33,11 @@ struct RadioView: View {
         .navigationTitle("Live radio")
         .task { await load() }
         // A favorite added or removed: the favorites row is read again.
-        .onChange(of: library.favoriteKeys.filter { $0.hasPrefix("livestream:") }) { Task { await load() } }
+        // (the keys are filtered when they change, not at every render)
+        .onChange(of: library.favoriteKeys) { old, new in
+            let stations = { (keys: Set<String>) in keys.filter { $0.hasPrefix("livestream:") } }
+            if stations(old) != stations(new) { Task { await load() } }
+        }
     }
 
     @ViewBuilder private func section(_ title: String, _ stations: [Station]) -> some View {

@@ -33,39 +33,28 @@ func DZUnpinOffline(kind, id *C.char) *C.char {
 // unpin or cancel.
 //
 //export DZOfflineProgressJSON
-func DZOfflineProgressJSON() *C.char {
-	active, jobs := engine.OfflineProgress()
-	return jsonStr(map[string]any{"active": active, "jobs": jobs, "error": ""}, nil)
-}
+func DZOfflineProgressJSON() *C.char { return cJSON(engine.OfflineProgressJSON()) }
 
 // DZOfflineCollectionsJSON returns the account's pins newest first as {"collections":
 // [{"kind","id","title","cover","trackCount","fetched","pinnedAt"}]}. Single-track
 // pins form one entry (kind "track", id ""); pinnedAt is Unix ms.
 //
 //export DZOfflineCollectionsJSON
-func DZOfflineCollectionsJSON() *C.char {
-	return jsonStr(map[string]any{"collections": engine.OfflineCollections(), "error": ""}, nil)
-}
+func DZOfflineCollectionsJSON() *C.char { return cJSON(engine.OfflineCollectionsJSON()) }
 
 // DZOfflineTracksJSON returns the tracks of a pin as {"tracks":[...],"error":""}, in
 // pin order, with local artwork once stored. Works without a network.
 //
 //export DZOfflineTracksJSON
 func DZOfflineTracksJSON(kind, id *C.char) *C.char {
-	ts, err := engine.OfflineTracks(C.GoString(kind), C.GoString(id))
-	if err != nil {
-		return jsonStr(nil, err)
-	}
-	return jsonStr(map[string]any{"tracks": ts, "error": ""}, nil)
+	return cJSON(engine.OfflineTracksJSON(C.GoString(kind), C.GoString(id)))
 }
 
 // DZOfflineIDsJSON returns {"ids":[...],"error":""}: every track the account
 // can play offline (pinned directly or through a collection, and fetched).
 //
 //export DZOfflineIDsJSON
-func DZOfflineIDsJSON() *C.char {
-	return jsonStr(map[string]any{"ids": engine.OfflineIDs(), "error": ""}, nil)
-}
+func DZOfflineIDsJSON() *C.char { return cJSON(engine.OfflineIDsJSON()) }
 
 // DZSetOfflineMode turns offline mode on (1) or off (0): only pinned or cached tracks
 // play and browsing, likes, edits and listen reports are refused. DZInit also turns

@@ -30,10 +30,11 @@ internal static class Tiles
     // A Home pin: what it is, and whose, under its title.
     public static TileData Pinned(SearchItem p) => new(p.Title,
         string.Join(" · ", new[] { SearchView.KindLabel(p.Type), p.Subtitle }.Where(s => s.Length > 0)), p.Picture, Round: p.Type == "Artist");
-    // How much of it is stored while that is not all of it.
+    // How much of it is stored while that is not all of it, then the space it takes.
     public static TileData Offline(OfflineCollection o) => new(
-        o.Kind == PurpleDisc.Offline.TrackKind ? Loc.S("Offline_Songs") : o.Title,
-        o.Fetched < o.TrackCount ? Loc.Format("Offline_ProgressFormat", o.Fetched, o.TrackCount) : Loc.Plural("Tracks", o.TrackCount),
+        o.Kind switch { PurpleDisc.Offline.TrackKind => Loc.S("Offline_Songs"), "liked" => Loc.S("Smart_Collection"), _ => o.Title },
+        o.Fetched < o.TrackCount ? Loc.Format("Offline_ProgressFormat", o.Fetched, o.TrackCount)
+            : o.Bytes > 0 ? $"{Loc.Plural("Tracks", o.TrackCount)} · {Fmt.Bytes(o.Bytes)}" : Loc.Plural("Tracks", o.TrackCount),
         o.Cover);
 }
 
@@ -118,12 +119,22 @@ internal sealed partial class MediaTile : Button
         RenderHeart();
     }
 
-    private void OnLibraryChanged(string _) => RenderHeart();
+    // Only the favorites set moves a tile's heart (every change to it, toggles included, says
+    // FavoritesKey); a track's like comes as LikeChanged.
+    private void OnLibraryChanged(string key)
+    {
+        if (key == Library.FavoritesKey) RenderHeart();
+    }
 
+    // "" is every like at once (after a sign-in).
     private void OnLikeChanged(string id)
     {
-        if (id == _favId) RenderHeart();
+        if (id == _favId || id.Length == 0) RenderHeart();
     }
+
+    // The heart as last drawn: (liked, shown, offline); a pointer move that changes none of it
+    // restyles nothing.
+    private (bool, bool, bool)? _heartDrawn;
 
     private bool? Liked => _favKind == "track" ? App.Player.IsLiked(_favId) : App.Library.IsFavorite(_favKind, _favId);
 
@@ -131,6 +142,9 @@ internal sealed partial class MediaTile : Button
     {
         bool liked = _favKind.Length > 0 && Liked == true;
         if (_heart == null && !(liked || (_reveal && _favKind.Length > 0))) return;
+        var drawn = (liked, _favKind.Length > 0 && (liked || _reveal), App.Offline.Mode);
+        if (_heart != null && _heartDrawn == drawn) return;
+        _heartDrawn = drawn;
         if (_heart == null)
         {
             _heart = Ui.LikeButton(Size.RowButton, ToggleHeart);
@@ -155,7 +169,7 @@ internal sealed partial class MediaTile : Button
         string kind = _favKind, id = _favId;
         if (kind == "track")
         {
-            var t = Item as Track ?? (Item is SearchItem s ? new Track { Id = s.Id, Name = s.Title, ArtistLine = s.Subtitle, ArtworkUrl = s.Picture } : null);
+            var t = Item as Track ?? (Item as SearchItem)?.AsTrack();
             if (t != null) App.Player.Like(t, !App.Player.IsLiked(id));
             return;
         }

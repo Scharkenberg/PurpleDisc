@@ -49,7 +49,7 @@ $names = $lanes.Keys | Where-Object { -not $Only -or $_ -in $Only }
 $stages = @($names | Where-Object { $_ -in 'app', 'vet' }), @($names | Where-Object { $_ -eq 'harness' }), @($names | Where-Object { $_ -eq 'go' })
 # What a lane prints when it failed: a build error or warning, a failed test, a harness line that
 # misses its mark, a non-zero exit.
-$failure = ' error |[1-9]\d* (Warning|Error)\(s\)|Failed!|[Ff]ailed: +[1-9]|WRONG|FAILED|FATAL|CLIPPED|DIFFER|REVERTED|SQUARE|HIDDEN|STALE|BLURRED|CUT OFF|STUCK|UNHANDLED|MADE AGAIN|APPLOG bad |timed out|build failed|(vet|test|text) exit [^0]'
+$failure = ' error |[1-9]\d* (Warning|Error)\(s\)|Failed!|[Ff]ailed: +[1-9]|WRONG|FAILED|FATAL|CLIPPED|DIFFER|REVERTED|SQUARE|HIDDEN|STALE|BLURRED|CUT OFF|STUCK|UNHANDLED|MADE AGAIN|ILLEGIBLE|ROWS KEPT PAST|not measured|APPLOG bad |timed out|build failed|(vet|test|text) exit [^0]'
 # The line each lane ends with: a lane that lacks it, or whose job did not complete, stopped early.
 $ends = @{ app = 'Passed!|Failed!'; harness = '^=== done'; vet = 'vet exit'; go = 'test exit' }
 $failed = $false

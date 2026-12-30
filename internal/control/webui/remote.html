@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f0d13">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="dark light">
 <title>Purple Disc Remote</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Ccircle cx='60' cy='60' r='60' fill='%239A45FF'/%3E%3Cg fill='none' stroke='%23fff' stroke-linecap='round'%3E%3Cpath d='M100.57 49.13A42 42 0 1 1 77.75 21.94' stroke-width='9'/%3E%3Cpath d='M65.12 89.05A29.5 29.5 0 0 1 35.84 43.08' stroke-width='5' opacity='.65'/%3E%3C/g%3E%3Ccircle cx='92.17' cy='33' r='5' fill='%23fff' opacity='.65'/%3E%3Cpath fill='%23fff' fill-rule='evenodd' d='M60 39A21 21 0 1 0 60 81A21 21 0 1 0 60 39ZM57.43 50.06L70.57 57.94Q74 60 70.57 62.06L57.43 69.94Q54 72 54 68L54 52Q54 48 57.43 50.06Z'/%3E%3C/svg%3E">
 <style>
@@ -88,6 +88,8 @@ svg { width: 24px; height: 24px; fill: currentColor; flex-shrink: 0; }
 #artwork { width: 100%; height: 100%; object-fit: cover; display: none; }
 #artwork-placeholder svg { width: 72px; height: 72px; fill: var(--muted); }
 .track-info { width: 100%; text-align: center; }
+.mark { width: 18px; height: 18px; fill: currentColor; opacity: .7; vertical-align: middle; }
+.queue-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 #track-title { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #track-artist { margin-top: 4px; font-size: 16px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #state-badge { margin-top: 8px; display: inline-block; min-height: 22px; padding: 2px 8px; border-radius: var(--r-sm); font-size: 12px; font-weight: 600; color: var(--muted); background: var(--surface); }
@@ -131,6 +133,9 @@ input[type=range]:disabled, button:disabled { opacity: 0.4; cursor: default; }
 
 .volume-row { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 340px; color: var(--muted); }
 .volume-row svg { width: 20px; height: 20px; }
+.vol-pct { min-width: 3.2em; font-size: 12px; font-variant-numeric: tabular-nums; visibility: hidden; }
+.vol-pct.on { visibility: visible; }
+.set-line { color: var(--muted); font-size: 13px; margin: 0 0 8px; }
 
 .chips { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 14px; border-radius: var(--r-md); font-size: 14px; font-weight: 600; color: var(--muted); background: var(--surface); border: 1px solid transparent; transition: color 0.15s, background 0.15s, border-color 0.15s; }
@@ -187,6 +192,48 @@ input[type=range]:disabled, button:disabled { opacity: 0.4; cursor: default; }
   #ctrl-view.shown { display: flex; flex-direction: column; align-items: center; }
   .side { display: flex; flex-direction: column; gap: 16px; width: 100%; }
 }
+/* Library, settings, lyrics */
+#lib-panel, #set-panel, #lyr-panel { display: none; flex-direction: column; gap: 10px; padding: 14px 10px 10px; }
+#lib-panel.open, #set-panel.open, #lyr-panel.open { display: flex; }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.tabs .chip { min-height: 34px; padding: 6px 12px; }
+.lib-search { display: flex; gap: 8px; }
+#lib-q, .field { flex: 1; min-width: 0; padding: 10px 12px; border-radius: var(--r-sm); background: var(--surface-hi); border: 1px solid var(--line); outline: none; }
+#lib-kind, .set-row select { padding: 10px 8px; border-radius: var(--r-sm); background: var(--surface-hi); border: 1px solid var(--line); outline: none; }
+#lib-kind option, .set-row select option { background: var(--option-bg, #1d1a23); }
+#lib-list { display: flex; flex-direction: column; max-height: 52vh; overflow-y: auto; overscroll-behavior: contain; }
+.lib-row { display: flex; align-items: center; min-height: 52px; border-radius: var(--r-sm); }
+.lib-open { flex: 1; min-width: 0; padding: 8px 10px; text-align: start; border-radius: var(--r-sm); }
+.lib-open:active, .lib-act:active { background: var(--surface-hi); }
+.lib-act { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); font-size: 20px; font-weight: 600; flex-shrink: 0; }
+.lib-sec { padding: 10px 10px 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.lib-empty { padding: 12px 10px; font-size: 14px; color: var(--muted); }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 0 6px; font-size: 14px; }
+.set-row select { max-width: 60%; }
+#lyr-lines { display: flex; flex-direction: column; gap: 6px; max-height: 56vh; overflow-y: auto; padding: 0 8px; font-size: 17px; line-height: 1.4; }
+#lyr-lines .now { color: var(--accent-strong); font-weight: 600; }
+#lyr-lines .past { color: var(--muted); }
+.track-acts { display: inline-flex; gap: 4px; }
+#acts-panel { display: none; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 8px; }
+#acts-panel.open { display: flex; }
+#acts-panel select { padding: 8px; border-radius: var(--r-sm); background: var(--surface-hi); border: 1px solid var(--line); }
+.queue-move { width: 36px; height: 44px; display: grid; place-items: center; color: var(--muted); font-size: 18px; flex-shrink: 0; }
+/* Sliders fill from the left in every language (a slider is not text). */
+input[type=range], #eq-bands { direction: ltr; }
+/* A light page for a light phone. */
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f6f3fa; --surface: rgba(20, 10, 40, 0.06); --surface-hi: rgba(20, 10, 40, 0.10); --line: rgba(20, 10, 40, 0.14);
+    --text: #17121f; --muted: rgba(23, 18, 31, 0.70); --accent-strong: #7a2ee0; --option-bg: #ffffff; --danger: #c4203a;
+  }
+  #shade { background: linear-gradient(180deg, rgba(246,243,250,0.55) 0%, rgba(246,243,250,0.92) 55%, var(--bg) 100%); }
+  .card { background: rgba(255, 255, 255, 0.75); }
+  #code-input::placeholder { color: rgba(23,18,31,0.25); }
+  input[type=range]::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--fill, var(--text)) var(--pct, 0%), rgba(0,0,0,0.16) var(--pct, 0%)); }
+  input[type=range]::-moz-range-track { background: rgba(0,0,0,0.16); }
+  #eq-preset option { background: #ffffff; }
+  #playpause-btn:active { background: #000; }
+}
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
@@ -202,7 +249,8 @@ input[type=range]:disabled, button:disabled { opacity: 0.4; cursor: default; }
 <symbol id="i-heart-fill" viewBox="0 0 24 24"><path d="m12 21.35-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54z"/></symbol>
 <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M10.6 9.2 5.4 4 4 5.4l5.2 5.2zM14.5 4l2 2L4 18.6 5.4 20 18 7.5l2 2V4zM14.8 13.4l-1.4 1.4 3.1 3.2-2 2H20v-5.5l-2 2z"/></symbol>
   <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2zM17 17H7v-3l-4 4 4 4v-3h12v-6h-2z"/></symbol>
-  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12.3 2a10 10 0 1 0 9.7 12.4A8 8 0 0 1 12.3 2z"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5c0 .65-.13 1.26-.36 1.83l2.92 2.92A11.8 11.8 0 0 0 22.99 12 11.8 11.8 0 0 0 12 4.5c-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46A11.8 11.8 0 0 0 1 12a11.8 11.8 0 0 0 15.38 6.9l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55A2.96 2.96 0 0 0 12 15c.22 0 .44-.03.65-.08l1.55 1.55A4.97 4.97 0 0 1 7.53 9.8zm4.31-.78 3.15 3.15.02-.16a3 3 0 0 0-3-3l-.17.01z"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M12.3 2a10 10 0 1 0 9.7 12.4A8 8 0 0 1 12.3 2z"/></symbol>
   <symbol id="i-eq" viewBox="0 0 24 24"><path d="M5 20h2v-7H5zm0-10h2V4H5zm6 10h2v-4h-2zm0-7h2V4h-2zm6 7h2v-9h-2zm0-12h2V4h-2zM3 11h6v2H3zm6-3h6v2H9zm6 6h6v2h-6z"/></symbol>
   <symbol id="i-vol-low" viewBox="0 0 24 24"><path d="M5 9v6h4l5 5V4L9 9z"/></symbol>
   <symbol id="i-vol-high" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></symbol>
@@ -230,10 +278,17 @@ input[type=range]:disabled, button:disabled { opacity: 0.4; cursor: default; }
     </div>
     <div class="track-info">
       <div id="track-title">Not playing</div>
+<svg id="private-mark" class="mark" role="img" hidden><use href="#i-eye-off"/></svg>
       <div id="track-artist"></div>
       <div><span id="state-badge"></span><span id="format-chip"></span></div>
       <button id="like-btn" class="icon-btn" type="button" hidden><svg aria-hidden="true"><use id="like-icon" href="#i-heart"/></svg></button>
       <button id="link-btn" class="icon-btn" type="button" hidden><svg aria-hidden="true"><use href="#i-link"/></svg></button>
+      <button id="acts-btn" class="icon-btn" type="button" hidden aria-expanded="false">⋯</button>
+      <div id="acts-panel">
+        <button id="act-ban" class="chip" type="button">Don't recommend</button>
+        <select id="act-add" aria-label="Add to a playlist"></select>
+        <select id="act-report" aria-label="Report a problem"></select>
+      </div>
       <div id="msg" role="status" aria-live="polite"></div>
     </div>
     <div class="seek">
@@ -251,10 +306,14 @@ input[type=range]:disabled, button:disabled { opacity: 0.4; cursor: default; }
       <svg aria-hidden="true"><use href="#i-vol-low"/></svg>
       <input id="volume-slider" type="range" min="0" max="100" value="80" aria-label="Volume">
       <svg aria-hidden="true"><use href="#i-vol-high"/></svg>
+      <span id="volume-pct" class="vol-pct" aria-hidden="true"></span>
     </div>
     <div class="chips">
       <button id="sleep-btn" class="chip" type="button"><svg aria-hidden="true"><use href="#i-moon"/></svg><span id="sleep-label">Sleep</span></button>
       <button id="eq-btn" class="chip" type="button"><svg aria-hidden="true"><use href="#i-eq"/></svg><span id="eq-label">Equalizer</span></button>
+      <button id="lib-btn" class="chip" type="button" hidden><svg aria-hidden="true"><use href="#i-note"/></svg><span id="lib-label">Library</span></button>
+      <button id="lyr-btn" class="chip" type="button" hidden><svg aria-hidden="true"><use href="#i-note"/></svg><span id="lyr-label">Lyrics</span></button>
+      <button id="set-btn" class="chip" type="button" hidden><svg aria-hidden="true"><use href="#i-eq"/></svg><span id="set-label">Settings</span></button>
     </div>
   </div>
 
@@ -273,8 +332,20 @@ input[type=range]:disabled, button:disabled { opacity: 0.4; cursor: default; }
       </div>
       <div id="eq-error"></div>
     </div>
+    <div id="lib-panel" class="card">
+      <div class="tabs">
+        <button class="chip" type="button" data-tab="search">Search</button>
+        <button class="chip" type="button" data-tab="playlists">Playlists</button>
+        <button class="chip" type="button" data-tab="radio">Radio</button>
+        <button class="chip" type="button" data-tab="history">History</button>
+      </div>
+      <div id="lib-search" class="lib-search"><input id="lib-q" type="search" enterkeyhint="search" autocomplete="off"><select id="lib-kind"></select></div>
+      <div id="lib-list"></div>
+    </div>
+    <div id="lyr-panel" class="card"><div id="lyr-title" class="card-title">Lyrics</div><div id="lyr-lines"></div></div>
+    <div id="set-panel" class="card"><div id="set-title" class="card-title">Settings</div><div id="set-rows"></div></div>
     <div id="queue-panel" class="card">
-      <div id="queue-title" class="card-title">Queue</div>
+      <div class="queue-head"><div id="queue-title" class="card-title">Queue</div><span><button id="queue-save" class="chip" type="button" hidden>Save</button> <button id="queue-clear" class="chip" type="button" hidden>Clear queue</button></span></div>
       <div id="queue-list"></div>
     </div>
   </div>
@@ -290,17 +361,20 @@ var SESSION_KEY = 'purpledisc_session_v1';
 // ---- i18n ----
 // Small inline dictionary for the shipped locales, chosen from navigator.language
 // (falls back to English). Product names, units and format tokens ({n}) are kept
-// verbatim. Arabic switches the document to RTL below.
+// verbatim. Arabic and Hebrew switch the document to RTL below.
 var I18N = {
-  en: {live:"LIVE",reconnecting:"Reconnecting…",addFav:"Add to favorites",removeFav:"Remove from favorites",copyLink:"Copy link",linkCopied:"Link copied",copyFailed:"Could not copy the link",likeFailed:"The like did not go through",like:"Like",unlike:"Unlike",pairIntro:"Enter the 6-digit code shown on your device to pair your phone as a remote.",pair:"Pair",pairing:"Pairing…",enterCode:"Enter the 6-digit code.",tooMany:"Too many attempts — wait a minute and try again.",invalidCode:"Invalid code. Check the display and try again.",errorRetry:"Error {n}. Try again.",networkErr:"Network error. Make sure you are on the same Wi-Fi.",sessionExpired:"Session expired — please pair again.",notPlaying:"Not playing",prev:"Previous",playPause:"Play / Pause",next:"Next",repeatOff:"Repeat: off",repeatOne:"Repeat: one",repeatAll:"Repeat: all",shuffle:"Shuffle",shuffleOn:"Shuffle: on",sleep:"Sleep",sleepEnd:"Sleep: end of track",sleepMin:"Sleep: {n} min",equalizer:"Equalizer",eqOn:"EQ: on",eqOff:"EQ: off",monoOn:"Mono: on",monoOff:"Mono: off",preset:"Preset",preamp:"Preamp",custom:"Custom",eqUnavailable:"Equalizer unavailable on this device.",queue:"Queue",remove:"Remove",st_playing:"playing",st_paused:"paused",st_stopped:"stopped",st_loading:"loading",st_error:"error",ready:"Ready to play",volume:"Volume",seek:"Seek"},
-  zh: {live:"直播",reconnecting:"正在重新连接…",addFav:"添加到收藏",removeFav:"从收藏中移除",copyLink:"复制链接",linkCopied:"链接已复制",copyFailed:"无法复制链接",likeFailed:"喜欢操作未成功",like:"喜欢",unlike:"取消喜欢",pairIntro:"输入设备上显示的 6 位配对码，将手机配对为遥控器。",pair:"配对",pairing:"正在配对…",enterCode:"请输入 6 位配对码。",tooMany:"尝试次数过多 — 请等待一分钟后重试。",invalidCode:"配对码无效。请查看设备显示后重试。",errorRetry:"错误 {n}。请重试。",networkErr:"网络错误。请确认与设备连接同一 Wi-Fi。",sessionExpired:"会话已过期 — 请重新配对。",notPlaying:"未在播放",prev:"上一首",playPause:"播放 / 暂停",next:"下一首",repeatOff:"循环：关",repeatOne:"循环：单曲",repeatAll:"循环：全部",shuffle:"随机播放",shuffleOn:"随机：开",sleep:"定时",sleepEnd:"定时：本曲结束",sleepMin:"定时：{n} 分钟",equalizer:"均衡器",eqOn:"EQ：开",eqOff:"EQ：关",monoOn:"单声道：开",monoOff:"单声道：关",preset:"预设",preamp:"前置放大",custom:"自定义",eqUnavailable:"此设备不支持均衡器。",queue:"队列",remove:"移除",st_playing:"正在播放",st_paused:"已暂停",st_stopped:"已停止",st_loading:"加载中",st_error:"错误",ready:"准备播放",volume:"音量",seek:"进度"},
-  hi: {live:"लाइव",reconnecting:"फिर से कनेक्ट हो रहा है…",addFav:"पसंदीदा में जोड़ें",removeFav:"पसंदीदा से हटाएँ",copyLink:"लिंक कॉपी करें",linkCopied:"लिंक कॉपी हो गया",copyFailed:"लिंक कॉपी नहीं हो सका",likeFailed:"पसंद दर्ज नहीं हो सकी",like:"पसंद करें",unlike:"पसंद हटाएँ",pairIntro:"अपने फ़ोन को रिमोट के रूप में पेयर करने के लिए डिवाइस पर दिखाया गया 6-अंकीय कोड दर्ज करें।",pair:"पेयर करें",pairing:"पेयर हो रहा है…",enterCode:"6-अंकीय कोड दर्ज करें।",tooMany:"बहुत अधिक प्रयास — एक मिनट रुककर पुनः प्रयास करें।",invalidCode:"अमान्य कोड। डिस्प्ले जाँचें और पुनः प्रयास करें।",errorRetry:"त्रुटि {n}। पुनः प्रयास करें।",networkErr:"नेटवर्क त्रुटि। सुनिश्चित करें कि आप उसी Wi-Fi पर हैं।",sessionExpired:"सत्र समाप्त — कृपया फिर से पेयर करें।",notPlaying:"कुछ नहीं चल रहा",prev:"पिछला",playPause:"चलाएँ / पॉज़ करें",next:"अगला",repeatOff:"दोहराएँ: बंद",repeatOne:"दोहराएँ: एक",repeatAll:"दोहराएँ: सभी",shuffle:"शफ़ल",shuffleOn:"शफ़ल: चालू",sleep:"स्लीप",sleepEnd:"स्लीप: ट्रैक का अंत",sleepMin:"स्लीप: {n} मिनट",equalizer:"इक्वलाइज़र",eqOn:"EQ: चालू",eqOff:"EQ: बंद",monoOn:"मोनो: चालू",monoOff:"मोनो: बंद",preset:"प्रीसेट",preamp:"प्रीएम्प",custom:"कस्टम",eqUnavailable:"इस डिवाइस पर इक्वलाइज़र उपलब्ध नहीं है।",queue:"कतार",remove:"हटाएँ",st_playing:"चल रहा है",st_paused:"रुका हुआ",st_stopped:"रुका",st_loading:"लोड हो रहा है",st_error:"त्रुटि",ready:"चलाने के लिए तैयार",volume:"वॉल्यूम",seek:"स्थान बदलें"},
-  es: {live:"EN DIRECTO",reconnecting:"Reconectando…",addFav:"Añadir a favoritos",removeFav:"Quitar de favoritos",copyLink:"Copiar enlace",linkCopied:"Enlace copiado",copyFailed:"No se pudo copiar el enlace",likeFailed:"No se pudo guardar el me gusta",like:"Me gusta",unlike:"Quitar me gusta",pairIntro:"Introduce el código de 6 dígitos que aparece en tu dispositivo para vincular tu teléfono como control remoto.",pair:"Vincular",pairing:"Vinculando…",enterCode:"Introduce el código de 6 dígitos.",tooMany:"Demasiados intentos — espera un minuto e inténtalo de nuevo.",invalidCode:"Código no válido. Comprueba la pantalla e inténtalo de nuevo.",errorRetry:"Error {n}. Inténtalo de nuevo.",networkErr:"Error de red. Asegúrate de estar en la misma Wi-Fi.",sessionExpired:"La sesión expiró — vincula de nuevo.",notPlaying:"Sin reproducción",prev:"Anterior",playPause:"Reproducir / Pausa",next:"Siguiente",repeatOff:"Repetir: no",repeatOne:"Repetir: uno",repeatAll:"Repetir: todo",shuffle:"Aleatorio",shuffleOn:"Aleatorio: sí",sleep:"Sueño",sleepEnd:"Sueño: fin de la canción",sleepMin:"Sueño: {n} min",equalizer:"Ecualizador",eqOn:"EQ: sí",eqOff:"EQ: no",monoOn:"Mono: sí",monoOff:"Mono: no",preset:"Preajuste",preamp:"Preamplificador",custom:"Personalizado",eqUnavailable:"Ecualizador no disponible en este dispositivo.",queue:"Cola",remove:"Eliminar",st_playing:"reproduciendo",st_paused:"en pausa",st_stopped:"detenido",st_loading:"cargando",st_error:"error",ready:"Listo para reproducir",volume:"Volumen",seek:"Buscar"},
-  fr: {live:"EN DIRECT",reconnecting:"Reconnexion…",addFav:"Ajouter aux favoris",removeFav:"Retirer des favoris",copyLink:"Copier le lien",linkCopied:"Lien copié",copyFailed:"Impossible de copier le lien",likeFailed:"Le j'aime n'a pas été pris en compte",like:"J'aime",unlike:"Je n'aime plus",pairIntro:"Saisissez le code à 6 chiffres affiché sur votre appareil pour associer votre téléphone comme télécommande.",pair:"Associer",pairing:"Association…",enterCode:"Saisissez le code à 6 chiffres.",tooMany:"Trop de tentatives — attendez une minute et réessayez.",invalidCode:"Code invalide. Vérifiez l'écran et réessayez.",errorRetry:"Erreur {n}. Réessayez.",networkErr:"Erreur réseau. Vérifiez que vous êtes sur le même Wi-Fi.",sessionExpired:"Session expirée — associez à nouveau.",notPlaying:"Aucune lecture",prev:"Précédent",playPause:"Lecture / Pause",next:"Suivant",repeatOff:"Répéter : non",repeatOne:"Répéter : un",repeatAll:"Répéter : tout",shuffle:"Aléatoire",shuffleOn:"Aléatoire : oui",sleep:"Veille",sleepEnd:"Veille : fin du titre",sleepMin:"Veille : {n} min",equalizer:"Égaliseur",eqOn:"EQ : oui",eqOff:"EQ : non",monoOn:"Mono : oui",monoOff:"Mono : non",preset:"Préréglage",preamp:"Préampli",custom:"Personnalisé",eqUnavailable:"Égaliseur indisponible sur cet appareil.",queue:"File d’attente",remove:"Retirer",st_playing:"en lecture",st_paused:"en pause",st_stopped:"arrêté",st_loading:"chargement",st_error:"erreur",ready:"Prêt à lire",volume:"Volume",seek:"Position"},
-  ar: {live:"مباشر",reconnecting:"جارٍ إعادة الاتصال…",addFav:"إضافة إلى المفضلة",removeFav:"إزالة من المفضلة",copyLink:"نسخ الرابط",linkCopied:"تم نسخ الرابط",copyFailed:"تعذّر نسخ الرابط",likeFailed:"تعذّر تسجيل الإعجاب",like:"إعجاب",unlike:"إلغاء الإعجاب",pairIntro:"أدخل الرمز المكوّن من 6 أرقام الظاهر على جهازك لإقران هاتفك كجهاز تحكم عن بُعد.",pair:"إقران",pairing:"جارٍ الإقران…",enterCode:"أدخل الرمز المكوّن من 6 أرقام.",tooMany:"محاولات كثيرة جدًا — انتظر دقيقة ثم أعد المحاولة.",invalidCode:"رمز غير صالح. تحقق من الشاشة وأعد المحاولة.",errorRetry:"خطأ {n}. أعد المحاولة.",networkErr:"خطأ في الشبكة. تأكد من أنك على نفس شبكة Wi-Fi.",sessionExpired:"انتهت الجلسة — يرجى الإقران من جديد.",notPlaying:"لا يوجد تشغيل",prev:"السابق",playPause:"تشغيل / إيقاف مؤقت",next:"التالي",repeatOff:"تكرار: إيقاف",repeatOne:"تكرار: واحد",repeatAll:"تكرار: الكل",shuffle:"تشغيل عشوائي",shuffleOn:"عشوائي: تشغيل",sleep:"النوم",sleepEnd:"النوم: نهاية الأغنية",sleepMin:"النوم: {n} دقيقة",equalizer:"موازن الصوت",eqOn:"EQ: تشغيل",eqOff:"EQ: إيقاف",monoOn:"أحادي: تشغيل",monoOff:"أحادي: إيقاف",preset:"إعداد مسبق",preamp:"تضخيم مسبق",custom:"مخصص",eqUnavailable:"موازن الصوت غير متاح على هذا الجهاز.",queue:"قائمة التشغيل",remove:"إزالة",st_playing:"قيد التشغيل",st_paused:"متوقف مؤقتًا",st_stopped:"متوقف",st_loading:"جارٍ التحميل",st_error:"خطأ",ready:"جاهز للتشغيل",volume:"مستوى الصوت",seek:"الموضع"},
-  ru: {live:"ЭФИР",reconnecting:"Переподключение…",addFav:"Добавить в избранное",removeFav:"Убрать из избранного",copyLink:"Копировать ссылку",linkCopied:"Ссылка скопирована",copyFailed:"Не удалось скопировать ссылку",likeFailed:"Не удалось отметить",like:"Нравится",unlike:"Убрать из любимых",pairIntro:"Введите 6-значный код, показанный на устройстве, чтобы подключить телефон как пульт.",pair:"Подключить",pairing:"Подключение…",enterCode:"Введите 6-значный код.",tooMany:"Слишком много попыток — подождите минуту и повторите.",invalidCode:"Неверный код. Проверьте экран и повторите.",errorRetry:"Ошибка {n}. Повторите.",networkErr:"Ошибка сети. Убедитесь, что вы в той же сети Wi-Fi.",sessionExpired:"Сеанс истёк — подключитесь заново.",notPlaying:"Не воспроизводится",prev:"Предыдущий",playPause:"Воспроизвести / Пауза",next:"Следующий",repeatOff:"Повтор: выкл",repeatOne:"Повтор: один",repeatAll:"Повтор: все",shuffle:"Перемешать",shuffleOn:"Перемешать: вкл",sleep:"Сон",sleepEnd:"Сон: конец трека",sleepMin:"Сон: {n} мин",equalizer:"Эквалайзер",eqOn:"EQ: вкл",eqOff:"EQ: выкл",monoOn:"Моно: вкл",monoOff:"Моно: выкл",preset:"Пресет",preamp:"Предусиление",custom:"Свой",eqUnavailable:"Эквалайзер недоступен на этом устройстве.",queue:"Очередь",remove:"Удалить",st_playing:"воспроизведение",st_paused:"пауза",st_stopped:"остановлено",st_loading:"загрузка",st_error:"ошибка",ready:"Готово к воспроизведению",volume:"Громкость",seek:"Перемотка"}
+  en: {private:"Private session: nothing is recorded",clearQueue:"Clear queue",live:"LIVE",reconnecting:"Reconnecting…",addFav:"Add to favorites",removeFav:"Remove from favorites",copyLink:"Copy link",linkCopied:"Link copied",copyFailed:"Could not copy the link",likeFailed:"The like did not go through",like:"Like",unlike:"Unlike",pairIntro:"Enter the 6-digit code shown on your device to pair your phone as a remote.",pair:"Pair",pairing:"Pairing…",enterCode:"Enter the 6-digit code.",tooMany:"Too many attempts — wait a minute and try again.",invalidCode:"Invalid code. Check the display and try again.",errorRetry:"Error {n}. Try again.",networkErr:"Network error. Make sure you are on the same Wi-Fi.",sessionExpired:"Session expired — please pair again.",notPlaying:"Not playing",prev:"Previous",playPause:"Play / Pause",next:"Next",repeatOff:"Repeat: off",repeatOne:"Repeat: one",repeatAll:"Repeat: all",shuffle:"Shuffle",shuffleOn:"Shuffle: on",sleep:"Sleep",sleepEnd:"Sleep: end of track",sleepMin:"Sleep: {n} min",equalizer:"Equalizer",eqOn:"EQ: on",eqOff:"EQ: off",monoOn:"Mono: on",monoOff:"Mono: off",preset:"Preset",preamp:"Preamp",custom:"Custom",eqUnavailable:"Equalizer unavailable on this device.",queue:"Queue",remove:"Remove",st_playing:"playing",st_paused:"paused",st_stopped:"stopped",st_loading:"loading",st_error:"error",ready:"Ready to play",volume:"Volume",seek:"Seek","library":"Library","lyrics":"Lyrics","settings":"Settings","search":"Search","playlists":"Playlists","radio":"Radio","history":"History","k_all":"All","k_tracks":"Tracks","k_albums":"Albums","k_artists":"Artists","k_playlists":"Playlists","k_podcasts":"Podcasts","k_stations":"Stations","topResult":"Top result","nothing":"Nothing here","artistMix":"Artist mix","podcastOnHost":"Podcast: open it on the device","addQueue":"Add to queue","playNext":"Play next","crossfade":"Crossfade","gapless":"Gapless","normalize":"Normalize volume","quality":"Quality","output":"Output","systemOutput":"System output","speed":"Episode speed","privateSession":"Private session","off":"Off","notSaved":"Not saved. Try again.","noLyrics":"No lyrics for this track","more":"More","dontRecommend":"Don't recommend","addToPlaylist":"Add to a playlist…","report":"Report a problem…","banned":"Won't recommend it again","added":"Added","reported":"Thanks, reported.","saveQueue":"Save queue as playlist","save":"Save","saved":"Saved","pairCode":"Pairing code","codeExpired":"That code expired. Enter the new one shown on your device.","moveUp":"Move up","moveDown":"Move down","queueChanged":"The queue changed. Try again.","eqp_flat":"Flat","eqp_bass-boost":"Bass boost","eqp_bass-reducer":"Bass reducer","eqp_treble-boost":"Treble boost","eqp_vocal":"Vocal","eqp_rock":"Rock","eqp_pop":"Pop","eqp_jazz":"Jazz","eqp_classical":"Classical","eqp_electronic":"Electronic"},
+  zh: {private:"私密会话：不记录任何内容",clearQueue:"清空队列",live:"直播",reconnecting:"正在重新连接…",addFav:"添加到收藏",removeFav:"从收藏中移除",copyLink:"复制链接",linkCopied:"链接已复制",copyFailed:"无法复制链接",likeFailed:"喜欢操作未成功",like:"喜欢",unlike:"取消喜欢",pairIntro:"输入设备上显示的 6 位配对码，将手机配对为遥控器。",pair:"配对",pairing:"正在配对…",enterCode:"请输入 6 位配对码。",tooMany:"尝试次数过多 — 请等待一分钟后重试。",invalidCode:"配对码无效。请查看设备显示后重试。",errorRetry:"错误 {n}。请重试。",networkErr:"网络错误。请确认与设备连接同一 Wi-Fi。",sessionExpired:"会话已过期 — 请重新配对。",notPlaying:"未在播放",prev:"上一首",playPause:"播放 / 暂停",next:"下一首",repeatOff:"循环：关",repeatOne:"循环：单曲",repeatAll:"循环：全部",shuffle:"随机播放",shuffleOn:"随机：开",sleep:"定时",sleepEnd:"定时：本曲结束",sleepMin:"定时：{n} 分钟",equalizer:"均衡器",eqOn:"EQ：开",eqOff:"EQ：关",monoOn:"单声道：开",monoOff:"单声道：关",preset:"预设",preamp:"前置放大",custom:"自定义",eqUnavailable:"此设备不支持均衡器。",queue:"队列",remove:"移除",st_playing:"正在播放",st_paused:"已暂停",st_stopped:"已停止",st_loading:"加载中",st_error:"错误",ready:"准备播放",volume:"音量",seek:"进度","library":"资料库","lyrics":"歌词","settings":"设置","search":"搜索","playlists":"歌单","radio":"电台","history":"历史","k_all":"全部","k_tracks":"曲目","k_albums":"专辑","k_artists":"艺人","k_playlists":"歌单","k_podcasts":"播客","k_stations":"电台","topResult":"最佳结果","nothing":"这里什么都没有","artistMix":"艺人混音","podcastOnHost":"播客：请在设备上打开","addQueue":"加入队列","playNext":"下一首播放","crossfade":"淡入淡出","gapless":"无缝播放","normalize":"音量均衡","quality":"音质","output":"输出","systemOutput":"系统输出","speed":"节目速度","privateSession":"私密会话","on":"开","off":"关","notSaved":"未保存，请重试。","noLyrics":"这首曲目没有歌词","more":"更多","dontRecommend":"不推荐","addToPlaylist":"添加到歌单…","report":"报告问题…","banned":"不会再推荐","added":"已添加","reported":"谢谢，已报告。","saveQueue":"将队列存为歌单","save":"保存","saved":"已保存","pairCode":"配对码","codeExpired":"该配对码已过期，请输入设备上显示的新码。","moveUp":"上移","moveDown":"下移","queueChanged":"队列已变化，请重试。","eqp_flat":"平直","eqp_bass-boost":"增强低音","eqp_bass-reducer":"减弱低音","eqp_treble-boost":"增强高音","eqp_vocal":"人声","eqp_rock":"摇滚","eqp_pop":"流行","eqp_jazz":"爵士","eqp_classical":"古典","eqp_electronic":"电子"},
+  hi: {private:"निजी सत्र: कुछ भी दर्ज नहीं होता",clearQueue:"कतार साफ़ करें",live:"लाइव",reconnecting:"फिर से कनेक्ट हो रहा है…",addFav:"पसंदीदा में जोड़ें",removeFav:"पसंदीदा से हटाएँ",copyLink:"लिंक कॉपी करें",linkCopied:"लिंक कॉपी हो गया",copyFailed:"लिंक कॉपी नहीं हो सका",likeFailed:"पसंद दर्ज नहीं हो सकी",like:"पसंद करें",unlike:"पसंद हटाएँ",pairIntro:"अपने फ़ोन को रिमोट के रूप में पेयर करने के लिए डिवाइस पर दिखाया गया 6-अंकीय कोड दर्ज करें।",pair:"पेयर करें",pairing:"पेयर हो रहा है…",enterCode:"6-अंकीय कोड दर्ज करें।",tooMany:"बहुत अधिक प्रयास — एक मिनट रुककर पुनः प्रयास करें।",invalidCode:"अमान्य कोड। डिस्प्ले जाँचें और पुनः प्रयास करें।",errorRetry:"त्रुटि {n}। पुनः प्रयास करें।",networkErr:"नेटवर्क त्रुटि। सुनिश्चित करें कि आप उसी Wi-Fi पर हैं।",sessionExpired:"सत्र समाप्त — कृपया फिर से पेयर करें।",notPlaying:"कुछ नहीं चल रहा",prev:"पिछला",playPause:"चलाएँ / पॉज़ करें",next:"अगला",repeatOff:"दोहराएँ: बंद",repeatOne:"दोहराएँ: एक",repeatAll:"दोहराएँ: सभी",shuffle:"शफ़ल",shuffleOn:"शफ़ल: चालू",sleep:"स्लीप",sleepEnd:"स्लीप: ट्रैक का अंत",sleepMin:"स्लीप: {n} मिनट",equalizer:"इक्वलाइज़र",eqOn:"EQ: चालू",eqOff:"EQ: बंद",monoOn:"मोनो: चालू",monoOff:"मोनो: बंद",preset:"प्रीसेट",preamp:"प्रीएम्प",custom:"कस्टम",eqUnavailable:"इस डिवाइस पर इक्वलाइज़र उपलब्ध नहीं है।",queue:"कतार",remove:"हटाएँ",st_playing:"चल रहा है",st_paused:"रुका हुआ",st_stopped:"रुका",st_loading:"लोड हो रहा है",st_error:"त्रुटि",ready:"चलाने के लिए तैयार",volume:"वॉल्यूम",seek:"स्थान बदलें","library":"लाइब्रेरी","lyrics":"बोल","settings":"सेटिंग्स","search":"खोजें","playlists":"प्लेलिस्ट","radio":"रेडियो","history":"इतिहास","k_all":"सभी","k_tracks":"ट्रैक","k_albums":"एल्बम","k_artists":"कलाकार","k_playlists":"प्लेलिस्ट","k_podcasts":"पॉडकास्ट","k_stations":"स्टेशन","topResult":"शीर्ष परिणाम","nothing":"यहाँ कुछ नहीं","artistMix":"कलाकार मिक्स","podcastOnHost":"पॉडकास्ट: डिवाइस पर खोलें","addQueue":"कतार में जोड़ें","playNext":"अगला चलाएँ","crossfade":"क्रॉसफ़ेड","gapless":"बिना अंतराल","normalize":"आवाज़ सामान्य करें","quality":"गुणवत्ता","output":"आउटपुट","systemOutput":"सिस्टम आउटपुट","speed":"एपिसोड की गति","privateSession":"निजी सत्र","on":"चालू","off":"बंद","notSaved":"सहेजा नहीं गया। फिर से कोशिश करें।","noLyrics":"इस ट्रैक के बोल नहीं हैं","more":"और","dontRecommend":"सुझाव न दें","addToPlaylist":"किसी प्लेलिस्ट में जोड़ें…","report":"समस्या की रिपोर्ट करें…","banned":"इसे फिर से नहीं सुझाया जाएगा","added":"जोड़ा गया","reported":"धन्यवाद, रिपोर्ट किया गया।","saveQueue":"कतार को प्लेलिस्ट के रूप में सहेजें","save":"सहेजें","saved":"सहेजा गया","pairCode":"पेयरिंग कोड","codeExpired":"वह कोड समाप्त हो गया। डिवाइस पर दिखा नया कोड डालें।","moveUp":"ऊपर ले जाएँ","moveDown":"नीचे ले जाएँ","queueChanged":"कतार बदल गई। फिर से कोशिश करें।","eqp_flat":"सपाट","eqp_bass-boost":"बास बढ़ाएँ","eqp_bass-reducer":"बास घटाएँ","eqp_treble-boost":"ट्रेबल बढ़ाएँ","eqp_vocal":"आवाज़","eqp_rock":"रॉक","eqp_pop":"पॉप","eqp_jazz":"जैज़","eqp_classical":"शास्त्रीय","eqp_electronic":"इलेक्ट्रॉनिक"},
+  es: {private:"Sesión privada: no se registra nada",clearQueue:"Vaciar cola",live:"EN DIRECTO",reconnecting:"Reconectando…",addFav:"Añadir a favoritos",removeFav:"Quitar de favoritos",copyLink:"Copiar enlace",linkCopied:"Enlace copiado",copyFailed:"No se pudo copiar el enlace",likeFailed:"No se pudo guardar el me gusta",like:"Me gusta",unlike:"Quitar me gusta",pairIntro:"Introduce el código de 6 dígitos que aparece en tu dispositivo para vincular tu teléfono como control remoto.",pair:"Vincular",pairing:"Vinculando…",enterCode:"Introduce el código de 6 dígitos.",tooMany:"Demasiados intentos — espera un minuto e inténtalo de nuevo.",invalidCode:"Código no válido. Comprueba la pantalla e inténtalo de nuevo.",errorRetry:"Error {n}. Inténtalo de nuevo.",networkErr:"Error de red. Asegúrate de estar en la misma Wi-Fi.",sessionExpired:"La sesión expiró — vincula de nuevo.",notPlaying:"Sin reproducción",prev:"Anterior",playPause:"Reproducir / Pausa",next:"Siguiente",repeatOff:"Repetir: no",repeatOne:"Repetir: uno",repeatAll:"Repetir: todo",shuffle:"Aleatorio",shuffleOn:"Aleatorio: sí",sleep:"Sueño",sleepEnd:"Sueño: fin de la canción",sleepMin:"Sueño: {n} min",equalizer:"Ecualizador",eqOn:"EQ: sí",eqOff:"EQ: no",monoOn:"Mono: sí",monoOff:"Mono: no",preset:"Preajuste",preamp:"Preamplificador",custom:"Personalizado",eqUnavailable:"Ecualizador no disponible en este dispositivo.",queue:"Cola",remove:"Eliminar",st_playing:"reproduciendo",st_paused:"en pausa",st_stopped:"detenido",st_loading:"cargando",st_error:"error",ready:"Listo para reproducir",volume:"Volumen",seek:"Buscar","library":"Biblioteca","lyrics":"Letras","settings":"Ajustes","search":"Buscar","playlists":"Playlists","radio":"Radio","history":"Historial","k_all":"Todo","k_tracks":"Canciones","k_albums":"Álbumes","k_artists":"Artistas","k_playlists":"Playlists","k_podcasts":"Podcasts","k_stations":"Emisoras","topResult":"Mejor resultado","nothing":"Nada aquí","artistMix":"Mix del artista","podcastOnHost":"Podcast: ábrelo en el dispositivo","addQueue":"Añadir a la cola","playNext":"Reproducir a continuación","crossfade":"Fundido","gapless":"Sin pausas","normalize":"Normalizar volumen","quality":"Calidad","output":"Salida","systemOutput":"Salida del sistema","speed":"Velocidad de episodios","privateSession":"Sesión privada","on":"Sí","off":"No","notSaved":"No se guardó. Inténtalo de nuevo.","noLyrics":"No hay letra para esta canción","more":"Más","dontRecommend":"No recomendar","addToPlaylist":"Añadir a una playlist…","report":"Informar de un problema…","banned":"No se volverá a recomendar","added":"Añadida","reported":"Gracias, informado.","saveQueue":"Guardar cola como playlist","save":"Guardar","saved":"Guardado","pairCode":"Código de emparejamiento","codeExpired":"El código caducó. Introduce el nuevo que muestra el dispositivo.","moveUp":"Subir","moveDown":"Bajar","queueChanged":"La cola cambió. Inténtalo de nuevo.","eqp_flat":"Plano","eqp_bass-boost":"Más graves","eqp_bass-reducer":"Menos graves","eqp_treble-boost":"Más agudos","eqp_vocal":"Voz","eqp_rock":"Rock","eqp_pop":"Pop","eqp_jazz":"Jazz","eqp_classical":"Clásica","eqp_electronic":"Electrónica"},
+  fr: {private:"Session privée : rien n'est enregistré",clearQueue:"Vider la file",live:"EN DIRECT",reconnecting:"Reconnexion…",addFav:"Ajouter aux favoris",removeFav:"Retirer des favoris",copyLink:"Copier le lien",linkCopied:"Lien copié",copyFailed:"Impossible de copier le lien",likeFailed:"Le j'aime n'a pas été pris en compte",like:"J'aime",unlike:"Je n'aime plus",pairIntro:"Saisissez le code à 6 chiffres affiché sur votre appareil pour associer votre téléphone comme télécommande.",pair:"Associer",pairing:"Association…",enterCode:"Saisissez le code à 6 chiffres.",tooMany:"Trop de tentatives — attendez une minute et réessayez.",invalidCode:"Code invalide. Vérifiez l'écran et réessayez.",errorRetry:"Erreur {n}. Réessayez.",networkErr:"Erreur réseau. Vérifiez que vous êtes sur le même Wi-Fi.",sessionExpired:"Session expirée — associez à nouveau.",notPlaying:"Aucune lecture",prev:"Précédent",playPause:"Lecture / Pause",next:"Suivant",repeatOff:"Répéter : non",repeatOne:"Répéter : un",repeatAll:"Répéter : tout",shuffle:"Aléatoire",shuffleOn:"Aléatoire : oui",sleep:"Veille",sleepEnd:"Veille : fin du titre",sleepMin:"Veille : {n} min",equalizer:"Égaliseur",eqOn:"EQ : oui",eqOff:"EQ : non",monoOn:"Mono : oui",monoOff:"Mono : non",preset:"Préréglage",preamp:"Préampli",custom:"Personnalisé",eqUnavailable:"Égaliseur indisponible sur cet appareil.",queue:"File d’attente",remove:"Retirer",st_playing:"en lecture",st_paused:"en pause",st_stopped:"arrêté",st_loading:"chargement",st_error:"erreur",ready:"Prêt à lire",volume:"Volume",seek:"Position","library":"Bibliothèque","lyrics":"Paroles","settings":"Réglages","search":"Rechercher","playlists":"Playlists","radio":"Radio","history":"Historique","k_all":"Tout","k_tracks":"Titres","k_albums":"Albums","k_artists":"Artistes","k_playlists":"Playlists","k_podcasts":"Podcasts","k_stations":"Stations","topResult":"Meilleur résultat","nothing":"Rien ici","artistMix":"Mix de l'artiste","podcastOnHost":"Podcast : ouvrez-le sur l'appareil","addQueue":"Ajouter à la file","playNext":"Lire ensuite","crossfade":"Fondu enchaîné","gapless":"Sans blanc","normalize":"Normaliser le volume","quality":"Qualité","output":"Sortie","systemOutput":"Sortie du système","speed":"Vitesse des épisodes","privateSession":"Session privée","on":"Oui","off":"Non","notSaved":"Non enregistré. Réessayez.","noLyrics":"Pas de paroles pour ce titre","more":"Plus","dontRecommend":"Ne pas recommander","addToPlaylist":"Ajouter à une playlist…","report":"Signaler un problème…","banned":"Ne sera plus recommandé","added":"Ajouté","reported":"Merci, signalé.","saveQueue":"Enregistrer la file comme playlist","save":"Enregistrer","saved":"Enregistré","pairCode":"Code d'appairage","codeExpired":"Ce code a expiré. Saisissez le nouveau affiché sur l'appareil.","moveUp":"Monter","moveDown":"Descendre","queueChanged":"La file a changé. Réessayez.","eqp_flat":"Neutre","eqp_bass-boost":"Plus de basses","eqp_bass-reducer":"Moins de basses","eqp_treble-boost":"Plus d'aigus","eqp_vocal":"Voix","eqp_rock":"Rock","eqp_pop":"Pop","eqp_jazz":"Jazz","eqp_classical":"Classique","eqp_electronic":"Électronique"},
+  ar: {private:"جلسة خاصة: لا يُسجَّل شيء",clearQueue:"مسح قائمة الانتظار",live:"مباشر",reconnecting:"جارٍ إعادة الاتصال…",addFav:"إضافة إلى المفضلة",removeFav:"إزالة من المفضلة",copyLink:"نسخ الرابط",linkCopied:"تم نسخ الرابط",copyFailed:"تعذّر نسخ الرابط",likeFailed:"تعذّر تسجيل الإعجاب",like:"إعجاب",unlike:"إلغاء الإعجاب",pairIntro:"أدخل الرمز المكوّن من 6 أرقام الظاهر على جهازك لإقران هاتفك كجهاز تحكم عن بُعد.",pair:"إقران",pairing:"جارٍ الإقران…",enterCode:"أدخل الرمز المكوّن من 6 أرقام.",tooMany:"محاولات كثيرة جدًا — انتظر دقيقة ثم أعد المحاولة.",invalidCode:"رمز غير صالح. تحقق من الشاشة وأعد المحاولة.",errorRetry:"خطأ {n}. أعد المحاولة.",networkErr:"خطأ في الشبكة. تأكد من أنك على نفس شبكة Wi-Fi.",sessionExpired:"انتهت الجلسة — يرجى الإقران من جديد.",notPlaying:"لا يوجد تشغيل",prev:"السابق",playPause:"تشغيل / إيقاف مؤقت",next:"التالي",repeatOff:"تكرار: إيقاف",repeatOne:"تكرار: واحد",repeatAll:"تكرار: الكل",shuffle:"تشغيل عشوائي",shuffleOn:"عشوائي: تشغيل",sleep:"النوم",sleepEnd:"النوم: نهاية الأغنية",sleepMin:"النوم: {n} د",equalizer:"موازن الصوت",eqOn:"EQ: تشغيل",eqOff:"EQ: إيقاف",monoOn:"أحادي: تشغيل",monoOff:"أحادي: إيقاف",preset:"إعداد مسبق",preamp:"تضخيم مسبق",custom:"مخصص",eqUnavailable:"موازن الصوت غير متاح على هذا الجهاز.",queue:"قائمة التشغيل",remove:"إزالة",st_playing:"قيد التشغيل",st_paused:"متوقف مؤقتًا",st_stopped:"متوقف",st_loading:"جارٍ التحميل",st_error:"خطأ",ready:"جاهز للتشغيل",volume:"مستوى الصوت",seek:"الموضع","library":"المكتبة","lyrics":"الكلمات","settings":"الإعدادات","search":"بحث","playlists":"قوائم التشغيل","radio":"الراديو","history":"السجل","k_all":"الكل","k_tracks":"المقاطع","k_albums":"الألبومات","k_artists":"الفنانون","k_playlists":"قوائم التشغيل","k_podcasts":"البودكاست","k_stations":"المحطات","topResult":"أفضل نتيجة","nothing":"لا شيء هنا","artistMix":"مزيج الفنان","podcastOnHost":"بودكاست: افتحه على الجهاز","addQueue":"إضافة إلى قائمة الانتظار","playNext":"تشغيل التالي","crossfade":"التلاشي المتداخل","gapless":"دون فواصل","normalize":"توحيد مستوى الصوت","quality":"الجودة","output":"الإخراج","systemOutput":"إخراج النظام","speed":"سرعة الحلقات","privateSession":"جلسة خاصة","on":"تشغيل","off":"إيقاف","notSaved":"لم يُحفظ. حاول مجددًا.","noLyrics":"لا توجد كلمات لهذا المقطع","more":"المزيد","dontRecommend":"لا تقترحه","addToPlaylist":"إضافة إلى قائمة تشغيل…","report":"الإبلاغ عن مشكلة…","banned":"لن يُقترح مجددًا","added":"تمت الإضافة","reported":"شكرًا، تم الإبلاغ.","saveQueue":"حفظ قائمة الانتظار كقائمة تشغيل","save":"حفظ","saved":"تم الحفظ","pairCode":"رمز الاقتران","codeExpired":"انتهت صلاحية الرمز. أدخل الرمز الجديد الظاهر على جهازك.","moveUp":"نقل لأعلى","moveDown":"نقل لأسفل","queueChanged":"تغيّرت قائمة الانتظار. حاول مجددًا.","eqp_flat":"مستوٍ","eqp_bass-boost":"تعزيز الجهير","eqp_bass-reducer":"تقليل الجهير","eqp_treble-boost":"تعزيز الحدة","eqp_vocal":"صوتي","eqp_rock":"روك","eqp_pop":"بوب","eqp_jazz":"جاز","eqp_classical":"كلاسيكي","eqp_electronic":"إلكتروني"},
+  ru: {private:"Приватный сеанс: ничего не записывается",clearQueue:"Очистить очередь",live:"ЭФИР",reconnecting:"Переподключение…",addFav:"Добавить в избранное",removeFav:"Убрать из избранного",copyLink:"Копировать ссылку",linkCopied:"Ссылка скопирована",copyFailed:"Не удалось скопировать ссылку",likeFailed:"Не удалось отметить",like:"Нравится",unlike:"Убрать из любимых",pairIntro:"Введите 6-значный код, показанный на устройстве, чтобы подключить телефон как пульт.",pair:"Подключить",pairing:"Подключение…",enterCode:"Введите 6-значный код.",tooMany:"Слишком много попыток — подождите минуту и повторите.",invalidCode:"Неверный код. Проверьте экран и повторите.",errorRetry:"Ошибка {n}. Повторите.",networkErr:"Ошибка сети. Убедитесь, что вы в той же сети Wi-Fi.",sessionExpired:"Сеанс истёк — подключитесь заново.",notPlaying:"Не воспроизводится",prev:"Предыдущий",playPause:"Воспроизвести / Пауза",next:"Следующий",repeatOff:"Повтор: выкл",repeatOne:"Повтор: один",repeatAll:"Повтор: все",shuffle:"Перемешать",shuffleOn:"Перемешать: вкл",sleep:"Сон",sleepEnd:"Сон: конец трека",sleepMin:"Сон: {n} мин",equalizer:"Эквалайзер",eqOn:"EQ: вкл",eqOff:"EQ: выкл",monoOn:"Моно: вкл",monoOff:"Моно: выкл",preset:"Пресет",preamp:"Предусиление",custom:"Свой",eqUnavailable:"Эквалайзер недоступен на этом устройстве.",queue:"Очередь",remove:"Удалить",st_playing:"воспроизведение",st_paused:"пауза",st_stopped:"остановлено",st_loading:"загрузка",st_error:"ошибка",ready:"Готово к воспроизведению",volume:"Громкость",seek:"Перемотка","library":"Медиатека","lyrics":"Тексты","settings":"Настройки","search":"Поиск","playlists":"Плейлисты","radio":"Радио","history":"История","k_all":"Всё","k_tracks":"Треки","k_albums":"Альбомы","k_artists":"Исполнители","k_playlists":"Плейлисты","k_podcasts":"Подкасты","k_stations":"Станции","topResult":"Лучший результат","nothing":"Здесь ничего нет","artistMix":"Микс исполнителя","podcastOnHost":"Подкаст: откройте на устройстве","addQueue":"В очередь","playNext":"Играть следующим","crossfade":"Плавный переход","gapless":"Без пауз","normalize":"Выравнивать громкость","quality":"Качество","output":"Вывод","systemOutput":"Системный вывод","speed":"Скорость выпусков","privateSession":"Приватный сеанс","on":"Вкл.","off":"Выкл.","notSaved":"Не сохранено. Попробуйте ещё раз.","noLyrics":"Для этого трека нет текста","more":"Ещё","dontRecommend":"Не рекомендовать","addToPlaylist":"Добавить в плейлист…","report":"Сообщить о проблеме…","banned":"Больше не будет рекомендоваться","added":"Добавлено","reported":"Спасибо, сообщение отправлено.","saveQueue":"Сохранить очередь как плейлист","save":"Сохранить","saved":"Сохранено","pairCode":"Код сопряжения","codeExpired":"Код истёк. Введите новый с экрана устройства.","moveUp":"Выше","moveDown":"Ниже","queueChanged":"Очередь изменилась. Попробуйте ещё раз.","eqp_flat":"Ровный","eqp_bass-boost":"Больше баса","eqp_bass-reducer":"Меньше баса","eqp_treble-boost":"Больше высоких","eqp_vocal":"Вокал","eqp_rock":"Рок","eqp_pop":"Поп","eqp_jazz":"Джаз","eqp_classical":"Классика","eqp_electronic":"Электроника"},
+  he: {private:"סשן פרטי: שום דבר לא נרשם",clearQueue:"ניקוי התור",live:"LIVE",reconnecting:"מתחבר מחדש…",addFav:"הוספה למועדפים",removeFav:"הסרה מהמועדפים",copyLink:"העתקת קישור",linkCopied:"הקישור הועתק",copyFailed:"לא ניתן להעתיק את הקישור",likeFailed:"הלייק לא עבר",like:"לייק",unlike:"ביטול לייק",pairIntro:"יש להזין את הקוד בן 6 הספרות שמוצג במכשיר כדי לצמד את הטלפון כשלט.",pair:"צימוד",pairing:"מצמד…",enterCode:"יש להזין את הקוד בן 6 הספרות.",tooMany:"יותר מדי ניסיונות — יש להמתין דקה ולנסות שוב.",invalidCode:"קוד לא תקין. יש לבדוק את המסך ולנסות שוב.",errorRetry:"שגיאה {n}. יש לנסות שוב.",networkErr:"שגיאת רשת. יש לוודא שהמכשירים מחוברים לאותה רשת Wi-Fi.",sessionExpired:"פג תוקף הסשן — יש לצמד שוב.",notPlaying:"לא מתנגן",prev:"הקודם",playPause:"השמעה / השהיה",next:"הבא",repeatOff:"חזרה: כבויה",repeatOne:"חזרה: שיר אחד",repeatAll:"חזרה: הכול",shuffle:"ערבוב",shuffleOn:"ערבוב: פעיל",sleep:"שינה",sleepEnd:"שינה: סוף השיר",sleepMin:"שינה: {n} דק׳",equalizer:"אקולייזר",eqOn:"אקולייזר: פעיל",eqOff:"אקולייזר: כבוי",monoOn:"מונו: פעיל",monoOff:"מונו: כבוי",preset:"הגדרה קבועה",preamp:"הגברה מוקדמת",custom:"מותאם אישית",eqUnavailable:"האקולייזר לא זמין במכשיר הזה.",queue:"תור",remove:"הסרה",st_playing:"מתנגן",st_paused:"מושהה",st_stopped:"נעצר",st_loading:"טוען",st_error:"שגיאה",ready:"מוכן להשמעה",volume:"עוצמת שמע",seek:"דילוג למיקום","library":"ספרייה","lyrics":"מילים","settings":"הגדרות","search":"חיפוש","playlists":"רשימות השמעה","radio":"רדיו","history":"היסטוריה","k_all":"הכול","k_tracks":"שירים","k_albums":"אלבומים","k_artists":"אמנים","k_playlists":"רשימות השמעה","k_podcasts":"פודקאסטים","k_stations":"תחנות","topResult":"התוצאה המובילה","nothing":"אין כאן כלום","artistMix":"מיקס של האמן","podcastOnHost":"פודקאסט: פתח אותו במכשיר","addQueue":"הוסף לתור","playNext":"השמע הבא","crossfade":"מעבר הדרגתי","gapless":"ללא הפסקות","normalize":"איזון עוצמה","quality":"איכות","output":"פלט","systemOutput":"פלט המערכת","speed":"מהירות פרקים","privateSession":"סשן פרטי","on":"פועל","off":"כבוי","notSaved":"לא נשמר. נסה שוב.","noLyrics":"אין מילים לשיר הזה","more":"עוד","dontRecommend":"אל תמליץ","addToPlaylist":"הוסף לרשימת השמעה…","report":"דווח על בעיה…","banned":"לא יומלץ שוב","added":"נוסף","reported":"תודה, דווח.","saveQueue":"שמור תור כרשימת השמעה","save":"שמור","saved":"נשמר","pairCode":"קוד צימוד","codeExpired":"תוקף הקוד פג. הזן את הקוד החדש שמוצג במכשיר.","moveUp":"הזז למעלה","moveDown":"הזז למטה","queueChanged":"התור השתנה. נסה שוב.","eqp_flat":"שטוח","eqp_bass-boost":"הגברת בס","eqp_bass-reducer":"הפחתת בס","eqp_treble-boost":"הגברת טרבל","eqp_vocal":"קולי","eqp_rock":"רוק","eqp_pop":"פופ","eqp_jazz":"ג'אז","eqp_classical":"קלאסי","eqp_electronic":"אלקטרוני"},
+  sq: {private:"Seancë private: asgjë nuk regjistrohet",clearQueue:"Pastro radhën",live:"DREJTPËRDREJT",reconnecting:"Po rilidhet…",addFav:"Shto te të preferuarat",removeFav:"Hiq nga të preferuarat",copyLink:"Kopjo lidhjen",linkCopied:"Lidhja u kopjua",copyFailed:"Lidhja nuk u kopjua",likeFailed:"Pëlqimi nuk u regjistrua",like:"Pëlqej",unlike:"Hiq pëlqimin",pairIntro:"Shkruani kodin 6-shifror që shfaqet në pajisjen tuaj për ta çiftuar telefonin si telekomandë.",pair:"Çifto",pairing:"Po çiftohet…",enterCode:"Shkruani kodin 6-shifror.",tooMany:"Shumë përpjekje — prisni një minutë dhe provoni përsëri.",invalidCode:"Kod i pavlefshëm. Kontrolloni ekranin dhe provoni përsëri.",errorRetry:"Gabim {n}. Provoni përsëri.",networkErr:"Gabim rrjeti. Sigurohuni që jeni në të njëjtin Wi-Fi.",sessionExpired:"Seanca skadoi — ju lutemi çiftoni përsëri.",notPlaying:"Nuk po luhet",prev:"E mëparshmja",playPause:"Luaj / Pauzë",next:"Tjetra",repeatOff:"Përsëritja: joaktive",repeatOne:"Përsëritja: një",repeatAll:"Përsëritja: të gjitha",shuffle:"Përziej",shuffleOn:"Përzierja: aktive",sleep:"Gjumi",sleepEnd:"Gjumi: fundi i këngës",sleepMin:"Gjumi: {n} min",equalizer:"Barazuesi",eqOn:"Barazuesi: aktiv",eqOff:"Barazuesi: joaktiv",monoOn:"Mono: aktiv",monoOff:"Mono: joaktiv",preset:"Paracaktimi",preamp:"Paraamplifikatori",custom:"E personalizuar",eqUnavailable:"Barazuesi nuk është i disponueshëm në këtë pajisje.",queue:"Radha",remove:"Hiq",st_playing:"po luhet",st_paused:"në pauzë",st_stopped:"ndalur",st_loading:"po ngarkohet",st_error:"gabim",ready:"Gati për luajtje",volume:"Volumi",seek:"Zhvendos","library":"Biblioteka","lyrics":"Tekstet","settings":"Cilësimet","search":"Kërko","playlists":"Listat","radio":"Radio","history":"Historiku","k_all":"Të gjitha","k_tracks":"Këngë","k_albums":"Albume","k_artists":"Artistë","k_playlists":"Lista","k_podcasts":"Podkaste","k_stations":"Stacione","topResult":"Rezultati kryesor","nothing":"Asgjë këtu","artistMix":"Miks i artistit","podcastOnHost":"Podkast: hape në pajisje","addQueue":"Shto në radhë","playNext":"Luaje më pas","crossfade":"Kalim i butë","gapless":"Pa ndërprerje","normalize":"Barazo volumin","quality":"Cilësia","output":"Dalja","systemOutput":"Dalja e sistemit","speed":"Shpejtësia e episodeve","privateSession":"Seancë private","on":"Aktiv","off":"Joaktiv","notSaved":"Nuk u ruajt. Provo përsëri.","noLyrics":"Nuk ka tekst për këtë këngë","more":"Më shumë","dontRecommend":"Mos e rekomando","addToPlaylist":"Shto në një listë…","report":"Raporto një problem…","banned":"Nuk do të rekomandohet më","added":"U shtua","reported":"Faleminderit, u raportua.","saveQueue":"Ruaj radhën si listë","save":"Ruaj","saved":"U ruajt","pairCode":"Kodi i çiftimit","codeExpired":"Kodi skadoi. Fut kodin e ri që shfaqet në pajisje.","moveUp":"Lëviz lart","moveDown":"Lëviz poshtë","queueChanged":"Radha ndryshoi. Provo përsëri.","eqp_flat":"I sheshtë","eqp_bass-boost":"Më shumë bas","eqp_bass-reducer":"Më pak bas","eqp_treble-boost":"Më shumë të larta","eqp_vocal":"Vokal","eqp_rock":"Rock","eqp_pop":"Pop","eqp_jazz":"Xhaz","eqp_classical":"Klasik","eqp_electronic":"Elektronik"},
+  de: {private:"Private Sitzung: Es wird nichts aufgezeichnet",clearQueue:"Warteschlange leeren",live:"LIVE",reconnecting:"Verbindung wird wiederhergestellt…",addFav:"Zu Favoriten hinzufügen",removeFav:"Aus Favoriten entfernen",copyLink:"Link kopieren",linkCopied:"Link kopiert",copyFailed:"Link konnte nicht kopiert werden",likeFailed:"„Gefällt mir“ wurde nicht übernommen",like:"Gefällt mir",unlike:"Gefällt mir nicht mehr",pairIntro:"Gib den 6-stelligen Code ein, der auf deinem Gerät angezeigt wird, um dein Smartphone als Fernbedienung zu koppeln.",pair:"Koppeln",pairing:"Wird gekoppelt…",enterCode:"Gib den 6-stelligen Code ein.",tooMany:"Zu viele Versuche — warte eine Minute und versuche es erneut.",invalidCode:"Ungültiger Code. Überprüfe die Anzeige und versuche es erneut.",errorRetry:"Fehler {n}. Versuche es erneut.",networkErr:"Netzwerkfehler. Stelle sicher, dass du im selben WLAN-Netzwerk bist.",sessionExpired:"Sitzung abgelaufen — bitte erneut koppeln.",notPlaying:"Keine Wiedergabe",prev:"Vorherige",playPause:"Abspielen / Pausieren",next:"Weiter",repeatOff:"Wiederholen: aus",repeatOne:"Wiederholen: ein Song",repeatAll:"Wiederholen: alle",shuffle:"Zufallswiedergabe",shuffleOn:"Zufallswiedergabe: an",sleep:"Sleep-Timer",sleepEnd:"Sleep-Timer: Ende des Songs",sleepMin:"Sleep-Timer: {n} Min.",equalizer:"Equalizer",eqOn:"EQ: an",eqOff:"EQ: aus",monoOn:"Mono: an",monoOff:"Mono: aus",preset:"Voreinstellung",preamp:"Vorverstärkung",custom:"Benutzerdefiniert",eqUnavailable:"Equalizer auf diesem Gerät nicht verfügbar.",queue:"Warteschlange",remove:"Entfernen",st_playing:"wird abgespielt",st_paused:"pausiert",st_stopped:"gestoppt",st_loading:"wird geladen",st_error:"Fehler",ready:"Bereit zur Wiedergabe",volume:"Lautstärke",seek:"Spulen","library":"Mediathek","lyrics":"Songtexte","settings":"Einstellungen","search":"Suche","playlists":"Playlists","radio":"Radio","history":"Verlauf","k_all":"Alle","k_tracks":"Titel","k_albums":"Alben","k_artists":"Künstler","k_playlists":"Playlists","k_podcasts":"Podcasts","k_stations":"Sender","topResult":"Top-Ergebnis","nothing":"Nichts gefunden","artistMix":"Künstler-Mix","podcastOnHost":"Podcast: auf dem Gerät öffnen","addQueue":"Zur Warteschlange","playNext":"Als Nächstes","crossfade":"Überblenden","gapless":"Lückenlos","normalize":"Lautstärke angleichen","quality":"Qualität","output":"Ausgabe","systemOutput":"Systemausgabe","speed":"Episodentempo","privateSession":"Private Sitzung","on":"An","off":"Aus","notSaved":"Nicht gespeichert. Erneut versuchen.","noLyrics":"Kein Songtext für diesen Titel","more":"Mehr","dontRecommend":"Nicht empfehlen","addToPlaylist":"Zu einer Playlist…","report":"Problem melden…","banned":"Wird nicht mehr empfohlen","added":"Hinzugefügt","reported":"Danke, gemeldet.","saveQueue":"Warteschlange als Playlist speichern","save":"Speichern","saved":"Gespeichert","pairCode":"Kopplungscode","codeExpired":"Der Code ist abgelaufen. Gib den neuen vom Gerät ein.","moveUp":"Nach oben","moveDown":"Nach unten","queueChanged":"Die Warteschlange hat sich geändert. Erneut versuchen.","eqp_flat":"Neutral","eqp_bass-boost":"Mehr Bass","eqp_bass-reducer":"Weniger Bass","eqp_treble-boost":"Mehr Höhen","eqp_vocal":"Gesang","eqp_rock":"Rock","eqp_pop":"Pop","eqp_jazz":"Jazz","eqp_classical":"Klassik","eqp_electronic":"Elektronisch"},
 };
-var LANG = (navigator.language || 'en').slice(0, 2).toLowerCase();
+var LANG = (navigator.language || 'en').slice(0, 2).toLowerCase().replace('iw', 'he');
 if (!I18N[LANG]) LANG = 'en';
 function t(k) { return (I18N[LANG] && I18N[LANG][k]) || I18N.en[k] || k; }
 function tf(k) {
@@ -334,7 +408,7 @@ var seekBox = document.querySelector('.seek');
 var seekSlider = $('seek'), timePos = $('time-pos'), timeDur = $('time-dur');
 var playpauseBtn = $('playpause-btn'), playpauseIcon = $('playpause-icon'), prevBtn = $('prev-btn'), nextBtn = $('next-btn');
 var volSlider = $('volume-slider'), repeatBtn = $('repeat-btn'), repeatBadge = $('repeat-badge'), shuffleBtn = $('shuffle-btn');
-var likeBtn = $('like-btn'), likeIcon = $('like-icon');
+var likeBtn = $('like-btn'), likeIcon = $('like-icon'), privateMark = $('private-mark');
 var linkBtn = $('link-btn'), msgLine = $('msg'), msgTimer = null;
 // One line under the title for a few seconds: a copied link, a refused like.
 function showMsg(text) {
@@ -365,6 +439,7 @@ function showControls() {
   pairView.style.display = 'none';
   ctrlView.classList.add('shown');
   startStateUpdates();
+  readHost();
 }
 
 // ---- Pairing ----
@@ -395,7 +470,12 @@ function doPair() {
     body: JSON.stringify({ code: code })
   }).then(function (r) {
     if (r.status === 429) { setPairError(t('tooMany')); pairIdle(); return null; }
-    if (r.status === 401 || r.status === 404) { setPairError(t('invalidCode')); pairIdle(); codeInput.select(); return null; }
+    if (r.status === 401 || r.status === 404) {
+      return r.json().catch(function () { return {}; }).then(function (b) {
+        setPairError(b && /expired/.test(b.error || '') ? t('codeExpired') : t('invalidCode'));
+        pairIdle(); codeInput.select(); return null;
+      });
+    }
     if (!r.ok) { setPairError(tf('errorRetry', r.status)); pairIdle(); return null; }
     return r.json();
   }).then(function (data) {
@@ -417,7 +497,18 @@ function doPair() {
 }
 
 // ---- API helpers ----
+// The last queue any reply carried, by its version: the stream, the poll and command replies
+// (each asked with ?since=) leave an unchanged queue out, and it is filled in from here.
+var known = { queue: [], version: 0 };
+function withQueue(st) {
+  if (!st || !st.queueVersion) return st;
+  if (st.queue == null && st.queueVersion === known.version) st.queue = known.queue;
+  else { known.queue = st.queue || []; known.version = st.queueVersion; }
+  return st;
+}
+
 function api(method, path) {
+  if (method === 'POST' && known.version) path += (path.indexOf('?') < 0 ? '?' : '&') + 'since=' + known.version;
   return fetch(path, {
     method: method,
     headers: { 'X-PurpleDisc-Session': token }
@@ -438,7 +529,7 @@ function api(method, path) {
         return Promise.reject(err);
       });
     }
-    return r.json();
+    return r.json().then(withQueue);
   });
 }
 
@@ -455,33 +546,36 @@ function startStateUpdates() {
 
   var source = new EventSource('/events?session=' + encodeURIComponent(token));
   eventSource = source;
-  // The stream leaves the queue out while queueVersion is unchanged; keep the last one it sent.
-  var queue = [], queueVersion = 0;
 
   source.addEventListener('state', function (e) {
     if (eventSource !== source) return;
     try {
-      var st = JSON.parse(e.data);
-      if (st.queue === undefined && st.queueVersion && st.queueVersion === queueVersion) st.queue = queue;
-      queue = st.queue || [];
-      queueVersion = st.queueVersion || 0;
-      applyState(st);
+      applyState(withQueue(JSON.parse(e.data)));
     } catch (_) {
       // A malformed event is skipped; the next snapshot recovers.
     }
   });
-  source.onopen = function () { if (eventSource === source) clearEventConnectTimer(); };
+  source.onopen = function () { if (eventSource === source) { clearEventConnectTimer(); streamRetryMs = 15000; } };
   source.onerror = function () { fallbackToPolling(source); };
   // A connection can stay in CONNECTING without an error on some networks.
   eventConnectTimer = setTimeout(function () { fallbackToPolling(source); }, 5000);
 }
 
+// The stream is tried again while polling, each wait twice the last (up to 5 min).
+var streamRetryMs = 15000, streamRetryTimer = null;
 function fallbackToPolling(source) {
   if (eventSource !== source) return;
   source.close();
   eventSource = null;
   clearEventConnectTimer();
   startPolling();
+  if (!streamRetryTimer && window.EventSource) {
+    streamRetryTimer = setTimeout(function () {
+      streamRetryTimer = null;
+      if (document.visibilityState === 'visible' && token) startStateUpdates();
+    }, streamRetryMs);
+    streamRetryMs = Math.min(streamRetryMs * 2, 300000);
+  }
 }
 
 function clearEventConnectTimer() {
@@ -492,6 +586,7 @@ function clearEventConnectTimer() {
 
 function stopStateUpdates() {
   clearEventConnectTimer();
+  if (streamRetryTimer) { clearTimeout(streamRetryTimer); streamRetryTimer = null; }
   if (eventSource) { eventSource.close(); eventSource = null; }
   if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
   setClock(false);
@@ -503,11 +598,16 @@ function startPolling() {
   pollTimer = setInterval(poll, 1000);
 }
 
-function poll() { api('GET', '/status').then(applyState).catch(function () {}); }
+// The poll asks for the queue only when it changed (?since=).
+function poll() {
+  api('GET', '/status?since=' + known.version).then(applyState).catch(function () {});
+}
 
-// A phone that slept comes back to a fresh state stream.
+// A hidden tab stops the stream, the poll and the clock; shown again, it comes back to a fresh
+// state stream.
 document.addEventListener('visibilitychange', function () {
-  if (document.visibilityState === 'visible' && token) startStateUpdates();
+  if (document.visibilityState !== 'visible') { stopStateUpdates(); return; }
+  if (token) startStateUpdates();
 });
 
 // ---- UI update ----
@@ -520,6 +620,9 @@ function fmtTime(ms) {
 function setFill(slider, pct) { slider.style.setProperty('--pct', pct + '%'); }
 // A write only when the text changes: the state arrives every second.
 function setText(el, s) { if (el.textContent !== s) el.textContent = s; }
+// The state is applied every second: an attribute or property is written only when it changes.
+function setAttr(el, name, v) { if (el.getAttribute(name) !== v) el.setAttribute(name, v); }
+function setProp(el, name, v) { if (el[name] !== v) el[name] = v; }
 
 // The stream sends the position once a second; while playing, the page counts on from it.
 var posBase = 0, posAt = 0, posDur = 0, posRunning = false, clockTimer = null;
@@ -541,42 +644,27 @@ function setClock(running) {
   else if (!running && clockTimer) { clearInterval(clockTimer); clockTimer = null; }
 }
 
-// Capability probes use an impossible but well-formed queue index. A wired callback
-// answers 409 (or a harmless 200); an unavailable route 404/501. Controls stay hidden
-// until both optional callbacks have answered.
-var QUEUE_PROBE_INDEX = 2147483647;
+// The queue's controls follow the host's /whoami commands (queueJump, queueRemove); they
+// stay hidden until it has answered, and a route that then answers 404/501 hides its control.
 
-function probeQueueCapability(path) {
-  return api('POST', path).then(function (st) {
-    applyState(st);
-    return true;
-  }).catch(function (err) {
-    if (err && err.status === 409) return true;
-    if (err && (err.status === 404 || err.status === 501)) return false;
-    return null; // transient/unknown failure: retry without hiding support
-  });
-}
-
+// What the host's queue allows (jump, remove), from its /whoami capabilities.
 function probeQueueCapabilities() {
   if (!token || queueProbeInFlight || queueProbeRetryTimer ||
       (queueCapabilities.jump !== null && queueCapabilities.remove !== null)) return;
   queueProbeInFlight = true;
-  Promise.all([
-    queueCapabilities.jump === null ? probeQueueCapability('/queue/jump?i=' + QUEUE_PROBE_INDEX) : Promise.resolve(queueCapabilities.jump),
-    queueCapabilities.remove === null ? probeQueueCapability('/queue/remove?i=' + QUEUE_PROBE_INDEX) : Promise.resolve(queueCapabilities.remove)
-  ]).then(function (results) {
-    if (results[0] !== null) queueCapabilities.jump = results[0];
-    if (results[1] !== null) queueCapabilities.remove = results[1];
+  api('GET', '/whoami').then(function (w) {
+    var cmds = (w && Array.isArray(w.commands)) ? w.commands : [];
+    queueCapabilities.jump = cmds.indexOf('queueJump') >= 0;
+    queueCapabilities.remove = cmds.indexOf('queueRemove') >= 0;
     queueProbeInFlight = false;
     queueRenderKey = '';
-    if (queueCapabilities.jump === null || queueCapabilities.remove === null) {
-      queueProbeRetryTimer = setTimeout(function() {
-        queueProbeRetryTimer = null;
-        probeQueueCapabilities();
-      }, 5000);
-      return;
-    }
     renderQueue(currentState);
+  }).catch(function () {
+    queueProbeInFlight = false;
+    queueProbeRetryTimer = setTimeout(function () {
+      queueProbeRetryTimer = null;
+      probeQueueCapabilities();
+    }, 5000);
   });
 }
 
@@ -608,17 +696,18 @@ function renderQueue(st) {
   }
 
   var current = queueIndexOf(st);
-  // A versioned queue is compared by its version, not by serializing it every second.
-  var key = (st.queueVersion || JSON.stringify(queue)) + ':' + current + ':' + queueCapabilities.jump + ':' + queueCapabilities.remove;
+  // A versioned queue is compared by its version, not by serializing it every second; the
+  // playing row is not in the key: a track change moves its mark (markCurrentRow).
+  var key = (st.queueVersion || JSON.stringify(queue)) + ':' + queueCapabilities.jump + ':' + queueCapabilities.remove;
   queuePanel.classList.add('open');
-  if (key === queueRenderKey) return;
+  if (key === queueRenderKey) { markCurrentRow(current); return; }
 
   var oldScrollTop = queueList.scrollTop;
   var frag = document.createDocumentFragment();
   queue.forEach(function (track, index) {
     track = track || {};
     var row = document.createElement('div');
-    row.className = 'queue-row' + (index === current ? ' current' : '');
+    row.className = 'queue-row';
 
     var jump = document.createElement(queueCapabilities.jump ? 'button' : 'div');
     if (queueCapabilities.jump) jump.type = 'button';
@@ -634,10 +723,19 @@ function renderQueue(st) {
       artist.textContent = track.artist;
       jump.appendChild(artist);
     }
-    if (queueCapabilities.jump) {
-      jump.addEventListener('click', function () { runQueueAction('/queue/jump?i=' + index, 'jump'); });
-    }
+    if (queueCapabilities.jump) jump.dataset.jump = index;
+    row.dataset.id = track.id || '';
     row.appendChild(jump);
+    if (hostCan('queueMove')) { // move up and down
+      [['↑', -1, 'moveUp'], ['↓', 1, 'moveDown']].forEach(function (m) {
+        var mv = document.createElement('button');
+        mv.type = 'button'; mv.className = 'queue-move'; mv.textContent = m[0];
+        mv.title = t(m[2]); mv.setAttribute('aria-label', t(m[2]) + ': ' + title.textContent);
+        if (index + m[1] < 0 || index + m[1] >= queue.length) mv.disabled = true;
+        mv.dataset.move = index; mv.dataset.to = index + m[1];
+        row.appendChild(mv);
+      });
+    }
 
     if (queueCapabilities.remove) {
       var remove = document.createElement('button');
@@ -646,10 +744,7 @@ function renderQueue(st) {
       remove.appendChild(icon('i-close'));
       remove.title = t('remove');
       remove.setAttribute('aria-label', t('remove') + ': ' + title.textContent);
-      remove.addEventListener('click', function (e) {
-        e.stopPropagation();
-        runQueueAction('/queue/remove?i=' + index, 'remove');
-      });
+      remove.dataset.remove = index;
       row.appendChild(remove);
     }
     frag.appendChild(row);
@@ -659,18 +754,42 @@ function renderQueue(st) {
   queueList.appendChild(frag);
   queueList.scrollTop = oldScrollTop;
   queueRenderKey = key;
-  // The current row comes into view when it changes.
-  if (current !== shownIndex && current >= 0 && queueList.children[current]) {
-    queueList.children[current].scrollIntoView({block: 'nearest'});
+  shownIndex = -2; // the rows are new: mark and show the current one
+  markCurrentRow(current);
+}
+
+// The playing row marked, the one before not; it comes into view when it changes.
+function markCurrentRow(current) {
+  if (current === shownIndex) return;
+  var rows = queueList.children;
+  if (shownIndex >= 0 && rows[shownIndex]) rows[shownIndex].classList.remove('current');
+  if (current >= 0 && rows[current]) {
+    rows[current].classList.add('current');
+    rows[current].scrollIntoView({block: 'nearest'});
   }
   shownIndex = current;
 }
+
+// One listener for every row's jump and remove (data-jump, data-remove: the row's index).
+queueList.addEventListener('click', function (e) {
+  var el = e.target.closest('[data-jump],[data-remove],[data-move]');
+  if (!el) return;
+  // The row's track goes with its index: a queue another device edited meanwhile answers 409.
+  var id = encodeURIComponent((el.closest('.queue-row') || {dataset: {}}).dataset.id || '');
+  if (el.dataset.move !== undefined) runQueueAction('/queue/move?from=' + el.dataset.move + '&to=' + el.dataset.to + '&id=' + id, 'move');
+  else if (el.dataset.remove !== undefined) runQueueAction('/queue/remove?i=' + el.dataset.remove + '&id=' + id, 'remove');
+  else runQueueAction('/queue/jump?i=' + el.dataset.jump + '&id=' + id, 'jump');
+});
+
+// Clear queue: the playing track and those before it stay.
+$('queue-clear').addEventListener('click', function () { runQueueAction('/queue/clear', 'clear'); });
 
 function runQueueAction(path, capability) {
   api('POST', path).then(function (st) {
     queueCapabilities[capability] = true;
     applyState(st);
   }).catch(function (err) {
+    if (err && err.status === 409) { showMsg(t('queueChanged')); return; }
     if (err && (err.status === 404 || err.status === 501)) {
       queueCapabilities[capability] = false;
       queueRenderKey = '';
@@ -720,19 +839,19 @@ function applyState(st) {
   var caps = st.capabilities;
   var refuses = function (a) { return !ready && !!caps && caps.indexOf(a) < 0; };
   var refusal = ready ? '' : (st.refusal || '');
-  seekSlider.disabled = posDur <= 0 || ready || st.canSeek === false;
-  seekBox.hidden = live; // a station has no position: LIVE where the times were
+  setProp(seekSlider, 'disabled', posDur <= 0 || ready || st.canSeek === false);
+  setProp(seekBox, 'hidden', live); // a station has no position: LIVE where the times were
   setClock(st.state === 'playing' && !ready && posDur > 0);
   renderPos();
   setText(timeDur, fmtTime(posDur));
 
   // Play / pause
   var playing = st.state === 'playing' || st.state === 'loading';
-  playpauseIcon.setAttribute('href', playing ? '#i-pause' : '#i-play');
+  setAttr(playpauseIcon, 'href', playing ? '#i-pause' : '#i-play');
 
   // The stream's chip, the engine's text (/status codec), its format the tooltip.
   setText(formatChip, ready ? '' : (st.codec || ''));
-  formatChip.title = st.format || '';
+  setProp(formatChip, 'title', st.format || '');
   setText(stateBadge, live ? (st.reconnecting ? t('reconnecting') : (st.state === 'paused' ? t('live') + ' · ' + stateLabel('paused') : t('live'))) : ready ? t('ready') : (st.state && st.state !== 'playing' ? stateLabel(st.state) : ''));
 
   // Volume
@@ -746,36 +865,40 @@ function applyState(st) {
   var rep = st.repeat || 'off';
   repeatBtn.classList.toggle('on', rep !== 'off');
   setText(repeatBadge, rep === 'one' ? '1' : '');
-  repeatBtn.title = rep === 'one' ? t('repeatOne') : (rep === 'all' ? t('repeatAll') : t('repeatOff'));
-  repeatBtn.setAttribute('aria-label', repeatBtn.title);
+  setProp(repeatBtn, 'title', rep === 'one' ? t('repeatOne') : (rep === 'all' ? t('repeatAll') : t('repeatOff')));
+  setAttr(repeatBtn, 'aria-label', repeatBtn.title);
 
+  // The private session's mark: nothing the host plays is recorded.
+  setProp(privateMark, 'hidden', !st.private);
   // The heart, when the host says whether the track is liked.
   var liked = st.liked;
-  likeBtn.hidden = typeof liked !== 'boolean' || !st.track;
+  setProp(likeBtn, 'hidden', typeof liked !== 'boolean' || !st.track);
   likeBtn.classList.toggle('on', !!liked);
-  likeIcon.setAttribute('href', liked ? '#i-heart-fill' : '#i-heart');
-  likeBtn.title = refuses('like') ? (liked ? t('removeFav') : t('addFav')) : (liked ? t('unlike') : t('like'));
-  likeBtn.setAttribute('aria-label', likeBtn.title);
-  likeBtn.setAttribute('aria-pressed', liked ? 'true' : 'false');
+  setAttr(likeIcon, 'href', liked ? '#i-heart-fill' : '#i-heart');
+  setProp(likeBtn, 'title', refuses('like') ? (liked ? t('removeFav') : t('addFav')) : (liked ? t('unlike') : t('like')));
+  setAttr(likeBtn, 'aria-label', likeBtn.title);
+  setAttr(likeBtn, 'aria-pressed', liked ? 'true' : 'false');
   // Copy link, when the host gives the item's link.
-  linkBtn.hidden = !(st.track && st.track.link);
-  linkBtn.title = t('copyLink');
-  linkBtn.setAttribute('aria-label', linkBtn.title);
+  setProp(linkBtn, 'hidden', !(st.track && st.track.link));
+  setProp(linkBtn, 'title', t('copyLink'));
+  setAttr(linkBtn, 'aria-label', linkBtn.title);
 
   // Shuffle and repeat: disabled for what the engine refuses them (a station), its line the title.
-  shuffleBtn.disabled = refuses('shuffle');
-  repeatBtn.disabled = refuses('repeat');
+  setProp(shuffleBtn, 'disabled', refuses('shuffle'));
+  setProp(repeatBtn, 'disabled', refuses('repeat'));
   shuffleBtn.classList.toggle('on', !!st.shuffle && !shuffleBtn.disabled);
-  shuffleBtn.title = shuffleBtn.disabled ? refusal : st.shuffle ? t('shuffleOn') : t('shuffle');
-  if (repeatBtn.disabled) repeatBtn.title = refusal;
-  shuffleBtn.setAttribute('aria-pressed', st.shuffle ? 'true' : 'false');
+  setProp(shuffleBtn, 'title', shuffleBtn.disabled ? refusal : st.shuffle ? t('shuffleOn') : t('shuffle'));
+  if (repeatBtn.disabled) setProp(repeatBtn, 'title', refusal);
+  setAttr(shuffleBtn, 'aria-pressed', st.shuffle ? 'true' : 'false');
 
   // Sleep timer
   sleepBtn.classList.toggle('on', !!st.sleepActive);
-  sleepBtn.setAttribute('aria-pressed', st.sleepActive ? 'true' : 'false');
+  setAttr(sleepBtn, 'aria-pressed', st.sleepActive ? 'true' : 'false');
   setText(sleepLabel, st.sleepActive && st.sleepEndOfTrack ? t('sleepEnd')
     : st.sleepActive ? tf('sleepMin', Math.max(1, Math.round((st.sleepRemainingMs || 0) / 60000))) : t('sleep'));
 
+  setProp($('acts-btn'), 'hidden', !hostCan('track') || !st.track);
+  if ($('lyr-panel').classList.contains('open')) loadLyrics();
   renderQueue(st);
 }
 
@@ -800,13 +923,25 @@ seekSlider.addEventListener('change', function () {
 });
 
 // ---- Volume ----
+// The percent shows while dragged; a double click goes back to 100% (the curve is cubic: 80% is
+// already -6 dB).
+var volPct = $('volume-pct');
 volSlider.addEventListener('input', function () {
   volumeActive = true;
-  setFill(volSlider, parseInt(this.value, 10));
+  var p = parseInt(this.value, 10);
+  setFill(volSlider, p);
+  volPct.textContent = (p / 100).toLocaleString(navigator.language, { style: 'percent' });
+  volPct.classList.add('on');
 });
 volSlider.addEventListener('change', function () {
+  volPct.classList.remove('on');
   var v = parseInt(this.value, 10) / 100;
   api('POST', '/volume?v=' + v.toFixed(4)).then(function (st) { volumeActive = false; applyState(st); }).catch(function () { volumeActive = false; });
+});
+volSlider.addEventListener('dblclick', function () {
+  volSlider.value = 100;
+  setFill(volSlider, 100);
+  volSlider.dispatchEvent(new Event('change'));
 });
 
 // ---- Repeat (off, all, one) and shuffle ----
@@ -901,7 +1036,8 @@ function buildEQPresets(presets) {
   presets.forEach(function (name) {
     var o = document.createElement('option');
     o.value = name;
-    o.textContent = name.replace(/-/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+    var label = t('eqp_' + name);
+    o.textContent = label !== 'eqp_' + name ? label : name.replace(/-/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); });
     eqPreset.appendChild(o);
   });
   // "custom" shows after a band was moved by hand; it cannot be picked.
@@ -979,10 +1115,204 @@ eqPreamp.addEventListener('change', function () {
   api('POST', '/eq?preamp=' + this.value).then(applyEQ).catch(function () {});
 });
 
+// ---- What the host offers beyond playback (/whoami commands) ----
+var hostCmds = [];
+function hostCan(c) { return hostCmds.indexOf(c) >= 0; }
+function readHost() {
+  api('GET', '/whoami').then(function (w) {
+    hostCmds = (w && Array.isArray(w.commands)) ? w.commands : [];
+    setProp($('lib-btn'), 'hidden', false);
+    setProp($('lyr-btn'), 'hidden', !hostCan('lyrics'));
+    setProp($('set-btn'), 'hidden', !hostCan('settings'));
+    setProp($('queue-clear'), 'hidden', !hostCan('queueClear'));
+    setProp($('queue-save'), 'hidden', !hostCan('save'));
+    setProp($('acts-btn'), 'hidden', !hostCan('track') || !(currentState && currentState.track));
+    queueRenderKey = ''; // the move buttons follow the commands
+    renderQueue(currentState);
+  }).catch(function () {});
+}
+function postJSON(path, obj) {
+  return fetch(path, { method: 'POST', headers: { 'X-PurpleDisc-Session': token, 'Content-Type': 'application/json' }, body: JSON.stringify(obj) })
+    .then(function (r) { return r.ok ? r.json() : Promise.reject(r); });
+}
+function opt(sel, value, label) { var o = document.createElement('option'); o.value = value; o.textContent = label; sel.appendChild(o); return o; }
+function toggleCard(btn, panel, onOpen) {
+  var open = panel.classList.toggle('open');
+  btn.classList.toggle('on', open);
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (open && onOpen) onOpen();
+}
+
+// ---- Library: search (every kind, the top result, podcasts, stations), playlists, radio, history ----
+var libPanel = $('lib-panel'), libList = $('lib-list'), libQ = $('lib-q'), libKind = $('lib-kind'), libTab = 'search', libLast = null;
+['all', 'tracks', 'albums', 'artists', 'playlists', 'podcasts', 'stations'].forEach(function (k) { opt(libKind, k, t('k_' + k)); });
+function libRow(r) {
+  var row = document.createElement('div'); row.className = 'lib-row';
+  var open = document.createElement('button'); open.type = 'button'; open.className = 'lib-open';
+  var a = document.createElement('span'); a.className = 'queue-track-title'; a.textContent = r.title || '—'; open.appendChild(a);
+  if (r.sub) { var b = document.createElement('span'); b.className = 'queue-track-artist'; b.textContent = r.sub; open.appendChild(b); }
+  if (r.play) open.addEventListener('click', function () { send(r.play); });
+  else open.disabled = true;
+  row.appendChild(open);
+  if (r.track) {
+    [['+', 0, 'addQueue'], ['⤵', 1, 'playNext']].forEach(function (x) {
+      var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'lib-act'; btn.textContent = x[0];
+      btn.title = t(x[2]); btn.setAttribute('aria-label', t(x[2]) + ': ' + (r.title || ''));
+      btn.addEventListener('click', function () { send('/queue/add?id=' + encodeURIComponent(r.track) + '&next=' + x[1]); showMsg(t(x[2])); });
+      row.appendChild(btn);
+    });
+  }
+  return row;
+}
+function libShow(groups) {
+  libList.textContent = '';
+  var any = false;
+  groups.forEach(function (g) {
+    if (!g.rows.length) return;
+    any = true;
+    if (g.title) { var s = document.createElement('div'); s.className = 'lib-sec'; s.textContent = g.title; libList.appendChild(s); }
+    g.rows.forEach(function (r) { libList.appendChild(libRow(r)); });
+  });
+  if (!any) { var e = document.createElement('div'); e.className = 'lib-empty'; e.textContent = t('nothing'); libList.appendChild(e); }
+}
+function artists(a) { return (a || []).map(function (x) { return x.Name; }).join(', '); }
+function trackRows(ts) { return (ts || []).map(function (x) { return { title: x.Name, sub: artists(x.Artists), play: '/play/track?id=' + x.ID, track: x.ID }; }); }
+function libSearch() {
+  var q = libQ.value.trim();
+  if (!q) return;
+  var kind = libKind.value;
+  var asks = [api('GET', '/search?q=' + encodeURIComponent(q)).catch(function () { return {}; })];
+  asks.push(hostCan('find') && kind === 'all' ? api('GET', '/find?kind=top&q=' + encodeURIComponent(q)).catch(function () { return {}; }) : Promise.resolve({}));
+  asks.push(hostCan('find') && (kind === 'all' || kind === 'podcasts') ? api('GET', '/find?kind=podcasts&q=' + encodeURIComponent(q)).catch(function () { return {}; }) : Promise.resolve({}));
+  asks.push(hostCan('find') && (kind === 'all' || kind === 'stations') ? api('GET', '/find?kind=stations&q=' + encodeURIComponent(q)).catch(function () { return []; }) : Promise.resolve([]));
+  Promise.all(asks).then(function (res) {
+    var r = res[0] || {}, top = res[1] || {}, pods = (res[2] && res[2].podcasts) || [], sts = Array.isArray(res[3]) ? res[3] : [];
+    var want = function (k) { return kind === 'all' || kind === k; };
+    var groups = [];
+    if (top && top.id && kind === 'all') {
+      var play = { track: '/play/track?id=', album: '/play/album?id=', playlist: '/play/playlist?id=', artist: '/play/mix/artist?id=' }[top.type];
+      groups.push({ title: t('topResult'), rows: [{ title: top.title, sub: top.subtitle, play: play ? play + top.id : '', track: top.type === 'track' ? top.id : '' }] });
+    }
+    if (want('tracks')) groups.push({ title: t('k_tracks'), rows: trackRows(r.Tracks) });
+    if (want('albums')) groups.push({ title: t('k_albums'), rows: (r.Albums || []).map(function (x) { return { title: x.Name, sub: artists(x.Artists), play: '/play/album?id=' + x.ID }; }) });
+    if (want('artists')) groups.push({ title: t('k_artists'), rows: (r.Artists || []).map(function (x) { return { title: x.Name, sub: t('artistMix'), play: '/play/mix/artist?id=' + x.ID }; }) });
+    if (want('playlists')) groups.push({ title: t('k_playlists'), rows: (r.Playlists || []).map(function (x) { return { title: x.Name, sub: x.Owner, play: '/play/playlist?id=' + x.ID }; }) });
+    if (want('podcasts')) groups.push({ title: t('k_podcasts'), rows: pods.map(function (x) { return { title: x.name, sub: t('podcastOnHost') }; }) });
+    if (want('stations')) groups.push({ title: t('k_stations'), rows: sts.map(function (x) { return { title: x.name, sub: x.country || '', play: x.playable ? '/play/station?id=' + encodeURIComponent(x.id) : '' }; }) });
+    libShow(groups);
+  });
+}
+function libOpen(tab) {
+  libTab = tab;
+  libPanel.querySelectorAll('[data-tab]').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
+  setProp($('lib-search'), 'hidden', tab !== 'search');
+  libList.textContent = '';
+  if (tab === 'search') { if (libQ.value.trim()) libSearch(); libQ.focus(); return; }
+  if (tab === 'playlists') api('GET', '/playlists').then(function (r) {
+    libShow([{ rows: ((r && r.playlists) || []).map(function (x) { return { title: x.Name, sub: x.Owner, play: '/play/playlist?id=' + x.ID }; }) }]);
+  }).catch(function () { libShow([]); });
+  if (tab === 'radio') api('GET', '/stations').then(function (sts) {
+    libShow([{ rows: (Array.isArray(sts) ? sts : []).map(function (x) { return { title: x.name, sub: x.country || '', play: '/play/station?id=' + encodeURIComponent(x.id) }; }) }]);
+  }).catch(function () { libShow([]); });
+  if (tab === 'history') api('GET', '/history/recent?n=50').then(function (es) {
+    libShow([{ rows: (Array.isArray(es) ? es : []).filter(function (e) { return e.trackId && (!e.kind || e.kind === 'track'); }).map(function (e) {
+      return { title: e.title, sub: e.artist, play: '/play/track?id=' + e.trackId, track: e.trackId };
+    }) }]);
+  }).catch(function () { libShow([]); });
+}
+libPanel.querySelectorAll('[data-tab]').forEach(function (b) { b.addEventListener('click', function () { libOpen(b.dataset.tab); }); });
+libQ.addEventListener('keydown', function (e) { if (e.key === 'Enter') libSearch(); });
+libKind.addEventListener('change', libSearch);
+$('lib-btn').addEventListener('click', function () { toggleCard($('lib-btn'), libPanel, function () { libOpen(libTab); }); });
+
+// ---- Settings: crossfade, gapless, normalization, quality, output, episode speed, private session ----
+var setRows = $('set-rows');
+function setRow(label, el) { var row = document.createElement('label'); row.className = 'set-row'; var s = document.createElement('span'); s.textContent = label; row.appendChild(s); row.appendChild(el); setRows.appendChild(row); }
+function setSelect(key, value, choices) {
+  var sel = document.createElement('select');
+  choices.forEach(function (c) { opt(sel, JSON.stringify(c[0]), c[1]); });
+  sel.value = JSON.stringify(value);
+  if (sel.selectedIndex < 0) opt(sel, JSON.stringify(value), String(value)).selected = true;
+  sel.addEventListener('change', function () { var ch = {}; ch[key] = JSON.parse(sel.value); postJSON('/settings', ch).then(renderSettings).catch(function () { showMsg(t('notSaved')); }); });
+  return sel;
+}
+function renderSettings(s) {
+  setRows.textContent = '';
+  var onOff = [[true, t('on')], [false, t('off')]];
+  setRow(t('crossfade'), setSelect('crossfadeMs', s.crossfadeMs, [[0, t('off')], [3000, '3 s'], [6000, '6 s'], [12000, '12 s']]));
+  setRow(t('gapless'), setSelect('gapless', !!s.gapless, onOff));
+  setRow(t('normalize'), setSelect('normalize', !!s.normalize, onOff));
+  setLine(s.normalizeLine);
+  setRow(t('quality'), setSelect('quality', s.quality, [[0, 'MP3 128'], [1, 'MP3 320'], [2, 'FLAC']]));
+  if (Array.isArray(s.devices) && s.devices.length) setRow(t('output'), setSelect('device', s.device || '', [['', t('systemOutput')]].concat(s.devices.map(function (d) { return [d.id, d.name]; }))));
+  setRow(t('speed'), setSelect('speed', s.speed || 1, [[0.5, '0.5×'], [0.75, '0.75×'], [1, '1×'], [1.25, '1.25×'], [1.5, '1.5×'], [2, '2×']]));
+  setRow(t('privateSession'), setSelect('private', !!s.private, onOff));
+  if (s.autoplayLabel) { setRow(s.autoplayLabel, setSelect('autoplay', !!s.autoplay, onOff)); setLine(s.autoplayLine); }
+  // The playing track's loudness and the player's volume, as its track details say them.
+  setLine(s.loudnessLine);
+  setLine(s.volumeLine);
+}
+function setLine(text) {
+  if (!text) return;
+  var d = document.createElement('div'); d.className = 'set-line'; d.textContent = text; setRows.appendChild(d);
+}
+$('set-btn').addEventListener('click', function () { toggleCard($('set-btn'), $('set-panel'), function () { api('GET', '/settings').then(renderSettings).catch(function () {}); }); });
+
+// ---- Lyrics of what plays, the current line marked ----
+var lyrLines = $('lyr-lines'), lyrFor = '', lyrSynced = [];
+function loadLyrics() {
+  var id = currentState.track && currentState.track.id;
+  if (!id || id === lyrFor) return;
+  lyrFor = id; lyrSynced = []; lyrLines.textContent = '';
+  api('GET', '/lyrics').then(function (l) {
+    if (lyrFor !== id) return;
+    lyrSynced = l.isSynced ? l.synced : [];
+    var lines = l.isSynced ? l.synced.map(function (x) { return x.text; }) : (l.plain || '').split('\n');
+    if (!lines.join('').trim()) lines = [t('noLyrics')];
+    lines.forEach(function (s) { var d = document.createElement('div'); d.textContent = s || ' '; lyrLines.appendChild(d); });
+  }).catch(function () { lyrLines.textContent = t('noLyrics'); });
+}
+function markLyric() {
+  if (!$('lyr-panel').classList.contains('open') || !lyrSynced.length) return;
+  var pos = posBase + (currentState.state === 'playing' ? performance.now() - posAt : 0), at = -1;
+  for (var i = 0; i < lyrSynced.length && lyrSynced[i].timeMs <= pos; i++) at = i;
+  var rows = lyrLines.children;
+  for (var j = 0; j < rows.length; j++) rows[j].className = j === at ? 'now' : (j < at ? 'past' : '');
+  if (rows[at] && rows[at].dataset.shown !== '1') { rows[at].dataset.shown = '1'; rows[at].scrollIntoView({ block: 'center' }); }
+}
+setInterval(markLyric, 300);
+$('lyr-btn').addEventListener('click', function () { toggleCard($('lyr-btn'), $('lyr-panel'), function () { lyrFor = ''; loadLyrics(); }); });
+
+// ---- The playing track's actions: don't recommend, add to a playlist, report a problem ----
+var actsPanel = $('acts-panel'), actAdd = $('act-add'), actReport = $('act-report');
+$('acts-btn').addEventListener('click', function () {
+  var open = actsPanel.classList.toggle('open');
+  $('acts-btn').setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (!open) return;
+  actAdd.textContent = ''; opt(actAdd, '', t('addToPlaylist'));
+  api('GET', '/playlists').then(function (r) { ((r && r.playlists) || []).forEach(function (p) { opt(actAdd, p.ID, p.Name); }); }).catch(function () {});
+  actReport.textContent = ''; opt(actReport, '', t('report'));
+  api('GET', '/problems?lang=' + LANG).then(function (ps) { (Array.isArray(ps) ? ps : []).forEach(function (p) { opt(actReport, p.code, p.label); }); }).catch(function () {});
+});
+function trackAction(what, arg, done) {
+  api('POST', '/track/action?do=' + what + (arg ? '&arg=' + encodeURIComponent(arg) : '')).then(function () { showMsg(done); actsPanel.classList.remove('open'); })
+    .catch(function (err) { showMsg((err && err.reason) || t('notSaved')); });
+}
+$('act-ban').addEventListener('click', function () { trackAction('dontRecommend', '', t('banned')); });
+actAdd.addEventListener('change', function () { if (actAdd.value) trackAction('addToPlaylist', actAdd.value, t('added')); });
+actReport.addEventListener('change', function () { if (actReport.value) trackAction('report', actReport.value, t('reported')); });
+
+// ---- Queue: save it as a playlist ----
+$('queue-save').addEventListener('click', function () {
+  var title = window.prompt(t('saveQueue'));
+  if (!title || !title.trim()) return;
+  api('POST', '/queue/save?title=' + encodeURIComponent(title.trim())).then(function () { showMsg(t('saved')); }).catch(function () { showMsg(t('notSaved')); });
+});
+
 // ---- Static text ----
 function applyStaticI18n() {
   document.documentElement.lang = LANG;
-  if (LANG === 'ar') document.documentElement.dir = 'rtl';
+  if (LANG === 'ar' || LANG === 'he') document.documentElement.dir = 'rtl';
   $('pair-intro').textContent = t('pairIntro');
   pairBtn.textContent = t('pair');
   prevBtn.title = t('prev'); prevBtn.setAttribute('aria-label', t('prev'));
@@ -996,9 +1326,22 @@ function applyStaticI18n() {
   eqMonoBtn.textContent = t('monoOff');
   eqPreset.title = t('preset');
   queueTitle.textContent = t('queue');
+  $('queue-clear').textContent = t('clearQueue');
+  privateMark.setAttribute('aria-label', t('private'));
+  privateMark.innerHTML = '<title>' + t('private') + '</title><use href="#i-eye-off"/>';
   volSlider.setAttribute('aria-label', t('volume'));
   seekSlider.setAttribute('aria-label', t('seek'));
   document.querySelector('.eq-preamp-row label').textContent = t('preamp');
+  codeInput.setAttribute('aria-label', t('pairCode'));
+  $('lib-label').textContent = t('library'); $('lyr-label').textContent = t('lyrics'); $('set-label').textContent = t('settings');
+  $('lyr-title').textContent = t('lyrics'); $('set-title').textContent = t('settings');
+  libPanel.querySelectorAll('[data-tab]').forEach(function (b) { b.textContent = t(b.dataset.tab); });
+  libQ.setAttribute('aria-label', t('search')); libQ.placeholder = t('search');
+  libKind.setAttribute('aria-label', t('k_all'));
+  $('acts-btn').title = t('more'); $('acts-btn').setAttribute('aria-label', t('more'));
+  $('act-ban').textContent = t('dontRecommend');
+  actAdd.setAttribute('aria-label', t('addToPlaylist')); actReport.setAttribute('aria-label', t('report'));
+  $('queue-save').textContent = t('save'); $('queue-save').title = t('saveQueue');
 }
 
 // ---- Init ----

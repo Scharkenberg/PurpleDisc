@@ -1,16 +1,15 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
-/// Recently played tracks + local listening stats (last 30 days). The history
-/// log is machine-local (it never leaves the device); rows play by track id.
+/// Recently played tracks, with a filter and a sort (the engine's), and the way to the stats.
+/// The history log is machine-local (it never leaves the device); rows play by track id.
 struct HistoryView: View {
     @EnvironmentObject private var player: PlayerController
 
     @State private var recent: [HistoryEntry] = []
-    @State private var stats = HistoryStats(topTracks: [], topArtists: [], totalSeconds: 0)
+    @State private var shown: [HistoryEntry]?
     @State private var isLoading = true
-
-    /// Number of days the stats summarize (matches the section title).
-    private static let statsDays = 30
+    @State private var exportCSV: CSVFile?
 
     private static let relative: RelativeDateTimeFormatter = {
         let f = RelativeDateTimeFormatter()
@@ -20,82 +19,57 @@ struct HistoryView: View {
 
     var body: some View {
         Group {
-            if isLoading && recent.isEmpty && stats.topTracks.isEmpty {
+            if isLoading && recent.isEmpty {
                 ProgressView()
-            } else if recent.isEmpty && stats.topTracks.isEmpty && stats.topArtists.isEmpty {
+            } else if recent.isEmpty {
                 ContentUnavailableMessage(
                     systemImage: "clock.arrow.circlepath", title: "Nothing here yet",
                     message: String(localized: "Tracks you play will show up here.")
                 )
             } else {
                 List {
-                    if stats.totalSeconds > 0 {
-                        Section {
-                            HStack {
-                                Label("Last \(Self.statsDays) days", systemImage: "clock")
-                                    .foregroundStyle(.secondary)
-                                Spacer()
-                                Text(Self.durationText(stats.totalSeconds))
-                                    .font(.inter(.headline))
-                                    .foregroundStyle(Palette.accent)
-                            }
+                    ForEach(shown ?? recent) { entry in
+                        Button {
+                            replay(entry, in: shown ?? recent)
+                        } label: {
+                            recentRow(entry)
                         }
-                    }
-
-                    if !recent.isEmpty {
-                        Section("Recently played") {
-                            ForEach(recent) { entry in
-                                Button {
-                                    replay(entry)
-                                } label: {
-                                    recentRow(entry)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-
-                    if !stats.topTracks.isEmpty {
-                        Section("Top Tracks · \(Self.statsDays) days") {
-                            ForEach(Array(stats.topTracks.prefix(20).enumerated()), id: \.element.id) { index, stat in
-                                Button {
-                                    player.play(stat.asTrack)
-                                } label: {
-                                    statTrackRow(stat, rank: index + 1)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-
-                    if !stats.topArtists.isEmpty {
-                        Section("Top Artists · \(Self.statsDays) days") {
-                            ForEach(Array(stats.topArtists.prefix(20).enumerated()), id: \.element.id) { index, stat in
-                                statArtistRow(stat, rank: index + 1)
-                            }
-                        }
+                        .buttonStyle(.plain)
                     }
                 }
                 .listStyle(.plain)
             }
         }
+        .modifier(ListArrange(list: "history", filter: { [recent] text, sort in await Engine.filterRows("history", text, sort, recent) { e in e.trackId } }, shown: $shown,
+                                  rowsKey: "\(recent.count)\u{1}\(recent.first?.trackId ?? "")"))
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink { StatsView() } label: { Label("Stats", systemImage: "chart.bar") }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    Task { exportCSV = CSVFile(text: await Engine.historyCSV()) }
+                } label: {
+                    Label(Engine.text("exportHistory"), systemImage: "square.and.arrow.up")
+                }
+            }
+        }
+        // The whole history as a CSV file, saved where the user picks.
+        .fileExporter(isPresented: Binding(get: { exportCSV != nil }, set: { if !$0 { exportCSV = nil } }),
+                      document: exportCSV, contentType: .commaSeparatedText, defaultFilename: "purpledisc-history") { _ in }
         .navigationTitle("Recently played")
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .refreshable { await load() }
     }
 
-    /// History rows other than episodes: episodes replay through the podcast player, so
-    /// they're excluded from the queue built for a tapped song or station.
-    private var trackEntries: [HistoryEntry] { recent.filter { !$0.isEpisode } }
-
-    /// Replay a history row: an episode routes to the podcast player; a song or a
-    /// station starts a queue of the recent ones at the tapped one, each as its kind.
-    private func replay(_ entry: HistoryEntry) {
+    /// Replay a history row: an episode routes to the podcast player; a song or a station
+    /// starts a queue of the shown ones (episodes left out) at the tapped one, each as its kind.
+    private func replay(_ entry: HistoryEntry, in rows: [HistoryEntry]) {
         if entry.isEpisode {
             player.playEpisode(entry.asEpisode)
         } else {
-            let entries = trackEntries
+            let entries = rows.filter { !$0.isEpisode }
             let start = entries.firstIndex(of: entry) ?? 0
             player.playQueue(entries.map(\.asTrack), startAt: start)
         }
@@ -121,53 +95,22 @@ struct HistoryView: View {
         .contentShape(Rectangle())
     }
 
-    private func statTrackRow(_ stat: HistoryTrackStat, rank: Int) -> some View {
-        HStack(spacing: 12) {
-            Text("\(rank)")
-                .font(.inter(.subheadline))
-                .foregroundStyle(.secondary)
-                .frame(width: 20, alignment: .trailing)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(stat.title).font(.inter(.body)).lineLimit(1).foregroundStyle(.primary)
-                Text(stat.artist).font(.inter(.caption)).foregroundStyle(.secondary).lineLimit(1)
-            }
-            Spacer()
-            Text("\(stat.plays)×")
-                .font(.inter(.caption))
-                .foregroundStyle(.secondary)
-        }
-        .contentShape(Rectangle())
-    }
-
-    private func statArtistRow(_ stat: HistoryArtistStat, rank: Int) -> some View {
-        HStack(spacing: 12) {
-            Text("\(rank)")
-                .font(.inter(.subheadline))
-                .foregroundStyle(.secondary)
-                .frame(width: 20, alignment: .trailing)
-            Text(stat.artist).font(.inter(.body)).lineLimit(1)
-            Spacer()
-            Text("\(stat.plays)×")
-                .font(.inter(.caption))
-                .foregroundStyle(.secondary)
-        }
-    }
-
     private func load() async {
-        isLoading = recent.isEmpty && stats.topTracks.isEmpty
-        async let recentTask = Engine.historyRecent(50)
-        async let statsTask = Engine.historyStats(sinceDays: Self.statsDays)
-        recent = await recentTask
-        stats = await statsTask
+        isLoading = recent.isEmpty
+        recent = await Engine.historyRecent(50)
         isLoading = false
     }
+}
 
-    /// "2h 5m" / "45m" / "30s" from a whole-second total.
-    private static func durationText(_ totalSec: Int64) -> String {
-        let s = max(0, totalSec)
-        let h = s / 3600, m = (s % 3600) / 60
-        if h > 0 { return String(localized: "\(Int(h))h \(Int(m))m") }
-        if m > 0 { return String(localized: "\(Int(m))m") }
-        return String(localized: "\(Int(s))s")
+/// A CSV file's text, for the save sheet (fileExporter).
+struct CSVFile: FileDocument {
+    static var readableContentTypes: [UTType] { [.commaSeparatedText] }
+    var text: String
+    init(text: String) { self.text = text }
+    init(configuration: ReadConfiguration) throws {
+        text = String(decoding: configuration.file.regularFileContents ?? Data(), as: UTF8.self)
+    }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: Data(text.utf8))
     }
 }

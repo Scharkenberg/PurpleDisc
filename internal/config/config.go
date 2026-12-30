@@ -95,6 +95,9 @@ type Control struct {
 	Addr        string // host:port; "" -> 127.0.0.1:7654
 	Token       string // bearer token ("" = no auth, localhost only)
 	SameAccount bool   // require a matching Deezer account when no token (LAN)
+	// RequirePairing refuses the account id alone from other machines: they send the
+	// token or pair with a code. Off by default.
+	RequirePairing bool
 }
 
 // LoadControl reads the control-API config from $PURPLEDISC_CONTROL ("1"/addr) +
@@ -110,7 +113,7 @@ func LoadControl() Control {
 		// Control is not enabled: keep Enabled false but still read the token below. The phone
 		// remote and the Connect host start a LAN server regardless and must honor a
 		// configured token.
-	case v == "1" || strings.EqualFold(v, "on") || strings.EqualFold(v, "true") || strings.EqualFold(v, "yes"):
+	case truthy(v):
 		c.Enabled = true
 	case v == "0" || strings.EqualFold(v, "off") || strings.EqualFold(v, "false") || strings.EqualFold(v, "no"):
 		c.Enabled = false
@@ -129,7 +132,41 @@ func LoadControl() Control {
 	if v := strings.TrimSpace(os.Getenv("PURPLEDISC_CONTROL_SAMEACCOUNT")); v != "" {
 		c.SameAccount = v == "1" || strings.EqualFold(v, "on") || strings.EqualFold(v, "true")
 	}
+	v = strings.TrimSpace(os.Getenv("PURPLEDISC_CONTROL_REQUIRE_PAIRING"))
+	if v == "" {
+		v = readFile(requirePairingFile)
+	}
+	c.RequirePairing = truthy(v)
 	return c
+}
+
+const requirePairingFile = "control-require-pairing.txt"
+
+// SaveRequirePairing keeps Control.RequirePairing.
+func SaveRequirePairing(on bool) error {
+	if on {
+		return WriteFile(requirePairingFile, "1")
+	}
+	return WriteFile(requirePairingFile, "")
+}
+
+// TightenPermissions takes other local accounts' access to the config and cache folders away:
+// an earlier version, or the user, may have made them readable, and they hold the sign-in, the
+// history and what was played. The files inside need nothing: a closed folder closes them. Not
+// a link (its target is someone else's); best-effort, and nothing on Windows, whose profile
+// folder is private and has no such modes.
+func TightenPermissions() {
+	dir, _ := Dir()
+	cache, _ := CacheBaseDir()
+	dirs := []string{dir, cache}
+	if home, err := os.UserHomeDir(); err == nil {
+		dirs = append(dirs, filepath.Join(home, ".config", "purpledisc")) // readFile's second place
+	}
+	for _, d := range dirs {
+		if fi, err := os.Lstat(d); err == nil && fi.IsDir() && fi.Mode().Perm()&0o077 != 0 {
+			_ = os.Chmod(d, fi.Mode().Perm()&0o700)
+		}
+	}
 }
 
 // WriteFile writes contents to a file under Dir(), creating the directory if needed.
@@ -165,7 +202,15 @@ func WriteFile(name, contents string) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmpName, filepath.Join(dir, name))
+	// Windows refuses a rename over a file another Purple Disc app has open for a moment:
+	// try again for about 200 ms before the save is lost.
+	for try := 0; try <= 20; try++ {
+		if err = os.Rename(tmpName, filepath.Join(dir, name)); err == nil {
+			return nil
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	return err
 }
 
 // SaveControlEnabled saves whether the control API starts automatically. addr is the
@@ -272,58 +317,88 @@ type EQ struct {
 // LoadEQ reads eq.json from the config dir. ok is false when the file is
 // missing or unparseable (caller falls back to defaults).
 func LoadEQ() (eq EQ, ok bool) {
-	s := readFile("eq.json")
-	if s == "" {
-		return EQ{}, false
-	}
-	if err := json.Unmarshal([]byte(s), &eq); err != nil {
+	if !loadJSON("eq.json", &eq) {
 		return EQ{}, false
 	}
 	return eq, true
 }
 
 // SaveEQ persists the equalizer state to eq.json in the config dir.
-func SaveEQ(eq EQ) error {
-	b, err := json.Marshal(eq)
+func SaveEQ(eq EQ) error { return saveJSON("eq.json", eq) }
+
+// loadJSON decodes the config file name into v: false when it is missing or does not parse.
+func loadJSON(name string, v any) bool {
+	s := readFile(name)
+	return s != "" && json.Unmarshal([]byte(s), v) == nil
+}
+
+// saveJSON writes v as the config file name (WriteFile: 0600, atomically).
+func saveJSON(name string, v any) error {
+	b, err := json.Marshal(v)
 	if err != nil {
 		return err
 	}
-	return WriteFile("eq.json", string(b))
+	return WriteFile(name, string(b))
+}
+
+// truthy reads an on/off value written by hand ("1", "on", "true", "yes").
+func truthy(v string) bool {
+	return v == "1" || strings.EqualFold(v, "on") || strings.EqualFold(v, "true") || strings.EqualFold(v, "yes")
 }
 
 // LoadWebRelease returns the web player's build number and the script it was
 // read from, as the last login left them (web-release.json); "" when none did.
 func LoadWebRelease() (bundle, release string) {
 	var r struct{ Bundle, Release string }
-	_ = json.Unmarshal([]byte(readFile("web-release.json")), &r)
+	loadJSON("web-release.json", &r)
 	return r.Bundle, r.Release
 }
 
 // SaveWebRelease keeps the web player's build number read from bundle.
 func SaveWebRelease(bundle, release string) error {
-	b, err := json.Marshal(struct{ Bundle, Release string }{bundle, release})
-	if err != nil {
-		return err
-	}
-	return WriteFile("web-release.json", string(b))
+	return saveJSON("web-release.json", struct{ Bundle, Release string }{bundle, release})
 }
 
-// maxListens bounds the listens kept for a later send (listens.json).
-const maxListens = 1000
+// LoadFamilyProfile returns the Family profile (a Deezer user id) chosen for the sign-in
+// named key (family.json; "" = the account's own profile). key is a digest of the sign-in,
+// never the ARL itself.
+func LoadFamilyProfile(key string) string {
+	var m map[string]string
+	loadJSON("family.json", &m)
+	return m[key]
+}
+
+// SaveFamilyProfile keeps id as the Family profile of the sign-in key; "" forgets it.
+func SaveFamilyProfile(key, id string) error {
+	var m map[string]string
+	loadJSON("family.json", &m)
+	if m == nil {
+		m = map[string]string{}
+	}
+	if id == "" {
+		delete(m, key)
+	} else {
+		m[key] = id
+	}
+	return saveJSON("family.json", m)
+}
+
+// MaxListens bounds the listens kept for a later send (listens.json).
+const MaxListens = 1000
 
 // LoadListens returns the listen log entries kept because they could not be
 // sent (listens.json), oldest first.
 func LoadListens() []json.RawMessage {
 	var l []json.RawMessage
-	_ = json.Unmarshal([]byte(readFile("listens.json")), &l)
+	loadJSON("listens.json", &l)
 	return l
 }
 
 // SaveListens keeps l, the listen log entries to send later, the newest
-// maxListens of them.
+// MaxListens of them.
 func SaveListens(l []json.RawMessage) error {
-	if len(l) > maxListens {
-		l = l[len(l)-maxListens:]
+	if len(l) > MaxListens {
+		l = l[len(l)-MaxListens:]
 	}
 	if len(l) == 0 {
 		l = []json.RawMessage{}
@@ -355,17 +430,48 @@ type Playback struct {
 	// AfterSearch is what follows a track played from search results: "" (or "results")
 	// the results after it in their order, "none" nothing, "radio" the track's song radio.
 	AfterSearch string `json:"afterSearch,omitempty"`
+
+	// NoAutoplay stops playback at the end of a queue; by default the last track's mix
+	// follows it.
+	NoAutoplay bool `json:"noAutoplay,omitempty"`
+
+	// Volume is the player's own volume (0 to 1), kept across starts in every app; absent
+	// until first changed (full).
+	Volume *float64 `json:"volume,omitempty"`
+
+	// SmartDownloads is how many of the newest liked tracks are kept offline (0 off); while
+	// SmartAnyNetwork is false they are fetched only on an unmetered network.
+	SmartDownloads  int  `json:"smartDownloads,omitempty"`
+	SmartAnyNetwork bool `json:"smartAnyNetwork,omitempty"`
+
+	// Exclusive opens the output device in WASAPI exclusive mode (Windows).
+	Exclusive bool `json:"exclusive,omitempty"`
+
+	// RecapDismissed lists the My Deezer Year banners closed, as "<user id>:<year>" joined by spaces.
+	RecapDismissed string `json:"recapDismissed,omitempty"`
+	// RecapMuted is My Deezer Year's Mute: the slides' music off.
+	RecapMuted bool `json:"recapMuted,omitempty"`
+
+	// LyricsOther asks LRCLIB (lrclib.net) for lyrics Deezer has none of for a track or the offer.
+	LyricsOther bool `json:"lyricsOther,omitempty"`
+
+	// ListSorts is each list's sort (engine.ListSorts), as "<list key>=<sort>" joined by spaces;
+	// a list in its own order is left out. A string keeps Playback comparable.
+	ListSorts string `json:"listSorts,omitempty"`
+
+	// NotificationsSeen holds, per account, the date of the newest notification shown, as
+	// "<user id>=<date>" joined by spaces.
+	NotificationsSeen string `json:"notificationsSeen,omitempty"`
 }
 
 // LoadPlayback reads playback.json. When it is missing, the TUI's older files
 // (quality.txt, gapless.txt, crossfade.txt, replaygain.txt) are migrated into it once.
 // ok is false when there is nothing to read or it does not parse.
 func LoadPlayback() (pb Playback, ok bool) {
-	s := readFile("playback.json")
-	if s == "" {
+	if readFile("playback.json") == "" {
 		return migratePlayback()
 	}
-	if json.Unmarshal([]byte(s), &pb) != nil {
+	if !loadJSON("playback.json", &pb) {
 		return Playback{}, false
 	}
 	return pb, true
@@ -408,13 +514,7 @@ func migratePlayback() (pb Playback, ok bool) {
 }
 
 // SavePlayback writes playback.json.
-func SavePlayback(pb Playback) error {
-	b, err := json.Marshal(pb)
-	if err != nil {
-		return err
-	}
-	return WriteFile("playback.json", string(b))
-}
+func SavePlayback(pb Playback) error { return saveJSON("playback.json", pb) }
 
 // playbackMu serializes UpdatePlayback's read, edit and write.
 var playbackMu sync.Mutex
@@ -425,6 +525,14 @@ var playbackMu sync.Mutex
 func UpdatePlayback(current func() Playback, edit func(*Playback)) error {
 	playbackMu.Lock()
 	defer playbackMu.Unlock()
+	// And across the apps: two editing different fields at once both keep their change.
+	if dir, err := Dir(); err == nil {
+		if err := os.MkdirAll(dir, 0o700); err == nil {
+			if unlock, err := LockFile(filepath.Join(dir, "playback.json.lock")); err == nil {
+				defer unlock()
+			}
+		}
+	}
 	pb, ok := LoadPlayback()
 	if !ok {
 		pb = current()
@@ -463,14 +571,25 @@ func (m Media) CacheMaxAge() time.Duration {
 // are clamped to 0.
 func LoadMedia() Media {
 	var m Media
-	if s := readFile("media.json"); s != "" {
-		if err := json.Unmarshal([]byte(s), &m); err != nil {
-			m = Media{}
-		}
+	if !loadJSON("media.json", &m) {
+		m = Media{}
 	}
 	m.MediaCacheMB = max(m.MediaCacheMB, 0)
 	m.MediaCacheMaxAgeDays = max(m.MediaCacheMaxAgeDays, 0)
 	return m
+}
+
+// EnsureMedia writes media.json with the defaults when there is none, so the file a user
+// may edit is there after the first start.
+func EnsureMedia() error {
+	dir, err := Dir()
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(filepath.Join(dir, "media.json")); err == nil || !os.IsNotExist(err) {
+		return err
+	}
+	return SaveMedia(LoadMedia())
 }
 
 // CacheDir is the folder the media cache goes in: MediaCacheDir, else
@@ -496,14 +615,8 @@ func (m Media) CacheStoreDir() (string, error) {
 // SaveMedia persists the media settings to media.json in the config dir,
 // clamping a negative cache size to 0 (disabled) first.
 func SaveMedia(m Media) error {
-	if m.MediaCacheMB < 0 {
-		m.MediaCacheMB = 0
-	}
-	b, err := json.Marshal(m)
-	if err != nil {
-		return err
-	}
-	return WriteFile("media.json", string(b))
+	m.MediaCacheMB = max(m.MediaCacheMB, 0)
+	return saveJSON("media.json", m)
 }
 
 // LoadDiscordAppID returns the Discord application id for Rich Presence, from
@@ -537,7 +650,7 @@ func SaveLanguage(code string) error {
 }
 
 // DefaultDownloadDir is the download folder when none is chosen: <home>/Music/PurpleDisc,
-// else <home>/Downloads/PurpleDisc, else "Purple Disc" in the working directory.
+// else <home>/Downloads/PurpleDisc, else "PurpleDisc" in the working directory.
 func DefaultDownloadDir() string {
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
 		music := filepath.Join(home, "Music")
@@ -549,14 +662,37 @@ func DefaultDownloadDir() string {
 	return "PurpleDisc"
 }
 
+// ExpandDir is a folder as typed made whole: "~" and "~/..." are the home folder and below it,
+// and a relative path is taken from the home folder, not from wherever the program started.
+func ExpandDir(p string) string {
+	p = strings.TrimSpace(p)
+	if p == "" {
+		return ""
+	}
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return p
+	}
+	switch {
+	case p == "~":
+		return home
+	case strings.HasPrefix(p, "~/") || strings.HasPrefix(p, `~\`):
+		return filepath.Join(home, p[2:])
+	case !filepath.IsAbs(p) && filepath.VolumeName(p) == "":
+		return filepath.Join(home, p)
+	}
+	return p
+}
+
 // LoadDownloadDir returns the download folder from $PURPLEDISC_DOWNLOAD_DIR, then
-// download-dir.txt, then [DefaultDownloadDir]; shared by every client.
+// download-dir.txt, then [DefaultDownloadDir]; shared by every client. "~" and a relative
+// path are taken from the home folder (ExpandDir).
 func LoadDownloadDir() string {
 	if v := strings.TrimSpace(os.Getenv("PURPLEDISC_DOWNLOAD_DIR")); v != "" {
-		return v
+		return ExpandDir(v)
 	}
 	if v := readFile("download-dir.txt"); v != "" {
-		return v
+		return ExpandDir(v)
 	}
 	return DefaultDownloadDir()
 }
@@ -575,7 +711,7 @@ func LoadAdsDisabled() bool {
 	if v == "" {
 		v = readFile("ads-disabled.txt")
 	}
-	return v == "1" || strings.EqualFold(v, "on") || strings.EqualFold(v, "true") || strings.EqualFold(v, "yes")
+	return truthy(v)
 }
 
 // SaveAdsDisabled persists the free-tier ads opt-out.
@@ -585,4 +721,36 @@ func SaveAdsDisabled(disabled bool) error {
 		v = "1"
 	}
 	return WriteFile("ads-disabled.txt", v)
+}
+
+// LoadARL is the saved Deezer session: $DEEZER_ARL first when withEnv, then arl.txt in the
+// config dir; "" when none. Every app reads it here.
+func LoadARL(withEnv bool) string {
+	if v := strings.TrimSpace(os.Getenv("DEEZER_ARL")); withEnv && v != "" {
+		return v
+	}
+	dir, err := Dir()
+	if err != nil {
+		return ""
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "arl.txt"))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(b))
+}
+
+// SaveARL writes the session to arl.txt (0600 in a 0700 dir, atomically).
+func SaveARL(arl string) error { return WriteFile("arl.txt", strings.TrimSpace(arl)+"\n") }
+
+// DeleteARL removes the saved session; none saved is not an error.
+func DeleteARL() error {
+	dir, err := Dir()
+	if err != nil {
+		return err
+	}
+	if err := os.Remove(filepath.Join(dir, "arl.txt")); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return nil
 }

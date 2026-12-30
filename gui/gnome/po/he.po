@@ -1,0 +1,1671 @@
+# he translation for Purple Disc (GNOME front-end).
+# Copyright (C) 2026 Purple Disc contributors
+# This file is distributed under the same license as the purpledisc-gnome package.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: purpledisc-gnome 4.0.0\n"
+"Report-Msgid-Bugs-To: https://github.com/Scharkenberg/PurpleDisc/issues\n"
+"POT-Creation-Date: 2026-07-03 09:29+0200\n"
+"PO-Revision-Date: 2026-12-06 12:00+0000\n"
+"Last-Translator: Purple Disc translators\n"
+"Language-Team: he\n"
+"Language: he\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n==2 ? 1 : 2);\n"
+
+#: src/main.c:495
+msgid "Explicit content"
+msgstr "תוכן בוטה"
+
+#: src/main.c:577
+msgid "Title"
+msgstr "כותרת"
+
+#: src/main.c:621
+#, c-format
+msgid "Couldn't parse response: %s"
+msgstr "לא ניתן לנתח את התגובה: %s"
+
+#: src/main.c:631 src/main.c:3811
+#, c-format
+msgid "Deezer: %s"
+msgstr "Deezer: %s"
+
+#: src/main.c:642
+#, c-format
+msgid "%u track"
+msgid_plural "%u tracks"
+msgstr[0] "%u שיר"
+msgstr[1] "%u שירים"
+msgstr[2] "%u שירים"
+
+#: src/main.c:739 src/main.c:3935 src/main.c:4114
+#, c-format
+msgid "%lld track"
+msgid_plural "%lld tracks"
+msgstr[0] "%lld שיר"
+msgstr[1] "%lld שירים"
+msgstr[2] "%lld שירים"
+
+#: src/main.c:865
+msgid "Couldn't play that track"
+msgstr "לא ניתן להשמיע את השיר הזה"
+
+#: src/main.c:1094
+msgid "Normal (MP3 128)"
+msgstr "רגילה (MP3 128)"
+
+#: src/main.c:1094
+msgid "High (MP3 320)"
+msgstr "גבוהה (MP3 320)"
+
+#: src/main.c:1094
+msgid "HiFi (FLAC)"
+msgstr "HiFi (FLAC)"
+
+#: src/main.c:1095
+#, c-format
+msgid "Audio quality: %s"
+msgstr "איכות שמע: %s"
+
+#: src/main.c:1111
+msgid "Loudness normalization enabled"
+msgstr "נרמול עוצמת השמע פעיל"
+
+#: src/main.c:1111
+msgid "Loudness normalization disabled"
+msgstr "נרמול עוצמת השמע כבוי"
+
+#: src/main.c:1121
+msgid "Gapless playback enabled"
+msgstr "השמעה ללא הפסקות פעילה"
+
+#: src/main.c:1121
+msgid "Gapless playback disabled"
+msgstr "השמעה ללא הפסקות כבויה"
+
+#: src/main.c:1135
+#, c-format
+msgid "Crossfade: %ds"
+msgstr "מעבר הדרגתי: %d שנ׳"
+
+#: src/main.c:1136
+msgid "Crossfade off"
+msgstr "מעבר הדרגתי כבוי"
+
+#: src/main.c:1152
+msgid "Sleep timer off"
+msgstr "טיימר השינה כבוי"
+
+#: src/main.c:1155
+msgid "Sleep timer: end of track"
+msgstr "טיימר שינה: סוף השיר"
+
+#: src/main.c:1158
+#, c-format
+msgid "Sleep timer: %d min"
+msgstr "טיימר שינה: %d דק׳"
+
+#: src/main.c:1169
+msgid "Couldn't switch output device"
+msgstr "לא ניתן להחליף את התקן הפלט"
+
+#: src/main.c:1173
+msgid "Output device changed"
+msgstr "התקן הפלט הוחלף"
+
+#: src/main.c:1181
+msgid "Output device"
+msgstr "התקן פלט"
+
+#: src/main.c:1204
+#, c-format
+msgid "%s (default)"
+msgstr "%s (ברירת מחדל)"
+
+#: src/main.c:1205 src/main.c:1220
+msgid "System default"
+msgstr "ברירת המחדל של המערכת"
+
+#: src/main.c:1261
+msgid "Remote control"
+msgstr "שליטה מרחוק"
+
+#: src/main.c:1264 src/main.c:1516
+msgid "Enable"
+msgstr "הפעלה"
+
+#: src/main.c:1266
+msgid "Control playback from another device"
+msgstr "שליטה בהשמעה ממכשיר אחר"
+
+#: src/main.c:1269
+msgid "Allow on local network"
+msgstr "התרה ברשת המקומית"
+
+#: src/main.c:1271
+msgid "Off restricts connections to this computer only"
+msgstr "במצב כבוי, החיבורים מוגבלים למחשב הזה בלבד"
+
+#: src/main.c:1274
+msgid "Access token"
+msgstr "אסימון גישה"
+
+#: src/main.c:1440
+msgid "Equalizer enabled"
+msgstr "האקולייזר פעיל"
+
+#: src/main.c:1440
+msgid "Equalizer disabled"
+msgstr "האקולייזר כבוי"
+
+#: src/main.c:1449
+msgid "Mono audio enabled"
+msgstr "שמע מונו פעיל"
+
+#: src/main.c:1449
+msgid "Mono audio disabled"
+msgstr "שמע מונו כבוי"
+
+#: src/main.c:1460
+msgid "Couldn't apply the preset"
+msgstr "לא ניתן להחיל את ההגדרה הקבועה"
+
+#: src/main.c:1511
+msgid "Equalizer"
+msgstr "אקולייזר"
+
+#: src/main.c:1518
+msgid "Shape the sound with a 10-band graphic equalizer"
+msgstr "עיצוב הצליל עם אקולייזר גרפי של 10 פסים"
+
+#: src/main.c:1521
+msgid "Preset"
+msgstr "הגדרה קבועה"
+
+#: src/main.c:1524
+msgid "Mono audio"
+msgstr "שמע מונו"
+
+#: src/main.c:1526
+msgid "Mix both stereo channels into one"
+msgstr "מיזוג שני ערוצי הסטריאו לאחד"
+
+#: src/main.c:1562
+msgid "Custom"
+msgstr "מותאם אישית"
+
+#: src/main.c:1607
+msgid "Preamp"
+msgstr "הגברה מוקדמת"
+
+#: src/main.c:1656
+msgid "Couldn't open the browser"
+msgstr "לא ניתן לפתוח את הדפדפן"
+
+#: src/main.c:1717
+#, c-format
+msgid "Purple Disc %s available"
+msgstr "Purple Disc %s זמין"
+
+#: src/main.c:1722
+#, c-format
+msgid "Purple Disc %s is available"
+msgstr "Purple Disc %s זמין"
+
+#: src/main.c:1724
+#, c-format
+msgid "You're up to date (%s)"
+msgstr "הכול מעודכן (%s)"
+
+#: src/main.c:1725
+msgid "Couldn't check for updates — try again later"
+msgstr "לא ניתן לבדוק עדכונים — יש לנסות שוב מאוחר יותר"
+
+#: src/main.c:1753
+msgid "Updates"
+msgstr "עדכונים"
+
+#: src/main.c:1756
+msgid "Check for updates"
+msgstr "בדיקת עדכונים"
+
+#: src/main.c:1757
+msgid "Look for a newer Purple Disc release on GitHub"
+msgstr "חיפוש גרסה חדשה יותר של Purple Disc ב-GitHub"
+
+#: src/main.c:1759
+msgid "Check now"
+msgstr "בדיקה עכשיו"
+
+#: src/main.c:1775 src/main.c:5749
+msgid "Settings"
+msgstr "הגדרות"
+
+#: src/main.c:1780
+msgid "Account"
+msgstr "חשבון"
+
+#: src/main.c:1782
+msgid "Signed in"
+msgstr "מחובר"
+
+#: src/main.c:1791
+msgid "Not signed in"
+msgstr "לא מחובר"
+
+#: src/main.c:1798
+msgid "Audio"
+msgstr "שמע"
+
+#: src/main.c:1800
+msgid "Normal — MP3 128 kbps"
+msgstr "רגילה — MP3 128 kbps"
+
+#: src/main.c:1801
+msgid "High — MP3 320 kbps"
+msgstr "גבוהה — MP3 320 kbps"
+
+#: src/main.c:1802
+msgid "HiFi — FLAC lossless"
+msgstr "HiFi — FLAC ללא אובדן"
+
+#: src/main.c:1804
+msgid "Streaming quality"
+msgstr "איכות סטרימינג"
+
+#: src/main.c:1813
+msgid "Loudness normalization"
+msgstr "נרמול עוצמת שמע"
+
+
+#: src/main.c:1825
+msgid "Gapless playback"
+msgstr "השמעה ללא הפסקות"
+
+#: src/main.c:1827
+msgid "Start the next track with no silence between songs"
+msgstr "התחלת השיר הבא בלי שקט בין השירים"
+
+#: src/main.c:1833 src/main.c:1866
+msgid "Off"
+msgstr "כבוי"
+
+#: src/main.c:1833
+msgid "3 seconds"
+msgstr "3 שניות"
+
+#: src/main.c:1833
+msgid "6 seconds"
+msgstr "6 שניות"
+
+#: src/main.c:1833
+msgid "12 seconds"
+msgstr "12 שניות"
+
+#: src/main.c:1835
+msgid "Crossfade"
+msgstr "מעבר הדרגתי"
+
+#: src/main.c:1854
+msgid "Behavior"
+msgstr "התנהגות"
+
+#: src/main.c:1857
+msgid "Keep playing in background"
+msgstr "המשך השמעה ברקע"
+
+#: src/main.c:1859
+msgid "When the window is closed, keep playing and stay in the system media controls instead of quitting"
+msgstr "כשהחלון נסגר, להמשיך לנגן ולהישאר בפקדי המדיה של המערכת במקום לצאת"
+
+msgid "5 minutes"
+msgstr "5 דקות"
+
+msgid "10 minutes"
+msgstr "10 דקות"
+
+msgid "20 minutes"
+msgstr "20 דקות"
+
+#: src/main.c:1866
+msgid "30 minutes"
+msgstr "30 דקות"
+
+#: src/main.c:1867
+msgid "45 minutes"
+msgstr "45 דקות"
+
+#: src/main.c:1867
+msgid "60 minutes"
+msgstr "60 דקות"
+
+#: src/main.c:1867
+msgid "End of track"
+msgstr "סוף השיר"
+
+#: src/main.c:1869
+msgid "Sleep timer"
+msgstr "טיימר שינה"
+
+#: src/main.c:1871
+msgid "Pause playback after a delay or when the track ends"
+msgstr "השהיית ההשמעה אחרי השהיה מוגדרת או בסוף השיר"
+
+#: src/main.c:2018 src/main.c:2099
+msgid "Phone remote"
+msgstr "שלט מהטלפון"
+
+#: src/main.c:2038
+msgid "Enable phone remote"
+msgstr "הפעלת שלט מהטלפון"
+
+#: src/main.c:2040
+msgid "Serve a browser-based remote on your local network"
+msgstr "הפעלת שלט מבוסס דפדפן ברשת המקומית שלך"
+
+#: src/main.c:2078
+msgid "Scan with your phone (same Wi-Fi), then enter the code."
+msgstr "יש לסרוק בטלפון (אותה רשת Wi-Fi) ואז להזין את הקוד."
+
+#: src/main.c:2144 src/main.c:2153 src/main.c:2181 src/main.c:2190
+msgid "Cancel"
+msgstr "ביטול"
+
+#: src/main.c:2213
+msgid "Added to Liked Songs"
+msgstr "נוסף לשירים שאהבתי"
+
+#: src/main.c:2213
+msgid "Removed from Liked Songs"
+msgstr "הוסר מהשירים שאהבתי"
+
+#: src/main.c:2214
+msgid "Couldn't add to favorites"
+msgstr "לא ניתן להוסיף למועדפים"
+
+#: src/main.c:2214
+msgid "Couldn't remove from favorites"
+msgstr "לא ניתן להסיר מהמועדפים"
+
+#: src/main.c:2238 src/main.c:3702
+msgid "Play a track first"
+msgstr "יש להשמיע שיר קודם"
+
+#: src/main.c:2269 src/main.c:3594 src/main.c:3706
+msgid "No artist for this track"
+msgstr "אין אמן לשיר הזה"
+
+#: src/main.c:2282
+msgid "Add to playlist…"
+msgstr "הוספה לפלייליסט…"
+
+#: src/main.c:2318
+#, c-format
+msgid "Added to %s"
+msgstr "נוסף אל %s"
+
+#: src/main.c:2318
+msgid "playlist"
+msgstr "פלייליסט"
+
+#: src/main.c:2319
+msgid "Couldn't add to that playlist"
+msgstr "לא ניתן להוסיף לפלייליסט הזה"
+
+#: src/main.c:2359
+#, c-format
+msgid "Created playlist “%s”"
+msgstr "נוצר הפלייליסט “%s”"
+
+#: src/main.c:2362
+msgid "Couldn't create the playlist"
+msgstr "לא ניתן ליצור את הפלייליסט"
+
+#: src/main.c:2386
+msgid "Playlist renamed"
+msgstr "שם הפלייליסט שונה"
+
+#: src/main.c:2386
+msgid "Couldn't rename the playlist"
+msgstr "לא ניתן לשנות את שם הפלייליסט"
+
+#: src/main.c:2406
+msgid "Playlist deleted"
+msgstr "הפלייליסט נמחק"
+
+#: src/main.c:2406
+msgid "Couldn't delete the playlist"
+msgstr "לא ניתן למחוק את הפלייליסט"
+
+#: src/main.c:2430 src/main.c:2498
+msgid "Create"
+msgstr "יצירה"
+
+#: src/main.c:2440
+msgid "Rename playlist"
+msgstr "שינוי שם הפלייליסט"
+
+#: src/main.c:2440
+msgid "Rename"
+msgstr "שינוי שם"
+
+#: src/main.c:2448
+#, c-format
+msgid "“%s” will be permanently deleted."
+msgstr "“%s” יימחק לצמיתות."
+
+#: src/main.c:2449
+msgid "Delete playlist?"
+msgstr "למחוק את הפלייליסט?"
+
+#: src/main.c:2449
+msgid "Delete"
+msgstr "מחיקה"
+
+#: src/main.c:2464
+msgid "Rename…"
+msgstr "שינוי שם…"
+
+#: src/main.c:2465
+msgid "Delete…"
+msgstr "מחיקה…"
+
+#: src/main.c:2543
+msgid "No track to add"
+msgstr "אין שיר להוספה"
+
+#: src/main.c:2552 src/main.c:2581
+msgid "Add to playlist"
+msgstr "הוספה לפלייליסט"
+
+#: src/main.c:2571
+msgid "New playlist…"
+msgstr "פלייליסט חדש…"
+
+#: src/main.c:2904
+msgid "Still playing in the background. Use the media controls or relaunch to reopen."
+msgstr "ממשיך להתנגן ברקע. אפשר להשתמש בפקדי המדיה או להפעיל מחדש כדי לפתוח שוב."
+
+#: src/main.c:3047
+msgid "Search"
+msgstr "חיפוש"
+
+#: src/main.c:3096 src/main.c:3108 src/main.c:3147
+msgid "No lyrics available"
+msgstr "אין מילים זמינות"
+
+#: src/main.c:3101
+msgid "Couldn't load lyrics"
+msgstr "לא ניתן לטעון מילים"
+
+#: src/main.c:3181
+msgid "Play a track to see its lyrics"
+msgstr "יש להשמיע שיר כדי לראות את המילים שלו"
+
+#: src/main.c:3186
+msgid "Loading lyrics…"
+msgstr "טוען מילים…"
+
+#: src/main.c:3258 src/main.c:3275 src/main.c:5540
+msgid "Lyrics"
+msgstr "מילים"
+
+#: src/main.c:3386 src/main.c:3758 src/main.c:5663
+msgid "Album"
+msgstr "אלבום"
+
+#: src/main.c:3408 src/main.c:3411 src/main.c:3416
+msgid "Couldn't load this artist"
+msgstr "לא ניתן לטעון את האמן הזה"
+
+#: src/main.c:3443 src/main.c:3539 src/main.c:3901
+#, c-format
+msgid "%lld fan"
+msgid_plural "%lld fans"
+msgstr[0] "%lld מעריץ"
+msgstr[1] "%lld מעריצים"
+msgstr[2] "%lld מעריצים"
+
+#: src/main.c:3458 src/main.c:4173
+msgid "Top tracks"
+msgstr "שירים מובילים"
+
+#: src/main.c:3488 src/main.c:3859
+msgid "Albums"
+msgstr "אלבומים"
+
+#: src/main.c:3528
+msgid "Related artists"
+msgstr "אמנים קשורים"
+
+#: src/main.c:3601 src/main.c:3618 src/main.c:5662
+msgid "Artist"
+msgstr "אמן"
+
+#: src/main.c:3632
+msgid "Loading…"
+msgstr "טוען…"
+
+#: src/main.c:3696
+msgid "No track playing"
+msgstr "לא מושמע שיר"
+
+#: src/main.c:3769 src/main.c:4077
+msgid "Playlist"
+msgstr "פלייליסט"
+
+#: src/main.c:3801
+msgid "Nothing to show"
+msgstr "אין מה להציג"
+
+#: src/main.c:3804 src/main.c:3808
+msgid "Couldn't load results"
+msgstr "לא ניתן לטעון תוצאות"
+
+#: src/main.c:3823
+msgid "Songs"
+msgstr "שירים"
+
+#: src/main.c:3890
+msgid "Artists"
+msgstr "אמנים"
+
+#: src/main.c:3924
+msgid "Playlists"
+msgstr "פלייליסטים"
+
+#: src/main.c:3954
+msgid "No results"
+msgstr "אין תוצאות"
+
+#: src/main.c:3988
+msgid "Good morning"
+msgstr "בוקר טוב"
+
+#: src/main.c:3989
+msgid "Good afternoon"
+msgstr "צהריים טובים"
+
+#: src/main.c:3990
+msgid "Good evening"
+msgstr "ערב טוב"
+
+#: src/main.c:4146
+msgid "Quick picks"
+msgstr "בחירות מהירות"
+
+#: src/main.c:4151 src/main.c:5634
+msgid "Liked Songs"
+msgstr "שירים שאהבתי"
+
+#: src/main.c:4153 src/main.c:5638
+msgid "Charts"
+msgstr "מצעדים"
+
+#: src/main.c:4154 src/main.c:4512 src/main.c:4535 src/main.c:5640
+msgid "Podcasts"
+msgstr "פודקאסטים"
+
+#: src/main.c:4197
+msgid "Your playlists"
+msgstr "הפלייליסטים שלך"
+
+#: src/main.c:4278
+msgid "Couldn't play that episode"
+msgstr "לא ניתן להשמיע את הפרק הזה"
+
+#: src/main.c:4290
+msgid "Podcast"
+msgstr "פודקאסט"
+
+#: src/main.c:4381
+#, c-format
+msgid "%lld episode"
+msgid_plural "%lld episodes"
+msgstr[0] "%lld פרק"
+msgstr[1] "%lld פרקים"
+msgstr[2] "%lld פרקים"
+
+#: src/main.c:4399
+msgid "No shows found"
+msgstr "לא נמצאו תוכניות"
+
+#: src/main.c:4411
+msgid "‹ Back to shows"
+msgstr "‹ חזרה לתוכניות"
+
+#: src/main.c:4455
+msgid "No episodes"
+msgstr "אין פרקים"
+
+#: src/main.c:4468
+msgid "Searching…"
+msgstr "מחפש…"
+
+#: src/main.c:4481
+msgid "Loading episodes…"
+msgstr "טוען פרקים…"
+
+#: src/main.c:4520
+msgid "Search podcasts"
+msgstr "חיפוש פודקאסטים"
+
+#: src/main.c:4540
+msgid "Search for a podcast to get started"
+msgstr "אפשר להתחיל בחיפוש פודקאסט"
+
+#: src/main.c:4755 src/main.c:4816
+msgid "Signing in…"
+msgstr "מתחבר…"
+
+#: src/main.c:4814
+msgid "Enter an ARL token"
+msgstr "יש להזין אסימון ARL"
+
+#: src/main.c:4835 src/main.c:4884 src/main.c:4893
+msgid "Log in to Deezer"
+msgstr "התחברות ל-Deezer"
+
+#: src/main.c:4839
+msgid "Sign in with your Deezer account to start listening."
+msgstr "יש להתחבר עם חשבון Deezer כדי להתחיל להאזין."
+
+#: src/main.c:4845
+msgid "Log in with Deezer"
+msgstr "התחברות עם Deezer"
+
+#: src/main.c:4854
+msgid "Or paste an ARL token manually:"
+msgstr "או להדביק אסימון ARL ידנית:"
+
+#: src/main.c:4864
+msgid "Use"
+msgstr "שימוש"
+
+#: src/main.c:4895
+msgid "Back"
+msgstr "חזרה"
+
+#: src/main.c:4986
+msgid "No Internet Connection"
+msgstr "אין חיבור לאינטרנט"
+
+#: src/main.c:4987
+msgid "Check your connection and try again."
+msgstr "יש לבדוק את החיבור ולנסות שוב."
+
+#: src/main.c:4989
+msgid "Retry"
+msgstr "ניסיון חוזר"
+
+#: src/main.c:5031
+msgid "Selected quality is above your plan"
+msgstr "האיכות שנבחרה גבוהה מהמינוי שלך"
+
+#: src/main.c:5076
+msgid "Connected to Deezer"
+msgstr "מחובר ל-Deezer"
+
+#: src/main.c:5101
+msgid "Login failed — please try again."
+msgstr "ההתחברות נכשלה — יש לנסות שוב."
+
+#: src/main.c:5102
+msgid "Login failed — try again"
+msgstr "ההתחברות נכשלה — יש לנסות שוב"
+
+#: src/main.c:5104
+msgid "Login failed — check your ARL"
+msgstr "ההתחברות נכשלה — יש לבדוק את ה-ARL"
+
+#: src/main.c:5131
+#, c-format
+msgid "Unofficial open-source client for Deezer.\n\nSigned in as %s · %s"
+msgstr "לקוח קוד פתוח לא רשמי ל-Deezer.\n\nמחובר בתור %s · %s"
+
+#: src/main.c:5135
+msgid "Unofficial open-source client for Deezer."
+msgstr "לקוח קוד פתוח לא רשמי ל-Deezer."
+
+#: src/main.c:5247
+msgid "Device"
+msgstr "מכשיר"
+
+#: src/main.c:5248
+msgid "Terminal"
+msgstr "מסוף"
+
+#: src/main.c:5301 src/main.c:5327
+#, c-format
+msgid "Playing on %s"
+msgstr "מתנגן ב-%s"
+
+#: src/main.c:5307 src/main.c:5478
+msgid "Connect to a device"
+msgstr "חיבור למכשיר"
+
+#: src/main.c:5327
+msgid "device"
+msgstr "מכשיר"
+
+#: src/main.c:5329
+msgid "Couldn't connect to that device"
+msgstr "לא ניתן להתחבר למכשיר הזה"
+
+#: src/main.c:5362
+msgid "Playing on this computer"
+msgstr "מתנגן במחשב הזה"
+
+#: src/main.c:5394 src/main.c:5447
+msgid "This computer"
+msgstr "המחשב הזה"
+
+#: src/main.c:5394 src/main.c:5447
+msgid "Play here"
+msgstr "השמעה כאן"
+
+#: src/main.c:5428
+msgid "No devices found"
+msgstr "לא נמצאו מכשירים"
+
+#: src/main.c:5461
+msgid "Searching for devices…"
+msgstr "מחפש מכשירים…"
+
+#: src/main.c:5547
+msgid "Go to artist"
+msgstr "מעבר לאמן"
+
+#: src/main.c:5558
+msgid "Previous"
+msgstr "הקודם"
+
+#: src/main.c:5559
+msgid "Play / Pause"
+msgstr "השמעה / השהיה"
+
+#: src/main.c:5560
+msgid "Next"
+msgstr "הבא"
+
+#: src/main.c:5569
+msgid "Repeat"
+msgstr "חזרה על השמעה"
+
+#: src/main.c:5577
+msgid "Shuffle"
+msgstr "ערבוב"
+
+#: src/main.c:5632 src/main.c:5802
+msgid "Home"
+msgstr "בית"
+
+#: src/main.c:5664
+msgid "Time"
+msgstr "זמן"
+
+#: src/main.c:5748
+msgid "Log in / Switch account…"
+msgstr "התחברות / החלפת חשבון…"
+
+#: src/main.c:5750
+msgid "Phone remote…"
+msgstr "שלט מהטלפון…"
+
+#: src/main.c:5751
+msgid "About Purple Disc"
+msgstr "אודות Purple Disc"
+
+#: src/main.c:5752
+msgid "Quit"
+msgstr "יציאה"
+
+#: src/main.c:5764
+msgid "New playlist"
+msgstr "פלייליסט חדש"
+
+#: src/main.c:5770
+msgid "Library"
+msgstr "ספרייה"
+
+#: src/main.c:5777
+msgid "Search Deezer"
+msgstr "חיפוש ב-Deezer"
+
+#: src/main.c:5787
+msgid "Download"
+msgstr "הורדה"
+
+#: src/main.c:1806
+msgid "Downloads"
+msgstr "הורדות"
+
+#: src/main.c:1807
+msgid "Save tracks to this folder (requires Deezer Premium)"
+msgstr "שמירת שירים בתיקייה הזו (דורש Deezer Premium)"
+
+#: src/main.c:1811
+msgid "Download folder"
+msgstr "תיקיית הורדות"
+
+#: src/main.c:1799
+msgid "Download folder updated"
+msgstr "תיקיית ההורדות עודכנה"
+
+#: src/main.c:1800
+msgid "Couldn't use that download folder"
+msgstr "לא ניתן להשתמש בתיקיית ההורדות הזו"
+
+#: src/main.c:2427
+msgid "Downloads require Deezer Premium"
+msgstr "הורדות דורשות Deezer Premium"
+
+#: src/main.c:5203
+msgid "Free account · standard quality (128 kbps)"
+msgstr "חשבון חינמי · איכות רגילה (128 kbps)"
+
+#: src/main.c:1877
+#, c-format
+msgid "%s · Free · standard quality (128 kbps)"
+msgstr "%s · Free · איכות רגילה (128 kbps)"
+
+#: src/main.c:5662
+msgid "Preview"
+msgstr "תצוגה מקדימה"
+
+#: src/main.c:5665
+msgid "Preview only — a 30-second clip"
+msgstr "תצוגה מקדימה בלבד — קטע של 30 שניות"
+
+#: src/main.c:1836
+msgid "Play reporting"
+msgstr "דיווח השמעות"
+
+#: src/main.c:1839
+msgid "Don't report my plays"
+msgstr "לא לדווח על ההשמעות שלי"
+
+#: data/dev.scharkenberg.PurpleDisc.desktop.in:3
+msgid "PurpleDisc"
+msgstr "PurpleDisc"
+
+#: data/dev.scharkenberg.PurpleDisc.desktop.in:4
+msgid "Music Player"
+msgstr "נגן מוזיקה"
+
+#: data/dev.scharkenberg.PurpleDisc.desktop.in:5
+msgid "Unofficial open-source client for Deezer"
+msgstr "לקוח קוד פתוח לא רשמי ל-Deezer"
+
+#: data/dev.scharkenberg.PurpleDisc.desktop.in:11
+msgid "music;deezer;streaming;player;"
+msgstr "מוזיקה;deezer;סטרימינג;נגן;"
+
+#: src/main.c
+msgid "Start radio"
+msgstr "הפעלת רדיו"
+
+#: src/main.c
+msgid "Radio"
+msgstr "רדיו"
+
+#: src/main.c
+msgid "Download album"
+msgstr "הורדת אלבום"
+
+#: src/main.c
+msgid "Download playlist"
+msgstr "הורדת פלייליסט"
+
+#: src/main.c
+msgid "Stream cache (MB)"
+msgstr "מטמון סטרימינג (MB)"
+
+#: src/main.c
+msgid "Keeps the streams you play on disk so they don't download again (0 = off). A change applies at once."
+msgstr "שומר בדיסק את מה שמושמע כדי שלא יורד שוב (0 = כבוי). שינוי חל מיד."
+
+#: src/main.c
+msgid "Recently played"
+msgstr "הושמעו לאחרונה"
+
+#: src/main.c
+msgid "No listening history yet"
+msgstr "עדיין אין היסטוריית האזנה"
+
+#: src/main.c
+msgid "Top artists"
+msgstr "אמנים מובילים"
+
+#: src/main.c
+#, c-format
+msgid "%lld h %lld min"
+msgstr "%lld ש׳ %lld דק׳"
+
+#: src/main.c
+#, c-format
+msgid "%lld play"
+msgid_plural "%lld plays"
+msgstr[0] "%lld השמעה"
+msgstr[1] "%lld השמעות"
+msgstr[2] "%lld השמעות"
+
+#: src/main.c
+msgid "Up next"
+msgstr "הבאים בתור"
+
+#: src/main.c
+msgid "Play next"
+msgstr "השמעה כשיר הבא"
+
+#: src/main.c
+msgid "Playing next"
+msgstr "הבא בתור"
+
+#: src/main.c
+msgid "Add to queue"
+msgstr "הוספה לתור"
+
+#: src/main.c
+msgid "Added to queue"
+msgstr "נוסף לתור"
+
+#: src/main.c
+msgid "Clear"
+msgstr "ניקוי"
+
+#: src/main.c
+msgid "The queue is empty"
+msgstr "התור ריק"
+
+#: src/main.c
+msgid "Move up"
+msgstr "הזזה למעלה"
+
+#: src/main.c
+msgid "Move down"
+msgstr "הזזה למטה"
+
+#: src/main.c
+msgid "Remove from queue"
+msgstr "הסרה מהתור"
+
+#: src/main.c
+msgid "Keep offline"
+msgstr "שמירה אופליין"
+
+#: src/main.c
+msgid "Available offline"
+msgstr "זמין אופליין"
+
+#: src/main.c
+msgid "Saving for offline…"
+msgstr "שומר לאופליין…"
+
+#: src/main.c
+msgid "Saved for offline"
+msgstr "נשמר לאופליין"
+
+#: src/main.c
+#, c-format
+msgid "“%s” is available offline"
+msgstr "“%s” זמין אופליין"
+
+#: src/main.c
+#, c-format
+msgid "Offline download failed: %s"
+msgstr "ההורדה לאופליין נכשלה: %s"
+
+#: src/main.c
+msgid "Couldn't save that track offline"
+msgstr "לא ניתן לשמור את השיר הזה אופליין"
+
+msgid "Like"
+msgstr "לייק"
+
+msgid "Unlike"
+msgstr "ביטול לייק"
+
+msgid "Add to favorites"
+msgstr "הוספה למועדפים"
+
+msgid "Remove from favorites"
+msgstr "הסרה מהמועדפים"
+
+msgid "Top result"
+msgstr "התוצאה המובילה"
+
+msgid "After a track from search"
+msgstr "אחרי שיר מהחיפוש"
+
+msgid "What plays once a track you picked in search results ends"
+msgstr "מה יושמע כשמסתיים שיר שנבחר מתוצאות החיפוש"
+
+msgid "The next results"
+msgstr "התוצאות הבאות"
+
+msgid "Nothing"
+msgstr "כלום"
+
+msgid "Radio from that track"
+msgstr "רדיו מהשיר הזה"
+
+msgid "Copy link"
+msgstr "העתקת קישור"
+
+msgid "Link copied"
+msgstr "הקישור הועתק"
+
+msgid "No playable tracks"
+msgstr "אין שירים שניתן להשמיע"
+
+msgid "Live radio"
+msgstr "רדיו חי"
+
+msgid "LIVE"
+msgstr "LIVE"
+
+msgid "Reconnecting…"
+msgstr "מתחבר מחדש…"
+
+msgid "Favorite stations"
+msgstr "תחנות מועדפות"
+
+msgid "Stations"
+msgstr "תחנות"
+
+msgid "This station can't be played."
+msgstr "אי אפשר להשמיע את התחנה הזו."
+
+#: src/main.c
+msgid "Search in this list"
+msgstr "חיפוש ברשימה הזו"
+
+#: src/main.c
+msgid "Default order"
+msgstr "סדר ברירת מחדל"
+
+#: src/main.c
+msgid "Title A–Z"
+msgstr "כותרת א–ת"
+
+#: src/main.c
+msgid "Artist A–Z"
+msgstr "אמן א–ת"
+
+#: src/main.c
+msgid "Album A–Z"
+msgstr "אלבום א–ת"
+
+#: src/main.c
+msgid "Recently added"
+msgstr "נוספו לאחרונה"
+
+#: src/main.c
+msgid "Length"
+msgstr "אורך"
+
+#: src/main.c
+msgid "Sort"
+msgstr "מיון"
+
+#: src/main.c
+msgid "Stats"
+msgstr "נתונים"
+
+#: src/main.c
+msgid "Listening time"
+msgstr "זמן האזנה"
+
+#: src/main.c
+msgid "Top albums"
+msgstr "אלבומים מובילים"
+
+#: src/main.c
+msgid "By day of the week"
+msgstr "לפי יום בשבוע"
+
+#: src/main.c
+msgid "By hour of the day"
+msgstr "לפי שעה ביום"
+
+#: src/main.c
+msgid "Last 4 weeks"
+msgstr "4 השבועות האחרונים"
+
+#: src/main.c
+msgid "Last 6 months"
+msgstr "6 החודשים האחרונים"
+
+#: src/main.c
+msgid "This year"
+msgstr "השנה"
+
+#: src/main.c
+msgid "All time"
+msgstr "כל הזמנים"
+
+#: src/main.c
+msgid "Listening"
+msgstr "האזנה"
+
+#: src/main.c
+msgid "Private session"
+msgstr "סשן פרטי"
+
+#: src/main.c
+msgid "Keep my newest liked tracks offline"
+msgstr "שמירת השירים האחרונים שאהבתי אופליין"
+
+#: src/main.c
+msgid "Scrobbling"
+msgstr "Scrobbling"
+
+#: src/main.c
+msgid "User token"
+msgstr "אסימון משתמש"
+
+#: src/main.c
+#, c-format
+msgid "Connected as %s"
+msgstr "מחובר בתור %s"
+
+#: src/main.c
+msgid "Disconnect"
+msgstr "התנתקות"
+
+#: src/main.c
+msgid "Connect"
+msgstr "חיבור"
+
+#: src/main.c
+msgid "Private session: nothing is recorded"
+msgstr "סשן פרטי: שום דבר לא נרשם"
+
+#: src/main.c
+msgid "My Deezer Year"
+msgstr "My Deezer Year"
+
+#: src/main.c
+msgid "Curious to know which favorites made it into your recap?"
+msgstr "רוצה לדעת אילו מהמועדפים שלך נכנסו לסיכום?"
+
+#: src/main.c
+msgid "Open"
+msgstr "פתיחה"
+
+#: src/main.c
+msgid "Close"
+msgstr "סגירה"
+
+#: src/main.c
+msgid "No My Deezer Year right now."
+msgstr "My Deezer Year לא זמין כרגע."
+
+#: src/main.c
+#, c-format
+msgid "My Deezer Year %s"
+msgstr "My Deezer Year %s"
+
+#: src/main.c
+msgid "Dive into your highlight reel"
+msgstr "צלילה לרגעים הבולטים שלך"
+
+#: src/main.c
+msgid "Clear queue?"
+msgstr "לנקות את התור?"
+
+#: src/main.c
+msgid "This will clear all upcoming tracks from your queue."
+msgstr "פעולה זו תנקה את כל השירים הבאים מהתור."
+
+#: src/main.c
+msgid "That user token was not accepted."
+msgstr "אסימון המשתמש הזה לא התקבל."
+
+#: src/main.c
+msgid "Play something and your stats show up here."
+msgstr "אחרי השמעה של משהו, הנתונים שלך יופיעו כאן."
+
+#: src/main.c
+#, c-format
+msgid "Nothing matches \"%s\"."
+msgstr "אין התאמות ל-\"%s\"."
+
+#: src/main.c
+msgid "Couldn't load My Deezer Year."
+msgstr "לא ניתן לטעון את My Deezer Year."
+
+#: src/main.c
+#, c-format
+msgid "%d track"
+msgid_plural "%d tracks"
+msgstr[0] "%d שיר"
+msgstr[1] "%d שירים"
+msgstr[2] "%d שירים"
+
+#: src/main.c
+msgid "Go to album"
+msgstr "מעבר לאלבום"
+
+#: src/main.c
+msgid "All genres"
+msgstr "כל הז׳אנרים"
+
+#: src/main.c
+msgid "Episode speed"
+msgstr "מהירות הפרק"
+
+#: src/main.c
+msgid "Open Deezer settings"
+msgstr "פתיחת ההגדרות של Deezer"
+
+#: src/main.c
+msgid "Not available right now."
+msgstr "לא זמין כרגע."
+
+#: src/main.c
+msgid "Sign out"
+msgstr "התנתקות"
+
+#: src/main.c
+msgid "Sign out this device?"
+msgstr "לנתק את המכשיר הזה?"
+
+#: src/main.c
+#, c-format
+msgid "%s recap unlocked!"
+msgstr "הסיכום של %s נפתח!"
+
+#: src/main.c
+msgid "A group's link"
+msgstr "קישור לקבוצה"
+
+#: src/main.c
+msgid "AI-generated music is excluded from Flow, mixes, and Deezer playlists."
+msgstr "מוזיקה שנוצרה ב-AI לא נכללת ב-Flow, במיקסים ובפלייליסטים של Deezer."
+
+#: src/main.c
+msgid "Biography"
+msgstr "ביוגרפיה"
+
+#: src/main.c
+msgid "Concerts"
+msgstr "הופעות"
+
+#: src/main.c
+msgid "Create a group"
+msgstr "יצירת קבוצה"
+
+#: src/main.c
+msgid "Create your first group"
+msgstr "צרו את הקבוצה הראשונה שלכם"
+
+#: src/main.c
+msgid "Dive into your full recap"
+msgstr "צללו לסיכום המלא שלכם"
+
+#: src/main.c
+msgid "Generate a playlist with words"
+msgstr "צרו פלייליסט ממילים"
+
+#: src/main.c
+msgid "Group mix"
+msgstr "מיקס הקבוצה"
+
+#: src/main.c
+msgid "Group playlist"
+msgstr "פלייליסט הקבוצה"
+
+#: src/main.c
+msgid "Hide AI-generated music from search results"
+msgstr "הסתרת מוזיקה שנוצרה ב-AI מתוצאות החיפוש"
+
+#: src/main.c
+msgid "Invite friends"
+msgstr "הזמנת חברים"
+
+#: src/main.c
+msgid "Join group"
+msgstr "הצטרפות לקבוצה"
+
+#: src/main.c
+msgid "Launch a music quiz"
+msgstr "הפעלת חידון מוזיקה"
+
+#: src/main.c
+msgid "Leave the group"
+msgstr "יציאה מהקבוצה"
+
+#: src/main.c
+msgid "Manage AI content"
+msgstr "ניהול תוכן AI"
+
+#: src/main.c
+msgid "Music quizzes"
+msgstr "חידוני מוזיקה"
+
+#: src/main.c
+msgid "Music Together"
+msgstr "Music Together"
+
+#: src/main.c
+msgid "My Deezer Month"
+msgstr "My Deezer Month"
+
+#: src/main.c
+msgid "New mix"
+msgstr "מיקס חדש"
+
+#: src/main.c
+msgid "New releases"
+msgstr "יציאות חדשות"
+
+#: src/main.c
+msgid "Notifications"
+msgstr "התראות"
+
+#: src/main.c
+msgid "Other versions"
+msgstr "גרסאות נוספות"
+
+#: src/main.c
+msgid "Playlist with AI"
+msgstr "פלייליסט עם AI"
+
+#: src/main.c
+msgid "Report a problem"
+msgstr "דיווח על בעיה"
+
+#: src/main.c
+msgid "Reset"
+msgstr "איפוס"
+
+#: src/main.c
+msgid "Save"
+msgstr "שמירה"
+
+#: src/main.c
+#, c-format
+msgid "Select genres for Flow %s"
+msgstr "בחרו ז'אנרים ל-Flow %s"
+
+#: src/main.c
+msgid "Test your music knowledge!"
+msgstr "בחנו את הידע המוזיקלי שלכם!"
+
+#: src/main.c
+msgid "Thanks for your feedback!"
+msgstr "תודה על המשוב!"
+
+#: src/main.c
+msgid "The group mix comes once a friend joins."
+msgstr "מיקס הקבוצה יגיע כשחבר יצטרף."
+
+#: src/main.c
+msgid "Tune this Flow"
+msgstr "כוונון ה-Flow הזה"
+
+#: src/main.c
+msgid "You currently have no notifications."
+msgstr "אין לכם התראות כרגע."
+
+#: src/main.c
+#, c-format
+msgid "You didn't stream enough in %s"
+msgstr "לא האזנתם מספיק ב%s"
+
+msgid "Discover"
+msgstr "גילוי"
+
+msgid "%lld of %lld"
+msgstr "%1$lld מתוך %2$lld"
+
+msgid "%s left"
+msgstr "נותרו %s"
+
+msgid "Albums, playlists and tracks you make available offline appear here."
+msgstr "אלבומים, פלייליסטים ושירים שהפכת לזמינים אופליין יופיעו כאן."
+
+msgid "All"
+msgstr "הכול"
+
+msgid "Any age"
+msgstr "ללא הגבלה"
+
+msgid "Author"
+msgstr "יוצר"
+
+msgid "Clear cache"
+msgstr "ניקוי המטמון"
+
+msgid "Clear recent searches"
+msgstr "ניקוי חיפושים אחרונים"
+
+msgid "Collaborative"
+msgstr "שיתופי"
+
+msgid "Composer"
+msgstr "מלחין"
+
+msgid "Copyright"
+msgstr "זכויות יוצרים"
+
+msgid "Description"
+msgstr "תיאור"
+
+msgid "Don't recommend explicit content"
+msgstr "בלי המלצות על תוכן בוטה"
+
+msgid "Don't recommend this artist"
+msgstr "בלי המלצות על האמן הזה"
+
+msgid "Don't recommend this track"
+msgstr "בלי המלצות על השיר הזה"
+
+msgid "Download failed"
+msgstr "ההורדה נכשלה"
+
+msgid "Downloaded %s"
+msgstr "הורד %s"
+
+msgid "Downloaded: %d, failed: %d"
+msgstr "הורדו: %1$d, נכשלו: %2$d"
+
+msgid "Downloading “%s”…"
+msgstr "מוריד את “%s”…"
+
+msgid "Edit details"
+msgstr "עריכת פרטים"
+
+msgid "Got it. We won't recommend this track again"
+msgstr "הבנו. לא נמליץ שוב על השיר הזה"
+
+msgid "Hide explicit content"
+msgstr "הסתרת תוכן בוטה"
+
+msgid "Home holds no more pins"
+msgstr "אין מקום לעוד הצמדות בדף הבית"
+
+msgid "Language"
+msgstr "שפה"
+
+msgid "Liked on %s"
+msgstr "סומן בלייק ב-%s"
+
+msgid "Mark as played"
+msgstr "סימון כהושמע"
+
+msgid "Mark as unplayed"
+msgstr "סימון כלא הושמע"
+
+msgid "Name"
+msgstr "שם"
+
+msgid "Offline"
+msgstr "לא מקוון"
+
+msgid "Offline mode"
+msgstr "מצב אופליין"
+
+msgid "One player at a time"
+msgstr "נגן אחד בכל פעם"
+
+msgid "Other contributors"
+msgstr "תורמים נוספים"
+
+msgid "Pin to Home"
+msgstr "הצמדה לדף הבית"
+
+msgid "Pinned"
+msgstr "מוצמד"
+
+msgid "Played"
+msgstr "הושמע"
+
+msgid "Playing in another player"
+msgstr "מתנגן בנגן אחר"
+
+msgid "Private"
+msgstr "פרטי"
+
+msgid "Recent searches"
+msgstr "חיפושים אחרונים"
+
+msgid "Recently picked"
+msgstr "נפתחו לאחרונה"
+
+msgid "Released"
+msgstr "יצא לאור"
+
+msgid "Remove from offline"
+msgstr "הסרה מאופליין"
+
+msgid "Remove from search history"
+msgstr "הסרה מהיסטוריית החיפוש"
+
+msgid "Remove unplayed tracks after"
+msgstr "הסרת שירים שלא הושמעו אחרי"
+
+msgid "Save as playlist"
+msgstr "שמירה כפלייליסט"
+
+msgid "Saved as %s"
+msgstr "נשמר בשם %s"
+
+msgid "Saving “%s” for offline…"
+msgstr "שומר את „%s” להאזנה לא מקוונת…"
+
+msgid "Show explicit content"
+msgstr "הצגת תוכן בוטה"
+
+msgid "Stream cache"
+msgstr "מטמון הזרמה"
+
+msgid "System"
+msgstr "מערכת"
+
+msgid "Track"
+msgstr "שיר"
+
+msgid "Track details"
+msgstr "פרטי השיר"
+
+msgid "Tracks"
+msgstr "רצועות"
+
+msgid "Try again later."
+msgstr "יש לנסות שוב מאוחר יותר."
+
+msgid "Unpin from Home"
+msgstr "ביטול ההצמדה לדף הבית"
+
+msgid "Waiting…"
+msgstr "ממתין…"
+
+msgid "Edit details…"
+msgstr "עריכת פרטים…"
+
+msgid "Canceled"
+msgstr "בוטל"
+
+msgid "Cache cleared"
+msgstr "המטמון נוקה"
+
+msgid "Cache folder"
+msgstr "תיקיית המטמון"
+
+msgid "Choose…"
+msgstr "בחירה…"
+
+msgid "Couldn't create a group"
+msgstr "לא ניתן ליצור קבוצה"
+
+msgid "Couldn't join that group"
+msgstr "לא ניתן להצטרף לקבוצה"
+
+msgid "Couldn't leave the group"
+msgstr "לא ניתן לעזוב את הקבוצה"
+
+msgid "Couldn't make a new mix"
+msgstr "לא ניתן ליצור מיקס חדש"
+
+msgid "Couldn't play this track"
+msgstr "לא ניתן להשמיע את הרצועה"
+
+msgid "Default folder"
+msgstr "תיקיית ברירת מחדל"
+
+msgid "More"
+msgstr "עוד"
+
+msgid "Nothing downloaded yet"
+msgstr "עדיין לא הורד דבר"
+
+msgid "Nothing saved yet"
+msgstr "עדיין לא נשמר דבר."
+
+msgid "Offline music"
+msgstr "מוזיקה לא מקוונת"
+
+msgid "Remove from this playlist"
+msgstr "הסרה מהפלייליסט הזה"
+
+msgid "The language changes at the next start."
+msgstr "השפה תשתנה בהפעלה הבאה."
+
+msgid "%d day"
+msgid_plural "%d days"
+msgstr[0] "יום אחד"
+msgstr[1] "יומיים"
+msgstr[2] "%d ימים"
+
+msgid "%d new notification"
+msgid_plural "%d new notifications"
+msgstr[0] "התראה חדשה אחת"
+msgstr[1] "שתי התראות חדשות"
+msgstr[2] "%d התראות חדשות"
+
+msgid "%g minute"
+msgid_plural "%g minutes"
+msgstr[0] "דקה אחת"
+msgstr[1] "שתי דקות"
+msgstr[2] "%g דקות"
+
+msgid "%g second"
+msgid_plural "%g seconds"
+msgstr[0] "שנייה אחת"
+msgstr[1] "שתי שניות"
+msgstr[2] "%g שניות"
+
+#: src/main.c
+msgid "Who's listening?"
+msgstr "מי מקשיב?"
+
+#: src/main.c
+msgid "Could not switch to this profile. You are still in the previous one."
+msgstr "לא ניתן לעבור לפרופיל הזה. נשארת בפרופיל הקודם."

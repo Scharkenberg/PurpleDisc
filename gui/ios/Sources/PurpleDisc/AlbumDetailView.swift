@@ -7,9 +7,15 @@ struct AlbumDetailView: View {
     @EnvironmentObject private var downloads: DownloadStore
 
     @State private var tracks: [Track] = []
+    @State private var versions: [Album] = []
+    @State private var shown: [Track]?
     @State private var isLoading = true
     @State private var errorText: String?
     @State private var addingWhole = false
+    // Opened by its id alone (a channel card, a link): filled from the reply.
+    @State private var displayName = ""
+    @State private var coverURL = ""
+    @State private var artistLine = ""
 
     private var isPremium: Bool { session.account?.premium ?? false }
 
@@ -35,54 +41,58 @@ struct AlbumDetailView: View {
                     message: String(localized: "This album is empty.")
                 )
             } else {
-                ForEach(Array(tracks.enumerated()), id: \.offset) { index, track in
-                    TrackRow(track: track, tracks: tracks, showArtwork: false, indexLabel: index + 1)
+                ForEach(Array((shown ?? tracks).enumerated()), id: \.offset) { index, track in
+                    TrackRow(track: track, tracks: shown ?? tracks, showArtwork: false, indexLabel: index + 1)
                 }
+            }
+
+            // The album's other versions (deluxe, live, ...), under its tracks.
+            if !versions.isEmpty {
+                VStack(alignment: .leading, spacing: 12) {
+                    SectionHeader(title: "Other versions")
+                    AlbumRail(albums: versions)
+                }
+                .padding(.vertical, 16)
+                .listRowInsets(EdgeInsets())
+                .listRowSeparator(.hidden)
             }
         }
         .listStyle(.plain)
+        .arranged("album:" + album.id, rows: tracks, shown: $shown)
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $addingWhole) {
             AddToPlaylistSheet(track: Track(id: album.id, name: album.name, durationMs: 0), collectionKind: "album")
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { FavoriteToolbarHeart(kind: "album", id: album.id) }
-            // The album's menu: play next, add to queue, add to a playlist, favorite, share.
+            // The album's one menu: play next, add to queue, add to a playlist, favorite, share, and
+            // on a paid plan (Free streams but can't download) Download Album.
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     ItemMenu(kind: "album", id: album.id, name: album.name, addingToPlaylist: $addingWhole)
+                    if isPremium {
+                        Button {
+                            downloads.download("album", id: album.id, name: album.name, isPremium: true)
+                        } label: {
+                            Label("Download Album", systemImage: "arrow.down.circle")
+                        }
+                    }
                 } label: {
                     Label("More", systemImage: "ellipsis.circle")
                 }
             }
-            // Downloads are premium-only (Free streams but can't download), so
-            // the menu is shown only for a paid plan.
-            if isPremium {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button {
-                            downloads.downloadAlbum(id: album.id, name: album.name, isPremium: true)
-                        } label: {
-                            Label("Download Album", systemImage: "arrow.down.circle")
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                    }
-                    .accessibilityLabel("More")
-                }
-            }
         }
-        .task { await load() }
+        .task { if tracks.isEmpty { await load() } }
         .refreshable { await load() }
     }
 
     private var header: some View {
         VStack(spacing: 10) {
-            RemoteArtwork(url: album.artworkUrl, cornerRadius: 12)
+            RemoteArtwork(url: album.artworkUrl.isEmpty ? coverURL : album.artworkUrl, cornerRadius: 12)
                 .frame(width: 180, height: 180)
                 .shadow(radius: 10, y: 6)
-            Text(album.name).font(.inter(.title2).bold()).multilineTextAlignment(.center)
-            Text(album.artistLine).font(.inter(.footnote)).foregroundStyle(.secondary)
+            Text(album.name.isEmpty ? displayName : album.name).font(.inter(.title2).bold()).multilineTextAlignment(.center)
+            Text(album.artistLine.isEmpty ? artistLine : album.artistLine).font(.inter(.footnote)).foregroundStyle(.secondary)
 
             Button {
                 guard !tracks.isEmpty else { return }
@@ -103,11 +113,16 @@ struct AlbumDetailView: View {
     private func load() async {
         isLoading = tracks.isEmpty
         do {
-            tracks = try await Engine.albumTracks(album.id)
+            let page = try await Engine.albumPage(album.id)
+            tracks = page.tracks
+            displayName = page.title ?? ""
+            coverURL = page.picture ?? ""
+            artistLine = page.owner ?? tracks.first?.artistLine ?? ""
             errorText = nil
         } catch {
             if tracks.isEmpty { errorText = error.localizedDescription }
         }
         isLoading = false
+        versions = await Engine.albumVersions(album.id)
     }
 }

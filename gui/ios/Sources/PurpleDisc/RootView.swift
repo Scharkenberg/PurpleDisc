@@ -7,6 +7,7 @@ struct RootView: View {
     @StateObject private var library = LibraryStore.shared
     @StateObject private var updates = UpdateStore.shared
     @StateObject private var downloads = DownloadStore.shared
+    @AppStorage("theme") private var theme = AppTheme.system.rawValue
 
     var body: some View {
         Group {
@@ -28,6 +29,7 @@ struct RootView: View {
         .environmentObject(updates)
         .environmentObject(downloads)
         .tint(Palette.accent)
+        .preferredColorScheme(AppTheme(rawValue: theme)?.scheme)
         .animation(.easeInOut, value: session.phase)
     }
 }

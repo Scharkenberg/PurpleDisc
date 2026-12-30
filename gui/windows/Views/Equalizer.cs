@@ -2,6 +2,7 @@
 // keeps the state, so it is read again on every visit, where another client may have changed it.
 
 using System;
+using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
@@ -14,13 +15,13 @@ internal sealed class EqualizerView : View
     private readonly Slider[] _bands = new Slider[Count.EqBands];
     private readonly TextBlock[] _labels = new TextBlock[Count.EqBands];
     private readonly ComboBox _preset;
+    private readonly Button _reset; // as the preset: off while the equalizer is
     private readonly ToggleSwitch _enabled, _mono;
     private readonly Slider _preamp;
     private readonly Grid _bandGrid = Ui.Rows("auto auto");
     private readonly ScrollViewer _scroller;
     private EQState _eq = new();
 
-    public override FrameworkElement Root => _scroller;
     public override ScrollViewer? Scroller => _scroller;
 
     public EqualizerView()
@@ -33,7 +34,7 @@ internal sealed class EqualizerView : View
         _mono = Ui.Switch(false, "EQ_MonoAudio", on => _ = Send(new JsonObject { ["mono"] = on }));
         _preset = Ui.Combo([], -1, OnPreset);
         Ui.Name(_preset, Loc.S("EQ_Preset"));
-        var reset = Ui.Button(Loc.S("EQ_Reset"), () => ApplyPreset("flat"));
+        var reset = _reset = Ui.Button(Loc.S("EQ_Reset"), () => ApplyPreset("flat"));
         var preampPump = new LatestValuePump<double>(db => Send(new JsonObject { ["preampDb"] = db }));
         _preamp = Ui.Slider(-Steps.EqMaxDb, Steps.EqMaxDb, 0, "EQ_Preamp", preampPump.Post);
         _preamp.StepFrequency = Steps.EqDb;
@@ -76,23 +77,16 @@ internal sealed class EqualizerView : View
         _scroller = Ui.Page(Size.ContentMax, Ui.PageTitle(Loc.S("Settings_Equalizer")), page);
     }
 
-    public override async void Show(object? arg, bool isBack)
+    public override async void Show(object? arg, bool isBack) => await LoadAsync(DeezerCore.EQ, null, eq =>
     {
-        var ct = Ct;
-        var eq = await Task.Run(DeezerCore.EQ);
-        if (ct.IsCancellationRequested) return;
-        Ui.Quietly(_preset, () =>
-        {
-            _preset.Items.Clear();
-            foreach (var name in eq.Presets) _preset.Items.Add(Fmt.Preset(name));
-            _preset.Items.Add(Loc.S("EQ_Custom"));
-        });
+        // ShowBands selects the preset.
+        Ui.SetItems(_preset, (string[])[.. eq.Presets.Select(Fmt.Preset), Loc.S("EQ_Custom")], _preset.SelectedIndex);
         Ui.Quietly(_enabled, () => _enabled.IsOn = eq.Enabled);
         Ui.Quietly(_mono, () => _mono.IsOn = eq.Mono);
         Ui.Quietly(_preamp, () => _preamp.Value = eq.PreampDb);
         ShowBands(eq);
         EnableParts(eq.Enabled);
-    }
+    });
 
     // The band gains and the preset, which reads "Custom" when it is none of the list.
     private void ShowBands(EQState eq)
@@ -104,7 +98,7 @@ internal sealed class EqualizerView : View
         {
             var s = _bands[i];
             Ui.Quietly(s, () => s.Value = i < eq.GainsDb.Count ? eq.GainsDb[i] : 0);
-            string label = Fmt.Band(i < eq.Bands.Count ? eq.Bands[i] : 0);
+            string label = i < eq.Bands.Count ? Fmt.Band(eq.Bands[i]) : "";
             _labels[i].Text = label;
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(s, label);
         }
@@ -113,6 +107,7 @@ internal sealed class EqualizerView : View
     private void EnableParts(bool on)
     {
         _preset.IsEnabled = on;
+        _reset.IsEnabled = on;
         _preamp.IsEnabled = on;
         foreach (var s in _bands) s.IsEnabled = on;
     }

@@ -5,9 +5,9 @@ own Deezer account and plays your music without Deezer's apps: liked songs,
 playlists, search, Flow, charts, artists, podcasts, live radio, lyrics. The streaming,
 decryption and decoding all happen on your device.
 
-There is one engine, written in Go, and eight apps built on it: a terminal app,
-macOS, iOS, Android (phone and TV), Windows, GNOME, KDE, and a Linux launcher
-that picks GTK or Qt for your desktop.
+There is one engine, written in Go, and nine apps built on it: a terminal app,
+macOS, iOS, Android (phone and TV), Windows, Win32, GNOME, KDE, and a Linux
+launcher that picks GTK or Qt for your desktop.
 
 By Scharkenberg, based on OpenDeezer by Cycl0o0. Licensed under AGPL-3.0.
 
@@ -22,14 +22,19 @@ workflow publishes the files listed below once a `v4.0.0` tag is pushed.
 | App | Built with | Runs on | Release file |
 |-----|------------|---------|--------------|
 | Terminal | Go, Bubble Tea | Linux (x86_64, arm64), macOS (Apple silicon, Intel), Windows (x64) | `purpledisc-tui-<os>-<arch>` |
-| macOS | SwiftUI | macOS 26 or later, universal | `PurpleDisc-macos-universal.zip` |
+| macOS | SwiftUI | macOS 13 or later, universal | `PurpleDisc-macos-universal.zip` |
 | iOS | SwiftUI | iOS 17 or later, iPhone and iPad | `PurpleDisc-ios-unsigned.ipa` |
 | Android | Kotlin, Jetpack Compose | Android 7.0 or later, phone and Android TV | `PurpleDisc-android*.apk`, `PurpleDisc-androidtv*.apk` |
 | Windows | WinUI 3, C# (.NET 11, Native AOT) | Windows 10 1809 or later, x64 with AVX2 | `PurpleDisc-<version>-windows-x64.exe` (installer), `PurpleDisc-windows-x64.zip` |
 | Win32 | Go, native Win32 controls | Windows 10 or later, x86 (runs on x64 too) | `PurpleDisc-win32-x86.exe` |
-| GNOME | GTK 4, libadwaita | Linux x86_64, aarch64 | `PurpleDisc-gnome-<arch>.tar.gz` |
-| KDE | Qt 6 Widgets | Linux x86_64, aarch64 | `PurpleDisc-kde-<arch>` |
+| GNOME | GTK 4, libadwaita 1.5 or later | Linux x86_64, aarch64 | `PurpleDisc-gnome-<arch>.tar.gz` |
+| KDE | Qt 6.4 or later, Widgets | Linux x86_64, aarch64 | `PurpleDisc-kde-<arch>.tar.gz` |
 | Linux | GTK or Qt, chosen per desktop | Linux x86_64, aarch64 | `PurpleDisc-linux-<arch>.tar.gz` |
+
+The Linux downloads are built on Ubuntu 24.04 and run on it, Debian 13 and newer systems
+(the terminal app needs only glibc 2.35). Alpine, postmarketOS (Nura) and Void's musl edition
+have their own downloads, `PurpleDisc-{gnome,kde,linux}-musl-<arch>.tar.gz`. Newer systems get the
+newer look (Liquid Glass on macOS 26, the newer libadwaita widgets), older ones a plain equivalent.
 
 The Android release has one APK for all CPUs plus one per ABI (armeabi-v7a,
 arm64-v8a, x86, x86_64), for phones and for TV. The iOS build is unsigned:
@@ -54,7 +59,8 @@ music. The zip runs from any folder and never updates itself.
 - Charts, artist pages (top tracks, discography, related artists), track and
   artist mixes.
 - Synced lyrics, timed against the audio device's output delay, with plain
-  lyrics as the fallback.
+  lyrics as the fallback; optionally from LRCLIB when Deezer has none. Lines in
+  another script are followed by their Latin spelling, a size smaller.
 - Podcasts: search shows, play episodes, resume where you stopped.
 - Live radio: Deezer's radio stations for your country, by row (stations for
   you, music, talk, local, genres), and stations in search results. A station
@@ -68,8 +74,43 @@ music. The zip runs from any folder and never updates itself.
   audio, MPEG-TS, fragmented MP4, AES-128 encrypted or clear); of a station's
   streams the one with the best sound within your quality setting is chosen.
 - Like and unlike, add to playlists, create, rename and delete playlists.
-- A queue in every app: reorder, remove, play next, add to queue.
-- Listening history on the device: recent plays, top tracks and top artists.
+- A queue in every app: reorder, remove, play next, add to queue. *Clear queue*
+  keeps the playing track and removes what follows it. When the queue ends, the
+  last song's mix plays on (Autoplay, a setting); shuffle keeps one artist from
+  playing twice in a row and plays songs heard in the last hour last.
+- Import a playlist from a CSV file (another service's export, a spreadsheet),
+  clean a playlist of duplicates and songs no longer available, and export the
+  listening history to CSV (Android and Windows).
+- Listening history on the device, and a Stats page opened from it: time
+  listened, top 20 tracks, top 20 artists, top 10 albums, and plays by day of
+  the week and hour of the day, over the last 4 weeks, 6 months, this year or
+  all time.
+- Private session: while it is on, nothing you play is recorded (no history,
+  no listens sent to Deezer, no scrobbles, no stored searches, no Discord
+  presence). It is off at every start and at sign-out. It is one step away in every
+  app: Ctrl+Shift+P (Cmd+Shift+P) and the player's menu on desktops, the account
+  menu's quick settings on Windows, Now Playing on phones and TV, P in the terminal.
+- Android: My Deezer Month (each month's story once Deezer unlocks it), the
+  notification center with new-release alerts, new releases on Home, music quizzes
+  and Playlist with AI, an album's other versions, an artist's biography and
+  concerts, Report a problem, the AI-music filter, Flow's genres and tuner, and Music Together groups.
+  Also an alarm that wakes you to Flow or a playlist, Quick Settings tiles,
+  a song shared as a picture with a QR code, "Play … on Purple Disc" from the
+  Assistant, and a screensaver with the cover and the lyric line of the moment.
+- Android TV: the remote's channel keys step through the queue and fast-forward
+  and rewind seek; a row on the home screen; voice search; the screensaver.
+- My Deezer Year, Deezer's yearly recap: Deezer's own story, opened from a banner
+  on the Library (or Favorites) page, which can be closed for the year, and from the
+  Stats page. Phones and TV show it with the bridge Deezer's apps give it (links open
+  in the app, likes, sharing a card as a picture, its sounds); the Windows, macOS,
+  GNOME and KDE apps in its web mode, as Deezer shows it on a computer; the Win32 and
+  terminal apps open it in the browser, with the browser's own Deezer sign-in.
+  Playback pauses while it shows.
+- Filter and sort a track list (liked songs, a playlist, an album, offline
+  tracks, history): the filter matches title, artist or album, ignoring case
+  and accents; sorts are the list's order, title, artist, album, date added and
+  length; playing from the result queues what is shown.
+- Scrobbling: Last.fm through your Deezer account, ListenBrainz directly (below).
 - Normal (MP3 128), High (MP3 320) and HiFi (FLAC), capped to what your plan
   allows.
 - Gapless playback, crossfade, loudness normalization (ReplayGain), a 10-band
@@ -86,19 +127,31 @@ music. The zip runs from any folder and never updates itself.
   account starts a track, Purple Disc pauses. This can be turned off.
 - Downloads of tracks, albums and playlists as decrypted, tagged MP3 or FLAC
   files (paid plans only), one at a time, each with its progress and a Cancel.
+- Search across scripts: "ido malka" also finds עידו מלכה, and the other way
+  round, in Deezer search and in every list filter (Latin, Hebrew, Arabic,
+  Cyrillic, Greek).
 - Recent searches: the queries you searched on the device, beside the
   account's recent picks.
 - Offline: pin a track, album or playlist and its audio is kept in the
   on-device cache; in offline mode the apps play only what is pinned or
   cached and send nothing to Deezer. (All apps except the terminal.)
+- Smart downloads: keep your newest 50, 100, 250 or 500 liked tracks offline,
+  updated when you like or unlike a track (on phones, only on Wi-Fi unless you
+  allow any network).
+- Exclusive mode on Windows: the output device is opened for Purple Disc alone,
+  bypassing the system mixer and volume; when another app holds it, the track
+  plays shared.
 - Purple Disc Connect: find your other Purple Disc devices on the network and
   play on them, and a phone remote served as a web page.
-- An update check against this repository's releases. It never downloads or
-  installs anything.
+- An update check against this repository's releases: it reads GitHub's
+  releases API only. Windows and the terminal app install an update when you
+  ask (see above); the other apps open the release page or leave it to your
+  store or package manager.
 - Colors from the cover: headers and the player take the playing or shown
   cover's color, only as far as their text stays readable (4.5:1).
 - The same keys in every app with a keyboard: Ctrl+L (Cmd+L on macOS) likes the
-  playing track and Ctrl+Shift+L (Cmd+Shift+L) shows its lyrics.
+  playing track, Ctrl+Shift+L (Cmd+Shift+L) shows its lyrics and Ctrl+Shift+P
+  (Cmd+Shift+P) turns the private session on or off.
 - Platform extras: on Android, launcher shortcuts, a home-screen player widget
   and the system output switcher; on Windows and in the Win32 app, Previous,
   Play/Pause and Next under the taskbar thumbnail and download progress on the
@@ -108,9 +161,8 @@ music. The zip runs from any folder and never updates itself.
   the queue, and on KDE download progress on the task manager entry and an
   optional track notification.
 
-Some features are only in some apps so far: charts by genre and "Go to album"
-are in the Windows, Android phone and terminal apps; playback speed for podcast
-episodes is in the Windows and Android apps.
+Charts by genre, "Go to album" and playback speed for podcast episodes are in
+every app.
 
 ### Free and paid accounts
 
@@ -132,7 +184,7 @@ The terminal app reads the ARL from the `DEEZER_ARL` environment variable or
 from `arl.txt` in its settings folder:
 
 ```sh
-purpledisc -save-arl <your-arl>    # writes arl.txt, readable only by you
+purpledisc -save-arl -             # paste the ARL (not echoed); writes arl.txt, readable only by you
 purpledisc
 ```
 
@@ -142,11 +194,11 @@ Deezer.
 
 ## Languages
 
-English, Chinese (Simplified), Hindi, Spanish, French, Arabic and Russian, in
-every app and in the phone remote. The apps follow the system language and
+English, Chinese (Simplified), Hindi, Spanish, French, Arabic, Russian, Hebrew,
+Albanian and German, in every app and in the phone remote. The apps follow the system language and
 fall back to English for anything missing. The Windows and terminal apps also
 have a language setting; on Android 13 and later you can pick a language per
-app in the system settings. Arabic switches the layout to right-to-left.
+app in the system settings. Arabic and Hebrew switch the layout to right-to-left.
 
 Adding or fixing a translation is described in
 [docs/TRANSLATIONS.md](docs/TRANSLATIONS.md).
@@ -172,7 +224,8 @@ else works anywhere.
 | g / G | top / bottom | i | about |
 | enter | play or open | q | quit |
 | / | search Deezer | esc | back |
-| ctrl+f | filter the list | | |
+| ctrl+f | filter the list | o | sort the list |
+| P | private session | C | clear the queue (in the queue) |
 
 The home screen lists Liked Songs, My playlists, Flow, Flow moods, Charts,
 Podcasts, Live radio, Search, Stats, Connect, Web remote and Settings. From 100
@@ -217,15 +270,19 @@ On the network, a controller has to be signed in to the same Deezer account
 server refuses to start on a network address without one of the two. Changes
 must be `POST` requests, and requests carrying a browser `Origin` header are
 refused, so a web page can't drive your player. The account check is only as
-private as a Deezer user id, which is fine at home; on a network you don't
-trust, set a token.
+private as a Deezer user id, which is in your profile's public link: anyone on
+the network who has it can control playback. On a network you don't trust, turn
+on "Require pairing" (or set `PURPLEDISC_CONTROL_REQUIRE_PAIRING=1`): another
+device then needs a six-digit code once, from "Pair a device" in the settings
+of the app it wants to control. It stays paired until you sign out, choose
+"Forget paired devices" or close that app. A token works too.
 
 | Method | Path |
 |--------|------|
 | GET | `/whoami` (no auth; account name only), `/status`, `/events` (server-sent events), `/playlists`, `/search?q=`, `/history/recent` |
 | POST | `/playpause`, `/next`, `/prev`, `/stop`, `/restart`, `/repeat`, `/shuffle`, `/seek?ms=`, `/volume?v=`, `/sleep` |
 | POST | `/play/track`, `/play/playlist`, `/play/album`, `/play/station`, `/play/mix/track`, `/play/mix/artist` |
-| POST | `/queue/add`, `/queue/set`, `/queue/jump`, `/queue/remove`, `/queue/move` |
+| POST | `/queue/add`, `/queue/set`, `/queue/jump`, `/queue/remove`, `/queue/move`, `/queue/clear` |
 | GET, POST | `/eq` |
 
 While a radio station plays, `/status` says so: `"kind": "live"`, `"live": true`,
@@ -277,6 +334,24 @@ tools: status and transport (`get_status`, `play_pause`, `next`, `prev`,
 `cancel_sleep_timer`), devices (`whoami`, `list_devices`, `select_device`) and
 the equalizer (`get_eq`, `set_eq`).
 
+`/status` carries `"private": true` during a private session, and the web remote
+shows its mark. `/queue/clear` keeps the playing track and removes what follows.
+
+## Scrobbling
+
+- **Last.fm** is Deezer's: connect Last.fm in your Deezer account
+  (Settings › Scrobbling › *Open Deezer settings* opens the page), and Deezer
+  scrobbles what you play in Purple Disc from the listens the app reports.
+- **ListenBrainz** takes the user token from your ListenBrainz settings page. A
+  track (not a station or an episode) is sent as now playing when it starts and
+  scrobbled once it has played for half its length or 4 minutes, if it is longer
+  than 30 s. A send that fails is kept, up to 500 in the account file, and goes
+  out with the next send that works. The session is kept where each app keeps
+  the ARL: `scrobble.json` in the settings folder on desktops, the encrypted
+  preferences on Android, the Keychain on iOS.
+
+A private session sends nothing.
+
 ## Discord Rich Presence
 
 Off unless you give it a Discord application id, from the
@@ -290,7 +365,7 @@ with the track and its progress; without Discord nothing happens.
 
 | | Linux | macOS | Windows |
 |---|---|---|---|
-| Settings (`arl.txt`, `playback.json`, `control.txt`, `accounts/<id>.json`, the log) | `~/.config/purpledisc` | `~/Library/Application Support/purpledisc` | `%APPDATA%\purpledisc` |
+| Settings (`arl.txt`, `playback.json`, `control.txt`, `accounts/<id>.json`, `history/<id>.jsonl`, `scrobble.json`, the log) | `~/.config/purpledisc` | `~/Library/Application Support/purpledisc` | `%APPDATA%\purpledisc` |
 | Cache (stream files, offline pins) | `~/.cache/purpledisc` | `~/Library/Caches/purpledisc` | `%LOCALAPPDATA%\purpledisc` |
 
 Downloads go to `PURPLEDISC_DOWNLOAD_DIR`, else the folder in
@@ -384,7 +459,7 @@ make build                          # ./purpledisc and ./purpledisc-mcp
 # or: go build -o purpledisc ./cmd/purpledisc
 ```
 
-**macOS** (macOS 26, Xcode 26)
+**macOS** (macOS 26.6 or later, Xcode 27)
 
 ```sh
 cd gui/macos && make app            # gui/macos/PurpleDisc.app
@@ -398,6 +473,9 @@ cd gui/linux && ./build.sh          # dist/linux/purpledisc, picks GTK or Qt
 cd gui/gnome && ./build.sh          # ./purpledisc-gnome
 cd gui/kde   && ./build.sh          # ./purpledisc-kde
 ```
+
+On Alpine, `packaging/alpine/build.sh` installs what they need, builds all three and starts each
+once; `docker run --rm -v "$PWD:/src" -w /src alpine packaging/alpine/build.sh` does it anywhere.
 
 **Windows** (.NET 11 SDK, Windows App SDK 2.7)
 
@@ -430,7 +508,16 @@ cd gui/android && ./build.sh        # debug APKs for phone and TV in app/build/o
 On Windows, `gui\android\release.ps1 -Abi x86_64,arm64-v8a` builds signed
 release APKs into `dist/`.
 
-**iOS** (Xcode 26, xcodegen; `gui/ios/build.sh` builds for the simulator)
+**iOS** (Xcode 27, xcodegen; `gui/ios/build.sh` builds for the simulator)
+
+**On GitHub**, each app has a workflow in [.github/workflows/](.github/workflows) that builds
+its release files as artifacts, started from the Actions tab: `build-tui`, `build-windows`,
+`build-win32`, `build-installer` (the Windows installer), `build-android`, `build-android-tv`,
+`build-gnome`, `build-kde`, `build-linux`, `build-musl` (the three for Alpine and other musl
+systems), `build-macos` and `build-ios`. `build-all` runs them
+all, and `release` publishes what `build-all` made when a version tag is pushed. The macOS and
+iOS apps are built only there, and an app that did not change since its last build is not built
+again: that build is used.
 
 The packaging recipes (Homebrew, AUR, Scoop, Snap, Flatpak, WinGet, F-Droid,
 Obtainium) are in [packaging/](packaging); [packaging/README.md](packaging/README.md)
@@ -449,9 +536,10 @@ almost certainly breaks their terms. It only plays what your own account can
 already play. Use it for yourself, with your own account, at your own risk.
 
 **Does it collect anything?**
-No. The apps talk to Deezer, to GitHub for the update check, and to Discord
-if you turn that on. [PRIVACY.md](PRIVACY.md) lists what is stored on the
-device.
+No. The apps talk to Deezer, to GitHub for the update check, and, only if
+you turn them on, to Discord, to LRCLIB (lyrics Deezer has none for) and to
+ListenBrainz (scrobbling). [PRIVACY.md](PRIVACY.md) lists what each receives
+and what is stored on the device.
 
 **Is it affiliated with Deezer?**
 No.

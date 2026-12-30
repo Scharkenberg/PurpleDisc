@@ -44,7 +44,7 @@ func TestPutGetRoundtrip(t *testing.T) {
 		t.Fatalf("size=%d want %d", sz, len(data))
 	}
 	got, err := io.ReadAll(rc)
-	rc.Close()
+	_ = rc.Close()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestAtomicVisibility(t *testing.T) {
 	if !hit {
 		t.Fatal("should be visible after close")
 	}
-	defer rc.Close()
+	defer func() { _ = rc.Close() }()
 	all, _ := io.ReadAll(rc)
 	if !bytes.Contains(all, []byte("incomplete")) {
 		t.Fatal("content wrong after commit")
@@ -102,7 +102,7 @@ func TestLRUEviction(t *testing.T) {
 
 	// touch A (bump recency)
 	if rc, _, hit := c.Get("A.MP3"); hit {
-		rc.Close()
+		_ = rc.Close()
 	}
 
 	// add D (30) -> temp total 120 >90 , evict oldest (B)
@@ -115,7 +115,7 @@ func TestLRUEviction(t *testing.T) {
 		t.Fatalf("too many entries: %d", n)
 	}
 	if rc, _, hit := c.Get("B.MP3"); hit {
-		rc.Close()
+		_ = rc.Close()
 		t.Error("B should have been evicted (oldest)")
 	}
 	// A (touched), C, D should remain. Close every reader so t.TempDir cleanup
@@ -126,7 +126,7 @@ func TestLRUEviction(t *testing.T) {
 			t.Errorf("%s should still be present", k)
 			continue
 		}
-		rc.Close()
+		_ = rc.Close()
 	}
 }
 
@@ -143,7 +143,7 @@ func TestRecoverWithoutIndexChecksSizeInName(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	c.Flush() // the index of the two commits, written before a crash loses it
+	c.Flush()                            // the index of the two commits, written before a crash loses it
 	old := encodeKey("old.FLAC") + "-ff" // committed before sizes were in names
 	if err := os.WriteFile(filepath.Join(dir, old), []byte("old body"), 0o644); err != nil {
 		t.Fatal(err)
@@ -171,10 +171,10 @@ func TestRecoverWithoutIndexChecksSizeInName(t *testing.T) {
 		if !hit || size != want {
 			t.Fatalf("%s after recovery: hit %v size %d, want %d", key, hit, size, want)
 		}
-		rc.Close()
+		_ = rc.Close()
 	}
 	if rc, _, hit := c2.Get("cut.MP3"); hit {
-		rc.Close()
+		_ = rc.Close()
 		t.Fatal("the truncated file survived recovery")
 	}
 	if n, b := c2.Stats(); n != 2 || b != 1008 {
@@ -227,11 +227,11 @@ func TestRecoverDropsPartialAndCorrupt(t *testing.T) {
 		t.Fatalf("after recovery got %d entries, want 1 (only good)", n)
 	}
 	if rc, _, hit := c2.Get("bad.MP3"); hit {
-		rc.Close()
+		_ = rc.Close()
 		t.Error("bad should have been dropped (size mismatch)")
 	}
 	if rc, _, hit := c2.Get("zero.MP3"); hit {
-		rc.Close()
+		_ = rc.Close()
 		t.Error("zero should have been dropped")
 	}
 	rc, _, hit := c2.Get("good.FLAC")
@@ -239,7 +239,7 @@ func TestRecoverDropsPartialAndCorrupt(t *testing.T) {
 		t.Fatal("good should survive recovery")
 	}
 	got, _ := io.ReadAll(rc)
-	rc.Close()
+	_ = rc.Close()
 	if !bytes.Equal(got, []byte("gooddata")) {
 		t.Fatalf("good bytes wrong after recovery: %q", got)
 	}
@@ -285,7 +285,7 @@ func TestConcurrentReadersAndWriter(t *testing.T) {
 			for j := 0; j < 50; j++ {
 				if rc, _, hit := c.Get(key); hit {
 					_, _ = io.Copy(io.Discard, rc)
-					rc.Close()
+					_ = rc.Close()
 				}
 				// also stats
 				c.Stats()
@@ -302,7 +302,7 @@ func TestConcurrentReadersAndWriter(t *testing.T) {
 		if sz == 0 {
 			t.Error("got zero size entry")
 		}
-		rc.Close()
+		_ = rc.Close()
 	}
 }
 
@@ -317,7 +317,7 @@ func TestAdoptCommitAndRefuse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	_, _ = f.Write(good)
 	if err := c.Adopt("good.MP3", f.Name(), int64(len(good)), StreamMeta{}); err != nil {
 		t.Fatalf("Adopt complete body: %v", err)
@@ -327,7 +327,7 @@ func TestAdoptCommitAndRefuse(t *testing.T) {
 		t.Fatalf("adopted entry: hit %v size %d", hit, sz)
 	}
 	got, _ := io.ReadAll(rc)
-	rc.Close()
+	_ = rc.Close()
 	if !bytes.Equal(got, good) {
 		t.Fatalf("adopted entry = %q", got)
 	}
@@ -346,7 +346,7 @@ func TestAdoptCommitAndRefuse(t *testing.T) {
 	}
 	_ = short.Close()
 	if rc, _, hit := c.Get("short.MP3"); hit {
-		rc.Close()
+		_ = rc.Close()
 		t.Fatal("refused body became an entry")
 	}
 	if n, b := c.Stats(); n != 1 || b != int64(len(good)) {
@@ -387,7 +387,7 @@ func TestEvictAdoptedWhileOpen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	_, _ = f.Write(bytes.Repeat([]byte("a"), 20))
 	if err := c.Adopt("a.MP3", f.Name(), 20, StreamMeta{}); err != nil {
 		t.Fatal(err)
@@ -399,7 +399,7 @@ func TestEvictAdoptedWhileOpen(t *testing.T) {
 		t.Fatal(err)
 	}
 	if rc, _, hit := c.Get("a.MP3"); hit {
-		rc.Close()
+		_ = rc.Close()
 		t.Fatal("the open entry was not evicted")
 	}
 	if n, b := c.Stats(); n != 1 || b != 20 {
@@ -441,13 +441,13 @@ func TestSetMaxAgeRemovesOldEntries(t *testing.T) {
 	}
 	c.SetMaxAge(30 * 24 * time.Hour)
 	if rc, _, hit := c.Get("old.MP3"); hit {
-		rc.Close()
+		_ = rc.Close()
 		t.Fatal("an entry unused for 40 days survived a 30-day limit")
 	}
 	if rc, _, hit := c.Get("new.MP3"); !hit {
 		t.Fatal("a recent entry was removed")
 	} else {
-		rc.Close()
+		_ = rc.Close()
 	}
 	if _, err := os.Stat(oldPath); !os.IsNotExist(err) {
 		t.Fatalf("old entry's file: %v", err)
@@ -465,7 +465,7 @@ func TestLastUseSurvivesRestart(t *testing.T) {
 	if !ok {
 		t.Fatal("miss")
 	}
-	rc.Close()
+	_ = rc.Close()
 	c.mu.Lock()
 	p := c.entries["a.MP3"].path
 	c.mu.Unlock()
@@ -499,7 +499,7 @@ func TestMaxAgeRunsWithCommitsHourly(t *testing.T) {
 	c.mu.Unlock()
 	putOne(t, c, "b.MP3")
 	if rc, _, hit := c.Get("old.MP3"); hit {
-		rc.Close()
+		_ = rc.Close()
 		t.Fatal("a commit after the hour kept the old entry")
 	}
 	c.mu.Lock()
@@ -510,7 +510,7 @@ func TestMaxAgeRunsWithCommitsHourly(t *testing.T) {
 	c.mu.Unlock()
 	c.flushRecency()
 	if rc, _, hit := c.Get("new.MP3"); hit {
-		rc.Close()
+		_ = rc.Close()
 		t.Fatal("a recency flush after the hour kept an old entry")
 	}
 }
@@ -539,7 +539,7 @@ func TestSetMaxEvictsAtOnce(t *testing.T) {
 		t.Fatalf("after SetMax(60): %d entries / %d bytes, want 2 / 60", n, b)
 	}
 	if rc, _, hit := c.Get("a.MP3"); hit {
-		rc.Close()
+		_ = rc.Close()
 		t.Fatal("the least recent entry survived a lower limit")
 	}
 	c.SetMax(0)
@@ -610,7 +610,7 @@ func TestNoEvictActiveWrite(t *testing.T) {
 	if !hit {
 		t.Fatal("active entry should be present after commit")
 	}
-	rc.Close()
+	_ = rc.Close()
 }
 
 // An abandoned second body for a cached key (a short stream) must not destroy the
@@ -647,7 +647,7 @@ func TestAbandonedRewriteKeepsExistingEntry(t *testing.T) {
 		t.Fatal("abandoned rewrite destroyed the existing entry")
 	}
 	got, err := io.ReadAll(rc)
-	rc.Close()
+	_ = rc.Close()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -664,7 +664,7 @@ func TestAbandonedRewriteKeepsExistingEntry(t *testing.T) {
 	if rc, _, hit := c.Get(key); !hit {
 		t.Fatal("zero-write rewrite destroyed the existing entry")
 	} else {
-		rc.Close()
+		_ = rc.Close()
 	}
 
 	// A committed replacement swaps bytes and accounting atomically, onto a
@@ -680,7 +680,7 @@ func TestAbandonedRewriteKeepsExistingEntry(t *testing.T) {
 		t.Fatal("committed replacement missing")
 	}
 	got, _ = io.ReadAll(rc)
-	rc.Close()
+	_ = rc.Close()
 	if !bytes.Equal(got, repl) || sz != int64(len(repl)) {
 		t.Fatalf("replacement bytes wrong: got %q (size %d)", got, sz)
 	}
@@ -736,7 +736,7 @@ func TestEvictionKeepsEntryWhenRemoveFails(t *testing.T) {
 		t.Fatal("busy victim was dropped from the index")
 	}
 	got, _ := io.ReadAll(rc)
-	rc.Close()
+	_ = rc.Close()
 	if !bytes.Equal(got, payload) {
 		t.Fatal("busy victim's bytes corrupted")
 	}
@@ -754,21 +754,15 @@ func TestEvictionKeepsEntryWhenRemoveFails(t *testing.T) {
 	}
 	for _, k := range []string{"B.MP3", "C.MP3"} {
 		if rc, _, hit := c.Get(k); hit {
-			rc.Close()
+			_ = rc.Close()
 			t.Errorf("%s (LRU) should have been evicted once eviction resumed", k)
 		}
 	}
 	if rc, _, hit := c.Get("A.MP3"); !hit {
 		t.Error("A (recently touched) should have survived")
 	} else {
-		rc.Close()
+		_ = rc.Close()
 	}
-}
-
-// go test -race should pass; the concurrent test above exercises it.
-func TestMain(m *testing.M) {
-	// nothing special
-	os.Exit(m.Run())
 }
 
 // TestReplaceWhileReaderOpen commits a replacement while a reader holds the old file:
@@ -798,7 +792,7 @@ func TestReplaceWhileReaderOpen(t *testing.T) {
 	if !hit {
 		t.Fatal("expected hit for the original entry")
 	}
-	defer rc.Close()
+	defer func() { _ = rc.Close() }()
 
 	// Commit a replacement for the same key while rc is still open. This must
 	// NOT error (the whole point of the unique-filename scheme).
@@ -829,7 +823,7 @@ func TestReplaceWhileReaderOpen(t *testing.T) {
 		t.Fatal("expected hit after replacement")
 	}
 	got2, _ := io.ReadAll(rc2)
-	rc2.Close()
+	_ = rc2.Close()
 	if !bytes.Equal(got2, repl) || sz != int64(len(repl)) {
 		t.Fatalf("fresh reader saw %q (size %d), want %q", got2, sz, repl)
 	}
@@ -874,42 +868,63 @@ func TestPutMetaGetMeta_RoundTrip(t *testing.T) {
 	}
 }
 
+// An index whose metas hold one bad value keeps its entries and its good metas: only the bad
+// meta is dropped (the tolerant meta parsing, not a rebuild from the files).
 func TestGetMeta_CorruptToleratesAndKeepsEntries(t *testing.T) {
 	dir := t.TempDir()
-	c, _ := New(dir, 10<<20)
-
-	// body + meta
-	data := []byte("payload-for-corrupt-meta-test")
-	wc, _ := c.Put("corrupt.MP3")
-	_, _ = wc.Write(data)
-	_ = wc.Close()
-	_ = c.PutMeta("corrupt.MP3", StreamMeta{Format: "MP3_128", Encrypted: false})
-
-	// also a second meta-only
-	_ = c.PutMeta("metaonly.FLAC", StreamMeta{Format: "FLAC", Encrypted: true, GainDB: 1.5})
-
-	// Corrupt the index: make the metas value unmarshalable as StreamMeta map.
-	// (top-level entries stay valid)
-	idxp := filepath.Join(dir, "index.json")
-	// Build using a name that will match the real file written by the Put above.
-	// We know the impl uses encodeKey+seq; we will just force a minimal valid
-	// entry and rely on load's file-stat validation to keep or drop.
-	badIdx := []byte(`{"entries":{},"nextSeq":1,"fileSeq":0,"metas":{"corrupt.MP3":"this-is-not-an-object","metaonly.FLAC":123}}`)
-	_ = os.WriteFile(idxp, badIdx, 0o644)
-
-	// Reopen must succeed without panic and drop bad metas.
+	c, err := New(dir, 10<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"good.MP3", "corrupt.MP3"} {
+		wc, _ := c.Put(k)
+		_, _ = wc.Write([]byte("payload " + k))
+		if err := wc.Close(); err != nil {
+			t.Fatal(err)
+		}
+		_ = c.PutMeta(k, StreamMeta{Format: "MP3_128"})
+	}
 	c.Close()
+
+	idxp := filepath.Join(dir, "index.json")
+	b, err := os.ReadFile(idxp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var idx map[string]json.RawMessage
+	if err := json.Unmarshal(b, &idx); err != nil {
+		t.Fatal(err)
+	}
+	var metas map[string]json.RawMessage
+	_ = json.Unmarshal(idx["metas"], &metas)
+	if len(metas) != 2 {
+		t.Fatalf("index metas %s, want two", idx["metas"])
+	}
+	metas["corrupt.MP3"] = json.RawMessage(`"this-is-not-an-object"`)
+	idx["metas"], _ = json.Marshal(metas)
+	b, _ = json.Marshal(idx)
+	if err := os.WriteFile(idxp, b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
 	c2, err := New(dir, 10<<20)
 	if err != nil {
-		t.Fatalf("New after corrupt meta index: %v", err)
+		t.Fatalf("New after a bad meta: %v", err)
 	}
-
-	// No body in this index (we overwrote), but GetMeta must tolerate and return false.
+	defer c2.Close()
+	if m, ok := c2.GetMeta("good.MP3"); !ok || m.Format != "MP3_128" {
+		t.Error("the good meta was lost with the bad one")
+	}
 	if _, ok := c2.GetMeta("corrupt.MP3"); ok {
-		t.Error("corrupt meta should have been dropped")
+		t.Error("the bad meta was kept")
 	}
-	if _, ok := c2.GetMeta("metaonly.FLAC"); ok {
-		t.Error("bad-typed meta should have been dropped")
+	for _, k := range []string{"good.MP3", "corrupt.MP3"} {
+		r, _, ok := c2.Get(k)
+		if !ok {
+			t.Errorf("entry %s lost", k)
+			continue
+		}
+		_ = r.Close()
 	}
 }
 
@@ -945,7 +960,7 @@ func TestGetRecencySurvivesRestart(t *testing.T) {
 	if !ok {
 		t.Fatal("miss")
 	}
-	rc.Close()
+	_ = rc.Close()
 
 	c.Close()
 	c2, _ := New(dir, 250)
@@ -1265,7 +1280,7 @@ func TestOneCachePerFolder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer tmp.Close()
+	defer func() { _ = tmp.Close() }()
 	if _, err := New(dir, 1<<20); err == nil {
 		t.Fatal("a second cache opened a folder in use")
 	}
@@ -1287,17 +1302,17 @@ func TestClosedCacheRefuses(t *testing.T) {
 	c, _ := New(dir, 1<<20)
 	putBody(t, c, "1.MP3", 10)
 	if rc, _, ok := c.Get("1.MP3"); ok { // schedules a recency flush
-		rc.Close()
+		_ = rc.Close()
 	}
 	tmp, err := c.NewTemp()
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer tmp.Close()
+	defer func() { _ = tmp.Close() }()
 	_, _ = tmp.Write([]byte("body"))
 	c.Close()
 	if rc, _, ok := c.Get("1.MP3"); ok {
-		rc.Close()
+		_ = rc.Close()
 		t.Fatal("a closed cache served an entry")
 	}
 	if err := c.Adopt("2.MP3", tmp.Name(), 4, StreamMeta{}); err == nil {
@@ -1457,7 +1472,7 @@ func TestGetDoesNotRewriteIndex(t *testing.T) {
 		if !ok {
 			t.Fatal("miss")
 		}
-		rc.Close()
+		_ = rc.Close()
 	}
 	if after, _ := os.ReadFile(idx); !bytes.Equal(after, before) {
 		t.Fatal("a hit rewrote index.json")
@@ -1497,5 +1512,28 @@ func TestMetaRequiresBody(t *testing.T) {
 	}
 	if _, ok := c2.GetMeta("7.MP3_320"); ok {
 		t.Error("load kept meta without a body")
+	}
+}
+
+// A second app changing the size while the first holds the folder saves it without an error.
+func TestSetMBWhileAnotherAppHoldsTheFolder(t *testing.T) {
+	base := t.TempDir()
+	config.SetBaseDir(base)
+	defer config.SetBaseDir("")
+	dir, err := config.LoadMedia().CacheStoreDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := New(dir, 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer first.Close()
+	var h Host
+	if err := h.SetMB(64); err != nil {
+		t.Fatalf("SetMB in the second app: %v", err)
+	}
+	if config.LoadMedia().MediaCacheMB != 64 {
+		t.Fatal("the size was not saved")
 	}
 }

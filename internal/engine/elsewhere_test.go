@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"encoding/json"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -261,6 +262,86 @@ func TestElsewhereDropsStartsAfterStop(t *testing.T) {
 	noteElsewhere(ctx, Client(), deezer.StreamStart{TrackID: "77", Session: "web"})
 	if ElsewhereVersion() != v || ElsewhereJSON() != "{}" {
 		t.Errorf("a start after stop showed: %s", ElsewhereJSON())
+	}
+}
+
+// The live socket is open in sight, closes once the app has been out of sight and not
+// playing for liveParkAfter, and opens again when the app comes back; a start made while
+// it was closed is announced as it opens.
+func TestLiveSocketParksOutOfSight(t *testing.T) {
+	offlineEngine(t, "1001")
+	var open atomic.Int32
+	opens := make(chan struct{}, 4)
+	prevWatch, prevPark := watchStreams, liveParkAfter
+	watchStreams = func(_ *deezer.Client, ctx context.Context, onOpen func(), _ func(deezer.StreamStart)) {
+		open.Add(1)
+		opens <- struct{}{}
+		<-ctx.Done()
+		open.Add(-1)
+	}
+	liveParkAfter = 50 * time.Millisecond
+	t.Cleanup(func() { watchStreams, liveParkAfter = prevWatch, prevPark })
+	t.Cleanup(func() { SetBackground(false) })
+	t.Cleanup(stopElsewhere)
+
+	watchElsewhere(Client())
+	waitOpen := func(want int32, what string) {
+		t.Helper()
+		deadline := time.Now().Add(2 * time.Second)
+		for open.Load() != want {
+			if time.Now().After(deadline) {
+				t.Fatalf("%s: %d sockets open, want %d", what, open.Load(), want)
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}
+	waitOpen(1, "in sight")
+	<-opens
+	SetBackground(true) // nothing plays
+	waitOpen(0, "out of sight and stopped")
+	SetBackground(false)
+	waitOpen(1, "back in sight")
+	<-opens
+
+	// A start announced while closed waits for the socket and goes out once it opens.
+	elseMu.Lock()
+	livePending = "x"
+	elseMu.Unlock()
+	liveOpened() // "x" does not play: nothing is sent, and it is forgotten
+	elseMu.Lock()
+	left := livePending
+	elseMu.Unlock()
+	if left != "" {
+		t.Fatalf("pending start %q kept after the socket opened", left)
+	}
+}
+
+// Out of sight the history is not read for another session's play, however due; the app's
+// return reads it at once.
+func TestElsewhereFollowWaitsOutOfSight(t *testing.T) {
+	fd := offlineEngine(t, "1001")
+	t.Cleanup(stopElsewhere)
+	t.Cleanup(func() { SetBackground(false) })
+	now := time.Now().UnixMilli()
+	elseMu.Lock()
+	elseCur = elsewhere{SinceMS: now, UntilMS: now + 600_000, session: "web", dueMS: now}
+	elseMu.Unlock()
+	SetBackground(true)
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	before := fd.calls.Load()
+	go followLoop(ctx, Client())
+	time.Sleep(150 * time.Millisecond)
+	if n := fd.calls.Load() - before; n != 0 {
+		t.Fatalf("%d requests out of sight, want 0", n)
+	}
+	SetBackground(false)
+	deadline := time.Now().Add(2 * time.Second)
+	for fd.calls.Load() == before {
+		if time.Now().After(deadline) {
+			t.Fatal("the history was not read on the app's return")
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 }
 

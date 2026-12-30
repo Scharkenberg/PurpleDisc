@@ -14,6 +14,9 @@ namespace PurpleDisc;
 
 internal static class CoverTint
 {
+    // The url each brush was last asked to show, so a slow earlier read does not paint over it.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<LinearGradientBrush, string> s_wanted = new();
+
     // A brush of one element's own, clear until painted: downwards for a header, from the start
     // side for the player bar. Made here, not taken from App.xaml: a XAML brush comes back from
     // Background under Native AOT as a type that does not cast to LinearGradientBrush.
@@ -31,13 +34,15 @@ internal static class CoverTint
     // Paints the first stop of [brush] with url's color for [on]'s theme; "" clears it.
     public static async Task Paint(LinearGradientBrush brush, string url, FrameworkElement on)
     {
+        s_wanted.AddOrUpdate(brush, url);
         var wash = new Wash();
-        if (url.Length > 0 && !new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast)
+        if (url.Length > 0 && !Ui.HighContrast)
         {
             // Not read from the theme dictionaries: under Native AOT their entries do not cast back.
             bool light = on.ActualTheme == ElementTheme.Light;
             string surface = light ? WashOn.LightSurface : WashOn.DarkSurface, text = light ? WashOn.LightText : WashOn.DarkText;
             wash = await Task.Run(() => PageReads.CoverWash(url, surface, text));
+            if (!s_wanted.TryGetValue(brush, out var now) || now != url) return; // a newer cover asked meanwhile
         }
         Apply(brush, wash);
     }

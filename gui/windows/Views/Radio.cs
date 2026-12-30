@@ -13,7 +13,6 @@ internal sealed class RadioView : View
     private readonly ScrollViewer _scroller;
     private readonly StateView _state;
 
-    public override FrameworkElement Root => _scroller;
     public override ScrollViewer? Scroller => _scroller;
 
     public RadioView()
@@ -26,7 +25,7 @@ internal sealed class RadioView : View
     {
         if (await LoadAsync<RadioReply>(Library.RadioKey, _state) is not { } radio) return;
         if (!Same(radio)) Fill(radio);
-        _state.ShowResult(radio.Favorites.Count + radio.Sections.Count == 0, radio.Error, () => Show(null, false), Icons.Radio, Loc.S("Empty_Radio"));
+        _state.ShowResult(radio.Favorites.Count + radio.Sections.Count == 0, radio.Error, () => Show(null, false), Icons.Radio, Loc.S("Empty_Radio"), radio.Kind);
         if (!isBack) _scroller.ChangeView(null, 0, null, disableAnimation: true);
         ContentReady();
     }
@@ -37,19 +36,41 @@ internal sealed class RadioView : View
         if (key == Library.RadioKey) Show(null, isBack: true);
     }
 
-    private void Fill(RadioReply radio)
+    // One grid per section, kept while the sections' titles stay: a favorite added or removed
+    // updates the grids in place (TileGrid.Update), no new grids.
+    private readonly List<Row> _sections = new();
+
+    private sealed class Row
     {
-        _rows.Children.Clear();
-        Add(Loc.S("Radio_Favorites"), radio.Favorites);
-        foreach (var s in radio.Sections) Add(s.Title, s.Stations);
+        public string Title = "";
+        public IReadOnlyList<Station> Stations = [];
+        public TileGrid<Station>? Grid;
     }
 
-    private void Add(string title, IReadOnlyList<Station> stations)
+    private void Fill(RadioReply radio)
     {
-        if (stations.Count == 0) return;
-        var grid = TileGrids.Stations(() => stations);
-        var section = Section.TilesTitled(title, grid, Count.TileRows);
-        grid.SetItems(stations);
-        _rows.Children.Add(section.Root);
+        var wanted = new List<(string Title, IReadOnlyList<Station> Stations)> { (Loc.S("Radio_Favorites"), radio.Favorites) };
+        foreach (var s in radio.Sections) wanted.Add((s.Title, s.Stations));
+        bool same = _sections.Count == wanted.Count;
+        for (int i = 0; same && i < wanted.Count; i++) same = _sections[i].Title == wanted[i].Title;
+        if (!same)
+        {
+            _rows.Children.Clear();
+            _sections.Clear();
+            foreach (var (title, _) in wanted)
+            {
+                var row = new Row { Title = title };
+                row.Grid = TileGrids.Stations(() => row.Stations);
+                // Hidden while empty (Section.TilesTitled follows the grid's count).
+                _rows.Children.Add(Section.TilesTitled(title, row.Grid, Count.TileRows).Root);
+                _sections.Add(row);
+            }
+        }
+        for (int i = 0; i < wanted.Count; i++)
+        {
+            _sections[i].Stations = wanted[i].Stations;
+            if (same) _sections[i].Grid!.Update(wanted[i].Stations);
+            else _sections[i].Grid!.SetItems(wanted[i].Stations);
+        }
     }
 }

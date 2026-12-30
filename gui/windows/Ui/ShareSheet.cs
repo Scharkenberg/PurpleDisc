@@ -13,10 +13,13 @@ internal static partial class ShareSheet
     private static readonly Guid IID_Interop = new("3A3DCD6C-3EAB-43DC-BCDE-45671CE800C8");
     private static readonly Guid IID_DataTransferManager = new("A5CAEE9B-8708-49D1-8D36-67D25A8DA00C");
     private static DataTransferManager? s_manager;
-    private static (string Title, Uri Link) s_item;
+    private static (string Title, Uri Link, string Text) s_item;
 
     // kind: track, album, playlist, artist or show.
-    public static void Show(string kind, string id, string title)
+    public static void Show(string kind, string id, string title) => ShowLink(title, new Uri(Rules.ItemShareUrl(kind, id)));
+
+    // Any link (a Music Together group's invite); text goes with it (My Deezer Year's message).
+    public static void ShowLink(string title, Uri link, string text = "")
     {
         IntPtr hwnd = App.WindowHandle;
         var factory = WinRT.ActivationFactory.Get("Windows.ApplicationModel.DataTransfer.DataTransferManager");
@@ -32,9 +35,10 @@ internal static partial class ShareSheet
             {
                 e.Request.Data.Properties.Title = s_item.Title;
                 e.Request.Data.SetWebLink(s_item.Link);
+                if (s_item.Text.Length > 0) e.Request.Data.SetText(s_item.Text);
             };
         }
-        s_item = (title.Length > 0 ? title : "Purple Disc", new Uri(Rules.ItemShareUrl(kind, id)));
+        s_item = (title.Length > 0 ? title : "Purple Disc", link, text);
         interop.ShowShareUIForWindow(hwnd);
     }
 }

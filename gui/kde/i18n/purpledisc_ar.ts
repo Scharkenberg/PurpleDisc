@@ -68,6 +68,10 @@
         <source>Login failed — the session was invalid or expired. Please try again.</source>
         <translation>فشل تسجيل الدخول — كانت الجلسة غير صالحة أو منتهية الصلاحية. يرجى المحاولة مرة أخرى.</translation>
     </message>
+    <message>
+        <source>The sign-in window closed unexpectedly. Start Purple Disc with PURPLEDISC_WEB_NO_GPU=1 or PURPLEDISC_WEB_NO_SANDBOX=1, or paste your ARL below instead.</source>
+        <translation>أُغلقت نافذة تسجيل الدخول بشكل غير متوقع. شغّل Purple Disc مع PURPLEDISC_WEB_NO_GPU=1 أو PURPLEDISC_WEB_NO_SANDBOX=1، أو الصق ARL أدناه.</translation>
+    </message>
 </context>
 <context>
     <name>LoginHelper</name>
@@ -80,6 +84,22 @@
         <location filename="../src/loginhelper.cpp" line="51"/>
         <source>Log in to Deezer — Purple Disc</source>
         <translation>تسجيل الدخول إلى Deezer — Purple Disc</translation>
+    </message>
+    <message>
+        <source>My Deezer Year</source>
+        <translation>My Deezer Year</translation>
+    </message>
+    <message>
+        <source>Couldn't load My Deezer Year.</source>
+        <translation>تعذّر تحميل My Deezer Year.</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>إعادة المحاولة</translation>
+    </message>
+    <message>
+        <source>Not available right now.</source>
+        <translation>غير متاح حاليًا.</translation>
     </message>
 </context>
 <context>
@@ -297,7 +317,7 @@
         <location filename="../src/mainwindow.cpp" line="1325"/>
         <location filename="../src/mainwindow.cpp" line="1900"/>
         <source>Liked Songs</source>
-        <translation>الأغاني المفضلة</translation>
+        <translation>الأغاني التي أعجبتني</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="1034"/>
@@ -560,12 +580,12 @@
         <location filename="../src/mainwindow.cpp" line="1918"/>
         <source>Liked Songs — %n track(s)</source>
         <translation>
-            <numerusform>الأغاني المفضلة — %n أغنية</numerusform>
-            <numerusform>الأغاني المفضلة — أغنية واحدة</numerusform>
-            <numerusform>الأغاني المفضلة — أغنيتان</numerusform>
-            <numerusform>الأغاني المفضلة — %n أغانٍ</numerusform>
-            <numerusform>الأغاني المفضلة — %n أغنية</numerusform>
-            <numerusform>الأغاني المفضلة — %n أغنية</numerusform>
+            <numerusform>الأغاني التي أعجبتني — %n أغنية</numerusform>
+            <numerusform>الأغاني التي أعجبتني — أغنية واحدة</numerusform>
+            <numerusform>الأغاني التي أعجبتني — أغنيتان</numerusform>
+            <numerusform>الأغاني التي أعجبتني — %n أغانٍ</numerusform>
+            <numerusform>الأغاني التي أعجبتني — %n أغنية</numerusform>
+            <numerusform>الأغاني التي أعجبتني — %n أغنية</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -661,17 +681,17 @@
     <message>
         <location filename="../src/mainwindow.cpp" line="2255"/>
         <source>Added to Liked Songs</source>
-        <translation>تمت الإضافة إلى الأغاني المفضلة</translation>
+        <translation>أُضيفت إلى الأغاني التي أعجبتني</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2256"/>
         <source>Removed from Liked Songs</source>
-        <translation>تمت الإزالة من الأغاني المفضلة</translation>
+        <translation>أُزيلت من الأغاني التي أعجبتني</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2259"/>
         <source>Couldn&apos;t update Liked Songs</source>
-        <translation>تعذّر تحديث الأغاني المفضلة</translation>
+        <translation>تعذّر تحديث الأغاني التي أعجبتني</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2313"/>
@@ -687,38 +707,6 @@
         <location filename="../src/mainwindow.cpp" line="2334"/>
         <source>Offline download failed</source>
         <translation>فشل التنزيل دون اتصال</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2381"/>
-        <source>Downloading album…</source>
-        <translation>جارٍ تنزيل الألبوم…</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2382"/>
-        <source>Downloading playlist…</source>
-        <translation>جارٍ تنزيل قائمة التشغيل…</translation>
-    </message>
-    <message numerus="yes">
-        <location filename="../src/mainwindow.cpp" line="2396"/>
-        <source>Saved %n track(s) to %1</source>
-        <translation>
-            <numerusform>تم حفظ %n مقطع في %1</numerusform>
-            <numerusform>تم حفظ %n مقطع في %1</numerusform>
-            <numerusform>تم حفظ %n مقطعين في %1</numerusform>
-            <numerusform>تم حفظ %n مقاطع في %1</numerusform>
-            <numerusform>تم حفظ %n مقطعًا في %1</numerusform>
-            <numerusform>تم حفظ %n مقطع في %1</numerusform>
-        </translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2399"/>
-        <source>Saved %1, %2 failed</source>
-        <translation>تم حفظ %1، وفشل %2</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2401"/>
-        <source>Downloaded &quot;%1&quot;: %2 saved, %3 failed.</source>
-        <translation>تم تنزيل &quot;%1&quot;: تم حفظ %2، وفشل %3.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2435"/>
@@ -896,19 +884,9 @@
         <translation>الحلقات</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="2970"/>
-        <source>Listening stats</source>
-        <translation>إحصائيات الاستماع</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="2996"/>
         <source>Top artists</source>
         <translation>أبرز الفنانين</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="3044"/>
-        <source>Listening time (last 30 days): %1h %2m</source>
-        <translation>مدة الاستماع (آخر 30 يومًا): %1س %2د</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/mainwindow.cpp" line="3059"/>
@@ -922,12 +900,6 @@
             <numerusform>(%n مرة تشغيل)</numerusform>
             <numerusform>(%n مرة تشغيل)</numerusform>
         </translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="3065"/>
-        <location filename="../src/mainwindow.cpp" line="3076"/>
-        <source>No data yet.</source>
-        <translation>لا توجد بيانات بعد.</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/mainwindow.cpp" line="3079"/>
@@ -976,11 +948,6 @@
         <location filename="../src/mainwindow.cpp" line="3365"/>
         <source>Nothing is playing on the remote device</source>
         <translation>لا شيء قيد التشغيل على الجهاز البعيد</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="3305"/>
-        <source>No lyrics available.</source>
-        <translation>لا تتوفر كلمات لهذه الأغنية.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3370"/>
@@ -1169,11 +1136,6 @@
         <translation>جارٍ التنزيل…</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="2290"/>
-        <source>Saved to %1</source>
-        <translation>تم الحفظ في %1</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="2292"/>
         <location filename="../src/mainwindow.cpp" line="2294"/>
         <location filename="../src/mainwindow.cpp" line="2405"/>
@@ -1249,6 +1211,522 @@
     <message>
         <source>No stations here right now.</source>
         <translation>لا توجد محطات حاليًا.</translation>
+    </message>
+    <message>
+        <source>Search in this list</source>
+        <translation>ابحث في هذه القائمة</translation>
+    </message>
+    <message>
+        <source>Default order</source>
+        <translation>الترتيب الافتراضي</translation>
+    </message>
+    <message>
+        <source>Title A–Z</source>
+        <translation>العنوان أ–ي</translation>
+    </message>
+    <message>
+        <source>Artist A–Z</source>
+        <translation>الفنان أ–ي</translation>
+    </message>
+    <message>
+        <source>Album A–Z</source>
+        <translation>الألبوم أ–ي</translation>
+    </message>
+    <message>
+        <source>Recently added</source>
+        <translation>المضاف حديثًا</translation>
+    </message>
+    <message>
+        <source>Length</source>
+        <translation>المدة</translation>
+    </message>
+    <message>
+        <source>Sort</source>
+        <translation>ترتيب</translation>
+    </message>
+    <message>
+        <source>Stats</source>
+        <translation>إحصاءات</translation>
+    </message>
+    <message>
+        <source>Top albums</source>
+        <translation>أبرز الألبومات</translation>
+    </message>
+    <message>
+        <source>By day of the week</source>
+        <translation>حسب يوم الأسبوع</translation>
+    </message>
+    <message>
+        <source>By hour of the day</source>
+        <translation>حسب ساعة اليوم</translation>
+    </message>
+    <message>
+        <source>Last 4 weeks</source>
+        <translation>آخر 4 أسابيع</translation>
+    </message>
+    <message>
+        <source>Last 6 months</source>
+        <translation>آخر 6 أشهر</translation>
+    </message>
+    <message>
+        <source>This year</source>
+        <translation>هذا العام</translation>
+    </message>
+    <message>
+        <source>All time</source>
+        <translation>كل الأوقات</translation>
+    </message>
+    <message>
+        <source>Listening time: %1 h %2 min</source>
+        <translation>وقت الاستماع: %1 س %2 د</translation>
+    </message>
+    <message>
+        <source>Private session</source>
+        <translation>جلسة خاصة</translation>
+    </message>
+    <message>
+        <source>Private session: nothing is recorded</source>
+        <translation>جلسة خاصة: لا يُسجَّل شيء</translation>
+    </message>
+    <message>
+        <source>Clear queue</source>
+        <translation>مسح قائمة الانتظار</translation>
+    </message>
+    <message>
+        <source>My Deezer Year</source>
+        <translation>My Deezer Year</translation>
+    </message>
+    <message>
+        <source>Dive into your highlight reel</source>
+        <translation>استكشف أبرز لحظاتك</translation>
+    </message>
+    <message>
+        <source>My Deezer Year %1</source>
+        <translation>My Deezer Year %1</translation>
+    </message>
+    <message>
+        <source>Curious to know which favorites made it into your recap?</source>
+        <translation>هل تودّ معرفة المفضّلات التي دخلت ملخّص عامك؟</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>إغلاق</translation>
+    </message>
+    <message>
+        <source>No My Deezer Year right now.</source>
+        <translation>لا يتوفّر My Deezer Year حاليًا.</translation>
+    </message>
+    <message>
+        <source>Couldn't open My Deezer Year.</source>
+        <translation>تعذّر فتح My Deezer Year.</translation>
+    </message>
+    <message>
+        <source>Clear queue?</source>
+        <translation>مسح قائمة الانتظار؟</translation>
+    </message>
+    <message>
+        <source>This will clear all upcoming tracks from your queue.</source>
+        <translation>سيؤدي هذا إلى مسح كل المقاطع التالية من قائمة الانتظار.</translation>
+    </message>
+    <message>
+        <source>Play something and your stats show up here.</source>
+        <translation>شغّل شيئًا وستظهر إحصاءاتك هنا.</translation>
+    </message>
+    <message>
+        <source>Nothing matches "%1".</source>
+        <translation>لا شيء يطابق "%1".</translation>
+    </message>
+    <message>
+        <source>Go to album</source>
+        <translation>الانتقال إلى الألبوم</translation>
+    </message>
+    <message>
+        <source>All genres</source>
+        <translation>كل الأنواع</translation>
+    </message>
+    <message>
+        <source>Not available right now.</source>
+        <translation>غير متاح حاليًا.</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>تسجيل الخروج</translation>
+    </message>
+    <message>
+        <source>Sign out this device?</source>
+        <translation>تسجيل الخروج من هذا الجهاز؟</translation>
+    </message>
+    <message>
+        <source>%1 recap unlocked!</source>
+        <translation>تم فتح ملخص %1!</translation>
+    </message>
+    <message>
+        <source>A group&apos;s link</source>
+        <translation>رابط مجموعة</translation>
+    </message>
+    <message>
+        <source>Biography</source>
+        <translation>السيرة الذاتية</translation>
+    </message>
+    <message>
+        <source>Concerts</source>
+        <translation>الحفلات</translation>
+    </message>
+    <message>
+        <source>Create a group</source>
+        <translation>إنشاء مجموعة</translation>
+    </message>
+    <message>
+        <source>Create your first group</source>
+        <translation>أنشئ مجموعتك الأولى</translation>
+    </message>
+    <message>
+        <source>Dive into your full recap</source>
+        <translation>اكتشف ملخصك الكامل</translation>
+    </message>
+    <message>
+        <source>Generate a playlist with words</source>
+        <translation>أنشئ قائمة تشغيل بالكلمات</translation>
+    </message>
+    <message>
+        <source>Group mix</source>
+        <translation>مزيج المجموعة</translation>
+    </message>
+    <message>
+        <source>Group playlist</source>
+        <translation>قائمة تشغيل المجموعة</translation>
+    </message>
+    <message>
+        <source>Invite friends</source>
+        <translation>ادعُ الأصدقاء</translation>
+    </message>
+    <message>
+        <source>Join group</source>
+        <translation>انضم إلى المجموعة</translation>
+    </message>
+    <message>
+        <source>Launch a music quiz</source>
+        <translation>ابدأ اختبارًا موسيقيًا</translation>
+    </message>
+    <message>
+        <source>Leave the group</source>
+        <translation>مغادرة المجموعة</translation>
+    </message>
+    <message>
+        <source>More options</source>
+        <translation>خيارات أخرى</translation>
+    </message>
+    <message>
+        <source>Music quizzes</source>
+        <translation>اختبارات موسيقية</translation>
+    </message>
+    <message>
+        <source>Music Together</source>
+        <translation>Music Together</translation>
+    </message>
+    <message>
+        <source>My Deezer Month</source>
+        <translation>My Deezer Month</translation>
+    </message>
+    <message>
+        <source>New mix</source>
+        <translation>مزيج جديد</translation>
+    </message>
+    <message>
+        <source>New notifications: %1</source>
+        <translation>إشعارات جديدة: %1</translation>
+    </message>
+    <message>
+        <source>New releases</source>
+        <translation>إصدارات جديدة</translation>
+    </message>
+    <message>
+        <source>Notifications</source>
+        <translation>الإشعارات</translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation>أخرى</translation>
+    </message>
+    <message>
+        <source>Other versions</source>
+        <translation>إصدارات أخرى</translation>
+    </message>
+    <message>
+        <source>Playlist with AI</source>
+        <translation>قائمة تشغيل بالذكاء الاصطناعي</translation>
+    </message>
+    <message>
+        <source>Report a problem</source>
+        <translation>الإبلاغ عن مشكلة</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>إعادة تعيين</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>حفظ</translation>
+    </message>
+    <message>
+        <source>Select genres for Flow %1</source>
+        <translation>اختر الأنواع لـ Flow %1</translation>
+    </message>
+    <message>
+        <source>Test your music knowledge!</source>
+        <translation>اختبر معرفتك الموسيقية!</translation>
+    </message>
+    <message>
+        <source>Thanks for your feedback!</source>
+        <translation>شكرًا على ملاحظاتك!</translation>
+    </message>
+    <message>
+        <source>The group mix comes once a friend joins.</source>
+        <translation>يظهر مزيج المجموعة بعد انضمام صديق.</translation>
+    </message>
+    <message>
+        <source>The lyrics are missing.</source>
+        <translation>كلمات الأغنية غير موجودة.</translation>
+    </message>
+    <message>
+        <source>There&apos;s an audio problem.</source>
+        <translation>توجد مشكلة في الصوت.</translation>
+    </message>
+    <message>
+        <source>This track wasn&apos;t recorded by the artist shown.</source>
+        <translation>لم يسجّل الفنان المعروض هذا المقطع.</translation>
+    </message>
+    <message>
+        <source>Tune this Flow</source>
+        <translation>اضبط هذا Flow</translation>
+    </message>
+    <message>
+        <source>Undesirable content.</source>
+        <translation>محتوى غير مرغوب فيه.</translation>
+    </message>
+    <message>
+        <source>You currently have no notifications.</source>
+        <translation>ليس لديك أي إشعارات حاليًا.</translation>
+    </message>
+    <message>
+        <source>You didn&apos;t stream enough in %1</source>
+        <translation>لم تستمع بما يكفي في %1</translation>
+    </message>
+    <message>
+        <source>Discover</source>
+        <translation>اكتشف</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>المكتبة</translation>
+    </message>
+    <message>
+        <source>%1 left</source>
+        <translation>متبقٍ %1</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 من %2</translation>
+    </message>
+    <message>
+        <source>Albums, playlists and tracks you make available offline appear here.</source>
+        <translation>تظهر هنا الألبومات وقوائم التشغيل والمقاطع التي تجعلها متاحة بلا اتصال.</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>الكل</translation>
+    </message>
+    <message>
+        <source>Artists</source>
+        <translation>الفنانون</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
+    </message>
+    <message>
+        <source>Clear recent searches</source>
+        <translation>مسح عمليات البحث الأخيرة</translation>
+    </message>
+    <message>
+        <source>Collaborative</source>
+        <translation>تعاونية</translation>
+    </message>
+    <message>
+        <source>Delete removes a search from the list</source>
+        <translation>يزيل Delete بحثًا من القائمة</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>الوصف</translation>
+    </message>
+    <message>
+        <source>Don't recommend this artist</source>
+        <translation>عدم اقتراح هذا الفنان</translation>
+    </message>
+    <message>
+        <source>Don't recommend this track</source>
+        <translation>عدم اقتراح هذا المقطع</translation>
+    </message>
+    <message>
+        <source>Downloading “%1”…</source>
+        <translation>جارٍ تنزيل «%1»…</translation>
+    </message>
+    <message>
+        <source>Downloads</source>
+        <translation>التنزيلات</translation>
+    </message>
+    <message>
+        <source>Edit details</source>
+        <translation>تعديل التفاصيل</translation>
+    </message>
+    <message>
+        <source>Edit details…</source>
+        <translation>تعديل التفاصيل…</translation>
+    </message>
+    <message>
+        <source>Episode speed: %1</source>
+        <translation>سرعة الحلقة: %1</translation>
+    </message>
+    <message>
+        <source>Got it. We won't recommend this artist again</source>
+        <translation>حسنًا. لن نقترح هذا الفنان مجددًا</translation>
+    </message>
+    <message>
+        <source>Got it. We won't recommend this track again</source>
+        <translation>حسنًا. لن نقترح هذا المقطع مرة أخرى</translation>
+    </message>
+    <message>
+        <source>Home holds no more pins</source>
+        <translation>لا تتسع الرئيسية لمزيد من العناصر المثبتة</translation>
+    </message>
+    <message>
+        <source>Leave the group?</source>
+        <translation>مغادرة المجموعة؟</translation>
+    </message>
+    <message>
+        <source>Liked on %1</source>
+        <translation>أُعجبت بها في %1</translation>
+    </message>
+    <message>
+        <source>Mark as played</source>
+        <translation>وضع علامة: تم التشغيل</translation>
+    </message>
+    <message>
+        <source>Mark as unplayed</source>
+        <translation>وضع علامة: لم يُشغَّل</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>الاسم</translation>
+    </message>
+    <message>
+        <source>No results</source>
+        <translation>لا توجد نتائج</translation>
+    </message>
+    <message>
+        <source>Nothing downloaded yet</source>
+        <translation>لم يُنزَّل شيء بعد</translation>
+    </message>
+    <message>
+        <source>Nothing saved yet</source>
+        <translation>لا شيء محفوظ بعد.</translation>
+    </message>
+    <message>
+        <source>Offline music</source>
+        <translation>الموسيقى دون اتصال</translation>
+    </message>
+    <message>
+        <source>Only the music kept offline plays.</source>
+        <translation>لا تُشغَّل إلا الموسيقى المحفوظة دون اتصال.</translation>
+    </message>
+    <message>
+        <source>Pin to Home</source>
+        <translation>تثبيت في الرئيسية</translation>
+    </message>
+    <message>
+        <source>Pinned</source>
+        <translation>المثبتة</translation>
+    </message>
+    <message>
+        <source>Play here</source>
+        <translation>التشغيل هنا</translation>
+    </message>
+    <message>
+        <source>Played</source>
+        <translation>تم تشغيله</translation>
+    </message>
+    <message>
+        <source>Playing in another player</source>
+        <translation>قيد التشغيل في مشغّل آخر</translation>
+    </message>
+    <message>
+        <source>Private</source>
+        <translation>خاصة</translation>
+    </message>
+    <message>
+        <source>Recent searches</source>
+        <translation>عمليات البحث الأخيرة</translation>
+    </message>
+    <message>
+        <source>Recently picked</source>
+        <translation>فُتحت مؤخرًا</translation>
+    </message>
+    <message>
+        <source>Remove from offline</source>
+        <translation>إزالة من وضع عدم الاتصال</translation>
+    </message>
+    <message>
+        <source>Remove from search history</source>
+        <translation>إزالة من سجل البحث</translation>
+    </message>
+    <message>
+        <source>Save as playlist</source>
+        <translation>حفظ كقائمة تشغيل</translation>
+    </message>
+    <message>
+        <source>Saved as %1</source>
+        <translation>حُفظت باسم %1</translation>
+    </message>
+    <message>
+        <source>Saving “%1” for offline…</source>
+        <translation>جارٍ حفظ «%1» للاستماع دون اتصال…</translation>
+    </message>
+    <message>
+        <source>Search Deezer</source>
+        <translation>البحث في Deezer</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>عرض</translation>
+    </message>
+    <message>
+        <source>Songs</source>
+        <translation>الأغاني</translation>
+    </message>
+    <message>
+        <source>Track details</source>
+        <translation>تفاصيل المقطع</translation>
+    </message>
+    <message>
+        <source>Try again later.</source>
+        <translation>حاول مرة أخرى لاحقًا.</translation>
+    </message>
+    <message>
+        <source>Unpin from Home</source>
+        <translation>إلغاء التثبيت من الرئيسية</translation>
+    </message>
+    <message>
+        <source>Waiting…</source>
+        <translation>في الانتظار…</translation>
+    </message>
+    <message>
+        <source>Who's listening?</source>
+        <translation>من يستمع؟</translation>
+    </message>
+    <message>
+        <source>Could not switch to this profile. You are still in the previous one.</source>
+        <translation>تعذّر التبديل إلى هذا الملف الشخصي. ما زلت على الملف السابق.</translation>
     </message>
 </context>
 <context>
@@ -1409,11 +1887,6 @@
         <translation>التخزين المؤقت للتدفق (ميغابايت)، 0 = إيقاف</translation>
     </message>
     <message>
-        <location filename="../src/settingsdialog.cpp" line="268"/>
-        <source>Caches decoded streams on disk to avoid re-downloading. Takes effect at the next launch.</source>
-        <translation>يخزّن التدفقات المفكوك ترميزها على القرص لتجنّب إعادة التنزيل. يسري عند التشغيل التالي.</translation>
-    </message>
-    <message>
         <location filename="../src/settingsdialog.cpp" line="336"/>
         <source>Equalizer</source>
         <translation>موازن الصوت</translation>
@@ -1564,9 +2037,189 @@
         <translation>لا تبلّغ عن استماعي</translation>
     </message>
     <message>
-        <location filename="../src/settingsdialog.cpp" line="316"/>
-        <source>Purple Disc plays no ads. It reports your plays to Deezer as Deezer&apos;s own player does, which credits the artists. Turning this on stops that: artists get no credit for those plays, and it breaks Deezer&apos;s terms of use. Use at your own risk.</source>
-        <translation>لا يعرض Purple Disc أي إعلانات. يبلّغ Deezer عن استماعك كما يفعل مشغّل Deezer نفسه، فيُنسب الاستماع إلى الفنانين. تفعيل هذا الخيار يوقف ذلك: لا يُنسب هذا الاستماع إلى الفنانين، ويخالف شروط استخدام Deezer. على مسؤوليتك.</translation>
+        <source>Listening</source>
+        <translation>الاستماع</translation>
+    </message>
+    <message>
+        <source>Private session</source>
+        <translation>جلسة خاصة</translation>
+    </message>
+    <message>
+        <source>Keep my newest liked tracks offline</source>
+        <translation>الاحتفاظ بأحدث المقاطع المعجَب بها دون اتصال</translation>
+    </message>
+    <message>
+        <source>Scrobbling</source>
+        <translation>Scrobbling</translation>
+    </message>
+    <message>
+        <source>User token</source>
+        <translation>رمز المستخدم</translation>
+    </message>
+    <message>
+        <source>Connected as %1</source>
+        <translation>متصل باسم %1</translation>
+    </message>
+    <message>
+        <source>Disconnect</source>
+        <translation>قطع الاتصال</translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation>اتصال</translation>
+    </message>
+    <message>
+        <source>That user token was not accepted.</source>
+        <translation>لم يُقبل رمز المستخدم هذا.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n track(s)</source>
+        <translation>
+            <numerusform>%n مقطع</numerusform>
+            <numerusform>مقطع واحد</numerusform>
+            <numerusform>مقطعان</numerusform>
+            <numerusform>%n مقاطع</numerusform>
+            <numerusform>%n مقطعًا</numerusform>
+            <numerusform>%n مقطع</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Open Deezer settings</source>
+        <translation>فتح إعدادات Deezer</translation>
+    </message>
+    <message>
+        <source>AI-generated music is excluded from Flow, mixes, and Deezer playlists.</source>
+        <translation>تُستبعد الموسيقى المولّدة بالذكاء الاصطناعي من Flow والمزيجات وقوائم تشغيل Deezer.</translation>
+    </message>
+    <message>
+        <source>Hide AI-generated music from search results</source>
+        <translation>إخفاء الموسيقى المولّدة بالذكاء الاصطناعي من نتائج البحث</translation>
+    </message>
+    <message>
+        <source>Manage AI content</source>
+        <translation>إدارة محتوى الذكاء الاصطناعي</translation>
+    </message>
+    <message>
+        <source>Account</source>
+        <translation>الحساب</translation>
+    </message>
+    <message>
+        <source>Any age</source>
+        <translation>أي عمر</translation>
+    </message>
+    <message>
+        <source>Cache cleared</source>
+        <translation>مُسحت الذاكرة المؤقتة</translation>
+    </message>
+    <message>
+        <source>Cache folder</source>
+        <translation>مجلد الذاكرة المؤقتة</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>اختيار…</translation>
+    </message>
+    <message>
+        <source>Clear cache</source>
+        <translation>مسح ذاكرة التخزين المؤقت</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>داكن</translation>
+    </message>
+    <message>
+        <source>Don't recommend explicit content</source>
+        <translation>عدم اقتراح المحتوى الصريح</translation>
+    </message>
+    <message>
+        <source>Downloads…</source>
+        <translation>التنزيلات…</translation>
+    </message>
+    <message>
+        <source>Explicit content</source>
+        <translation>المحتوى الصريح</translation>
+    </message>
+    <message>
+        <source>Hide explicit content</source>
+        <translation>إخفاء المحتوى الصريح</translation>
+    </message>
+    <message>
+        <source>Keeps the streams you play on disk so they don't download again. A change applies at once.</source>
+        <translation>يحفظ ما تستمع إليه على القرص حتى لا يُنزَّل مجددًا. يُطبَّق أي تغيير فورًا.</translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation>اللغة</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>فاتح</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>دون اتصال</translation>
+    </message>
+    <message>
+        <source>Offline mode</source>
+        <translation>وضع عدم الاتصال</translation>
+    </message>
+    <message>
+        <source>Offline music…</source>
+        <translation>الموسيقى دون اتصال…</translation>
+    </message>
+    <message>
+        <source>One player at a time</source>
+        <translation>مشغّل واحد في كل مرة</translation>
+    </message>
+    <message>
+        <source>Remove unplayed tracks after</source>
+        <translation>إزالة المقاطع غير المشغّلة بعد</translation>
+    </message>
+    <message>
+        <source>Show explicit content</source>
+        <translation>إظهار المحتوى الصريح</translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation>النظام</translation>
+    </message>
+    <message>
+        <source>That folder can't be used for downloads. Choose another one.</source>
+        <translation>لا يمكن استخدام هذا المجلد للتنزيلات. اختر مجلدًا آخر.</translation>
+    </message>
+    <message>
+        <source>The language and theme change at the next start.</source>
+        <translation>تتغيّر اللغة والمظهر عند التشغيل التالي.</translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation>المظهر</translation>
+    </message>
+    <message>
+        <source>Try again later.</source>
+        <translation>حاول مرة أخرى لاحقًا.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n day(s)</source>
+        <translation>
+            <numerusform>%n يوم</numerusform>
+            <numerusform>يوم واحد</numerusform>
+            <numerusform>يومان</numerusform>
+            <numerusform>%n أيام</numerusform>
+            <numerusform>%n يومًا</numerusform>
+            <numerusform>%n يوم</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n second(s)</source>
+        <translation>
+            <numerusform>%n ثانية</numerusform>
+            <numerusform>ثانية واحدة</numerusform>
+            <numerusform>ثانيتان</numerusform>
+            <numerusform>%n ثوانٍ</numerusform>
+            <numerusform>%n ثانية</numerusform>
+            <numerusform>%n ثانية</numerusform>
+        </translation>
     </message>
 </context>
 </TS>

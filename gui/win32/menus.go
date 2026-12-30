@@ -219,12 +219,15 @@ func (a *app) fillMenu(menu uintptr) {
 		}
 		a.appendItem(menu, check(engine.Gapless()), idGapless, i18n.T("Gapless"))
 		a.appendItem(menu, check(engine.ReplayGain()), idReplayGain, i18n.T("ReplayGain"))
+		a.appendItem(menu, mfGrayed, 0, engine.Text("setReplayGainLine", "")) // what it does, as every app says it
+		a.appendItem(menu, check(engine.Autoplay()), idAutoplay, engine.Text("setAutoplay", ""))
+		a.appendItem(menu, mfGrayed, 0, engine.Text("setAutoplayLine", ""))
 		eq, ok := engine.EQ()
 		a.appendItem(menu, check(eq.Mono)|needs(ok), idMono, i18n.T("Mono downmix"))
 		a.appendItem(menu, check(eq.Enabled)|needs(ok), idEqualizer, i18n.T("Equalizer"))
 		ps := sub(i18n.T("EQ preset"))
 		for i, name := range audio.EQPresetNames {
-			a.appendItem(ps, check(eq.Enabled && eq.Preset == name)|needs(ok), uintptr(idPreset+i), name)
+			a.appendItem(ps, check(eq.Enabled && eq.Preset == name)|needs(ok), uintptr(idPreset+i), engine.EQPresetLabel(name))
 		}
 	case a.menuGo:
 		a.appendItem(menu, needs(len(a.history) > 0), idBack, i18n.T("Back")+"\tAlt+←")
@@ -249,6 +252,9 @@ func (a *app) fillMenu(menu uintptr) {
 		a.appendItem(menu, needs(signedIn), idConnect, i18n.T("Connect to a device"))
 		enabled, _ := engine.WebRemoteInfo()["enabled"].(bool)
 		a.appendItem(menu, check(enabled)|needs(signedIn), idRemote, i18n.T("Web remote"))
+		if enabled {
+			a.appendItem(menu, needs(signedIn), idRemoteInfo, i18n.T("Show web remote address"))
+		}
 		a.appendItem(menu, check(engine.OfflineMode()), idOfflineMode, i18n.T("Offline"))
 		if activeDownload() != 0 {
 			a.appendItem(menu, 0, idCancelDownload, i18n.T("Cancel download"))
@@ -260,6 +266,7 @@ func (a *app) fillMenu(menu uintptr) {
 		}
 		a.appendItem(menu, 0, idSignOut, i18n.T(label))
 	}
+	a.appendListening(menu, sub, needs, signedIn)
 }
 
 var qualities = []string{"Normal (MP3 128)", "High (MP3 320)", "HiFi (FLAC)"}
@@ -331,6 +338,12 @@ func (a *app) contextMenu(lp uintptr) {
 			a.appendItem(menu, 0, idPin, i18n.T("Keep offline"))
 		}
 		sep()
+		if len(r.track.Artists) > 0 && r.track.Artists[0].ID != "" {
+			a.appendItem(menu, 0, idGoArtist, i18n.T("Go to artist"))
+		}
+		if r.track.AlbumID != "" && a.listKey != "album:"+r.track.AlbumID {
+			a.appendItem(menu, 0, idGoAlbum, i18n.T("Go to album"))
+		}
 		a.appendItem(menu, 0, idCopyLink, i18n.T("Copy link"))
 	case "album", "playlist":
 		a.appendItem(menu, 0, idOpen, i18n.T("Open"))
@@ -351,7 +364,8 @@ func (a *app) contextMenu(lp uintptr) {
 		a.appendFavorite(menu, r)
 		sep()
 		a.appendItem(menu, 0, idCopyLink, i18n.T("Copy link"))
-	case "header", "lyric", "retryLyrics", "hint":
+	case "group":
+	case "header", "lyric", "lyricLatin", "retryLyrics", "hint", "month", "note", "cluster", "concert", "bio", "newGroup", "joinGroup", "versions":
 		procDestroyMenu.Call(menu)
 		return
 	default:
@@ -361,6 +375,20 @@ func (a *app) contextMenu(lp uintptr) {
 			sep()
 			a.appendItem(menu, 0, idCopyLink, i18n.T("Copy link"))
 		}
+	}
+	a.appendRowDiscover(menu, r)
+	a.appendRowMore(menu, r)
+	if a.listKey != "" { // the list's order, here as in Go › Sort
+		sep()
+		s, _, _ := procCreatePopupMenu.Call()
+		a.appendItem(menu, mfPopup, s, i18n.T("Sort"))
+		for i, key := range engine.ListSorts {
+			a.appendItem(s, check(a.sortKey == key), uintptr(idSort+i), i18n.T(sortLabels[i]))
+		}
+	}
+	if on := engine.LikedOn(r.track.AddedAt); on != "" && a.listKey == engine.ListLiked { // when, quietly
+		sep()
+		a.appendItem(menu, mfGrayed, 0, on)
 	}
 	picked, _, _ := procTrackPopupMenu.Call(menu, tpmReturnCommand, uintptr(pt.X), uintptr(pt.Y), 0, a.hwnd, 0)
 	procDestroyMenu.Call(menu)
@@ -401,6 +429,13 @@ func (a *app) appendFormatLines(menu uintptr, d engine.FormatDetails) {
 	if d.Preview {
 		parts = append(parts, i18n.T("preview"))
 	}
+	if d.Output != "" {
+		word := "Shared" // the engine says exclusive or shared
+		if d.Output == "exclusive" {
+			word = "Exclusive"
+		}
+		parts = append(parts, i18n.T(word))
+	}
 	if len(parts) > 0 {
 		a.appendItem(menu, mfGrayed, 0, strings.Join(parts, " · "))
 	}
@@ -408,6 +443,9 @@ func (a *app) appendFormatLines(menu uintptr, d engine.FormatDetails) {
 }
 
 func (a *app) command(id int) {
+	if a.listeningCommand(id) {
+		return
+	}
 	switch {
 	case id == idTrack:
 		a.formatMenu()
@@ -441,7 +479,7 @@ func (a *app) command(id int) {
 	case idSearchGo:
 		a.search()
 		return
-	case idFind:
+	case idFind, idFilterList:
 		a.focusSearch()
 		procSendMessage.Call(a.edit, 0x00b1, 0, ^uintptr(0)) // EM_SETSEL: all
 		return
@@ -449,9 +487,7 @@ func (a *app) command(id int) {
 		a.back()
 		return
 	case idUpdate:
-		verb, _ := syscall.UTF16PtrFromString("open")
-		url, _ := syscall.UTF16PtrFromString(a.release.URL)
-		procShellExecute.Call(a.hwnd, uintptr(unsafe.Pointer(verb)), uintptr(unsafe.Pointer(url)), 0, 0, 1)
+		a.openURL(a.release.URL)
 		return
 	case idGapless:
 		engine.SetGapless(!engine.Gapless())
@@ -459,9 +495,21 @@ func (a *app) command(id int) {
 	case idReplayGain:
 		engine.SetReplayGain(!engine.ReplayGain())
 		return
+	case idAutoplay:
+		engine.SetAutoplay(!engine.Autoplay())
+		return
 	case idShuffle:
-		engine.SetShuffle(!engine.Shuffle())
-		a.announce(i18n.T(map[bool]string{true: "Shuffle on", false: "Shuffle off"}[engine.Shuffle()]))
+		on := !engine.Shuffle()
+		a.background(false, func() func() { // routed: waits for the device
+			engine.SetShuffle(on)
+			return func() {
+				if engine.Shuffle() {
+					a.announce(i18n.T("Shuffle on"))
+				} else {
+					a.announce(i18n.T("Shuffle off"))
+				}
+			}
+		})
 		return
 	case idMono, idEqualizer:
 		eq, _ := engine.EQ()
@@ -495,7 +543,7 @@ func (a *app) command(id int) {
 		case idFlow:
 			a.flow("")
 		case idCharts:
-			a.charts()
+			a.charts("0", i18n.T("Charts"))
 		case idPodcasts:
 			a.podcasts()
 		case idRadio:
@@ -523,10 +571,19 @@ func (a *app) command(id int) {
 		a.copyLink()
 	case idPlay, idOpen:
 		a.activateSelected()
+	case idGoAlbum, idGoArtist:
+		if i := a.selected(); i >= 0 && i < len(a.rows) {
+			t := a.rows[i].track
+			if id == idGoAlbum {
+				a.activate(row{kind: "album", id: t.AlbumID, title: t.AlbumName}, -1)
+			} else if len(t.Artists) > 0 {
+				a.activate(row{kind: "artist", id: t.Artists[0].ID, title: t.Artists[0].Name}, -1)
+			}
+		}
 	case idPrev, idNext:
 		if a.episodeMode {
 			if p := engine.Player(); id == idPrev && p != nil && p.PositionMS() >= 3000 {
-				engine.Seek(0)
+				a.background(false, func() func() { engine.Seek(0); return nil })
 			} else if id == idPrev {
 				a.skip(-1)
 			} else {
@@ -544,27 +601,30 @@ func (a *app) command(id int) {
 		})
 		a.setTick(500)
 	case idPlayPause:
-		p := engine.Player()
-		if p == nil {
-			return
-		}
-		switch p.State() {
+		// The engine's state and toggle: a Connect device's when routed, off the window thread.
+		switch audio.State(engine.State()) {
 		case audio.Playing, audio.Paused, audio.Loading:
-			p.TogglePause()
+			a.background(false, func() func() { engine.TogglePause(); return nil })
 			a.setTick(500)
-		default: // nothing loaded: the selected row when it plays, else the queue's current track
-			if i := a.selected(); i >= 0 && i < len(a.rows) && slices.Contains([]string{"track", "queued", "episode"}, a.rows[i].kind) {
+		default: // nothing loaded: a restored row, the selected row when it plays, else the queue's current track
+			if i := a.selected(); engine.QueueResumeMS() > 0 {
+				a.playQueued(engine.QueueIndex())
+			} else if i >= 0 && i < len(a.rows) && slices.Contains([]string{"track", "queued", "episode"}, a.rows[i].kind) {
 				a.activateSelected()
 			} else if i := engine.QueueIndex(); i >= 0 {
 				a.playQueued(i) // a station as a station
 			}
 		}
 	case idStop:
-		engine.Stop()
-		a.announce(i18n.T("Stopped"))
-		a.refreshPlayer()
+		a.background(false, func() func() {
+			engine.Stop()
+			return func() {
+				a.announce(i18n.T("Stopped"))
+				a.refreshPlayer()
+			}
+		})
 	case idLyrics:
-		a.lyrics()
+		a.loadLyrics(true)
 	case idDownload:
 		a.download()
 	case idCancelDownload:
@@ -575,6 +635,8 @@ func (a *app) command(id int) {
 		a.connect()
 	case idRemote:
 		a.remote()
+	case idRemoteInfo:
+		a.remoteInfo()
 	}
 }
 

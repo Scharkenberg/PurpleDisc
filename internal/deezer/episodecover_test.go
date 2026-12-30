@@ -28,4 +28,21 @@ func TestPodcastEpisodes_MissingCoverTakesTheShows(t *testing.T) {
 	if err != nil || len(eps) != 2 || eps[0].ArtworkURL != "own" || eps[1].ArtworkURL != "show" || shows != 1 {
 		t.Fatalf("episodes %+v, err %v, %d show reads; want own, show and one read", eps, err, shows)
 	}
+	if eps[0].PodcastName != "Show" || eps[1].PodcastName != "Show" {
+		t.Fatalf("episodes carry podcast %q, %q; want the show's title", eps[0].PodcastName, eps[1].PodcastName)
+	}
+}
+
+// A shared join link names its group whatever follows the id.
+func TestGroupFromLink(t *testing.T) {
+	for link, want := range map[string]string{
+		"https://www.deezer.com/musictogether/group/ab12/join":         "ab12",
+		"https://www.deezer.com/musictogether/group/ab12?utm_source=x": "ab12",
+		"https://www.deezer.com/musictogether/group/ab12#top":          "ab12",
+		"https://www.deezer.com/album/1":                               "",
+	} {
+		if got := GroupFromLink(link); got != want {
+			t.Errorf("GroupFromLink(%q) = %q, want %q", link, got, want)
+		}
+	}
 }

@@ -10,10 +10,12 @@ import (
 // changeSetting presses enter on the Settings row labeled label.
 func changeSetting(t *testing.T, m *Model, label string) {
 	t.Helper()
-	for i, s := range m.settings() {
-		if s.label == label {
-			m.showSettings(i)
-			m.screen = screenSettings
+	m.showSettings(0)
+	m.screen = screenSettings
+	all := m.settings()
+	for i, it := range m.list.Items() { // the list has group headings between the settings
+		if r := it.(row); r.kind == rowSetting && all[r.setting].label == label {
+			m.list.Select(i)
 			_, _ = m.activate()
 			return
 		}

@@ -1,11 +1,10 @@
 // Purple Disc — Settings dialog.
 //
-// A small modal QDialog persisting to the app config dir alongside arl.txt
-// (~/.config/purpledisc/settings.ini) via QSettings(IniFormat). Two settings:
-//   * audio quality — Normal (MP3_128) / High (MP3_320) -> DZSetQuality
-//   * close-to-tray  — keep the engine playing in the background on window close
-// The dialog only edits + persists values; it emits the two signals below on
-// accept so MainWindow can apply them (DZSetQuality / tray behavior).
+// A modal QDialog. This app's own settings (close to tray, track notifications, the language and
+// the theme) persist in the app config dir alongside arl.txt (~/.config/purpledisc/settings.ini)
+// via QSettings(IniFormat); everything else is the engine's, read from it each time the dialog
+// opens (another app may have changed it). Playback settings are emitted on OK, and only when
+// they changed, for MainWindow to apply (the signals below).
 //
 // The Remote control group is different: it talks to the engine directly
 // (DZControlConfigJSON / DZSetControlConfig / DZWebRemote*) and applies on
@@ -56,14 +55,12 @@ public:
                    bool premium,
                    QWidget *parent = nullptr);
 
-    // Read persisted values (used by MainWindow at startup, without a dialog).
-    static int     loadQuality(const QString &iniPath); // 0=Normal,1=High,2=HiFi
-    static bool    loadReplayGain(const QString &iniPath);
+    // This app's own settings (read by MainWindow at startup, without a dialog).
     static bool    loadCloseToTray(const QString &iniPath);
     static bool    loadTrackNotify(const QString &iniPath);
-    static QString loadOutputDevice(const QString &iniPath); // "" = default
-    static bool    loadGapless(const QString &iniPath);
-    static int     loadCrossfadeMs(const QString &iniPath);  // 0/3000/6000/12000
+
+    QWidget *buildScrobbleBox();          // Scrobbling: ListenBrainz, then Last.fm's line
+    void refreshScrobble();
 
 signals:
     void qualityChanged(int level);       // 0=MP3_128, 1=MP3_320, 2=FLAC
@@ -72,10 +69,15 @@ signals:
     void trackNotifyChanged(bool on);
     void outputDeviceChanged(const QString &deviceId); // "" = default
     void gaplessChanged(bool on);
+    void privateChanged(bool on);         // the private session (the mark and the menu follow it)
     void crossfadeChanged(int ms);
+    void signOutRequested();              // Sign out was clicked; the dialog has closed
+    void offlineModeChanged(bool on);     // Offline mode, applied at once
+    void offlineMusicRequested(QWidget *parent); // Offline music…: the pins (over the dialog)
+    void downloadsRequested(QWidget *parent);    // Downloads…: the jobs (over the dialog)
 
 private:
-    void save();
+    bool save();               // false: the download folder was refused (the dialog stays)
     void applyControlConfig(); // pushes enable/LAN/token to the engine live
     void applySleepTimer();    // pushes the chosen sleep-timer preset to the engine live
     void checkForUpdates();    // on-demand DZCheckUpdateJSON; shows the result inline
@@ -87,14 +89,19 @@ private:
     QString    m_initialDevice;            // to avoid re-applying an unchanged device
     QComboBox *m_quality     = nullptr;
     QCheckBox *m_replayGain  = nullptr;
+    QCheckBox *m_autoplay    = nullptr;
     QCheckBox *m_tray        = nullptr;
     QCheckBox *m_trackNotify = nullptr;
     QComboBox *m_device      = nullptr;
     QCheckBox *m_gapless     = nullptr;
+    QCheckBox *m_lyricsOther = nullptr; // the engine's second lyrics source (LRCLIB)
     QComboBox *m_crossfade   = nullptr;
     QComboBox *m_afterSearch = nullptr;    // engine-owned (DZAfterSearch/DZSetAfterSearch), applied live
-    QComboBox *m_sleepTimer  = nullptr;    // Off / 15 / 30 / 45 / 60 min / End of track
-    QSpinBox  *m_mediaCache  = nullptr;    // engine-owned raw-stream cache MB (DZMediaCacheMB); 0 = off, applies next launch
+    QComboBox *m_sleepTimer  = nullptr;    // Off / 5 / 10 / 20 / 30 / 45 / 60 min / End of track
+    QSpinBox  *m_mediaCache  = nullptr;    // engine-owned raw-stream cache MB (DZMediaCacheMB); 0 = off, applies at once
+    int        m_initialQuality = 0, m_initialCacheMB = 0; // as the dialog opened: OK applies a change only
+    QByteArray m_initialDownloadDir;
+    QLabel    *m_restartNote = nullptr;    // the language and theme apply at the next start
     QLineEdit *m_downloadDir = nullptr;    // engine-owned (DZDownloadDir/DZSetDownloadDir)
     QCheckBox *m_disableAds  = nullptr;    // Free-only; engine-owned (DZAdsDisabled/DZSetAdsDisabled)
 
@@ -125,6 +132,10 @@ private:
     QCheckBox *m_ctrlLan      = nullptr;
     QLineEdit *m_ctrlToken    = nullptr;
     QCheckBox *m_phoneRemote  = nullptr;
+    QLineEdit *m_scrobbleField = nullptr;     // ListenBrainz's user token
+    QLabel *m_scrobbleState = nullptr;
+    QPushButton *m_scrobbleButton = nullptr;
+    QString m_lastfm;                         // the Deezer page where the account connects Last.fm
     // Last state pushed via DZSetControlConfig (seeded from the engine). save()
     // compares against these so an untouched remote group is never re-applied:
     // DZSetControlConfig restarts the control server, which would kill an

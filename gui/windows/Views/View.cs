@@ -19,7 +19,8 @@ internal abstract class View
     protected static Session Session => App.Session;
     protected static Navigator Nav => App.Navigator;
 
-    public abstract FrameworkElement Root { get; }
+    // The page's element: its scroller, unless the view names another.
+    public virtual FrameworkElement Root => Scroller ?? throw new InvalidOperationException(GetType().Name + " has neither Root nor Scroller");
 
     public virtual ScrollViewer? Scroller => null;
 
@@ -27,6 +28,9 @@ internal abstract class View
     protected CancellationToken Ct => _cts.Token;
 
     public abstract void Show(object? arg, bool isBack);
+
+    // Ctrl+F on a page with a list's filter: it takes the keyboard (false: the search box does).
+    public virtual bool FocusFilter() => false;
 
     public virtual void Hide() { }
 
@@ -57,6 +61,16 @@ internal abstract class View
         if (Library.Peek<T>(key) == null) state.ShowLoading();
         var value = await Library.GetAsync<T>(key);
         return ct.IsCancellationRequested ? null : value;
+    }
+
+    // A read off the UI thread, with the skeleton shown while it runs (when a state is given);
+    // `fill` gets the reply unless the view was left meanwhile.
+    protected async Task LoadAsync<T>(Func<T> read, StateView? state, Action<T> fill)
+    {
+        var ct = Ct;
+        state?.ShowLoading();
+        var value = await Task.Run(read);
+        if (!ct.IsCancellationRequested) fill(value);
     }
 
     // True when the view was last filled from this very instance (Library swaps the instance on

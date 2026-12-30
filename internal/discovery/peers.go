@@ -1,6 +1,7 @@
 package discovery
 
 import (
+	"context"
 	"net"
 	"time"
 
@@ -33,6 +34,8 @@ func ProbePeers(timeout time.Duration, selfPort int) ([]Device, error) {
 			if who, err := control.NewClient(base, "", "").Whoami(); err == nil {
 				if who.Name != "" {
 					d.Name = who.Name
+				} else if who.Device != "" {
+					d.Name = who.Device
 				}
 				d.Client, d.Version = who.Client, who.Version
 			}
@@ -69,7 +72,7 @@ func ProbePeers(timeout time.Duration, selfPort int) ([]Device, error) {
 		found[d.Addr] = true
 	}
 	for _, d := range <-peers {
-		if !found[d.Addr] {
+		if !found[d.Addr] && !foundByIP(d.Addr, found) {
 			devs = append(devs, d)
 		}
 	}
@@ -77,6 +80,24 @@ func ProbePeers(timeout time.Duration, selfPort int) ([]Device, error) {
 		devs = []Device{}
 	}
 	return devs, err
+}
+
+// foundByIP reports whether a configured peer "host:port" is a device the probe found under
+// one of the host's addresses (the probe lists a device by the IP that answered).
+func foundByIP(hostPort string, found map[string]bool) bool {
+	host, port, err := net.SplitHostPort(hostPort)
+	if err != nil || net.ParseIP(host) != nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+	ips, _ := net.DefaultResolver.LookupHost(ctx, host)
+	for _, ip := range ips {
+		if found[net.JoinHostPort(ip, port)] {
+			return true
+		}
+	}
+	return false
 }
 
 // LANIPv4 returns this machine's primary non-loopback IPv4 address for a LAN URL: the

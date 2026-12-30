@@ -19,7 +19,8 @@ import (
 
 // ControlConfig returns the current remote-control settings for a settings
 // screen: {enabled, addr, token, lan, running}, the values env vars and config
-// files provide, so they become editable in the host.
+// files provide, so they become editable in the host. enabled is the saved switch:
+// a server the web remote or the Connect host started runs without turning it on.
 func ControlConfig() map[string]any {
 	cfg := config.LoadControl()
 	mu.Lock()
@@ -33,7 +34,7 @@ func ControlConfig() map[string]any {
 		addr = "127.0.0.1:7654"
 	}
 	return map[string]any{
-		"enabled": cfg.Enabled || running,
+		"enabled": cfg.Enabled,
 		"addr":    addr,
 		"token":   cfg.Token,
 		"lan":     !config.IsLoopbackAddr(addr),
@@ -76,7 +77,17 @@ func SetControlConfig(on bool, addr, token string) {
 	// Apply live: tear down any running server, then start fresh if enabled.
 	ctrlMu.Lock()
 	defer ctrlMu.Unlock()
-	webRemotePrev = nil // an explicit config replaces whatever the phone remote rebound
+	// The web remote or the Connect host keeps its LAN server and its paired phones: the
+	// switch only decides what stays once they are off.
+	if webRemotePrev != nil || connectHostSwitch && connectHost {
+		if !on {
+			webRemotePrev = &control.Config{}
+		} else {
+			b := resolveControlAddr(a)
+			webRemotePrev = &control.Config{Addr: b, Token: tok, SameAccountOnly: !config.IsLoopbackAddr(b) && tok == ""}
+		}
+		return
+	}
 	if !on {
 		rebuildControlServer(control.Config{}, Client())
 		return
@@ -185,16 +196,21 @@ func webRemoteURL() (string, *control.Server) {
 	return fmt.Sprintf("http://%s:%d/remote", discovery.LANIPv4(), srvPort(srv)), srv
 }
 
-// WebRemoteInfo returns {"enabled","code","url","port"}. enabled stays true while the
-// remote serves; code is "" when no code is active, and code and url are "" when off.
+// WebRemoteInfo returns {"enabled","code","url","port"}; code and url are "" when off. A code
+// pairs one device: once used or expired, the next read shows a fresh one, and the devices
+// paired before keep their sessions.
 func WebRemoteInfo() map[string]any {
 	url, srv := webRemoteURL()
 	if srv == nil {
 		return map[string]any{"enabled": false, "code": "", "url": "", "port": 0}
 	}
+	code := srv.PairingCode()
+	if code == "" {
+		code = srv.EnablePairing()
+	}
 	return map[string]any{
 		"enabled": true,
-		"code":    srv.PairingCode(),
+		"code":    code,
 		"url":     url,
 		"port":    srvPort(srv),
 	}
@@ -214,7 +230,7 @@ func WebRemoteQRPNG() []byte {
 	return b
 }
 
-// SetConnectHostSwitch(true) declares a Connect host switch: the control server is
+// SetConnectHostSwitch with true declares a Connect host switch: the control server is
 // advertised only while it is on, and a LAN server it starts accepts the account's
 // devices. Without it auth follows the control config. Call before Init.
 func SetConnectHostSwitch(on bool) {
@@ -223,7 +239,7 @@ func SetConnectHostSwitch(on bool) {
 	ctrlMu.Unlock()
 }
 
-// ConnectHostSetEnabled(true) advertises this device on the LAN as a Connect target
+// ConnectHostSetEnabled with true advertises this device on the LAN as a Connect target
 // for the account's other devices; false stops advertising (the control server
 // stays). Idempotent.
 func ConnectHostSetEnabled(on bool) {

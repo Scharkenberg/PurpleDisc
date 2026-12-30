@@ -20,7 +20,7 @@ public partial class App : Application
     internal static Library Library { get; } = new();
     internal static Player Player { get; } = new(s_dq, Settings, Library);
     internal static Offline Offline { get; } = new(s_dq, Library);
-    internal static Downloads Downloads { get; } = new(s_dq);
+    internal static Downloads Downloads { get; } = new();
     internal static Session Session { get; } = new(s_dq, Settings, Library, Player, Offline);
     internal static Navigator Navigator { get; } = new();
 
@@ -45,12 +45,15 @@ public partial class App : Application
         AppLog.Write("Unhandled: " + ex);
         var w = s_window;
         if (w != null && s_dq.TryEnqueue(() => w.ShowUnhandledError(ex))) return;
-        MessageBoxW(IntPtr.Zero, Loc.S("Error_Unhandled") + "\n\n" + ex.Message, "Purple Disc", 0x10);
+        MessageBoxW(IntPtr.Zero, Loc.S("Error_Unhandled") + "\n\n" + Fmt.ErrorText(ex), "Purple Disc", 0x10);
     }
+
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         Loc.SetLanguage(Settings.Language);
+        // The web views' own pages and messages (an error page, a dialog) in the app's language.
+        Environment.SetEnvironmentVariable("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--lang=" + Loc.Culture.Name);
         Session.Start();
         s_window = new MainWindow();
         s_window.Activate();

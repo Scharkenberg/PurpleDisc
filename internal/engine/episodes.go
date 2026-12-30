@@ -1,12 +1,14 @@
 package engine
 
 // Podcast progress for local playback, as Deezer's Android app keeps it: the bookmark
-// is written every 30 s of media time, on pause or stop and when another track starts;
-// episodes start at their bookmark. Connect devices record their own.
+// is written every 30 s of media time (every 5 minutes on phones: episodeTick), on pause or
+// stop and when another track starts; episodes start at their bookmark. Connect devices
+// record their own.
 
 import (
 	"maps"
 	"math"
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -57,7 +59,7 @@ func (m *episodeMarker) step(id string, episode, playing bool, posS, durS int) [
 	m.cur.posS, m.cur.durS = posS, durS
 	paused := m.playing && !playing
 	m.playing = playing
-	if d := posS - m.writtenS; paused || d >= 30 || d <= -30 {
+	if d, every := posS-m.writtenS, int(episodeTick/time.Second); paused || d >= every || d <= -every {
 		write(m.cur)
 	}
 	return out
@@ -191,8 +193,15 @@ func episodeProgress(p *audio.Player) {
 	}()
 }
 
-// episodeTick is how often a playing episode's position is looked at between state changes.
-const episodeTick = 30 * time.Second
+// episodeTick is how often a playing episode's position is looked at between state changes, and
+// how far it moves before its bookmark is written again (a pause, a stop or another track write
+// it at once). Phones write every 5 minutes: each write wakes the cellular radio for seconds.
+var episodeTick = func() time.Duration {
+	if runtime.GOOS == "android" || runtime.GOOS == "ios" {
+		return 5 * time.Minute
+	}
+	return 30 * time.Second
+}()
 
 // ensureEpisodeLoop starts episodeLoop once.
 func ensureEpisodeLoop() { episodeOnce.Do(func() { go episodeLoop() }) }

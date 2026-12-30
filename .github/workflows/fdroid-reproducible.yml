@@ -49,7 +49,7 @@ jobs:
 
     steps:
       - name: Check out source
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.source_ref || github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.ref }}
           fetch-depth: 0
@@ -136,16 +136,16 @@ jobs:
           echo "version_code=$version_code" >> "$GITHUB_OUTPUT"
           echo "source_sha=$source_sha" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "27"
 
-      - uses: android-actions/setup-android@v4
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
           packages: platform-tools
 
@@ -167,6 +167,8 @@ jobs:
           git clone --quiet --no-local --no-checkout "$GITHUB_WORKSPACE" "$FIXED_ROOT"
           git -C "$FIXED_ROOT" checkout --quiet --detach "$SOURCE_SHA"
 
+      - name: Validate the Gradle wrapper jar
+        uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: Build unsigned F-Droid ABI APKs
         env:
           VERSION: ${{ steps.metadata.outputs.version }}
@@ -225,7 +227,7 @@ jobs:
           test "$(find "$unsigned_dir" -maxdepth 1 -type f -name '*.apk' | wc -l)" -eq 4
 
       - name: Upload unsigned comparison APKs
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: purpledisc-fdroid-unsigned
           path: ${{ runner.temp }}/fdroid-unsigned/*.apk
@@ -243,22 +245,22 @@ jobs:
       ANDROID_BUILD_TOOLS: 37.0.0
       VERSION: ${{ needs.build.outputs.version }}
       BASE_VERSION_CODE: ${{ needs.build.outputs.version_code }}
-      EXPECTED_CERT_SHA256: ${{ vars.ANDROID_EXPECTED_CERT_SHA256 || 'E5:C1:14:BA:5E:F3:48:2B:5A:44:14:85:92:38:35:C5:10:C7:24:01:3F:41:16:C9:A4:48:08:B3:47:DF:A2:30' }}
+      EXPECTED_CERT_SHA256: ${{ vars.ANDROID_EXPECTED_CERT_SHA256 }}
 
     steps:
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "27"
 
-      - uses: android-actions/setup-android@v4
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
           packages: platform-tools
 
       - name: Install pinned APK signing tools
         run: sdkmanager "build-tools;$ANDROID_BUILD_TOOLS"
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: purpledisc-fdroid-unsigned
           path: ${{ runner.temp }}/unsigned
@@ -297,9 +299,9 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD EXPECTED_CERT_SHA256; do
             if [[ -z "${!name}" ]]; then
-              echo "::error::Required Android release secret $name is not configured"
+              echo "::error::$name is not configured (docs/ANDROID_SIGNING.md)"
               exit 1
             fi
           done
@@ -357,7 +359,7 @@ jobs:
           test "$(find "$signed_dir" -maxdepth 1 -type f -name '*.apk' | wc -l)" -eq 4
 
       - name: Upload signed APK artifacts
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: purpledisc-fdroid-signed-${{ needs.build.outputs.version }}
           path: ${{ runner.temp }}/fdroid-signed/*.apk
@@ -378,16 +380,16 @@ jobs:
       BASE_VERSION_CODE: ${{ needs.build.outputs.version_code }}
 
     steps:
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.15"
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: purpledisc-fdroid-unsigned
           path: ${{ runner.temp }}/unsigned
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: purpledisc-fdroid-signed-${{ needs.build.outputs.version }}
           path: ${{ runner.temp }}/signed
@@ -432,7 +434,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: purpledisc-fdroid-signed-${{ needs.build.outputs.version }}
           path: ${{ runner.temp }}/signed
@@ -503,7 +505,10 @@ jobs:
           if [[ "${#missing_assets[@]}" -gt 0 ]]; then
             gh release upload "$RELEASE_TAG" "${missing_assets[@]}" --repo "$GITHUB_REPOSITORY"
           fi
+          # The F-Droid sums go in a file of their own: SHA256SUMS.txt stays as the release
+          # attested it.
           if [[ "${#checksum_lines[@]}" -gt 0 ]]; then
-            printf '%s\n' "${checksum_lines[@]}" >> "$manifest"
-            gh release upload "$RELEASE_TAG" "$manifest" --repo "$GITHUB_REPOSITORY" --clobber
+            fdroid_sums="$checksums/SHA256SUMS-fdroid.txt"
+            printf '%s\n' "${checksum_lines[@]}" > "$fdroid_sums"
+            gh release upload "$RELEASE_TAG" "$fdroid_sums" --repo "$GITHUB_REPOSITORY" --clobber
           fi

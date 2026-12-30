@@ -1,8 +1,11 @@
 package deezer
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,6 +14,8 @@ import (
 	"time"
 
 	"golang.org/x/net/websocket"
+
+	pdlog "github.com/Scharkenberg/PurpleDisc/v4/internal/log"
 )
 
 // liveServer is a fake live.deezer.com: each connection records the frames the
@@ -83,7 +88,7 @@ func TestWatchStreams_ReportsPlaysOnTheStreamChannel(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	got := make(chan StreamStart, 4)
-	go c.WatchStreams(ctx, func(p StreamStart) { got <- p })
+	go c.WatchStreams(ctx, nil, func(p StreamStart) { got <- p })
 
 	select {
 	case p := <-got:
@@ -114,7 +119,7 @@ func watching(t *testing.T, s *liveServer, c *Client, onStart func(StreamStart))
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	go c.WatchStreams(ctx, onStart)
+	go c.WatchStreams(ctx, nil, onStart)
 	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
 		s.mu.Lock()
 		n := len(s.frames)
@@ -204,7 +209,7 @@ func TestWatchStreams_ReconnectsAfterADrop(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	got := make(chan StreamStart, 1)
-	go c.WatchStreams(ctx, func(p StreamStart) { got <- p })
+	go c.WatchStreams(ctx, nil, func(p StreamStart) { got <- p })
 
 	select {
 	case p := <-got:
@@ -235,12 +240,35 @@ func TestWatchStreams_ReturnsWhenCanceled(t *testing.T) {
 	c := liveClient(ts)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
-	go func() { c.WatchStreams(ctx, func(StreamStart) {}); close(done) }()
+	go func() { c.WatchStreams(ctx, nil, func(StreamStart) {}); close(done) }()
 	time.Sleep(200 * time.Millisecond)
 	cancel()
 	select {
 	case <-done:
 	case <-time.After(2 * time.Second):
 		t.Fatal("WatchStreams still running after cancel")
+	}
+}
+
+func TestWatchStreams_DialFailureLogsNoToken(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := l.Addr().String()
+	_ = l.Close() // a closed loopback port: the dial fails
+	var buf bytes.Buffer
+	pdlog.SetOutput(&buf)
+	defer pdlog.SetOutput(io.Discard)
+	c := New("arl")
+	c.userID = "42"
+	c.userToken = "secret-user-token-123"
+	c.liveURLOverride = "ws://" + addr + "/ws/"
+	c.watchStreamsOnce(context.Background(), nil, func(StreamStart) {})
+	if !strings.Contains(buf.String(), "live: connect") {
+		t.Fatalf("no dial failure logged: %q", buf.String())
+	}
+	if strings.Contains(buf.String(), "secret-user-token-123") {
+		t.Fatalf("the log holds the token: %q", buf.String())
 	}
 }

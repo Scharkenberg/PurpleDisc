@@ -24,7 +24,6 @@
     <string name="cd_like">Нравится</string>
     <string name="cd_play_pause">Воспроизведение/Пауза</string>
     <string name="cd_shuffle">Перемешать</string>
-    <string name="cd_repeat">Повтор</string>
     <string name="cd_volume">Громкость</string>
     <string name="cd_connected">Подключено</string>
     <string name="cd_now_playing">Сейчас играет</string>
@@ -33,12 +32,11 @@
     <string name="cd_qr_code">QR-код</string>
     <string name="cd_remote_qr">QR-код пульта</string>
 
-
     <string name="login_error_empty_arl">Пустой ARL</string>
     <string name="login_error_failed">Ошибка входа — проверьте ARL и подключение.</string>
     <string name="login_error_account">Не удалось загрузить аккаунт.</string>
-    <string name="login_error_secure_storage">Не удалось безопасно сохранить данные для входа. Проверьте настройки безопасности устройства и повторите попытку.</string>
-    <string name="login_error_secure_clear">Не удалось удалить сохранённые данные для входа. Чтобы предотвратить автоматический вход после перезапуска, очистите хранилище Purple Disc в настройках Android.</string>
+    <string name="login_error_secure_storage">Не удалось надёжно сохранить вход. Проверьте настройки безопасности устройства.</string>
+    <string name="login_error_secure_clear">Не удалось удалить сохранённый вход. Очистите данные приложения в настройках Android.</string>
 
     <!-- No internet (retry reuses action_retry) -->
     <string name="no_internet_title">Нет подключения к Интернету</string>
@@ -68,7 +66,6 @@
     <string name="quality_desc_flac">FLAC · без потерь</string>
     <string name="quality_desc_high">MP3 · 320 кбит/с</string>
     <string name="quality_desc_normal">MP3 · 128 кбит/с</string>
-    <string name="setting_replaygain_sub">Выравнивать громкость между треками</string>
     <string name="setting_gapless_title">Воспроизведение без пауз</string>
     <string name="setting_gapless_sub">Без тишины между треками</string>
     <string name="setting_after_search_title">После трека из поиска</string>
@@ -115,8 +112,6 @@
 
     <string name="queue_empty">Очередь пуста.</string>
 
-    <string name="lyrics_none">Текст недоступен.</string>
-
     <string name="charts_unavailable">Чарты недоступны.</string>
 
     <string name="episodes_none">Нет выпусков.</string>
@@ -133,7 +128,6 @@
 
     <string name="podcasts_no_results">Передачи не найдены.</string>
 
-
     <string name="search_hint">Треки, альбомы, исполнители, плейлисты</string>
     <string name="search_empty_prompt">Ищите в каталоге Deezer.</string>
     <string name="search_no_results">Ничего не найдено.</string>
@@ -146,7 +140,7 @@
     <string name="tracklist_empty">Здесь пока пусто.</string>
 
     <string name="section_related_artists">Похожие исполнители</string>
-    <string name="artist_load_error">Couldn\'t load this artist — check your connection.</string>
+    <string name="artist_load_error">Не удалось загрузить исполнителя — проверьте подключение.</string>
 
     <string name="update_release_notes">Список изменений</string>
 
@@ -168,7 +162,7 @@
     <string name="tv_login_paste_instead">Вставить ARL вместо этого</string>
     <string name="tv_login_signing_in">Вход…</string>
     <string name="tv_login_use_web">Использовать вход через веб</string>
-    <string name="tv_login_manual_help">Вход через веб считывает ARL автоматически — вставляйте его здесь только если токен уже есть.</string>
+    <string name="tv_login_manual_help">Вход через сайт сам найдёт ARL. Вставляйте его здесь, только если он у вас есть.</string>
 
     <string name="tv_section_audio">Звук</string>
     <string name="tv_quality">Качество</string>
@@ -257,26 +251,26 @@
     <string name="preview_chip">Фрагмент</string>
     <string name="account_free_hint">Бесплатный аккаунт · стандартное качество (128 kbps)</string>
     <string name="setting_disable_ads_title">Не сообщать о моих прослушиваниях</string>
-    <string name="setting_disable_ads_disclaimer">Purple Disc не показывает рекламу. Он сообщает Deezer о ваших прослушиваниях, как плеер Deezer, и так они засчитываются исполнителям. Если включить этот параметр, этого не будет: исполнители не получат эти прослушивания в зачёт, а условия использования Deezer будут нарушены. На ваш риск.</string>
-
-    <!-- v2.2 features (English placeholders) -->
-    <string name="action_start_radio">Start radio</string>
-    <string name="action_download_album">Download album</string>
-    <string name="action_download_playlist">Download playlist</string>
-    <string name="cd_more">More options</string>
-    <string name="cd_decrease">Decrease</string>
-    <string name="cd_increase">Increase</string>
-    <string name="download_batch_saved">Downloaded %1$d tracks</string>
-    <string name="download_batch_partial">Downloaded %1$d tracks, %2$d failed</string>
-    <string name="history_title">Recently played</string>
-    <string name="history_empty">No listening history yet.</string>
-    <string name="history_stats_section">Last 30 days</string>
+    <string name="action_start_radio">Запустить радио</string>
+    <string name="action_download_album">Скачать альбом</string>
+    <string name="action_download_playlist">Скачать плейлист</string>
+    <string name="cd_more">Другие действия</string>
+    <string name="cd_decrease">Уменьшить</string>
+    <string name="cd_increase">Увеличить</string>
+    <plurals name="download_batch_saved">
+        <item quantity="one">Скачан %1$d трек</item>
+        <item quantity="few">Скачано %1$d трека</item>
+        <item quantity="many">Скачано %1$d треков</item>
+        <item quantity="other">Скачано %1$d трека</item>
+    </plurals>
+    <string name="download_batch_partial">Загружено: %1$d, ошибок: %2$d</string>
+    <string name="history_title">Недавно прослушанное</string>
+    <string name="history_empty">История прослушивания пока пуста.</string>
     <string name="history_top_artists">Самые прослушиваемые исполнители</string>
-    <string name="history_total">%1$s listened</string>
-    <string name="dur_hm">%1$dh %2$dm</string>
-    <string name="dur_m">%1$dm</string>
-    <string name="settings_stream_cache">Stream cache</string>
-    <string name="stream_cache_mb">%1$d MB</string>
+    <string name="dur_hm">%1$d ч %2$d мин</string>
+    <string name="dur_m">%1$d мин</string>
+    <string name="settings_stream_cache">Кэш потоков</string>
+    <string name="stream_cache_mb">%1$d МБ</string>
     <plurals name="n_plays">
         <item quantity="one">%1$d прослушивание</item>
         <item quantity="few">%1$d прослушивания</item>
@@ -347,10 +341,7 @@
     <string name="cache_used">Занято %1$s</string>
     <string name="cache_used_offline">Занято %1$s, офлайн %2$s</string>
     <string name="settings_single_device">Один плеер за раз</string>
-    <string name="single_device_on">Пауза, когда другой плеер вашего аккаунта начинает играть; воспроизведение здесь ставит остальные на паузу</string>
-    <string name="single_device_off">Играет одновременно с другими плеерами аккаунта</string>
     <string name="offline_mode">Офлайн-режим</string>
-    <string name="offline_mode_hint">Воспроизводить только сохранённое на этом устройстве, без сети.</string>
     <string name="offline_empty">Здесь появятся альбомы, плейлисты и треки, доступные офлайн.</string>
     <string name="offline_progress">%1$s из %2$s</string>
     <string name="cd_speed">Скорость воспроизведения</string>
@@ -368,7 +359,26 @@
     <string name="list_no_match">Ничего не найдено.</string>
     <string name="menu_go_to_album">Перейти к альбому</string>
     <string name="charts_all_genres">Все жанры</string>
-    <string name="widget_description">Текущий трек с кнопками «Назад», «Воспроизведение/пауза» и «Далее»</string>
+    <string name="widget_description">Что играет сейчас, с кнопками управления, любого размера</string>
+    <string name="widget_sign_in">Войти</string>
+    <string name="widget_settings_title">Виджет</string>
+    <string name="widget_text_size">Размер текста</string>
+    <string name="widget_text_small">Мелкий</string>
+    <string name="widget_text_default">По умолчанию</string>
+    <string name="widget_text_large">Крупный</string>
+    <string name="widget_text_largest">Самый крупный</string>
+    <string name="widget_show">Показывать</string>
+    <string name="widget_show_cover">Обложка</string>
+    <string name="widget_show_artist">Исполнитель</string>
+    <string name="widget_show_wash">Цвет обложки</string>
+    <string name="widget_show_heart">Нравится</string>
+    <string name="widget_show_steps">Назад и вперёд</string>
+    <string name="widget_show_shuffle">Перемешать</string>
+    <string name="widget_show_repeat">Повтор</string>
+    <string name="widget_show_ban">Не рекомендовать</string>
+    <string name="widget_show_radio">Радио по треку</string>
+    <string name="widget_show_hint">Воспроизведение/пауза и название остаются всегда; остальное сдвигается на место скрытого. Изменения сразу видны на главном экране.</string>
+    <string name="widget_reset">Сбросить</string>
     <string name="cd_output_switcher">Аудиовыход</string>
     <string name="no_playable_tracks">Нет доступных треков.</string>
     <string name="radio_title">Радио в эфире</string>
@@ -382,4 +392,162 @@
     <string name="radio_remove_fav">Убрать из избранного</string>
     <string name="radio_play">Слушать станцию</string>
     <string name="format_setting">Настройка качества: %1$s</string>
+    <string name="private_title">Приватный сеанс</string>
+    <string name="private_mark">Приватный сеанс: ничего не записывается</string>
+    <string name="stats_title">Статистика</string>
+    <string name="stats_period_4w">Последние 4 недели</string>
+    <string name="stats_period_6m">Последние 6 месяцев</string>
+    <string name="stats_period_year">Этот год</string>
+    <string name="stats_period_all">За всё время</string>
+    <string name="stats_time">Время прослушивания</string>
+    <string name="stats_top_albums">Топ альбомов</string>
+    <string name="stats_by_weekday">По дням недели</string>
+    <string name="stats_by_hour">По часам</string>
+    <string name="sort_length">Длительность</string>
+    <string name="smart_title">Хранить офлайн мои последние любимые треки</string>
+    <string name="smart_wifi_only">Только по Wi-Fi</string>
+    <string name="smart_wifi_only_sub">Загружать только в безлимитной сети</string>
+    <string name="smart_collection">Любимые треки (умные)</string>
+    <string name="settings_group_listening">Прослушивание</string>
+    <string name="scrobble_title">Скробблинг</string>
+    <string name="scrobble_token_field">Токен пользователя</string>
+    <string name="scrobble_connect">Подключить</string>
+    <string name="scrobble_disconnect">Отключить</string>
+    <string name="scrobble_connected_as">Подключено как %1$s</string>
+    <string name="recap_title">My Deezer Year</string>
+    <string name="recap_banner">Хотите узнать, что из любимого попало в ваши итоги?</string>
+    <string name="recap_entry_title">My Deezer Year %1$s</string>
+    <string name="recap_entry_text">Посмотрите свои главные моменты</string>
+    <string name="clear_queue_title">Очистить очередь?</string>
+    <string name="clear_queue_body">Все следующие треки будут удалены из очереди.</string>
+    <string name="scrobble_bad_token">Этот токен пользователя не принят.</string>
+    <string name="stats_empty">Включите что-нибудь, и здесь появится ваша статистика.</string>
+    <string name="smart_progress">%1$d из %2$d</string>
+    <string name="list_no_match_format">Ничего не найдено по запросу «%1$s».</string>
+    <string name="clear_queue_confirm">Очистить</string>
+    <string name="scrobble_open_deezer">Открыть настройки Deezer</string>
+    <string name="recap_unavailable">Сейчас недоступно.</string>
+    <string name="month_title">My Deezer Month</string>
+    <string name="month_unlocked">Итоги за %1$s доступны!</string>
+    <string name="month_banner">Посмотрите свои итоги целиком</string>
+    <string name="inbox_title">Уведомления</string>
+    <string name="inbox_empty">Сейчас у вас нет уведомлений.</string>
+    <string name="inbox_new">Новые уведомления: %1$d</string>
+    <string name="quiz_title">Музыкальные викторины</string>
+    <string name="quiz_text">Проверьте свои знания музыки!</string>
+    <string name="quiz_playlist">Начать музыкальную викторину</string>
+    <string name="ai_playlist_title">Плейлист с ИИ</string>
+    <string name="ai_playlist_text">Создайте плейлист по словам</string>
+    <string name="web_none">Сейчас недоступно.</string>
+    <string name="new_releases">Новинки</string>
+    <string name="album_versions">Другие версии</string>
+    <string name="artist_bio">Биография</string>
+    <string name="artist_concerts">Концерты</string>
+    <string name="ai_filter">Скрывать музыку, созданную ИИ, в результатах поиска</string>
+    <string name="ai_filter_text">Музыка, созданная ИИ, не попадает во Flow, миксы и плейлисты Deezer.</string>
+    <string name="report_title">Сообщить о проблеме</string>
+    <string name="report_sent">Спасибо за отзыв!</string>
+    <string name="flow_tune">Настроить этот Flow</string>
+    <string name="flow_tune_text">Выберите жанры для Flow «%1$s»</string>
+    <string name="action_reset">Сбросить</string>
+    <string name="together_title">Music Together</string>
+    <string name="together_create">Создать группу</string>
+    <string name="together_join">Вступить в группу</string>
+    <string name="together_join_hint">Ссылка на группу</string>
+    <string name="together_invite">Пригласить друзей</string>
+    <string name="together_leave">Выйти из группы</string>
+    <string name="together_mix">Микс группы</string>
+    <string name="together_playlist">Плейлист группы</string>
+    <string name="together_refresh">Новый микс</string>
+    <string name="together_waiting">Микс группы появится, когда вступит друг.</string>
+    <string name="together_empty">Создайте свою первую группу</string>
+    <string name="recaps_title">Мои итоги Deezer</string>
+    <string name="library_your_music">Ваша музыка</string>
+    <string name="library_more">Обзор</string>
+    <string name="liked_on">Понравилось %1$s</string>
+    <string name="switch_account">Сменить аккаунт</string>
+    <string name="switch_account_line">Войти с ARL другого аккаунта</string>
+    <string name="switch_account_action">Сменить</string>
+    <string name="switch_account_refused">Deezer отклонил этот ARL. Вы по-прежнему в прежнем аккаунте.</string>
+    <string name="profile_who">Кто слушает?</string>
+    <string name="profile_current">Слушает сейчас</string>
+    <string name="profile_failed">Не удалось переключиться на этот профиль. Вы остаётесь в прежнем профиле.</string>
+    <string name="cd_repeat_off">Повтор: выкл.</string>
+    <string name="cd_repeat_all">Повтор: все</string>
+    <string name="cd_repeat_one">Повтор: один</string>
+    <string name="cd_flow_playing">Играет, нажмите для паузы</string>
+    <string name="cd_flow_play">Не играет</string>
+    <string name="phone_remote_failed">Не удалось запустить пульт на телефоне. Возможно, адрес занят другим приложением.</string>
+    <string name="control_api_title">API управления</string>
+    <string name="control_api_sub">Позволяет другим приложениям на этом устройстве управлять воспроизведением</string>
+    <string name="cache_age_title">Удалять непрослушанные треки через</string>
+    <string name="cache_age_any">Без ограничения</string>
+    <string name="download_folder_phone">Этот телефон</string>
+    <string name="download_folder_card">Карта памяти</string>
+    <plurals name="n_days">
+        <item quantity="one">%1$d день</item>
+        <item quantity="few">%1$d дня</item>
+        <item quantity="many">%1$d дней</item>
+        <item quantity="other">%1$d дня</item>
+    </plurals>
+    <string name="login_other_sites">Вход через Google или Apple открывает браузер и не может войти здесь: вставьте ARL.</string>
+    <string name="track_details">Сведения о треке</string>
+    <string name="td_artists">Исполнители</string>
+    <string name="td_album">Альбом</string>
+    <string name="td_released">Дата выхода</string>
+    <string name="td_number">Трек</string>
+    <string name="td_length">Длительность</string>
+    <string name="td_copyright">Авторские права</string>
+    <string name="credit_author">Автор</string>
+    <string name="credit_composer">Композитор</string>
+    <string name="credit_other">Другие участники</string>
+    <string name="td_credits">Участники</string>
+    <string name="playlist_reorder">Изменить порядок</string>
+    <string name="move_up">Переместить %1$s вверх</string>
+    <string name="move_down">Переместить %1$s вниз</string>
+    <string name="settings_language">Язык</string>
+    <string name="search_query_remove">Удалить из истории поиска</string>
+    <string name="setting_autoplay_title">Автовоспроизведение</string>
+    <string name="setting_autoplay_sub">Когда музыка заканчивается, играют похожие треки</string>
+    <string name="playlist_import">Импортировать плейлист</string>
+    <string name="playlist_importing">Импорт…</string>
+    <string name="playlist_import_missing">Не найдено в Deezer:</string>
+    <string name="playlist_import_failed">Ничего из этого файла не найдено в Deezer.</string>
+    <string name="playlist_cleanup">Очистить</string>
+    <string name="playlist_cleanup_nothing">Очищать нечего.</string>
+    <string name="storage_line">Занято %1$s · свободно %2$s на этом устройстве</string>
+    <string name="storage_low">На этом устройстве свободно меньше 1 ГБ</string>
+    <string name="history_export">Экспортировать историю</string>
+    <string name="share_card">Поделиться картинкой</string>
+    <string name="voice_search">Голосовой поиск</string>
+    <string name="alarm_title">Будильник</string>
+    <string name="alarm_sub">Просыпайтесь под свою музыку</string>
+    <string name="alarm_every_day">Каждый день</string>
+    <string name="alarm_wake_to">Будить под</string>
+    <string name="alarm_turn_off">Выключить</string>
+    <string name="alarm_set">Завести будильник</string>
+    <plurals name="playlist_imported">
+        <item quantity="one">Импортирован %1$d трек</item>
+        <item quantity="few">Импортировано %1$d трека</item>
+        <item quantity="many">Импортировано %1$d треков</item>
+        <item quantity="other">Импортировано %1$d трека</item>
+    </plurals>
+    <plurals name="playlist_cleanup_duplicates">
+        <item quantity="one">%1$d дубликат</item>
+        <item quantity="few">%1$d дубликата</item>
+        <item quantity="many">%1$d дубликатов</item>
+        <item quantity="other">%1$d дубликата</item>
+    </plurals>
+    <plurals name="playlist_cleanup_unavailable">
+        <item quantity="one">%1$d трек больше недоступен</item>
+        <item quantity="few">%1$d трека больше недоступны</item>
+        <item quantity="many">%1$d треков больше недоступны</item>
+        <item quantity="other">%1$d трека больше недоступны</item>
+    </plurals>
+    <plurals name="playlist_cleanup_removed">
+        <item quantity="one">Удалён %1$d трек</item>
+        <item quantity="few">Удалено %1$d трека</item>
+        <item quantity="many">Удалено %1$d треков</item>
+        <item quantity="other">Удалено %1$d трека</item>
+    </plurals>
 </resources>

@@ -21,6 +21,18 @@ final class DockMenu: NSObject, NSApplicationDelegate {
         return menu
     }
 
+    // No window of the app in sight (hidden, minimized, covered, on another Space): the engine
+    // runs its goroutines on one thread; in sight again, on all (Core.setBackground). The audio
+    // output (oto, AudioQueue) still calls into Go at each buffer: macOS has no ring in C.
+    private var background = false
+    func applicationDidChangeOcclusionState(_ notification: Notification) {
+        let bg = !NSApp.occlusionState.contains(.visible)
+        guard bg != background else { return }
+        background = bg
+        Core.setBackground(bg)
+        if !bg { Self.app?.pollSoon() }
+    }
+
     @objc private func togglePause() { Self.app?.togglePause() }
     @objc private func next() { Self.app?.next() }
     @objc private func previous() { Self.app?.prev() }

@@ -32,14 +32,15 @@ internal sealed class OfflineView : View
     private readonly Button _retry, _signInAgain, _shuffle;
     private readonly TextBlock _storage = Ui.Text("", TextKind.SecondaryBody);
     private readonly StackPanel _failed = Ui.Stack(Space.S);
-    // The downloads to the folder this session started, with their progress and a Cancel.
-    private readonly StackPanel _downloads = Ui.Stack(Space.S);
+    // The downloads to the folder this session started, with their progress and a Cancel: a
+    // section, hidden while there are none.
+    private readonly StackPanel _jobList = Ui.Stack(Space.S);
+    private readonly StackPanel _downloads;
     // What the failure bars show, so a progress tick that changes none of them keeps them.
     private string _failedShown = "";
     private readonly ScrollViewer _scroller;
     private readonly StateView _state;
 
-    public override FrameworkElement Root => _scroller;
     public override ScrollViewer? Scroller => _scroller;
 
     public OfflineView()
@@ -50,6 +51,8 @@ internal sealed class OfflineView : View
         _state = new StateView(_grid.Root, SkeletonShape.Tiles, inset: false);
         _shuffle = Ui.Button(Loc.S("Offline_Shuffle"), Shuffle, Icons.Shuffle);
         _storage.VerticalAlignment = VerticalAlignment.Center;
+        _downloads = new Section("Downloads_Header", _jobList).Root;
+        _downloads.Visibility = Visibility.Collapsed;
         _scroller = Ui.Page(Ui.PageTitle(Loc.S("Nav_Offline"), Ui.LabeledSwitch(_mode, "Offline_Mode")),
             Ui.Stack(Space.L, _offline, _downloads, Ui.Row(Space.M, _shuffle, _storage), _failed, _state.Root));
         _scroller.Loaded += (_, _) =>
@@ -94,23 +97,58 @@ internal sealed class OfflineView : View
         RenderDownloads();
     }
 
-    // One row per job: title, what it is at, a bar while a batch runs, Cancel while it may.
+    // One row per job: title, what it is at, a bar while a batch runs, Cancel while it may. Rows
+    // are kept by job id and updated in place.
+    private sealed class JobRow
+    {
+        public required Grid Root;
+        public required TextBlock Title, Line;
+        public required ProgressBar Bar;
+        public required Button Cancel;
+    }
+
+    private readonly Dictionary<long, JobRow> _jobRows = new();
+
     private void RenderDownloads()
     {
         var jobs = App.Downloads.Jobs;
-        _downloads.Children.Clear();
-        if (jobs.Count == 0) return;
-        _downloads.Children.Add(Ui.Text(Loc.S("Downloads_Header"), TextKind.SectionTitle));
-        foreach (var j in jobs)
+        var ids = jobs.Select(j => j.Id).ToHashSet();
+        foreach (var id in _jobRows.Keys.Where(id => !ids.Contains(id)).ToList())
         {
-            var line = Ui.Text(DownloadLine(j), TextKind.SecondaryBody);
-            var text = Ui.Stack(0, Ui.Text(j.Title.Length > 0 ? j.Title : Loc.S("Downloads_Header"), TextKind.Strong), line);
-            if (j.State == "running" && j.Total > 1)
-                text.Children.Add(new ProgressBar { Maximum = j.Total, Value = j.Done, Margin = new Thickness(0, Space.XS, 0, 0) });
-            var cancel = j.Active ? Ui.IconButton(Icons.Remove, "Btn_Cancel", () => App.Downloads.Cancel(j.Id)) : null;
-            var row = Ui.Grid("auto * auto", Space.M, Ui.Icon(Icons.Download), text, cancel);
-            row.VerticalAlignment = VerticalAlignment.Center;
-            _downloads.Children.Add(row);
+            _jobList.Children.Remove(_jobRows[id].Root);
+            _jobRows.Remove(id);
+        }
+        _downloads.Visibility = Ui.Show(jobs.Count > 0);
+        for (int i = 0; i < jobs.Count; i++)
+        {
+            var j = jobs[i];
+            if (!_jobRows.TryGetValue(j.Id, out var r))
+            {
+                long id = j.Id;
+                var title = Ui.Text("", TextKind.Strong);
+                var line = Ui.Text("", TextKind.SecondaryBody);
+                var bar = new ProgressBar { Margin = new Thickness(0, Space.XS, 0, 0) };
+                var cancel = Ui.IconButton(Icons.Remove, "Btn_Cancel", () => App.Downloads.Cancel(id));
+                var row = Ui.Grid("auto * auto", Space.M, Ui.Icon(Icons.Download), Ui.Stack(0, title, line, bar), cancel);
+                row.VerticalAlignment = VerticalAlignment.Center;
+                _jobRows[id] = r = new JobRow { Root = row, Title = title, Line = line, Bar = bar, Cancel = cancel };
+            }
+            int at = _jobList.Children.IndexOf(r.Root);
+            if (at != i)
+            {
+                if (at >= 0) _jobList.Children.RemoveAt(at);
+                _jobList.Children.Insert(Math.Min(i, _jobList.Children.Count), r.Root);
+            }
+            Ui.SetText(r.Title, j.Title.Length > 0 ? j.Title : Loc.S("Downloads_Header"));
+            Ui.SetText(r.Line, DownloadLine(j));
+            bool batch = j.State == "running" && j.Total > 1;
+            r.Bar.Visibility = Ui.Show(batch);
+            if (batch)
+            {
+                r.Bar.Maximum = j.Total;
+                r.Bar.Value = j.Done;
+            }
+            r.Cancel.Visibility = Ui.Show(j.Active);
         }
     }
 
@@ -123,12 +161,18 @@ internal sealed class OfflineView : View
         _ => j.Kind == "track" ? j.Path : Loc.Format("Dialog_DownloadBatchDoneFormat", j.Saved, j.Failed, j.Dir),
     };
 
-    // "1.2 GB on this PC", "… MB" until it is known.
+    // "1.2 GB on this PC", "… MB" until it is first known; read again only when the offline ids or
+    // collections changed, the last value shown meanwhile.
+    private int _storageFor = -1;
+
     private async void RenderStorage()
     {
-        Ui.SetText(_storage, Loc.Format("Offline_StorageFormat", Loc.S("Offline_StorageUnknown")));
+        int version = Offline.Version;
+        if (version == _storageFor) return;
+        if (_storageFor < 0) Ui.SetText(_storage, Loc.Format("Offline_StorageFormat", Loc.S("Offline_StorageUnknown")));
+        _storageFor = version;
         var stats = await Task.Run(DeezerCore.MediaCacheStats);
-        Ui.SetText(_storage, Loc.Format("Offline_StorageFormat", Fmt.Bytes(stats.PinnedBytes)));
+        if (version == _storageFor) Ui.SetText(_storage, Loc.Format("Offline_StorageFormat", Fmt.Bytes(stats.PinnedBytes)));
     }
 
     // A fetch that stopped (an error, or tracks it could not get), with Retry, which pins it anew.

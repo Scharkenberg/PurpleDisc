@@ -25,6 +25,8 @@ type pipeFake struct {
 	gwReply       func(method, body string) string
 	ops           []string
 	vars          []map[string]any
+	langs         []string // each Pipe request's Accept-Language
+	status        int      // Pipe's HTTP status (200 when 0)
 }
 
 func jwtFor(n int, exp time.Time) string {
@@ -76,7 +78,12 @@ func (f *pipeFake) client() *Client {
 			_ = json.Unmarshal(b, &q)
 			f.ops = append(f.ops, q.Op)
 			f.vars = append(f.vars, q.Vars)
-			return resp(200, f.reply(q.Op, q.Vars))
+			f.langs = append(f.langs, r.Header.Get("Accept-Language"))
+			code := f.status
+			if code == 0 {
+				code = 200
+			}
+			return resp(code, f.reply(q.Op, q.Vars))
 		case r.URL.Host == "www.deezer.com" && f.gwReply != nil:
 			b, _ := io.ReadAll(r.Body)
 			return resp(200, f.gwReply(r.URL.Query().Get("method"), string(b)))
@@ -121,6 +128,64 @@ func TestPipeJWTReuseAndRenewal(t *testing.T) {
 	}
 	if f.renew != 2 {
 		t.Fatalf("after a 401: %d renewals, want 2", f.renew)
+	}
+}
+
+// A token error in the GraphQL reply renews the JWT and sends the request once more: a Pipe
+// that answers it once gets two requests and the call works; one that always does gets two
+// requests and the call fails.
+func TestPipeTokenErrorRetriedOnce(t *testing.T) {
+	for _, always := range []bool{false, true} {
+		answered := 0
+		f := &pipeFake{ttl: time.Hour, reply: func(string, map[string]any) string {
+			answered++
+			if always || answered == 1 {
+				return `{"data":null,"errors":[{"message":"expired","extensions":{"type":"JwtTokenExpiredError"}}]}`
+			}
+			return `{"data":{"me":{"id":"7"}}}`
+		}}
+		err := f.client().pipe("Me", `query Me { me { id } }`, nil, &struct{}{})
+		if answered != 2 || (err != nil) != always {
+			t.Fatalf("always=%v: %d requests, err %v; want 2 requests, failure %v", always, answered, err, always)
+		}
+		if f.logins+f.renew != 2 {
+			t.Fatalf("always=%v: %d tokens fetched, want 2 (the first and one refresh)", always, f.logins+f.renew)
+		}
+	}
+}
+
+// A 429 or 5xx with a JSON body and no errors is a refusal, not empty data.
+func TestPipeServerErrorIsAnError(t *testing.T) {
+	f := &pipeFake{ttl: time.Hour, status: 503, reply: func(string, map[string]any) string { return `{}` }}
+	if err := f.client().pipe("X", `query X { x }`, nil, &struct{}{}); err == nil || !strings.Contains(err.Error(), "503") {
+		t.Fatalf("err %v, want HTTP 503", err)
+	}
+}
+
+// playlist.create may answer the id inside an object.
+func TestCreatePlaylistReadsAnObjectID(t *testing.T) {
+	f := &pipeFake{ttl: time.Hour, reply: func(string, map[string]any) string { return `{}` }}
+	f.gwReply = func(method, body string) string {
+		if method == "playlist.create" {
+			return `{"error":{},"results":{"PLAYLIST_ID":"123"}}`
+		}
+		return `{"error":{},"results":{}}`
+	}
+	if id, err := f.client().CreatePlaylist("Mine", []string{"1"}); err != nil || id != "123" {
+		t.Fatalf("id %q, %v; want 123", id, err)
+	}
+}
+
+// A tie between two URL fields goes to the audio file, whatever the map order.
+func TestFindStreamURLPrefersAudio(t *testing.T) {
+	for range 20 {
+		u, _ := findStreamURL(map[string]json.RawMessage{
+			"LINK_URL": json.RawMessage(`"https://example.com/episode-page"`),
+			"SHOW_URL": json.RawMessage(`"https://cdn.example.com/ep.mp3?x=1"`),
+		})
+		if u != "https://cdn.example.com/ep.mp3?x=1" {
+			t.Fatalf("picked %q, want the .mp3", u)
+		}
 	}
 }
 

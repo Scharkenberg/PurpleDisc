@@ -1,0 +1,55 @@
+name: build everything
+
+# Every app and the Windows installer. Each result is an artifact of the run; release.yml
+# publishes them for a version tag.
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      apple-optional:
+        description: A failed macOS or iOS app does not fail the run
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read # an unchanged macOS or iOS app is taken from an earlier run
+
+jobs:
+  tui:
+    uses: ./.github/workflows/build-tui.yml
+  windows:
+    uses: ./.github/workflows/build-windows.yml
+    secrets: inherit
+  win32:
+    uses: ./.github/workflows/build-win32.yml
+    secrets: inherit
+  installer:
+    needs: [windows, tui]
+    uses: ./.github/workflows/build-installer.yml
+    with:
+      prebuilt: true
+    secrets: inherit
+  android:
+    uses: ./.github/workflows/build-android.yml
+    secrets: inherit
+  android-tv:
+    uses: ./.github/workflows/build-android-tv.yml
+    secrets: inherit
+  gnome:
+    uses: ./.github/workflows/build-gnome.yml
+  kde:
+    uses: ./.github/workflows/build-kde.yml
+  linux:
+    uses: ./.github/workflows/build-linux.yml
+  musl:
+    uses: ./.github/workflows/build-musl.yml
+  macos:
+    uses: ./.github/workflows/build-macos.yml
+    with:
+      optional: ${{ inputs.apple-optional == true }}
+    secrets: inherit
+  ios:
+    uses: ./.github/workflows/build-ios.yml
+    with:
+      optional: ${{ inputs.apple-optional == true }}

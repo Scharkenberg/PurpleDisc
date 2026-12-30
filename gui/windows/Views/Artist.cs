@@ -15,6 +15,7 @@ internal sealed class ArtistView : View
     private readonly TrackList _top = new();
     private readonly TileGrid<Album> _albums = TileGrids.Albums();
     private readonly TileGrid<ArtistInfo> _related = TileGrids.Artists();
+    private readonly ContentControl _about = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
     private readonly Section _topSection;
     private readonly ScrollViewer _scroller;
     private readonly StateView _state;
@@ -47,7 +48,7 @@ internal sealed class ArtistView : View
 
     public ArtistView()
     {
-        _radio = Ui.Button(Loc.S("Menu_StartRadio"), () => Menus.StartArtistRadio(_id), Icons.Flow);
+        _radio = Ui.Button(Loc.S("Menu_StartRadio"), () => Menus.StartArtistRadio(_id, _profile.Artist.Name, _profile.Artist.ArtworkUrl), Icons.Flow);
         _hero = new Hero(ArtShape.Circle, Size.ArtistArt,
             Ui.Button(Loc.S("Btn_Play"), () => Player.Play(_profile.Top, 0, _top.Context), Icons.Play, accent: true),
             _radio,
@@ -59,7 +60,8 @@ internal sealed class ArtistView : View
             _hero.Root,
             _topSection.Root,
             Section.Tiles("Section_Albums", _albums, 0).Root,
-            Section.Tiles("Section_RelatedArtists", _related, 0).Root), SkeletonShape.Page, inset: false);
+            Section.Tiles("Section_RelatedArtists", _related, 0).Root,
+            _about), SkeletonShape.Page, inset: false);
         _scroller = Ui.Page(_state.Root);
         // Past the albums read with the profile, the next page as the list nears its end.
         _scroller.ViewChanged += (_, _) =>
@@ -98,7 +100,7 @@ internal sealed class ArtistView : View
         _radio.IsEnabled = !App.Offline.Mode;
         if (await LoadAsync<ArtistProfile>(Library.Key("artist", _id), _state) is not { } profile) return;
         if (!Same(profile)) Fill(profile);
-        _state.ShowResult(profile.Artist.Name.Length == 0 && profile.Top.Count == 0, profile.Error, () => Show(_id, false), Icons.Person, Loc.S("Empty_Artist"));
+        _state.ShowResult(profile.Artist.Name.Length == 0 && profile.Top.Count == 0, profile.Error, () => Show(_id, false), Icons.Person, Loc.S("Empty_Artist"), profile.Kind);
         if (!isBack) _scroller.ChangeView(null, 0, null, disableAnimation: true);
         ContentReady();
     }
@@ -119,5 +121,17 @@ internal sealed class ArtistView : View
         _albums.SetItems(p.Albums);
         _albumsNext = p.AlbumsNext;
         _related.SetItems(p.Related);
+        if (_aboutFor != p.Artist.Id) LoadAbout(p.Artist.Id);
+    }
+
+    private string _aboutFor = "";
+
+    private async void LoadAbout(string id)
+    {
+        _about.Content = null;
+        if (App.Offline.Mode) return; // read once online again
+        _aboutFor = id;
+        var about = await Discover.ArtistAbout(id);
+        if (_aboutFor == id) _about.Content = about;
     }
 }

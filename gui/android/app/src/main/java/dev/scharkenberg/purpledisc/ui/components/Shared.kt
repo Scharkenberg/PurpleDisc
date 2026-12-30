@@ -12,7 +12,7 @@ import dev.scharkenberg.purpledisc.Routes
 import dev.scharkenberg.purpledisc.data.Library
 import dev.scharkenberg.purpledisc.engine.Engine
 import dev.scharkenberg.purpledisc.engine.HistoryEntry
-import dev.scharkenberg.purpledisc.engine.HistoryStats
+import dev.scharkenberg.purpledisc.engine.Stats
 import dev.scharkenberg.purpledisc.engine.ListenContext
 import dev.scharkenberg.purpledisc.engine.SearchItem
 import dev.scharkenberg.purpledisc.engine.SearchResults
@@ -56,9 +56,14 @@ fun rememberFlowMoods(): List<Pair<String, String>> {
 }
 
 /** What the account pinned to Home; none offline. */
+@Suppress("UNCHECKED_CAST")
 @Composable
 fun rememberPinned(offline: Boolean): List<SearchItem> {
-    val pinned by produceState<List<SearchItem>>(emptyList(), offline) { if (!offline) value = Engine.pinned().orEmpty() }
+    // As last read at once, then read again: Home keeps its place on the way back.
+    val pinned by produceState(if (offline) emptyList() else Library.peek("pinned") as List<SearchItem>? ?: emptyList(), offline) {
+        if (offline) value = emptyList()
+        else Engine.pinned()?.let { value = it; Library.store("pinned", it) } // a failed read keeps what shows
+    }
     return pinned
 }
 
@@ -100,12 +105,20 @@ fun rememberSearch(q: String): Pair<Load<SearchPage>, () -> Unit> = rememberLoad
     }
 }
 
-class History(val recent: List<HistoryEntry>, val stats: HistoryStats)
-
-/** The last 50 plays on this device and the last 30 days' totals. */
+/** The last 50 plays on this device. */
 @Composable
-fun rememberHistory(): Load<History> {
-    val load by produceState<Load<History>>(Load.Loading) { value = Load.Ready(History(Engine.historyRecent(50), Engine.historyStats(30))) }
+fun rememberHistory(): Load<List<HistoryEntry>> {
+    val load by produceState<Load<List<HistoryEntry>>>(Load.Loading) { value = Load.Ready(Engine.historyRecent(50)) }
+    return load
+}
+
+/** The Stats periods, in the engine's order, with their names. */
+val STATS_PERIODS = listOf("4w" to R.string.stats_period_4w, "6m" to R.string.stats_period_6m, "year" to R.string.stats_period_year, "all" to R.string.stats_period_all)
+
+/** The listening stats over [period], read when it changes. */
+@Composable
+fun rememberStats(period: String): Load<Stats> {
+    val load by produceState<Load<Stats>>(Load.Loading, period) { value = Load.Loading; value = Load.Ready(Engine.stats(period)) }
     return load
 }
 

@@ -2,14 +2,19 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/deezer"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/pictures"
 )
+
+// errNotPicture: the reply to a picture's address was something else.
+var errNotPicture = errors.New("not a picture")
 
 // maxFetch bounds Fetch: the length goes out to C as an int, and artwork is far smaller.
 const maxFetch = 32 << 20
@@ -44,6 +49,10 @@ func Fetch(url string) ([]byte, error) {
 	}
 	if len(b) > maxFetch {
 		return nil, fmt.Errorf("over %d bytes", maxFetch)
+	}
+	// A captive portal answers 200 with its own page: only a picture is kept (for good).
+	if !strings.HasPrefix(resp.Header.Get("Content-Type"), "image/") && !strings.HasPrefix(http.DetectContentType(b), "image/") {
+		return nil, errNotPicture
 	}
 	pictures.Keep(url, b)
 	return b, nil

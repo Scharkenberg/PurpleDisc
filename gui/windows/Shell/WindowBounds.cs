@@ -44,10 +44,17 @@ internal sealed class WindowBounds(Window window, IntPtr hwnd, Settings settings
         IntPtr result = NativeMethods.DefSubclassProc(hWnd, msg, wParam, lParam);
         if (msg == NativeMethods.WM_GETMINMAXINFO)
         {
-            double scale = Ui.DpiScale(hWnd);
-            var info = (NativeMethods.MINMAXINFO*)lParam;
-            info->ptMinTrackSize.X = (int)Math.Ceiling(Size.WindowMinWidth * scale);
-            info->ptMinTrackSize.Y = (int)Math.Ceiling(Size.WindowMinHeight * scale);
+            try
+            {
+                double scale = Ui.DpiScale(hWnd);
+                var info = (NativeMethods.MINMAXINFO*)lParam;
+                info->ptMinTrackSize.X = (int)Math.Ceiling(Size.WindowMinWidth * scale);
+                info->ptMinTrackSize.Y = (int)Math.Ceiling(Size.WindowMinHeight * scale);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Write("min size: " + ex); // never out of a native callback
+            }
         }
         return result;
     }

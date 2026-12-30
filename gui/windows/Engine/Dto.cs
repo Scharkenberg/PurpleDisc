@@ -12,6 +12,8 @@ namespace PurpleDisc;
 internal record Reply
 {
     public string Error { get; init; } = "";
+    // The error's kind (engine.ErrorKind): network, offline, offer, live, signin, none, server.
+    public string Kind { get; init; } = "";
 }
 
 // DZLastErrorJSON: Network is set when the reason is a lost network, not the track.
@@ -80,6 +82,9 @@ internal sealed record TrackInfo : Reply
     public bool Explicit { get; init; }
     public string Copyright { get; init; } = "";
     public IReadOnlyList<Contributor> Contributors { get; init; } = [];
+    // The engine's lines: loudness and ReplayGain, and for the playing track the player's volume.
+    public string LoudnessLine { get; init; } = "";
+    public string VolumeLine { get; init; } = "";
 }
 
 internal sealed record TrackArtist
@@ -135,6 +140,12 @@ internal sealed record EpisodeBookmark
 internal sealed record TracksReply : Reply
 {
     public IReadOnlyList<Track> Tracks { get; init; } = [];
+    // An album's or playlist's own header (DZAlbumTracksJSON, DZPlaylistTracksJSON), for a page
+    // opened by its id alone.
+    public string Title { get; init; } = "";
+    public string Picture { get; init; } = "";
+    public string Owner { get; init; } = "";
+    public string OwnerId { get; init; } = "";
 }
 
 internal sealed record PlaylistsReply : Reply
@@ -205,6 +216,8 @@ internal sealed record LyricLine
     public string Text { get; init; } = "";
     // The line in the reader's language, where Deezer has it.
     public string Translated { get; init; } = "";
+    // The line spelled in Latin letters when it is in another script.
+    public string Latin { get; init; } = "";
 }
 
 // DZLibraryJSON: the account's favorite albums, artists or podcasts (one of them per reply).
@@ -224,6 +237,17 @@ internal sealed record SearchItem : Reply
     public string Title { get; init; } = "";
     public string Subtitle { get; init; } = "";
     public string Picture { get; init; } = "";
+
+    // The entry as a track, and as a collection when it is an album, playlist or podcast (else null).
+    public Track AsTrack() => new() { Id = Id, Name = Title, ArtistLine = Subtitle, ArtworkUrl = Picture };
+
+    public Collection? AsCollection() => Type switch
+    {
+        "Album" => new Collection(CollectionKind.Album, Id, Title, Subtitle, Picture),
+        "Playlist" => new Collection(CollectionKind.Playlist, Id, Title, Subtitle, Picture) { OwnerId = App.Library.OwnerOf(Id) },
+        "Podcast" => new Collection(CollectionKind.Podcast, Id, Title, "", Picture),
+        _ => null,
+    };
 }
 
 // DZCoverWash: a cover's dominant color and how much of it may lie over a surface.
@@ -258,6 +282,180 @@ internal sealed record FlowMood
     public string Title { get; init; } = "";
 }
 
+// DZWebFrameJSON: the frame page for one of Deezer's web pages, and where to serve it.
+internal sealed record WebFrame
+{
+    public string Page { get; init; } = "";
+    public string At { get; init; } = "";
+}
+
+// DZRecapYearJSON / DZRecapMonthJSON: My Deezer Year's slides, a month's sections (engine.Slide).
+internal sealed record Slide
+{
+    public string Layout { get; init; } = "";
+    public bool Chapter { get; init; }
+    public string Heading { get; init; } = "";
+    public string Surtitle { get; init; } = "";
+    public string Title { get; init; } = "";
+    public string Subtitle { get; init; } = "";
+    public string Caption { get; init; } = "";
+    public IReadOnlyList<string> Lines { get; init; } = [];
+    public string Picture { get; init; } = "";
+    public bool Round { get; init; }
+    public IReadOnlyList<string> Pictures { get; init; } = [];
+    public IReadOnlyList<SlideRow> Rows { get; init; } = [];
+    public IReadOnlyList<string> Chips { get; init; } = [];
+    public IReadOnlyList<string> Months { get; init; } = [];
+    public IReadOnlyList<int> Days { get; init; } = [];
+    public string Sound { get; init; } = "";
+    public SlideShare? Share { get; init; }
+    public SlideOpen? Open { get; init; }
+    public IReadOnlyList<Track> Tracks { get; init; } = [];
+}
+
+internal sealed record SlideRow
+{
+    public int Rank { get; init; }
+    public string Picture { get; init; } = "";
+    public bool Round { get; init; }
+    public string Title { get; init; } = "";
+    public string Subtitle { get; init; } = "";
+    public string Value { get; init; } = "";
+    public IReadOnlyList<string> Items { get; init; } = [];
+    public int Place { get; init; }
+    public int Of { get; init; }
+    public double Fraction { get; init; }
+    public string Kind { get; init; } = "";
+    public string Id { get; init; } = "";
+    public Track? Track { get; init; }
+}
+
+internal sealed record SlideShare
+{
+    public string Message { get; init; } = "";
+    public string Link { get; init; } = "";
+}
+
+internal sealed record SlideOpen
+{
+    public string Label { get; init; } = "";
+    public string Link { get; init; } = "";
+    public string Kind { get; init; } = "";
+    public string Id { get; init; } = "";
+}
+
+// DZChannelJSON: one of Deezer's channels (engine.Channel): sections of items by kind.
+internal sealed record ChannelItem
+{
+    public string Kind { get; init; } = "";
+    public string Id { get; init; } = "";
+    public string Title { get; init; } = "";
+    public string Subtitle { get; init; } = "";
+    public string Picture { get; init; } = "";
+    public bool Round { get; init; }
+    public string Color { get; init; } = "";
+    public string Link { get; init; } = "";
+}
+
+internal sealed record ChannelSection
+{
+    public string Title { get; init; } = "";
+    public string Subtitle { get; init; } = "";
+    public string Layout { get; init; } = "";
+    public string More { get; init; } = "";
+    public IReadOnlyList<ChannelItem> Items { get; init; } = [];
+}
+
+internal sealed record Channel : Reply
+{
+    public string Page { get; init; } = "";
+    public string Title { get; init; } = "";
+    public string Background { get; init; } = "";
+    public string Picture { get; init; } = "";
+    public IReadOnlyList<ChannelSection> Sections { get; init; } = [];
+}
+
+internal sealed record RecapDeck : Reply
+{
+    public int Year { get; init; }
+    public IReadOnlyList<Slide> Slides { get; init; } = [];
+    public string Web { get; init; } = "";
+}
+
+internal sealed record MonthPage : Reply
+{
+    public int Year { get; init; }
+    public int Month { get; init; }
+    public IReadOnlyList<Slide> Sections { get; init; } = [];
+    public string Web { get; init; } = "";
+}
+// A month of My Deezer Month: Available once Deezer unlocked it, Seen once opened.
+internal sealed record MonthRecap
+{
+    public int Year { get; init; }
+    public int Month { get; init; }
+    public bool Available { get; init; }
+    public bool Seen { get; init; }
+    public string Message { get; init; } = "";
+    public string Picture { get; init; } = "";
+}
+
+// An entry of the notification center, worded by Deezer; Kind/ItemId name what it opens.
+internal sealed record InboxItem
+{
+    public string Title { get; init; } = "";
+    public string Subtitle { get; init; } = "";
+    public string Footer { get; init; } = "";
+    public string Picture { get; init; } = "";
+    public string Kind { get; init; } = "";
+    public string ItemId { get; init; } = "";
+    public bool Read { get; init; }
+}
+
+internal sealed record Inbox : Reply
+{
+    public IReadOnlyList<InboxItem> Items { get; init; } = [];
+    public int Unseen { get; init; }
+}
+
+internal sealed record Concert
+{
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Date { get; init; } = "";
+    public string Venue { get; init; } = "";
+    public string City { get; init; } = "";
+    public string Country { get; init; } = "";
+    // Venue, city and country as one line (the engine's).
+    public string Where { get; init; } = "";
+}
+
+internal sealed record ArtistAbout : Reply
+{
+    public string Bio { get; init; } = "";
+    public IReadOnlyList<Concert> Concerts { get; init; } = [];
+}
+
+// A genre a Flow may draw from, with three of its artists.
+internal sealed record FlowCluster
+{
+    public string Id { get; init; } = "";
+    public string Title { get; init; } = "";
+    public IReadOnlyList<string> Artists { get; init; } = [];
+    public bool On { get; init; }
+}
+
+// A Music Together group: Ready once Deezer made its mix; Playlist the group playlist; Link a friend joins by.
+internal sealed record Group : Reply
+{
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+    public bool Ready { get; init; }
+    public IReadOnlyList<string> Members { get; init; } = [];
+    public string Playlist { get; init; } = "";
+    public string Link { get; init; } = "";
+}
+
 internal sealed record PlaylistDetails : Reply
 {
     public string Id { get; init; } = "";
@@ -273,6 +471,9 @@ internal sealed record Lyrics : Reply
     public string Plain { get; init; } = "";
     public IReadOnlyList<LyricLine> Synced { get; init; } = [];
     public bool IsSynced { get; init; }
+    public string Source { get; init; } = ""; // "deezer" or "lrclib"
+    // Each line of Plain spelled in Latin letters ("" for one in them already); empty when none is.
+    public IReadOnlyList<string> PlainLatin { get; init; } = [];
 }
 
 // A radio station (DZRadioJSON, DZSearchStationsJSON): Playable is false for one Purple Disc
@@ -281,7 +482,6 @@ internal sealed record Station
 {
     public string Id { get; init; } = "";
     public string Name { get; init; } = "";
-    public string Description { get; init; } = "";
     public string Country { get; init; } = "";
     public string Picture { get; init; } = "";
     public bool Playable { get; init; }
@@ -299,10 +499,11 @@ internal sealed record StationSection
 internal sealed record FormatDetails
 {
     public string Label { get; init; } = "";
-    public string Codec { get; init; } = "";
     public string Detail { get; init; } = "";
     public string Setting { get; init; } = "";
     public bool Preview { get; init; }
+    // "exclusive" or "shared" while exclusive mode is on.
+    public string Output { get; init; } = "";
 }
 
 // DZRadioJSON: the favorite stations (kept on this device), then Deezer's rows for the account's country.
@@ -374,6 +575,8 @@ internal sealed record TrackStat
     public string TrackId { get; init; } = "";
     public string Title { get; init; } = "";
     public string Artist { get; init; } = "";
+    public string Album { get; init; } = "";
+    public string AlbumId { get; init; } = "";
     public int Plays { get; init; }
     public string ArtworkUrl { get; init; } = "";
     public long DurationMs { get; init; }
@@ -386,12 +589,36 @@ internal sealed record ArtistStat
     public string PictureUrl { get; init; } = "";
 }
 
-internal sealed record HistoryStats : Reply
+internal sealed record AlbumStat
 {
-    public IReadOnlyList<TrackStat> TopTracks { get; init; } = [];
-    public IReadOnlyList<ArtistStat> TopArtists { get; init; } = [];
-    public long TotalSeconds { get; init; }
+    public string Album { get; init; } = "";
+    public string AlbumId { get; init; } = "";
+    public string Artist { get; init; } = "";
+    public string ArtworkUrl { get; init; } = "";
+    public int Plays { get; init; }
 }
+
+// The listening stats over a period (DZStatsJSON): weekdays Monday first, hours 0 to 23, both
+// counting song plays.
+internal sealed record Stats : Reply
+{
+    public long Seconds { get; init; }
+    public IReadOnlyList<TrackStat> Tracks { get; init; } = [];
+    public IReadOnlyList<ArtistStat> Artists { get; init; } = [];
+    public IReadOnlyList<AlbumStat> Albums { get; init; } = [];
+    public IReadOnlyList<int> Weekdays { get; init; } = [];
+    public IReadOnlyList<int> Hours { get; init; } = [];
+}
+
+// ListenBrainz's settings row: Name the connected account ("" none); Error the service's last
+// refusal, in its own words; Lastfm the Deezer page where the account connects Last.fm.
+internal sealed record Scrobbling
+{
+    public string Name { get; init; } = "";
+    public string Error { get; init; } = "";
+    public string Lastfm { get; init; } = "";
+}
+
 
 internal sealed record UpdateInfo : Reply
 {
@@ -408,7 +635,11 @@ internal sealed record UpdateInfo : Reply
     {
         if (appVersion.Length == 0) return this;
         var latest = ParseRelease(Latest);
-        return this with { Current = appVersion, HasUpdate = latest != null ? latest > new Version(appVersion) : HasUpdate };
+        var current = ParseRelease(appVersion);
+        if (latest == null || current == null) return this with { Current = appVersion };
+        // A pre-release ("4.1.0-beta") comes before its own final release.
+        bool pre = appVersion.Contains('-');
+        return this with { Current = appVersion, HasUpdate = latest > current || latest == current && pre };
     }
 
     private static Version? ParseRelease(string tag)
@@ -428,7 +659,7 @@ internal sealed record EQState : Reply
     public double PreampDb { get; init; }
     public IReadOnlyList<double> GainsDb { get; init; } = new double[10];
     public string Preset { get; init; } = "flat";
-    public IReadOnlyList<double> Bands { get; init; } = new double[] { 31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000 };
+    public IReadOnlyList<double> Bands { get; init; } = [];
     public IReadOnlyList<string> Presets { get; init; } = [];
 }
 
@@ -437,23 +668,13 @@ internal sealed record QueueReply : Reply
     public long Version { get; init; } = -1;
     public int Index { get; init; } = -1;
     public IReadOnlyList<Track> Tracks { get; init; } = [];
+    // While shuffle is on: the play order from the current row (indexes into Tracks).
+    public IReadOnlyList<int>? Order { get; init; }
 }
 
 internal sealed record CreatedReply : Reply
 {
     public string Id { get; init; } = "";
-}
-
-internal sealed record SavedReply : Reply
-{
-    public string Path { get; init; } = "";
-}
-
-internal sealed record BatchReply : Reply
-{
-    public int Saved { get; init; }
-    public int Failed { get; init; }
-    public string Dir { get; init; } = "";
 }
 
 // DZDownloadJobsJSON: a download to the folder. State: queued, running, done, failed or canceled;
@@ -462,7 +683,6 @@ internal sealed record DownloadJobInfo
 {
     public long Id { get; init; }
     public string Kind { get; init; } = "";
-    public string ItemId { get; init; } = "";
     public string Title { get; init; } = "";
     public string State { get; init; } = "";
     public int Done { get; init; }
@@ -484,8 +704,9 @@ internal sealed record OfflineCollection
     // A local file once the cover is stored, else its CDN URL.
     public string Cover { get; init; } = "";
     public int TrackCount { get; init; }
-    // Tracks whose body is stored.
+    // Tracks whose body is stored, and their size.
     public int Fetched { get; init; }
+    public long Bytes { get; init; }
 }
 
 internal sealed record OfflineCollectionsReply : Reply
@@ -541,6 +762,16 @@ internal sealed record TakeOver
     public string Repeat { get; init; } = "";
 }
 
+// DZProfilesJSON: a member of the Family plan. Picture is "" when the member has none.
+internal sealed record FamilyProfile
+{
+    public string UserId { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Picture { get; init; } = "";
+    public bool IsKid { get; init; }
+    public bool Current { get; init; }
+}
+
 // DZElsewhereJSON: what another session of the account plays. Deezer announces no pause, so it
 // counts as playing there until UntilMs (Unix ms). Track is null when that session went on to a
 // track it did not name.
@@ -557,6 +788,9 @@ internal sealed record Elsewhere
 [JsonSerializable(typeof(LastErrorReply))]
 [JsonSerializable(typeof(MediaCacheStats))]
 [JsonSerializable(typeof(Track))]
+[JsonSerializable(typeof(RecapDeck))]
+[JsonSerializable(typeof(Channel))]
+[JsonSerializable(typeof(MonthPage))]
 [JsonSerializable(typeof(TracksReply))]
 [JsonSerializable(typeof(PlaylistsReply))]
 [JsonSerializable(typeof(CatalogReply))]
@@ -576,13 +810,14 @@ internal sealed record Elsewhere
 [JsonSerializable(typeof(ConnectDevice[]))]
 [JsonSerializable(typeof(HistoryEntry[]))]
 [JsonSerializable(typeof(string[]))]
-[JsonSerializable(typeof(HistoryStats))]
+[JsonSerializable(typeof(int[]))]
+[JsonSerializable(typeof(Stats))]
+[JsonSerializable(typeof(ArtistStat[]))]
+[JsonSerializable(typeof(Scrobbling))]
 [JsonSerializable(typeof(UpdateInfo))]
 [JsonSerializable(typeof(EQState))]
 [JsonSerializable(typeof(QueueReply))]
 [JsonSerializable(typeof(CreatedReply))]
-[JsonSerializable(typeof(SavedReply))]
-[JsonSerializable(typeof(BatchReply))]
 [JsonSerializable(typeof(DownloadJobInfo[]))]
 [JsonSerializable(typeof(OfflineCollectionsReply))]
 [JsonSerializable(typeof(OfflineProgress))]
@@ -590,7 +825,6 @@ internal sealed record Elsewhere
 [JsonSerializable(typeof(ControlConfig))]
 [JsonSerializable(typeof(WebRemoteInfo))]
 [JsonSerializable(typeof(Settings))]
-[JsonSerializable(typeof(SavedQueue))]
 [JsonSerializable(typeof(LibraryReply))]
 [JsonSerializable(typeof(PinnedReply))]
 [JsonSerializable(typeof(SearchItem))]
@@ -599,10 +833,19 @@ internal sealed record Elsewhere
 [JsonSerializable(typeof(Wash))]
 [JsonSerializable(typeof(ExplicitContent))]
 [JsonSerializable(typeof(FlowMood[]))]
+[JsonSerializable(typeof(WebFrame))]
+[JsonSerializable(typeof(MonthRecap[]))]
+[JsonSerializable(typeof(Inbox))]
+[JsonSerializable(typeof(ArtistAbout))]
+[JsonSerializable(typeof(FlowCluster[]))]
+[JsonSerializable(typeof(Group))]
+[JsonSerializable(typeof(Group[]))]
+[JsonSerializable(typeof(Dictionary<string, bool>))]
 [JsonSerializable(typeof(PlaylistDetails))]
 [JsonSerializable(typeof(IReadOnlyList<string>))]
 [JsonSerializable(typeof(Dictionary<string, EpisodeBookmark>))]
 [JsonSerializable(typeof(Elsewhere))]
+[JsonSerializable(typeof(FamilyProfile[]))]
 [JsonSerializable(typeof(TakeOver))]
 internal sealed partial class WireJson : JsonSerializerContext;
 

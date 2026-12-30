@@ -9,7 +9,8 @@ MP3 decode, ALSA playback) is the Go core compiled to a C static archive
 
 - **Breeze-native:** a plain `QMainWindow` with a `QListWidget` sidebar, a
   `QStackedWidget` of content pages and a `QTableWidget` track list. Qt6 Widgets
-  follow the system Breeze `QStyle` on Plasma automatically.
+  follow the system Breeze `QStyle` on Plasma automatically. The icons are the app's own set
+  (`src/symbols.cpp`, `assets/symbols`), the same on every desktop.
 - **Deezer purple (`#A238FF`):** applied as scoped QSS on the accent widgets
   only (seek + volume sliders, play button, shuffle toggle) — the rest of the
   app keeps the native style.
@@ -31,7 +32,7 @@ cd gui/kde
 
 ```sh
 sudo apt install build-essential cmake pkg-config qt6-base-dev \
-                 qt6-webengine-dev qt6-l10n-tools libasound2-dev
+                 qt6-webengine-dev qt6-multimedia-dev qt6-l10n-tools libasound2-dev
 # plus Go 1.27+ (https://go.dev/dl) — `go` must be on PATH
 ```
 
@@ -46,18 +47,19 @@ Qt6 WebEngine runtime (`libqt6webenginewidgets6` / `qt6-qtwebengine`).
 ## Translations
 
 The UI is localized via Qt Linguist. Catalogs live in `i18n/purpledisc_<lang>.ts`
-(currently `zh_CN`, `hi`, `es`, `fr`, `ar`, `ru`); English is the source language
-and needs no catalog. `qt_add_translations` in `CMakeLists.txt` compiles each
-`.ts` to a `.qm` embedded under the Qt resource prefix `/i18n`, and `main.cpp`
-installs a `QTranslator` for `QLocale::system()` at startup (Arabic also flips the
-layout direction to RTL). See `TRANSLATIONS.md` at the repo root for how to add a
-new language.
+(`ar`, `de`, `es`, `fr`, `he`, `hi`, `ru`, `sq`, `zh_CN`); English is the source
+language and needs no catalog. `CMakeLists.txt` runs `lrelease` on each `.ts` and
+embeds the `.qm` under the Qt resource prefix `/i18n` in all three targets, and
+`main.cpp` installs a `QTranslator` for the language chosen in Settings (else the
+system's) at startup; a catalog in Arabic or Hebrew also flips the layout to right
+to left. See `docs/TRANSLATIONS.md` for how to add a new language.
 
 ## Login
 
-On first launch a **Log in with Deezer** dialog opens an embedded webview at the
-Deezer web login; once you sign in, the app captures the `arl` session cookie
-automatically and writes it to `~/.config/purpledisc/arl.txt` so the next launch
+On first launch a **Log in with Deezer** dialog starts `purpledisc-login`, a
+helper process with its own web view, at the Deezer web login; once you sign in,
+the helper hands back the `arl` session cookie
+automatically and the app writes it to `~/.config/purpledisc/arl.txt` so the next launch
 auto-logs-in — no copy/paste needed. A manual ARL field is offered as a fallback.
 
 Login also still reads an existing ARL from `$DEEZER_ARL`, or
@@ -79,9 +81,11 @@ gui/kde/
 The C API is defined in `../../corelib/deezercore.go`
 (`go build -buildmode=c-archive`). Every blocking `DZ*` call runs on a worker via
 `QtConcurrent::run`; results are marshalled back to the GUI thread with
-`QMetaObject::invokeMethod(..., Qt::QueuedConnection)`. A single 300 ms `QTimer`
-polls cheap player state (position, play/pause icon) and auto-advances when
-`DZFinishedCount()` increments.
+`QMetaObject::invokeMethod(..., Qt::QueuedConnection)`. A single-shot `QTimer`
+polls cheap player state (`DZPoll`: position, play/pause icon, the versions of the
+queue, settings and downloads) every 250 ms while playing with the window shown,
+every second while loading, in the background or driving a Connect device, and
+every 5 s otherwise, and auto-advances when `DZFinishedCount()` increments.
 
 ## License
 

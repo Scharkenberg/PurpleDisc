@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct LibraryView: View {
     @EnvironmentObject private var library: LibraryStore
@@ -10,76 +11,28 @@ struct LibraryView: View {
     @State private var playlistPendingDeletion: Playlist?
     @State private var showDeleteConfirm = false
     @State private var showDeleteError = false
+    @State private var importing = false
+    @State private var importNote: String?
 
     var body: some View {
         List {
-            Section {
-                NavigationLink { LikedSongsView() } label: {
-                    Label {
-                        Text("Liked Songs")
-                    } icon: {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 6).fill(Palette.accent.gradient)
-                                .frame(width: 32, height: 32)
-                            Image(systemName: "heart.fill").foregroundStyle(.white).font(.inter(size: 14))
-                        }
-                    }
-                }
-                NavigationLink { FlowView() } label: {
-                    Label {
-                        Text("Flow")
-                    } icon: {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 6).fill(Color.pink.gradient)
-                                .frame(width: 32, height: 32)
-                            Image(systemName: "waveform").foregroundStyle(.white).font(.inter(size: 14))
-                        }
-                    }
-                }
-                NavigationLink { ChartsView() } label: {
-                    Label {
-                        Text("Charts")
-                    } icon: {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 6).fill(Color.orange.gradient)
-                                .frame(width: 32, height: 32)
-                            Image(systemName: "chart.line.uptrend.xyaxis").foregroundStyle(.white).font(.inter(size: 14))
-                        }
-                    }
-                }
-                NavigationLink { PodcastsView() } label: {
-                    Label {
-                        Text("Podcasts")
-                    } icon: {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 6).fill(Color.teal.gradient)
-                                .frame(width: 32, height: 32)
-                            Image(systemName: "mic.fill").foregroundStyle(.white).font(.inter(size: 14))
-                        }
-                    }
-                }
-                NavigationLink { RadioView() } label: {
-                    Label {
-                        Text("Live radio")
-                    } icon: {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 6).fill(Color.orange.gradient)
-                                .frame(width: 32, height: 32)
-                            Image(systemName: "antenna.radiowaves.left.and.right").foregroundStyle(.white).font(.inter(size: 14))
-                        }
-                    }
-                }
-                NavigationLink { HistoryView() } label: {
-                    Label {
-                        Text("Recently played")
-                    } icon: {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 6).fill(Color.indigo.gradient)
-                                .frame(width: 32, height: 32)
-                            Image(systemName: "clock.arrow.circlepath").foregroundStyle(.white).font(.inter(size: 14))
-                        }
-                    }
-                }
+            RecapBanner()
+            MonthBanner()
+            // What the account keeps, then what Deezer offers; notifications live behind Home's bell.
+            Section("Your music") {
+                row("Liked Songs", "heart.fill", Palette.accent) { LikedSongsView() }
+                row("Albums", "square.stack.fill", .red) { FavoriteAlbumsView() }
+                row("Artists", "music.mic", .blue) { FavoriteArtistsView() }
+                row("Podcasts", "mic.fill", .teal) { PodcastsView() }
+                row("Offline", "arrow.down.circle.fill", .green) { OfflineView() }
+                row("Recently played", "clock.arrow.circlepath", .indigo) { HistoryView() }
+                row(verbatim: Engine.text("recapsTitle"), "sparkles", .purple) { MonthsView() }
+            }
+            Section("Discover") {
+                row("Flow", "waveform", .pink) { FlowView() }
+                row("Charts", "chart.line.uptrend.xyaxis", .orange) { ChartsView() }
+                row("Live radio", "antenna.radiowaves.left.and.right", .orange) { RadioView() }
+                row("Music Together", "person.3.fill", .green) { GroupsView() }
             }
 
             Section("Playlists") {
@@ -101,11 +54,14 @@ struct LibraryView: View {
                     }
                     .itemMenu("playlist", playlist.id, playlist.name)
                     .swipeActions {
-                        Button(role: .destructive) {
-                            playlistPendingDeletion = playlist
-                            showDeleteConfirm = true
-                        } label: {
-                            Label("Delete playlist", systemImage: "trash")
+                        // Only the account's own: a followed playlist is not Deezer's to delete for it.
+                        if library.isOwn(playlist.id) {
+                            Button(role: .destructive) {
+                                playlistPendingDeletion = playlist
+                                showDeleteConfirm = true
+                            } label: {
+                                Label("Delete playlist", systemImage: "trash")
+                            }
                         }
                     }
                 }
@@ -115,8 +71,32 @@ struct LibraryView: View {
                 } label: {
                     Label("New playlist", systemImage: "plus.circle.fill")
                 }
+                Button {
+                    importing = true
+                } label: {
+                    Label(Engine.text("importPlaylist"), systemImage: "square.and.arrow.down")
+                }
             }
         }
+        // A playlist from a CSV file, named after it; the engine's line says how it went.
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.commaSeparatedText]) { result in
+            guard case .success(let url) = result else { return }
+            let scoped = url.startAccessingSecurityScopedResource()
+            let text = try? String(contentsOf: url, encoding: .utf8)
+            if scoped { url.stopAccessingSecurityScopedResource() }
+            guard let text else { importNote = String(localized: "Try again later."); return }
+            let title = url.deletingPathExtension().lastPathComponent
+            Task {
+                importNote = await Engine.importPlaylistCSV(text, title: title) ?? String(localized: "Try again later.")
+                await library.refreshPlaylists()
+            }
+        }
+        .alert(Text(verbatim: Engine.text("importPlaylist")), isPresented: Binding(get: { importNote != nil }, set: { if !$0 { importNote = nil } })) {
+            Button("Done", role: .cancel) {}
+        } message: {
+            Text(verbatim: importNote ?? "")
+        }
+        .headerProminence(.increased) // section headers in bold, apart from the rows under them
         .navigationTitle("Library")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -161,8 +141,38 @@ struct LibraryView: View {
         } message: {
             Text("Try again later.")
         }
-        .task { await library.refreshAll() }
+        .task { if library.playlists.isEmpty && library.favorites.isEmpty { await library.refreshAll() } }
         .refreshable { await library.refreshAll() }
+    }
+
+    /// A row of the Library's sections: its tinted tile and the page it opens.
+    private func row<D: View>(_ title: LocalizedStringKey, _ symbol: String, _ tint: Color,
+                              @ViewBuilder _ destination: @escaping () -> D) -> some View {
+        tile(Text(title), symbol, tint, destination)
+    }
+
+    /// The same for a title the engine words (in the app's language already).
+    private func row<D: View>(verbatim title: String, _ symbol: String, _ tint: Color,
+                              @ViewBuilder _ destination: @escaping () -> D) -> some View {
+        tile(Text(verbatim: title), symbol, tint, destination)
+    }
+
+    // The tile scales with Dynamic Type (ScaledMetric), so a large text size keeps it in proportion.
+    @ScaledMetric(relativeTo: .body) private var tileSide: CGFloat = 32
+
+    private func tile<D: View>(_ title: Text, _ symbol: String, _ tint: Color, _ destination: @escaping () -> D) -> some View {
+        NavigationLink(destination: destination) {
+            Label {
+                title
+            } icon: {
+                ZStack {
+                    RoundedRectangle(cornerRadius: tileSide * 0.22, style: .continuous).fill(tint.gradient)
+                        .frame(width: tileSide, height: tileSide)
+                    Image(systemName: symbol).foregroundStyle(.white).font(.inter(.subheadline).weight(.semibold))
+                }
+                .accessibilityHidden(true)
+            }
+        }
     }
 }
 
@@ -170,6 +180,7 @@ struct LikedSongsView: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var player: PlayerController
     @State private var isLoading = true
+    @State private var shown: [Track]?
 
     var body: some View {
         Group {
@@ -182,16 +193,17 @@ struct LikedSongsView: View {
                 )
             } else {
                 List {
-                    ForEach(library.favorites) { track in
-                        TrackRow(track: track, tracks: library.favorites)
+                    ForEach(shown ?? library.favorites) { track in
+                        TrackRow(track: track, tracks: shown ?? library.favorites, showLiked: true)
                     }
                 }
                 .listStyle(.plain)
             }
         }
+        .arranged("liked", rows: library.favorites, shown: $shown)
         .navigationTitle("Liked Songs")
         .task {
-            await library.refreshFavorites()
+            if library.favorites.isEmpty { await library.refreshFavorites() } // shown again: as it was
             isLoading = false
         }
         .refreshable { await library.refreshFavorites() }
@@ -244,12 +256,17 @@ struct TrackRow: View {
     var indexLabel: Int? = nil
     /// A search result row: playing it follows the after-search setting.
     var fromSearch = false
+    /// A liked songs row: when it was liked shows under it.
+    var showLiked = false
 
     @EnvironmentObject private var player: PlayerController
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var session: SessionStore
     @EnvironmentObject private var downloads: DownloadStore
     @State private var showAddToPlaylist = false
+    @State private var goTo: LinkedItem?
+    @State private var reported = false
+    @State private var details = false
 
     var body: some View {
         Button {
@@ -257,7 +274,7 @@ struct TrackRow: View {
         } label: {
             HStack(spacing: 12) {
                 if let indexLabel {
-                    Text("\(indexLabel)")
+                    Text(verbatim: String(indexLabel))
                         .font(.inter(.subheadline))
                         .foregroundStyle(.secondary)
                         .frame(width: 20, alignment: .trailing)
@@ -278,6 +295,12 @@ struct TrackRow: View {
                         .font(.inter(.caption))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
+                    if showLiked && track.addedAt > 0 {
+                        Text("Liked on \(Date(timeIntervalSince1970: TimeInterval(track.addedAt)).formatted(date: .abbreviated, time: .omitted))")
+                            .font(.inter(.caption2))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
                 }
                 Spacer()
                 if downloads.isOffline(track.id) {
@@ -291,7 +314,7 @@ struct TrackRow: View {
                     Image(systemName: "speaker.wave.2.fill")
                         .foregroundStyle(Palette.accent)
                         .font(.inter(.caption))
-                        .symbolEffect(.variableColor.iterative, isActive: player.isPlaying)
+                        .symbolEffect(.variableColor.iterative, options: .repeat(.periodic(4)), isActive: player.isPlaying)
                         .accessibilityLabel("Playing")
                 } else {
                     Text(track.durationText)
@@ -323,6 +346,16 @@ struct TrackRow: View {
         }
         .sheet(isPresented: $showAddToPlaylist) {
             AddToPlaylistSheet(track: track)
+        }
+        .sheet(isPresented: $details) { TrackDetailsView(trackID: track.id) }
+        .sheet(item: $goTo) { item in
+            NavigationStack {
+                if item.kind == "album" {
+                    AlbumDetailView(album: Album(id: item.id, name: track.albumName, artworkUrl: track.artworkUrl))
+                } else {
+                    ArtistView(artistID: item.id, artistName: track.artists.first?.name ?? "")
+                }
+            }
         }
         .contextMenu {
             Button {
@@ -388,7 +421,31 @@ struct TrackRow: View {
                     Label("Start radio", systemImage: "dot.radiowaves.left.and.right")
                 }
             }
+            if let id = track.artistId, !id.isEmpty, !track.isLive {
+                Button { goTo = LinkedItem(kind: "artist", id: id) } label: {
+                    Label("Go to artist", systemImage: "music.mic")
+                }
+            }
+            if let id = track.albumId, !id.isEmpty {
+                Button { goTo = LinkedItem(kind: "album", id: id) } label: {
+                    Label("Go to album", systemImage: "square.stack")
+                }
+            }
+            if !track.isLive && !track.isEpisode {
+                Button { details = true } label: {
+                    Label("Track details", systemImage: "info.circle")
+                }
+                Button { LibraryStore.ban(track.id) } label: {
+                    Label("Don't recommend this track", systemImage: "hand.thumbsdown")
+                }
+                Button { library.togglePin("Track", track.id) } label: {
+                    Label(library.isPinned("Track", track.id) ? "Unpin from Home" : "Pin to Home",
+                          systemImage: library.isPinned("Track", track.id) ? "pin.slash" : "pin")
+                }
+                ReportMenu(trackID: track.id) { reported = true }
+            }
         }
+        .alert("Thanks for your feedback!", isPresented: $reported) { Button("Done", role: .cancel) {} }
     }
 
     private func allows(_ action: String) -> Bool { Engine.allows(track.kind, action) }

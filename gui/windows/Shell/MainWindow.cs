@@ -19,7 +19,7 @@ public sealed partial class MainWindow : Window
     private readonly SearchBox _search;
     private readonly Button _account, _settingsButton;
     private readonly NavigationView _nav;
-    private readonly NavigationViewItem _home, _liked, _playlists, _recent, _offline, _flow, _charts, _radio;
+    private readonly NavigationViewItem _home, _liked, _playlists, _recent, _offline, _flow, _charts, _radio, _stories, _groups;
     private readonly Navigator _navigator = App.Navigator;
     private readonly PaneGrip _grip;
     private readonly QueuePane _queue;
@@ -54,35 +54,18 @@ public sealed partial class MainWindow : Window
         _account = AccountPanel.TitleBarButton();
         _settingsButton = Ui.IconButton(Icons.Settings, "Nav_Settings", () => _navigator.Go<SettingsView>(), turn: true);
 
-        _home = NavItem("Nav_Home", Icons.Home, () => _navigator.Go<HomeView>());
-        _liked = NavItem("Nav_LikedSongs", Icons.Heart, () => _navigator.Go<CollectionView>(Collection.Liked));
-        _playlists = NavItem("Nav_Favorites", Icons.Playlists, () => _navigator.Go<PlaylistsView>());
-        _recent = NavItem("Nav_Recent", Icons.Recent, () => _navigator.Go<RecentView>());
-        _offline = NavItem("Nav_Offline", Icons.Offline, () => _navigator.Go<OfflineView>());
-        // Flow plays where the user is: an action, never the selected item.
-        _flow = NavItem("Nav_Flow", Icons.Flow, () => Menus.PlayFlow());
-        _flow.SelectsOnInvoked = false;
-        _charts = NavItem("Nav_Charts", Icons.Charts, () => _navigator.Go<ChartsView>());
-        _radio = NavItem("Nav_Radio", Icons.Radio, () => _navigator.Go<RadioView>());
-        _nav = new NavigationView
-        {
-            PaneDisplayMode = NavigationViewPaneDisplayMode.Auto,
-            IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
-            IsPaneToggleButtonVisible = false,
-            IsSettingsVisible = true,
-            AlwaysShowHeader = false,
-            OpenPaneLength = Size.Pane,
-            CompactPaneLength = Size.Rail,
-        };
-        var library = new NavigationViewItemHeader { Content = Loc.S("Nav_GroupLibrary") };
-        var discover = new NavigationViewItemHeader { Content = Loc.S("Nav_GroupDiscover") };
-        foreach (var item in new object[] { _home, library, _liked, _playlists, _recent, _offline, discover, _flow, _charts, _radio })
-            _nav.MenuItems.Add(item);
+        var pane = new NavPane(_navigator);
+        (_nav, _home, _liked, _playlists, _recent, _offline, _flow, _charts, _radio, _stories, _groups) =
+            (pane.View, pane.Home, pane.Liked, pane.Playlists, pane.Recent, pane.Offline, pane.Flow, pane.Charts, pane.Radio, pane.Stories, pane.Groups);
         _nav.ItemInvoked += OnNavInvoked;
-        _titleBar = new AppTitleBar(this, () => _navigator.Back(), () => _nav.IsPaneOpen = !_nav.IsPaneOpen, _account, _settingsButton);
-        _grip = new PaneGrip(_nav, _root, Session.Settings.PaneWidth, w =>
+        _titleBar = new AppTitleBar(this, () => _navigator.Back(), () => _nav.IsPaneOpen = !_nav.IsPaneOpen, new InboxButton().Root, _account, _settingsButton);
+        double fitted = pane.Fitted, dragged = Session.Settings.PaneWidth;
+        // A width dragged narrower than the labels before they changed gives way to one that shows them.
+        if (dragged > 0 && dragged < fitted && Session.Settings.PaneFitted != fitted) dragged = 0;
+        _grip = new PaneGrip(_nav, _root, dragged, fitted, w =>
         {
             Session.Settings.PaneWidth = w;
+            Session.Settings.PaneFitted = fitted;
             Session.SaveSettingsSoon();
         });
 
@@ -121,7 +104,7 @@ public sealed partial class MainWindow : Window
         {
             if (_nav.SettingsItem is NavigationViewItem settings) settings.InfoBadge = new InfoBadge();
         };
-        App.Offline.Changed += () => _flow.IsEnabled = _radio.IsEnabled = !App.Offline.Mode;
+        App.Offline.ModeChanged += () => _flow.IsEnabled = _radio.IsEnabled = !App.Offline.Mode;
         Player.Failed += f => Toast.Show(f.Warning ? InfoBarSeverity.Warning : InfoBarSeverity.Error, f.Title, f.Message);
         Player.SessionExpired += () => Toast.Show(InfoBarSeverity.Warning, Loc.S("Login_ExpiredTitle"), Loc.S("Login_Expired"),
             Ui.Button(Loc.S("Login_SignInAgain"), WebSignInView.SignInAgain), sticky: true);
@@ -134,6 +117,7 @@ public sealed partial class MainWindow : Window
         VisibilityChanged += (_, e) => SetVisible(e.Visible);
         // Scrolling labels rest while the window is in the background.
         Activated += (_, e) => Marquee.SetPaused(e.WindowActivationState == WindowActivationState.Deactivated);
+
         AppWindow.Changed += (_, e) =>
         {
             if (e.DidVisibilityChange && AppWindow.IsVisible) _bar.RenderPosition();
@@ -153,8 +137,6 @@ public sealed partial class MainWindow : Window
         _navigator.Root<SignInView>();
     }
 
-    private static NavigationViewItem NavItem(string key, string glyph, Action go) =>
-        new() { Content = Loc.S(key), Icon = Ui.Icon(glyph), Tag = go };
 
     private void OnFirstActivated(object sender, WindowActivatedEventArgs e)
     {
@@ -227,6 +209,9 @@ public sealed partial class MainWindow : Window
                 OfflineView => _offline,
                 ChartsView => _charts,
                 RadioView => _radio,
+                MonthsView => _stories,
+                YearView or MonthView => _stories,
+                GroupsView => _groups,
                 SettingsView when Session.SignedIn => _nav.SettingsItem,
                 CollectionView when Equals(arg, Collection.Liked) => _liked,
                 _ => null,
@@ -303,5 +288,5 @@ public sealed partial class MainWindow : Window
     }
 
     internal void ShowUnhandledError(Exception ex) =>
-        Toast.Show(InfoBarSeverity.Error, Loc.S("Error_Unhandled"), ex.Message, sticky: true);
+        Toast.Show(InfoBarSeverity.Error, Loc.S("Error_Unhandled"), Fmt.ErrorText(ex), sticky: true);
 }

@@ -1,12 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- One widget that fits the size it is given, from 2x1 to 5x4 and up. Its settings page
+     (configure: the text's size, what it shows) opens from its menu on the home screen, not on
+     placing it (configuration_optional). updatePeriodMillis is 0 and stays 0: the app draws the widget when the track,
+     playing or paused, or the heart changes, never on a timer. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="dev.scharkenberg.purpledisc.player.WidgetSettingsActivity"
     android:description="@string/widget_description"
     android:initialLayout="@layout/widget_player"
-    android:minWidth="250dp"
+    android:previewLayout="@layout/widget_player"
+    android:minWidth="110dp"
     android:minHeight="40dp"
-    android:minResizeWidth="180dp"
-    android:resizeMode="horizontal"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="40dp"
+    android:resizeMode="horizontal|vertical"
     android:targetCellWidth="4"
     android:targetCellHeight="1"
     android:updatePeriodMillis="0"
-    android:widgetCategory="home_screen" />
+    android:widgetCategory="home_screen"
+    android:widgetFeatures="reconfigurable|configuration_optional" />

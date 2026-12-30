@@ -1,4 +1,4 @@
-// swift-tools-version: 5.9
+// swift-tools-version: 6.2
 import PackageDescription
 
 // Purple Disc — native SwiftUI front-end. It links the Go engine compiled to a C
@@ -9,15 +9,15 @@ let package = Package(
     // Base development language; the localized .lproj bundles live under
     // Sources/PurpleDisc/Resources and are picked up by the .process rule below.
     defaultLocalization: "en",
-    // Liquid Glass (WWDC25) ships in macOS 26 (Tahoe).
-    platforms: [.macOS("26.0")],
+    // Built with the newest SDK; Fallbacks.swift holds what macOS 13 to 15 draw instead.
+    platforms: [.macOS(.v13)],
     targets: [
         .systemLibrary(name: "CDeezerCore", path: "Clib"),
         .executableTarget(
             name: "PurpleDisc",
             dependencies: ["CDeezerCore"],
-            // Localized strings/plurals (en, zh-Hans, hi, es, fr, ar, ru). Emitted
-            // into .build/apple/Products/<config>/PurpleDisc_PurpleDisc.bundle and
+            // Localized strings/plurals (en, zh-Hans, hi, es, fr, ar, ru, he, sq, de). Emitted
+            // as PurpleDisc_PurpleDisc.bundle beside the executable and
             // reached at runtime via Bundle.module (see Sources/PurpleDisc/L.swift).
             resources: [
                 .process("Resources"),
@@ -42,5 +42,8 @@ let package = Package(
                 ])
             ]
         ),
-    ]
+    ],
+    // The tools version is the oldest that builds this (Xcode 26), not the one in use: CI builds
+    // with Xcode 27. The sources keep the Swift 5 language mode they are written in.
+    swiftLanguageModes: [.v5]
 )

@@ -21,8 +21,12 @@ internal static class Pad
     public static readonly Thickness PageNarrow = new(Space.L, Space.S, Space.L, Space.M);
     public static readonly Thickness Bar = new(Space.S, Space.XS, Space.S, Space.XS);
     public static readonly Thickness Tile = new(Space.XS);
+    // A tile grid reaches out by that much, so its covers and titles stand on the page's edge.
+    public static readonly Thickness TileGrid = new(-Space.XS, 0, -Space.XS, 0);
     public static readonly Thickness TileButton = new(Space.S);
     public static readonly Thickness Row = new(Space.S, 0, Space.S, 0);
+    // A mark before a title (the private session's in the player bar).
+    public static readonly Thickness MarkEnd = new(0, 0, Space.XS, 0);
     // The queue pane runs to the player bar; its rows bring their own inset.
     public static readonly Thickness Pane = new(Space.XS, Space.S, Space.XS, 0);
     public static readonly Thickness PaneHeader = new(Space.S, 0, 0, Space.XS);
@@ -46,6 +50,11 @@ internal static class Size
 {
     public const double Row = 44;
     public const double RowArt = 36;
+    // The notification count on the title bar's bell: a small pill and its digits.
+    public const double BellBadge = 14;
+    public const double RowArtRadius = 4;
+    // Flow's tuner: a genre's toggle at least this wide, the genres' box at most this high.
+    public const double TuneChip = 150, TuneHeight = 360;
     public const double QueueRow = 40;
     public const double QueueArt = 32;
     public const double BarArt = 48;
@@ -99,6 +108,8 @@ internal static class Size
     public const double Pane = 240;
     public const double PaneMin = 180;
     public const double PaneMax = 400;
+    // A pane item's width besides its label: the icon column, the item's margins and paddings.
+    public const double PaneChrome = 84;
     public const double PaneMaxShare = 0.4;
     // The collapsed pane: 46 centers its icons between the window edge and the page
     // (NavigationView's 48 leaves them 1.4 px nearer the edge).
@@ -109,6 +120,11 @@ internal static class Size
     // An update's download bar in Settings > About.
     public const double UpdateProgress = 120;
     public const double FlyoutWidth = 280;
+    public const double FlyoutMax = 440;
+    // A settings card: its width besides text and control (icon, paddings, spacing), and the least
+    // width its text keeps beside the control before the control goes under it.
+    public const double CardChrome = 104;
+    public const double CardTextMin = 180;
     // A ComboBox's own width beside its text: the left padding, the chevron's column and the border.
     public const double ComboChrome = 52;
     // A card's border (CardBorder in App.xaml), on each side.
@@ -120,9 +136,9 @@ internal static class Size
     public const double BarTextNarrow = 84;
     // The column of Like over the codec chip ("FLAC", the widest).
     public const double BarSide = 40;
-    // A step above the body and caption styles (15 and 13).
-    public const double BarTitleFont = 16;
-    public const double BarArtistFont = 14;
+    // The body and caption sizes (15 and 13), as the other apps' bars have them.
+    public const double BarTitleFont = 15;
+    public const double BarArtistFont = 13;
     public const double BarCenterMin = 220;
     // On a narrow bar the center takes this much before the sides even out (the seek slider's room).
     public const double BarCenterNarrow = 160;
@@ -144,6 +160,8 @@ internal static class Size
     public const double BarWidth = 3;
     public const double BarGap = 2;
     public const double BarHeight = 12;
+    // The Stats page's bar rows (weekday, hour): the tallest bar.
+    public const double StatsBars = 96;
     // The episode speed button in the player bar ("1.25×").
     public const double SpeedButton = 48;
     public const double FieldMin = 220;
@@ -162,6 +180,8 @@ internal static class Count
     public const int ArtistTopTracks = 5;
     public const int SearchTopTracks = 5;
     public const int TileRows = 2;
+    // An artist's biography shows this many lines until clicked.
+    public const int BioLines = 4;
     // Search's All filter shows one row of each kind of tile.
     public const int SearchTileRows = 1;
     // Stations a search asks for.
@@ -180,14 +200,11 @@ internal static class Count
     public const int SearchHistory = 10;
     // Recent queries it offers above them.
     public const int SearchQueries = 5;
-    public const int StatsDays = 30;
     public const int RestorePasses = 20;
     public const int SkeletonTiles = 5;
     public const int SkeletonRows = 8;
     // The player bar's right-hand buttons at the Small width: lyrics, queue, Connect, volume and More.
     public const int SmallBarButtons = 5;
-    // Failed plays in a row before the app stops skipping ahead.
-    public const int PlayFailuresBeforeStop = 3;
     // The control API's port on the local network, and a generated access token's random bytes.
     public const int ControlPort = 7654;
     public const int TokenBytes = 16;
@@ -233,13 +250,15 @@ internal static class Timing
     public const int PollFastMs = 250;
     public const int PollSlowMs = 1000;
     public const int PollBackoffMs = 5000;
+    // With no position moving on screen the poll waits for the engine to report a change
+    // (DZWaitChange), at most this long.
+    public const int ChangeWaitMs = 60_000;
     // Every Nth poll (every one at PollBackoffMs) also reads the slow fields and now-playing; such a
     // snapshot always reaches the UI thread.
     public const int SlowPollEvery = 4;
     // The position clock; it is re-based only when the engine's position is more than PositionDriftMs away.
     public const int PositionTickMs = 250;
     public const int PositionDriftMs = 250;
-    public const int PrevRestartsAfterMs = 3000;
     public const int EngineStopWaitMs = 1500;
     // How often an update's download progress is read.
     public const int UpdateProgressMs = 200;
@@ -249,8 +268,6 @@ internal static class Timing
     public const int SearchDebounceMs = 300;
     public const int ToastMs = 5000;
     public const int SettingsSaveDebounceMs = 500;
-    // queue.json is written this long after the last queue, track or state change.
-    public const int QueueSaveDebounceMs = 2000;
     public const int CookieCheckMs = 2000;
     public const int DiscoverMs = 700;
     public const int CrossFadeMs = 150;
@@ -266,13 +283,12 @@ internal static class Timing
     public const int ToastOutMs = 150;
     public const int RevealMs = 80;
     public const int SleepRefreshMs = 1000;
-    // How often an offline fetch under way is read.
-    public const int OfflineProgressMs = 1000;
     // Home's greeting: morning until this hour, afternoon until the next, then evening.
     public const int MorningEndsHour = 12;
     public const int AfternoonEndsHour = 18;
-    public static readonly int[] SleepMinutes = [5, 10, 20, 30, 45, 60];
-    public static readonly int[] CrossfadePresetsMs = [0, 3000, 6000, 12000];
+    // The engine's choices (DZChoicesJSON): the sleep timer's minutes, the crossfade steps.
+    public static readonly int[] SleepMinutes = System.Array.ConvertAll(System.Array.FindAll(DeezerCore.Choices("sleep"), m => m > 0), m => (int)m);
+    public static readonly int[] CrossfadePresetsMs = System.Array.ConvertAll(DeezerCore.Choices("crossfade"), m => (int)m);
     // Deleting the web profile: the previous instance's msedgewebview2 can hold it for a moment.
     public const int WipeTries = 10;
     public const int WipeRetryMs = 200;

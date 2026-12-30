@@ -19,9 +19,10 @@ in-process through the `pdmobile.Pdmobile` static API; this layer is UI only.
 
 - **Login** via an in-app `WebView` (`deezer.com/login`) that reads the `arl`
   cookie with `CookieManager` and calls `Pdmobile.init(arl)`, plus a manual
-  "paste ARL" fallback. The ARL is persisted (app-private `SharedPreferences`)
-  for auto-login.
-- **Free-account gate:** non-premium accounts get a "Premium required" screen.
+  "paste ARL" fallback. The ARL is kept for auto-login in app-private
+  `SharedPreferences`, encrypted with a key held in the Android Keystore (AES-GCM).
+- **Free accounts** reach the whole app and stream full tracks at 128 kbps; only
+  downloads need Premium.
 - **Home:** Liked Songs · My Playlists · Flow · Charts · Podcasts · Search · Queue.
 - **Browse:** tracks (tap to play), albums/artists/playlists carousels, artist
   top tracks, playlist & album tracks, podcast shows → episodes.
@@ -45,8 +46,8 @@ A second Gradle flavor (`tv`) reuses the same engine, `AppViewModel` and
 `PlayerController` behind a **D-pad-driven, 10-foot Compose UI** on the leanback
 launcher:
 
-- `src/tv/` holds `TvActivity` + a focusable browse UI (Flow / Made-for-you /
-  Charts / Albums / Playlists shelves), search, album/playlist detail lists and
+- `src/tv/` holds `TvActivity` + a focusable browse UI (Flow / Charts / Albums /
+  Playlists shelves), search, album/playlist detail lists and
   a persistent now-playing bar with focusable transport buttons. Focus scales and
   outlines the selected card so it reads from across the room.
 - No extra dependencies — plain Compose `foundation` + `material3` with
@@ -64,7 +65,7 @@ gui\android\build.ps1 [-Tv]
 # -> gui\android\app\build\outputs\apk\mobile\debug\app-mobile-debug.apk  (phone/tablet)
 # -> gui\android\app\build\outputs\apk\tv\debug\app-tv-debug.apk          (Android TV, with -Tv)
 gui\android\release.ps1 [-Abi arm64-v8a[,x86_64]] [-Tv] [-Keystore <file>]
-# -> dist\PurpleDisc-<version>-<abi>.apk per CPU type, signed and verified; the build folders deleted
+# -> dist\PurpleDisc-<version>-<abi>.apk per CPU type, signed and verified; the build folders stay (-Clean deletes them)
 ```
 
 Linux and macOS:
@@ -95,13 +96,13 @@ Android refuses it over a copy signed with another key until that copy is uninst
 - `ANDROID_HOME`, `ANDROID_NDK_HOME` and `JAVA_HOME` point at them. `env.ps1` uses
   `C:\Program Files (x86)\Android\android-sdk`, its `ndk\30.0.16248370` and
   `C:\Program Files (x86)\Android\openjdk\jdk-21.0.8` when they are not set.
-- First Gradle run downloads Gradle 9.9.2 through the committed wrapper.
+- First Gradle run downloads Gradle 9.9.4 through the committed wrapper.
 
 ## Toolchain
 
-- Gradle **9.9.2** · Android Gradle Plugin **9.5.2** with its built-in Kotlin at
-  **2.4.21** (`kotlin-gradle-plugin` on the buildscript classpath,
-  `org.jetbrains.kotlin.plugin.compose`) · Compose BOM **2026.11.01**.
+- Gradle **9.9.4** · Android Gradle Plugin **9.5.3** with its built-in Kotlin at
+  **2.5.0** (`kotlin-gradle-plugin` on the buildscript classpath,
+  `org.jetbrains.kotlin.plugin.compose`) · Compose BOM **2026.12.00**.
 - `compileSdk` **37.2**, `targetSdk` **37**, `minSdk` **24**, JDK **21**.
 - Release builds: R8 with resource shrinking (`optimization { enable = true }`); the
   engine AAR brings its own keep rules.

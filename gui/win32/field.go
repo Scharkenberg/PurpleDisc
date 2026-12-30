@@ -3,10 +3,27 @@
 package main
 
 import (
+	"net"
+	"strconv"
 	"strings"
 	"syscall"
 	"unsafe"
+
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/i18n"
 )
+
+// endPrompt gives the field back to search when it was asking for something else, so
+// what is typed next never goes to a prompt left open.
+func (a *app) endPrompt() {
+	if a.fieldInput == nil {
+		return
+	}
+	a.fieldInput = nil
+	setText(a.edit, "")
+	procSendMessage.Call(a.edit, emSetPasswordChar, 0, 0) // Switch account's prompt masked it
+	procInvalidateRect.Call(a.edit, 0, 1)
+	a.setEditCue(i18n.T("Search Deezer…"))
+}
 
 func (a *app) setEditCue(text string) {
 	p, _ := syscall.UTF16PtrFromString(text)
@@ -76,4 +93,23 @@ func (a *app) editSubclass(h uintptr, m uint32, wp, lp uintptr) uintptr {
 		}
 	}
 	return r
+}
+
+// keyDown reports whether virtual key vk is held now.
+func keyDown(vk uintptr) bool {
+	s, _, _ := procGetKeyState.Call(vk)
+	return int16(s) < 0
+}
+
+// looksLikeAddress reports whether s is a device's address ("host:port", an IP, or a host
+// name with a dot), not a search left in the field.
+func looksLikeAddress(s string) bool {
+	if s == "" || strings.ContainsAny(s, " \t") {
+		return false
+	}
+	if _, port, err := net.SplitHostPort(s); err == nil {
+		_, perr := strconv.Atoi(port)
+		return perr == nil
+	}
+	return net.ParseIP(s) != nil || strings.Count(s, ".") >= 1 && !strings.HasSuffix(s, ".")
 }

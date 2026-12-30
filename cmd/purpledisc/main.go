@@ -23,7 +23,7 @@ import (
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/ui"
 	version_ "github.com/Scharkenberg/PurpleDisc/v4/internal/version"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/term"
 )
 
@@ -47,7 +47,7 @@ func releaseVersion(v string) string {
 }
 
 func main() {
-	saveARL := flag.String("save-arl", "", "save this ARL to ~/.config/purpledisc/arl.txt and exit")
+	saveARL := flag.String("save-arl", "", "save an ARL to arl.txt in the Purple Disc config folder and exit; \"-\" reads it from standard input (pasted, kept off the command line)")
 	showVer := flag.Bool("version", false, "print version and exit")
 	exportPl := flag.String("export-playlist", "", "export the playlist with this id and exit (see -format, -o)")
 	format := flag.String("format", "csv", "export format for -export-playlist: csv, m3u or json")
@@ -70,7 +70,23 @@ func main() {
 	}
 
 	if *saveARL != "" {
-		if err := ui.SaveARL(*saveARL); err != nil {
+		arl := *saveARL
+		if arl == "-" { // from standard input: pasted unechoed in a terminal, else piped
+			if term.IsTerminal(os.Stdin.Fd()) {
+				fmt.Fprint(os.Stderr, "Paste your ARL and press Enter: ")
+				b, _ := term.ReadPassword(os.Stdin.Fd())
+				fmt.Fprintln(os.Stderr)
+				arl = string(b)
+			} else {
+				b, _ := io.ReadAll(io.LimitReader(os.Stdin, 4096))
+				arl = string(b)
+			}
+			if arl = strings.TrimSpace(arl); arl == "" {
+				fmt.Fprintln(os.Stderr, "save-arl: no ARL given")
+				os.Exit(1)
+			}
+		}
+		if err := ui.SaveARL(arl); err != nil {
 			fmt.Fprintln(os.Stderr, "save-arl:", err)
 			os.Exit(1)
 		}
@@ -115,7 +131,7 @@ func main() {
 	arl := ui.LoadARL()
 	if arl == "" {
 		fmt.Fprintln(os.Stderr, "No ARL found. Set $DEEZER_ARL or run:")
-		fmt.Fprintln(os.Stderr, "  purpledisc -save-arl <your-arl>")
+		fmt.Fprintln(os.Stderr, "  purpledisc -save-arl -   (then paste it)")
 		fmt.Fprintln(os.Stderr, "\nYour ARL is the 'arl' cookie from an authenticated deezer.com session.")
 		// In a terminal (a Start menu shortcut opens one that closes on exit) it can be
 		// pasted here instead; it isn't echoed.
@@ -151,11 +167,7 @@ func main() {
 	// and progress-bar seeking (see internal/ui/mouse.go).
 	sr := *screenReader || ui.ScreenReaderAtStart()
 	model.SetScreenReader(sr)
-	var opts []tea.ProgramOption
-	if !sr {
-		opts = append(opts, tea.WithAltScreen(), tea.WithMouseCellMotion())
-	}
-	p := tea.NewProgram(model, opts...)
+	p := tea.NewProgram(model) // the view asks for the full screen and the mouse (ui.Model.View)
 	program.Store(p)
 	model.StartMedia(p.Send) // OS media controls (MPRIS on Linux)
 	_, err := p.Run()
@@ -179,12 +191,12 @@ func main() {
 func impexLogin() (*deezer.Client, error) {
 	arl := ui.LoadARL()
 	if arl == "" {
-		return nil, errors.New("not logged in — set $DEEZER_ARL or run: purpledisc -save-arl <your-arl>")
+		return nil, errors.New("not logged in — set $DEEZER_ARL or run: purpledisc -save-arl -")
 	}
 	client := deezer.New(arl)
 	if err := client.Login(); err != nil {
 		if errors.Is(err, deezer.ErrARLExpired) {
-			return nil, errors.New("ARL expired or invalid — refresh the 'arl' cookie from deezer.com, then `purpledisc -save-arl <arl>`")
+			return nil, errors.New("your ARL has expired; save a new one with purpledisc -save-arl -")
 		}
 		return nil, fmt.Errorf("login: %w", err)
 	}
@@ -194,6 +206,12 @@ func impexLogin() (*deezer.Client, error) {
 // runExportPlaylist implements -export-playlist: fetch the playlist and write
 // it as CSV (Exportify style), extended M3U or JSON to -o (default stdout).
 func runExportPlaylist(id, format, outPath string) error {
+	export := map[string]func(io.Writer, string, []deezer.Track) error{
+		"csv": impex.ExportCSV, "m3u": impex.ExportM3U, "json": impex.ExportJSON,
+	}[format]
+	if export == nil { // before signing in or touching -o
+		return fmt.Errorf("unknown -format %q (want csv, m3u or json)", format)
+	}
 	client, err := impexLogin()
 	if err != nil {
 		return err
@@ -213,41 +231,27 @@ func runExportPlaylist(id, format, outPath string) error {
 			}
 		}
 	}
-
-	// Default to stdout, which we must never close; only a -o file is closed.
-	var w io.Writer = os.Stdout
-	var f *os.File
-	if outPath != "" {
-		f, err = os.Create(outPath)
-		if err != nil {
-			return err
-		}
-		w = f
+	if outPath == "" {
+		return export(os.Stdout, name, tracks)
 	}
-	switch format {
-	case "csv":
-		err = impex.ExportCSV(w, name, tracks)
-	case "m3u":
-		err = impex.ExportM3U(w, name, tracks)
-	case "json":
-		err = impex.ExportJSON(w, name, tracks)
-	default:
-		err = fmt.Errorf("unknown -format %q (want csv, m3u or json)", format)
-	}
-	// Closing a file opened for writing can surface a deferred write/flush error
-	// (data flushed but not persisted). If the export itself succeeded, promote
-	// the Close error so we don't claim success on a possibly-truncated file.
-	if f != nil {
-		if cerr := f.Close(); cerr != nil && err == nil {
-			err = cerr
-		}
-	}
+	// A temp file beside -o, renamed over it only when the whole export is written: a
+	// failure never leaves the old file truncated or half written.
+	f, err := os.CreateTemp(filepath.Dir(outPath), filepath.Base(outPath)+".*.tmp")
 	if err != nil {
 		return err
 	}
-	if outPath != "" {
-		fmt.Printf("Exported %d tracks of %q to %s\n", len(tracks), name, outPath)
+	err = export(f, name, tracks)
+	if cerr := f.Close(); err == nil {
+		err = cerr
 	}
+	if err == nil {
+		err = os.Rename(f.Name(), outPath)
+	}
+	if err != nil {
+		_ = os.Remove(f.Name())
+		return err
+	}
+	fmt.Printf("Exported %d tracks of %q to %s\n", len(tracks), name, outPath)
 	return nil
 }
 

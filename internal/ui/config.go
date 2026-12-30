@@ -8,41 +8,14 @@ import (
 
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/config"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/deezer"
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/engine"
 )
 
-// LoadARL resolves the Deezer ARL from, in order: $DEEZER_ARL, then
-// ~/.config/purpledisc/arl.txt. Returns "" if neither is set.
-func LoadARL() string {
-	if v := strings.TrimSpace(os.Getenv("DEEZER_ARL")); v != "" {
-		return v
-	}
-	dir, err := config.Dir()
-	if err != nil {
-		return ""
-	}
-	b, err := os.ReadFile(filepath.Join(dir, "arl.txt"))
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(string(b))
-}
-
-// SaveARL writes the ARL to ~/.config/purpledisc/arl.txt (0600, atomically).
-func SaveARL(arl string) error {
-	return config.WriteFile("arl.txt", strings.TrimSpace(arl)+"\n")
-}
-
-// DeleteARL removes the saved ARL; none saved is not an error.
-func DeleteARL() error {
-	dir, err := config.Dir()
-	if err != nil {
-		return err
-	}
-	if err := os.Remove(filepath.Join(dir, "arl.txt")); err != nil && !os.IsNotExist(err) {
-		return err
-	}
-	return nil
-}
+// LoadARL reads the saved session every app shares (internal/config); SaveARL and DeleteARL
+// write and remove it.
+func LoadARL() string          { return config.LoadARL(true) }
+func SaveARL(arl string) error { return config.SaveARL(arl) }
+func DeleteARL() error         { return config.DeleteARL() }
 
 func saveStringFile(name, v string) error {
 	return config.WriteFile(name, v+"\n")
@@ -131,6 +104,7 @@ type ResumeState struct {
 	DurationMS int64  `json:"durationMs"`
 	PositionMS int64  `json:"positionMs"`
 	Episode    bool   `json:"episode,omitempty"` // a podcast episode, not a song
+	UserID     string `json:"user,omitempty"`    // the account that played it: another's is not offered
 }
 
 // Track reconstructs a deezer.Track from the saved state.
@@ -163,7 +137,7 @@ func SaveResume(t deezer.Track, positionMS int64, episode bool) error {
 	rs := ResumeState{
 		ID: t.ID, Name: t.Name, ArtistLine: t.ArtistLine(), AlbumName: t.AlbumName,
 		ArtworkURL: t.ArtworkURL, DurationMS: t.DurationMS, PositionMS: positionMS,
-		Episode: episode,
+		Episode: episode, UserID: engine.UserID(),
 	}
 	b, err := json.Marshal(rs)
 	if err != nil {
@@ -183,8 +157,15 @@ func LoadResume() *ResumeState {
 		return nil
 	}
 	var rs ResumeState
-	if json.Unmarshal(b, &rs) != nil || rs.ID == "" {
+	if json.Unmarshal(b, &rs) != nil || rs.ID == "" || rs.UserID != engine.UserID() {
 		return nil
 	}
 	return &rs
+}
+
+// DeleteResume removes the saved resume point (at sign-out: it belongs to that account).
+func DeleteResume() {
+	if dir, err := config.Dir(); err == nil {
+		_ = os.Remove(filepath.Join(dir, "resume.json"))
+	}
 }

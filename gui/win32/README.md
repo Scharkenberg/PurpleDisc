@@ -40,13 +40,18 @@ Rows show their cover art, fetched through the engine's shared picture cache.
 Every button, the field and both sliders have a tooltip naming what they do.
 The menus are drawn in the app's font. The Playback menu holds the transport,
 the sleep timer, shuffle, repeat, crossfade, episode speed, quality, gapless,
-ReplayGain, mono and the equalizer presets; Go the pages and Back; App a new
-playlist, Connect, the phone remote, offline mode, sign-out and a newer release
-when there is one. A row's actions
+ReplayGain, mono, exclusive mode and the equalizer presets; Go the pages and
+Back; App a new playlist, Connect, the phone remote and its address, the listening
+stats, the list's filter and sort, the private session, smart downloads,
+scrobbling, the explicit-content level, Music Together, notifications, My Deezer
+recaps, music quizzes, clearing the cache, offline mode, sign-out and a newer
+release when there is one. A row's actions
 (play, play next, queue, add to a playlist, like, download, keep offline, copy
 link; an album's or playlist's whole list for play next, queue and add to a
 playlist) are on its context menu (right-click, the Menu key or Shift+F10). Keys:
 Enter opens or plays, Space plays or pauses, Backspace or Alt+Left goes back,
-Ctrl+F searches, Ctrl+L likes the playing track, Ctrl+Shift+L shows its lyrics,
+Ctrl+F filters a track list (on any other page it searches), Ctrl+L likes the
+playing track, Ctrl+Shift+L shows its lyrics, Ctrl+Shift+P turns the private session
+on or off,
 Ctrl+Left and Ctrl+Right skip, and the media keys work while the window has focus.
 The window keeps its size, place and last page between runs.

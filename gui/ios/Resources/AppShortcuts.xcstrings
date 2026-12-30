@@ -10,6 +10,12 @@
             "value": "شغّل Flow في ${applicationName}"
           }
         },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flow in ${applicationName} abspielen"
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
@@ -22,6 +28,12 @@
             "value": "Lancer Flow dans ${applicationName}"
           }
         },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "השמעת Flow ב-${applicationName}"
+          }
+        },
         "hi": {
           "stringUnit": {
             "state": "translated",
@@ -32,6 +44,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Включи Flow в ${applicationName}"
+          }
+        },
+        "sq": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luaj Flow në ${applicationName}"
           }
         },
         "zh-Hans": {
@@ -51,6 +69,12 @@
             "value": "شغّل أو أوقف ${applicationName}"
           }
         },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName} abspielen oder pausieren"
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
@@ -63,6 +87,12 @@
             "value": "Lecture ou pause dans ${applicationName}"
           }
         },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "השמעה או השהיה ב-${applicationName}"
+          }
+        },
         "hi": {
           "stringUnit": {
             "state": "translated",
@@ -73,6 +103,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Пауза или воспроизведение в ${applicationName}"
+          }
+        },
+        "sq": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luaj ose pauzo ${applicationName}"
           }
         },
         "zh-Hans": {
@@ -92,6 +128,12 @@
             "value": "الأغنية التالية في ${applicationName}"
           }
         },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nächster Song in ${applicationName}"
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
@@ -104,6 +146,12 @@
             "value": "Titre suivant dans ${applicationName}"
           }
         },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "השיר הבא ב-${applicationName}"
+          }
+        },
         "hi": {
           "stringUnit": {
             "state": "translated",
@@ -114,6 +162,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Следующая песня в ${applicationName}"
+          }
+        },
+        "sq": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kënga tjetër në ${applicationName}"
           }
         },
         "zh-Hans": {

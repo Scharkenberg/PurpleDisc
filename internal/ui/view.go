@@ -1,18 +1,21 @@
 package ui
 
 import (
+	"encoding/json"
 	"fmt"
+	"image/color"
 	"io"
 	"strings"
+	"time"
 
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/audio"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/engine"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/i18n"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/version"
 
-	"github.com/charmbracelet/bubbles/list"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/list"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -21,15 +24,18 @@ var (
 	onAccent    = palettes[0].onAccent
 	accent      = lipgloss.NewStyle().Foreground(palettes[0].accent).Bold(true)
 	dim         = lipgloss.NewStyle().Foreground(palettes[0].dim)
+	latinLine   = dim.Italic(true) // a lyrics line spelled in Latin letters, under the line
 	barEmpty    = lipgloss.NewStyle().Foreground(palettes[0].empty)
+	barEmptyCol = palettes[0].empty
 	statusSty   = lipgloss.NewStyle().Foreground(palettes[0].status)
 	selBg       = palettes[0].sel
+	selFg       = hexCol("#F0F0F0") // text on the selection and the surfaces (applyTheme)
 )
 
 // chip draws s padded by a space on each side on background bg: the header's title
 // and view (on the accent), the footer's badges (on the selection background).
-func chip(s string, bg lipgloss.Color) string {
-	fg := lipgloss.Color("#F0F0F0")
+func chip(s string, bg hexCol) string {
+	fg := color.Color(selFg) // the theme's text on its surfaces: dark on a light terminal
 	if bg == accentColor {
 		fg = onAccent
 	}
@@ -57,7 +63,7 @@ var hints = map[screen]string{
 	screenDevices:        "enter choose · esc back",
 	screenPlaylistPick:   "enter choose · esc back",
 	screenRemote:         "enter choose · esc back",
-	screenSearch:         "enter search · ↑↓ recent · esc cancel",
+	screenSearch:         "enter search · ↑↓ recent · ^d forget · esc cancel",
 	screenPlaylistPrompt: "enter save · esc cancel",
 	screenNowPlaying:     "space pause · n/p next/prev · ←/→ seek · f like · b album · m radio · esc back",
 	screenLyrics:         "space pause · n/p next/prev · ←/→ seek · f like · b album · m radio · esc back",
@@ -65,7 +71,7 @@ var hints = map[screen]string{
 	screenHelp:           "↑/↓ scroll · esc back",
 	screenCredits:        "enter check for updates · esc back",
 	screenRemoteInput:    "enter connect · esc cancel",
-	screenWebRemote:      "enter on/off · a control API on/off · t set token · esc back",
+	screenWebRemote:      "enter on/off · a control API on/off · t set token · p require pairing · d pair a device · esc back",
 }
 
 // layout is the frame's geometry; drawing and the mouse both read it.
@@ -81,6 +87,12 @@ type layout struct {
 	barW   int      // width of the bar
 	narrow bool     // under 60 columns: no descriptions, no view switches
 	tabs   [][2]int // first and last+1 column of each view switch; nil when not shown
+	framed bool     // the framed form (frame.go): panels and the player bar in boxes
+	nowW   int      // framed: the width of what plays, left of the progress in the bar's row
+	side   int      // framed: the sidebar's width at the left, 0 when none; the content starts there
+	trX    int      // framed: the transport's first column in the bar's row
+	now    string   // framed: what plays and the badges, as the bar's row draws them
+	badges string
 }
 
 // shown is the screen whose body is drawn: the search and title inputs leave the
@@ -98,6 +110,9 @@ func (m *Model) shown() screen {
 // layout computes the geometry for the window's size and the screen in front.
 func (m *Model) layout() layout {
 	w, h := max(1, m.width), max(1, m.height)
+	if !m.sr && w >= 60 && h >= 12 {
+		return m.framedLayout(w, h)
+	}
 	l := layout{top: 1, main: w, footer: 3, narrow: w < 60}
 	if h < 8 {
 		l.footer = 2
@@ -135,6 +150,60 @@ func (m *Model) layout() layout {
 	return l
 }
 
+// framedLayout is the framed form's geometry: row 0 the panels' top edge (with the view
+// switches in the content panel's), the body under it, the panels' bottom edge, then the
+// player bar's box (edge, now playing, progress, the keys in the bottom edge).
+func (m *Model) framedLayout(w, h int) layout {
+	l := layout{top: 1, main: w, footer: 3, framed: true}
+	l.rows = max(0, h-1-l.footer)
+	l.bar = h - 2
+	s := m.shown()
+	// Sidebar from 110 columns, now playing from 100; the content keeps about 56.
+	if w >= 110 && l.rows >= 12 {
+		l.side = min(26, max(22, w/6))
+	}
+	if w >= 100 && l.rows >= 12 && s != screenNowPlaying {
+		l.panel = min(max((w-l.side)/3, 30), 44)
+	}
+	l.main = w - l.side - l.panel
+	if (s == screenList && m.hasTrackRows()) || (s == screenQueue && m.queueLen() > 0) {
+		l.head = 1
+		if s == screenList && m.collHead(l.rows) {
+			l.head += m.collHeadHeight(l.rows)
+		}
+	}
+	if m.isPicker() { // the list in a box from the body's second row: its border, then the rows
+		l.head = 2
+	}
+	if s == screenMenu && m.tilesOn(l.rows) { // Home's tiles above its rows
+		l.head = tilesRows
+	}
+	// The bar's row: what plays (a third of the width at most), the times around the progress,
+	// then the badges.
+	tw := lipgloss.Width(fmtMS(m.ev.durMS))
+	l.now, l.badges = m.nowParts() // drawn from here too, not built twice
+	badges := l.badges
+	l.nowW = min(max(16, (w-2)/3), 44)
+	l.trX = 2 + l.nowW + 1 // the transport after what plays: previous, play or pause, next
+	l.barX = l.trX + transportW + 1 + tw + 1
+	l.barW = max(0, w-2-l.nowW-1-transportW-1-2*tw-2-lipgloss.Width(badges)-2)
+	tabsW := len(views) - 1
+	for i := range views {
+		tabsW += lipgloss.Width(viewLabel(i)) + 2
+	}
+	if l.main < tabsW+16 || m.screen == screenSearch || m.screen == screenPlaylistPrompt ||
+		m.screen == screenRemoteInput || m.ctrlEditToken || m.list.FilterState() == list.Filtering {
+		return l
+	}
+	x := l.side + l.main - 1 - tabsW
+	for i := range views {
+		lw := lipgloss.Width(viewLabel(i)) + 2
+		l.tabs = append(l.tabs, [2]int{x, x + lw})
+		x += lw + 1
+	}
+	return l
+}
+
 // seekAt maps column x of the progress bar to a position in a track dur ms long.
 func (l layout) seekAt(x int, dur int64) (int64, bool) {
 	if dur <= 0 || l.barW < 2 || x < l.barX || x >= l.barX+l.barW {
@@ -144,25 +213,75 @@ func (l layout) seekAt(x int, dur int64) (int64, bool) {
 }
 
 // hasTrackRows reports whether the list shows track rows, which get a column header.
-func (m *Model) hasTrackRows() bool {
-	for _, it := range m.list.VisibleItems() {
+func (m *Model) hasTrackRows() bool { return m.memoRows().hasTracks }
+
+// rowsMemo is what layout asks of the list per frame and per click, kept while the list's
+// rows (their backing array, count and filter) are the same.
+type rowsMemo struct {
+	first              *list.Item
+	n, vis             int
+	hasTracks, twoLine bool
+}
+
+// memoRows walks the list only when its rows changed.
+func (m *Model) memoRows() rowsMemo {
+	items, vis := m.list.Items(), m.list.VisibleItems()
+	var first *list.Item
+	if len(vis) > 0 {
+		first = &vis[0]
+	}
+	if mm := m.rowsMemo; mm.first == first && mm.n == len(items) && mm.vis == len(vis) && first != nil {
+		return mm
+	}
+	mm := rowsMemo{first: first, n: len(items), vis: len(vis)}
+	for _, it := range vis {
 		if it.(row).kind == rowTrack {
-			return true
+			mm.hasTracks = true
+			break
 		}
 	}
-	return false
+	n := 0
+	mm.twoLine = true
+	for _, it := range items {
+		switch it.(row).kind {
+		case rowAlbum, rowPlaylist, rowArtist, rowPodcast, rowEpisode:
+			n++
+		case rowSection:
+		default:
+			mm.twoLine = false
+		}
+	}
+	mm.twoLine = mm.twoLine && n > 0
+	m.rowsMemo = mm
+	return mm
 }
 
 // View renders the whole screen: the header row (and its rule from 30 rows), the
 // body with the side panel when it fits, and the footer.
-func (m *Model) View() string {
+// View is the frame: full screen with mouse reporting, or inline without it in screen-reader
+// mode (Bubble Tea v2 takes both from the view, not from program options).
+func (m *Model) View() tea.View {
+	v := tea.NewView(m.render())
+	if !m.sr {
+		v.AltScreen = true
+		v.MouseMode = tea.MouseModeCellMotion
+	}
+	return v
+}
+
+// render is the frame's text.
+func (m *Model) render() string {
 	if m.sr {
 		return m.srView()
 	}
-	if !m.ready || m.screen == screenLoading || m.screen == screenNoInternet {
+	if m.width <= 0 || m.screen == screenLoading || m.screen == screenNoInternet {
 		return m.splashView()
 	}
 	l := m.layout()
+	if l.framed {
+		return m.renderFramed(l)
+	}
+	m.twoLine = false
 	w := max(1, m.width)
 	m.list.SetSize(l.main, max(1, l.rows-l.head))
 	lines := []string{m.header(l)}
@@ -209,6 +328,9 @@ func (m *Model) splashView() string {
 	text := []string{accent.Render("Purple Disc"), "", spin}
 	if m.screen == screenNoInternet {
 		hint := i18n.T("r to retry") + "  ·  " + i18n.T("q to quit")
+		if len(engine.OfflineCollections()) > 0 { // the music kept offline plays without a network
+			hint = i18n.T("r to retry") + "  ·  " + i18n.T("o to play offline") + "  ·  " + i18n.T("q to quit")
+		}
 		if m.loading {
 			hint = i18n.T("Reconnecting…")
 		}
@@ -239,11 +361,7 @@ func (m *Model) header(l layout) string {
 		}
 		left = accent.Render("/ ") + m.search.View()
 	case m.screen == screenPlaylistPrompt:
-		title := i18n.T("New playlist")
-		if m.plPrompt == plRename {
-			title = i18n.T("Rename playlist")
-		}
-		left = accent.Render(title+": ") + m.search.View()
+		left = accent.Render(m.promptLabel()+": ") + m.search.View()
 	case m.onListScreen() && m.list.FilterState() == list.Filtering:
 		left = m.list.FilterInput.View()
 	case m.onListScreen():
@@ -316,6 +434,13 @@ func (m *Model) body(s screen, l layout) string {
 	case screenWebRemote:
 		return m.webRemoteView(l.rows, l.main)
 	}
+	if s == screenMenu && l.head == tilesRows {
+		return strings.Join(m.tilesView(l.main), "\n") + "\n" + m.list.View()
+	}
+	if l.head > 1 { // an album's or playlist's header above its column header
+		m.compactHead = l.head == 2
+		return strings.Join(m.collHeaderView(l.main), "\n") + "\n" + m.columnHeader(l.main, 3) + "\n" + m.list.View()
+	}
 	if l.head == 1 {
 		return m.columnHeader(l.main, 3) + "\n" + m.list.View()
 	}
@@ -370,13 +495,22 @@ func (m *Model) creditsView(width int) string {
 // upcoming tracks that fit in rows lines (none when upcoming is false).
 func (m *Model) trackText(title lipgloss.Style, rows int, upcoming bool) []string {
 	t, _ := m.nowTrack()
-	text := []string{title.Render(t.Name), t.ArtistLine(), dim.Render(t.AlbumName)}
+	name := title.Render(t.Name)
+	// A liked track shows its heart here too, as in every track row and the player bar.
+	if k := engine.HeartKey(engine.NowKind(), t.ID); k != "" && m.favorite(k) {
+		name += " " + accent.Render("♥")
+	}
+	text := []string{name, t.ArtistLine(), dim.Render(t.AlbumName)}
 	if name, artist, station, ok := m.liveNow(); ok {
 		// A station: what it plays now, its artist, the station and LIVE.
 		if name == "" {
 			name = station
 		}
-		text = []string{title.Render(name), artist, dim.Render(station + " · " + m.liveTimes())}
+		text = []string{title.Render(name)}
+		if artist != "" {
+			text = append(text, artist)
+		}
+		text = append(text, dim.Render(station+" · "+m.liveTimes()))
 	}
 	if m.ev.chip != "" {
 		text = append(text, dim.Render(m.ev.chip))
@@ -384,7 +518,14 @@ func (m *Model) trackText(title lipgloss.Style, rows int, upcoming bool) []strin
 	if next := m.queueTracks()[min(len(m.queueTracks()), m.queueIndex()+1):]; upcoming && len(next) > 0 && rows-len(text) > 2 {
 		text = append(text, "", dim.Render(i18n.T("Next")))
 		for _, n := range next[:min(len(next), rows-len(text))] {
-			text = append(text, dim.Render(n.Name+" · "+n.ArtistLine()))
+			line := n.Name
+			if a := n.ArtistLine(); a != "" { // a station has no artist
+				line += " · " + a
+			}
+			if m.liked(n.ID) {
+				line += " ♥"
+			}
+			text = append(text, dim.Render(line))
 		}
 	}
 	return text
@@ -397,7 +538,7 @@ func (m *Model) coverOr(cols, rows int) string {
 	}
 	switch {
 	case !artworkSupported():
-		return dim.Render(i18n.T("(artwork needs a 256-color / truecolor terminal)"))
+		return dim.Render(i18n.T("(covers need a 256-color terminal)"))
 	case m.isPlaying():
 		return dim.Render(i18n.T("(loading cover…)"))
 	}
@@ -450,7 +591,7 @@ func (m *Model) panelView(l layout) string {
 			if es := m.recent[:min(n, len(m.recent))]; len(es) > 0 {
 				lines = append(lines, "", accent.Render(i18n.T("Recently played")))
 				for _, e := range es {
-					lines = append(lines, e.Title+dim.Render(" · "+e.Artist))
+					lines = append(lines, joinDot(e.Title, dim.Render(e.Artist)))
 				}
 			}
 		}
@@ -517,12 +658,22 @@ func (m *Model) stateGlyph() string {
 // nowLine is the footer's second row: state glyph, title and artist on the left, the
 // badges that are on at the right as chips.
 func (m *Model) nowLine() string {
+	left, right := m.nowParts()
+	left = ansi.Truncate(" "+left, max(0, m.width-lipgloss.Width(right)-3), "…")
+	return left + strings.Repeat(" ", max(1, m.width-1-lipgloss.Width(left)-lipgloss.Width(right))) + right
+}
+
+// nowParts is what plays (state glyph, title, artist) and the badges that are on.
+func (m *Model) nowParts() (string, string) {
 	st := m.ev.state
 	cur, hasCur := m.nowTrack()
 	var left string
 	var badges []string
 	if hasCur && (m.isPlaying() || st == audio.Playing || st == audio.Paused || st == audio.Errored) {
-		left = accent.Render(m.stateGlyph()) + " " + cur.Name + dim.Render(" · "+cur.ArtistLine())
+		left = accent.Render(m.stateGlyph()) + " " + cur.Name
+		if a := cur.ArtistLine(); a != "" {
+			left += dim.Render(" · " + a)
+		}
 		if name, artist, station, ok := m.liveNow(); ok {
 			line := station
 			if artist != "" {
@@ -535,7 +686,6 @@ func (m *Model) nowLine() string {
 			if line != "" {
 				left += dim.Render(" · " + line)
 			}
-			badges = append(badges, chip(m.liveTimes(), selBg))
 		}
 		if k := engine.HeartKey(engine.NowKind(), cur.ID); k != "" && m.favorite(k) {
 			badges = append(badges, accent.Render("♥"))
@@ -546,8 +696,16 @@ func (m *Model) nowLine() string {
 		if m.ev.preview {
 			badges = append(badges, chip(i18n.T("preview"), selBg))
 		}
+		if engine.Private() { // a terminal has no icon font: the mark is the setting's name
+			badges = append(badges, chip(i18n.T("Private session"), selBg))
+		}
 	} else if e := m.ev.lastErr; e != "" {
 		left = dim.Render("■ " + i18n.Tf("stopped — %s", e))
+	} else if t, ok := m.cur(); ok && !m.episodeMode {
+		left = dim.Render("■ ") + t.Name // the restored row, ready to play
+		if a := t.ArtistLine(); a != "" {
+			left += dim.Render(" · " + a)
+		}
 	} else {
 		left = dim.Render("■ " + i18n.T("nothing playing"))
 	}
@@ -567,11 +725,14 @@ func (m *Model) nowLine() string {
 			badges = append(badges, chip(i18n.Tf("sleep %dm", int((m.ev.sleepLeftMS+59999)/60000)), selBg))
 		}
 	}
+	// While the web remote is on, its pairing code stays in sight on every screen (the Web
+	// remote page has the address and the QR code).
+	if w := m.webRemote; w.on { // the code while one waits for a phone; none once one paired
+		badges = append(badges, chip(strings.TrimSpace(i18n.T("Web remote")+" "+w.code), selBg))
+	}
 	v := int(m.ev.volume*5 + 0.5)
 	badges = append(badges, chip(i18n.T("vol")+" "+strings.Repeat("▮", v)+strings.Repeat("▯", 5-v), selBg))
-	right := strings.Join(badges, " ")
-	left = ansi.Truncate(" "+left, max(0, m.width-lipgloss.Width(right)-3), "…")
-	return left + strings.Repeat(" ", max(1, m.width-1-lipgloss.Width(left)-lipgloss.Width(right))) + right
+	return left, strings.Join(badges, " ")
 }
 
 // hintLine is the footer's last row: the status or the delete confirmation while one
@@ -581,8 +742,14 @@ func (m *Model) hintLine() string {
 	switch {
 	case m.signOutConfirm:
 		s = signOutQuestion()
+	case m.cleanup != nil:
+		s = m.cleanup.question()
 	case m.plConfirm:
 		s = i18n.Tf("Delete playlist %s? (y/n)", m.plTarget.Name)
+	case m.clearConfirm:
+		s = clearQuestion()
+	case m.leaveGroup != nil:
+		s = leaveQuestion(*m.leaveGroup)
 	}
 	if s != "" {
 		if m.loading {
@@ -591,6 +758,9 @@ func (m *Model) hintLine() string {
 		return " " + statusSty.Render(ansi.Truncate(s, max(0, m.width-2), "…"))
 	}
 	h := i18n.T(hints[m.screen])
+	if note := m.quietNote(); note != "" { // what the selection or another player says, before the keys
+		h = note + " · " + h
+	}
 	for lipgloss.Width(h) > m.width-2 {
 		i := strings.LastIndex(h, " · ")
 		if i < 0 {
@@ -600,6 +770,44 @@ func (m *Model) hintLine() string {
 		h = h[:i]
 	}
 	return " " + dim.Render(h)
+}
+
+// quietNote is a dim note for the hint line, "" for none: another player of the account
+// playing (while this one is not), else when the selected liked track was liked.
+func (m *Model) quietNote() string {
+	if m.screen == screenSettings {
+		return m.settingLine()
+	}
+	if v := engine.ElsewhereVersion(); v != m.elseVer {
+		m.elseVer = v
+		var e struct {
+			Track *struct {
+				ID         string `json:"id"`
+				Name       string `json:"name"`
+				ArtistLine string `json:"artistLine"`
+			} `json:"track"`
+			UntilMS int64 `json:"untilMs"`
+		}
+		_ = json.Unmarshal([]byte(engine.ElsewhereJSON()), &e)
+		m.elseTrack, m.elseID, m.elseUntil = "", "", e.UntilMS
+		if e.Track != nil {
+			m.elseTrack = strings.Trim(e.Track.Name+" — "+e.Track.ArtistLine, " —")
+			m.elseID = e.Track.ID
+		}
+	}
+	if m.elseUntil > time.Now().UnixMilli() && m.ev.state != audio.Playing {
+		s := i18n.T("Playing in another player")
+		if m.elseTrack != "" {
+			s += ": " + m.elseTrack
+		}
+		return s + " · " + i18n.T("space to play here")
+	}
+	if m.screen == screenList && m.listKey == engine.ListLiked {
+		if it, ok := m.list.SelectedItem().(row); ok && it.kind == rowTrack {
+			return engine.LikedOn(it.track.AddedAt)
+		}
+	}
+	return ""
 }
 
 func fmtMS(ms int64) string {
@@ -652,40 +860,54 @@ func (m *Model) lyricsView(bodyRows, width int) string {
 	if m.lyrics == nil {
 		return center(header, "", dim.Render(i18n.T("(loading lyrics…)")))
 	}
+	if m.lyricsNote != "" {
+		header += "\n" + dim.Render(m.lyricsNote)
+	}
 	rows := max(1, bodyRows-2)
 
 	if m.lyrics.IsSynced() {
-		active := 0
-		for i, ln := range m.lyrics.Synced {
-			if ln.TimeMS <= pos {
-				active = i
-			}
-		}
+		active := max(0, m.lyrics.Active(pos))
 		lines := []string{header, ""}
 		start := max(0, active-rows/2)
 		for i := start; i < len(m.lyrics.Synced) && len(lines) < rows+2; i++ {
 			ln := m.lyrics.Synced[i].Text
+			// The active line bold in the accent, the others fading with their distance.
 			switch i - active {
 			case 0:
 				ln = accent.Render(ln)
 			case -1, 1:
-			default:
+			case -2, 2:
 				ln = dim.Render(ln)
+			default:
+				ln = barEmpty.Render(ln)
 			}
 			lines = append(lines, ln)
+			// The line in Latin letters under it, quieter, when it is in another script.
+			if lat := m.lyrics.Synced[i].Latin; lat != "" && len(lines) < rows+2 {
+				lines = append(lines, latinLine.Render(lat))
+			}
 		}
 		return center(lines...)
 	}
 
 	if m.lyrics.Plain == "" {
-		return center(header, "", dim.Render(i18n.T("(no lyrics available)")))
+		if m.lyricsNote != "" {
+			return center(header)
+		}
+		return center(header, "", dim.Render(engine.Text("lyricsNone", "")))
 	}
 	// Plain lyrics scroll manually (mouse wheel); synced lyrics above follow the
 	// playback position on their own, so the offset only applies here.
 	body := strings.Split(m.lyrics.Plain, "\n")
 	m.lyricsOffset = min(max(0, m.lyricsOffset), max(0, len(body)-1))
-	end := min(len(body), m.lyricsOffset+rows)
-	return center(append([]string{header, ""}, body[m.lyricsOffset:end]...)...)
+	lines := []string{header, ""}
+	for i := m.lyricsOffset; i < len(body) && len(lines) < rows+2; i++ {
+		lines = append(lines, body[i])
+		if i < len(m.lyrics.PlainLatin) && m.lyrics.PlainLatin[i] != "" && len(lines) < rows+2 {
+			lines = append(lines, latinLine.Render(m.lyrics.PlainLatin[i]))
+		}
+	}
+	return center(lines...)
 }
 
 // helpGroups are the help screen's keys by group.
@@ -697,9 +919,9 @@ var helpGroups = []struct {
 		{"space", "play / pause"},
 		{"n / p", "next / previous track"},
 		{"← / →", "seek −10s / +10s"},
-		{"+ / -", "volume up / down"},
+		{"+ / - / 0", "volume up / down / full"},
 		{"z", "toggle shuffle"},
-		{"r", "cycle repeat (off → all → one)"},
+		{"r", "repeat: off, all, one"},
 		{"s", "stop"},
 		{"T", "cycle the sleep timer"},
 		{"m", "start a radio"},
@@ -710,7 +932,7 @@ var helpGroups = []struct {
 		{"g / G", "jump to top / bottom"},
 		{"enter", "play or open"},
 		{"/", "search Deezer"},
-		{"ctrl+f", "filter this list"},
+		{"^f o F", "filter / sort / results of one kind"},
 		{"esc", "back"},
 		{"mouse", "select, play, scroll, seek"},
 	}},
@@ -718,20 +940,20 @@ var helpGroups = []struct {
 		{"e / E", "add to queue / play next"},
 		{"f", "like / unlike"},
 		{"a", "add to a playlist"},
-		{"y", "copy the link"},
-		{"b", "go to album"},
-		{"D", "download; again cancels (paid plans)"},
-		{"N R X", "new, rename, delete playlist"},
+		{"y ! .", "copy the link / report / more actions"},
+		{"b / B", "go to album / artist"},
+		{"D", "download (again to cancel)"},
+		{"N R X I", "new, rename, delete, import playlist"},
 	}},
 	{"Views", [][2]string{
 		{"c", "now playing / cover"},
 		{"u", "queue view"},
-		{"x J K", "queue: remove, move"},
-		{"l", "lyrics (synced when available)"},
+		{"xJKCS", "queue: remove, move, clear after the playing track, save"},
+		{"l", "lyrics"},
 		{"?", "this help"},
 	}},
 	{"App", [][2]string{
-		{",", "settings"},
+		{", / P", "settings / private session on or off"},
 		{"i", "about / credits"},
 		{"q", "quit"},
 	}},
@@ -740,12 +962,12 @@ var helpGroups = []struct {
 // helpView lays the key groups in as many columns as the width holds; when they do not
 // fit the rows, one column scrolls.
 func (m *Model) helpView(rows, width int) string {
-	cols := max(1, width/40)
+	cols := max(1, width/36) // two columns fit the framed help box at 80 columns
 	colW := max(1, width/cols)
 	var columns [][]string
 	var col []string
 	for _, g := range helpGroups {
-		block := []string{" " + accent.Render(i18n.T(g.title))}
+		block := []string{" " + accent.Bold(true).Render(i18n.T(g.title))}
 		for _, b := range g.binds {
 			block = append(block, ansi.Truncate(
 				"  "+accent.Render(fmt.Sprintf("%-6s", b[0]))+" "+dim.Render(i18n.T(b[1])), colW-1, "…"))
@@ -780,7 +1002,8 @@ func (m *Model) helpView(rows, width int) string {
 	visible := max(1, rows-1)
 	m.helpOffset = min(max(0, m.helpOffset), max(0, len(flat)-visible))
 	end := min(len(flat), m.helpOffset+visible)
-	lines := append(flat[m.helpOffset:end:end],
+	lines := flat[m.helpOffset:end:end]
+	lines = append(lines,
 		dim.Render(fmt.Sprintf(" ↑/↓  %d-%d/%d", m.helpOffset+1, end, len(flat))))
 	return padTo(lines, rows)
 }
@@ -789,7 +1012,12 @@ func (m *Model) helpView(rows, width int) string {
 // align their second column one cell after the longest title of their kind.
 type rowDelegate struct{ m *Model }
 
-func (rowDelegate) Height() int                         { return 1 }
+func (d rowDelegate) Height() int {
+	if d.m.twoLine {
+		return 2
+	}
+	return 1
+}
 func (rowDelegate) Spacing() int                        { return 0 }
 func (rowDelegate) Update(tea.Msg, *list.Model) tea.Cmd { return nil }
 
@@ -799,14 +1027,51 @@ func (d rowDelegate) Render(w io.Writer, l list.Model, i int, it list.Item) {
 	playing := ok && d.m.isPlaying() && cur.ID != "" &&
 		(r.track.ID == cur.ID || r.episode.ID == cur.ID || r.histID == cur.ID)
 	label := 0
-	if r.kind == rowMenu || r.kind == rowSetting {
-		for _, o := range l.Items() {
-			if o.(row).kind == r.kind {
-				label = max(label, ansi.StringWidth(o.(row).title)+1)
-			}
+	switch r.kind {
+	case rowMenu:
+		label = d.m.labelWidths(l.Items())[0]
+	case rowSetting:
+		label = d.m.labelWidths(l.Items())[1]
+	}
+	if !d.m.twoLine {
+		fmt.Fprint(w, d.m.rowLine(r, 0, playing, i == l.Index(), l.Width(), label))
+		return
+	}
+	// Two lines (framed albums, playlists, artists, podcasts, episodes): the title, then what
+	// it says under it, dim.
+	under := r.desc
+	r.desc = ""
+	second := ""
+	if r.kind != rowSection && under != "" {
+		second = "    " + dim.Render(ansi.Truncate(under, max(0, l.Width()-5), "…"))
+	}
+	fmt.Fprint(w, d.m.rowLine(r, 0, playing, i == l.Index(), l.Width(), label)+"\n"+second)
+}
+
+// twoLineRows reports whether every row of the list is an album, playlist, artist, podcast,
+// episode or a section: those lists show two lines a row in the framed form.
+func (m *Model) twoLineRows() bool { return m.memoRows().twoLine }
+
+// labelWidths is one cell past the widest menu and setting title of items, measured once per
+// list (a list set anew has a new backing array) rather than for every row of every frame.
+func (m *Model) labelWidths(items []list.Item) [2]int {
+	if len(items) == 0 {
+		return [2]int{}
+	}
+	if m.labels.first == &items[0] && m.labels.n == len(items) {
+		return m.labels.w
+	}
+	var w [2]int
+	for _, o := range items {
+		switch r := o.(row); r.kind {
+		case rowMenu:
+			w[0] = max(w[0], ansi.StringWidth(r.title)+1)
+		case rowSetting:
+			w[1] = max(w[1], ansi.StringWidth(r.title)+1)
 		}
 	}
-	fmt.Fprint(w, d.m.rowLine(r, 0, playing, i == l.Index(), l.Width(), label))
+	m.labels.first, m.labels.n, m.labels.w = &items[0], len(items), w
+	return w
 }
 
 // trackCols splits a track row's middle (mid cells of a row width wide) into title,
@@ -832,14 +1097,14 @@ const trackTail = 11
 // width before the title.
 func (m *Model) columnHeader(width, lead int) string {
 	t, a, al := trackCols(width, max(0, width-lead-trackTail))
-	s := strings.Repeat(" ", lead) + ansi.Truncate(i18n.T("Title"), t, "")
+	s := strings.Repeat(" ", lead) + ansi.Truncate(i18n.T("Title"), t, "…")
 	s += strings.Repeat(" ", max(0, lead+t-ansi.StringWidth(s)))
 	if a > 0 {
-		s += ansi.Truncate("  "+i18n.T("Artist"), a, "")
+		s += ansi.Truncate("  "+i18n.T("Artist"), a, "…")
 		s += strings.Repeat(" ", max(0, lead+t+a-ansi.StringWidth(s)))
 	}
 	if al > 0 {
-		s += ansi.Truncate("  "+i18n.T("Album"), al, "")
+		s += ansi.Truncate("  "+i18n.T("Album"), al, "…")
 	}
 	return dim.Render(s)
 }
@@ -858,19 +1123,26 @@ func (m *Model) playMarker() string {
 // 0) or the kind glyph, and the columns. Tracks have title (a dim E when explicit),
 // artist, album, ♥ and duration; a favorite album, artist, playlist or podcast a ♥; Home and Settings rows (label > 0) put their
 // description or value one cell after the longest title; other rows have a title and
-// a dim description, dropped under 60 columns. A section is an accent title on a dim
+// a dim description, dropped under 60 columns. A section is a bold accent title on a dim
 // rule, an empty one a blank row.
 func (m *Model) rowLine(r row, num int, playing, selected bool, width, label int) string {
 	if r.kind == rowSection {
 		if r.title == "" {
 			return ""
 		}
-		rule := dim.Render(" ── ") + accent.Render(r.title) + dim.Render(" "+strings.Repeat("─", width))
+		// The old look: the bold title on a dim rule across the row.
+		rule := dim.Render(" ── ") + accent.Bold(true).Render(r.title) + dim.Render(" "+strings.Repeat("─", width))
 		return ansi.Truncate(rule, width, "")
 	}
 	plain, faint, hi := lipgloss.NewStyle(), dim, accent
+	// While the sidebar has the keyboard, the content's selected row keeps only a faint edge:
+	// one active selection on screen, and the place is kept for the way back.
+	quiet := selected && m.sideFocus
+	if quiet {
+		selected = false
+	}
 	if selected {
-		plain = plain.Foreground(lipgloss.Color("#F0F0F0")).Background(selBg)
+		plain = plain.Foreground(selFg).Background(selBg)
 		faint, hi = faint.Background(selBg), hi.Background(selBg)
 	}
 	cell := func(s string, w int, st lipgloss.Style) string {
@@ -879,8 +1151,11 @@ func (m *Model) rowLine(r row, num int, playing, selected bool, width, label int
 	}
 
 	edge := plain.Render(" ")
-	if selected {
+	switch {
+	case selected:
 		edge = hi.Render("▌")
+	case quiet:
+		edge = dim.Render("▏")
 	}
 	lead := " "
 	if playing {

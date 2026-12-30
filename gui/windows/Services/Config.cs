@@ -34,14 +34,15 @@ internal sealed class Settings
     public bool TrayHintShown { get; set; }
     // The navigation pane's width in DIPs; 0 = the default.
     public double PaneWidth { get; set; }
+    // The fitted width (the widest label) when PaneWidth was dragged: a change of labels since lets
+    // a narrower dragged width give way.
+    public double PaneFitted { get; set; }
     // SHA-256 of the %DEEZER_ARL% value active when the user signed in or out in
     // the app. That value is then ignored in favor of arl.txt; a new one is honored.
     public string IgnoredEnvArlHash { get; set; } = "";
     public bool WipeWebProfile { get; set; }
     // The account signed in last: its cached Home paints while the next sign-in runs.
     public string LastUserId { get; set; } = "";
-    // Each list's sort (ListControls), by list.
-    public System.Collections.Generic.Dictionary<string, int> ListSorts { get; set; } = new();
     // "" follows Windows, else "light" or "dark".
     public string Theme { get; set; } = "";
 }
@@ -59,8 +60,6 @@ internal static class Config
 
     private static string SettingsPath() => Path.Combine(ConfigDir(), "settings.json");
 
-    private static string ArlPath() => Path.Combine(ConfigDir(), "arl.txt");
-
     public static string LoadArl(out bool fromEnv)
     {
         string env = EnvArl();
@@ -68,15 +67,8 @@ internal static class Config
         return fromEnv ? env : LoadArlFile();
     }
 
-    public static string LoadArlFile()
-    {
-        try { return File.Exists(ArlPath()) ? File.ReadAllText(ArlPath(), Encoding.UTF8).Trim() : ""; }
-        catch (Exception ex)
-        {
-            AppLog.Write("read arl: " + ex.Message);
-            return "";
-        }
-    }
+    // The saved session is the engine's (arl.txt, shared with the other apps).
+    public static string LoadArlFile() => DeezerCore.TakeJson(DeezerCore.DZSavedArl(0));
 
     public static string EnvArl() => (Environment.GetEnvironmentVariable("DEEZER_ARL") ?? "").Trim();
 
@@ -86,21 +78,11 @@ internal static class Config
         return env.Length == 0 ? "" : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(env)));
     }
 
-    public static void DeleteArl()
-    {
-        try { File.Delete(ArlPath()); }
-        catch (Exception ex) { AppLog.Write("delete arl: " + ex.Message); }
-    }
+    public static void DeleteArl() => DeezerCore.DZForgetArl();
 
     public static void SaveArl(string arl)
     {
-        if (ConfigDir().Length == 0) return;
-        try
-        {
-            Directory.CreateDirectory(ConfigDir());
-            WriteAtomic(ArlPath(), arl);
-        }
-        catch (Exception ex) { AppLog.Write("save arl: " + ex.Message); }
+        if (DeezerCore.DZSaveArl(arl) == 0) AppLog.Write("save arl: not written");
     }
 
     public static Settings LoadSettings()
@@ -128,13 +110,18 @@ internal static class Config
         return s;
     }
 
-    public static void SaveSettings(Settings s)
+    public static void SaveSettings(Settings s) => SaveSettingsText(SettingsText(s));
+
+    // The settings as text, made on the thread that changes them; the write may go elsewhere.
+    public static string SettingsText(Settings s) => JsonSerializer.Serialize(s, WireJson.Default.Settings);
+
+    public static void SaveSettingsText(string json)
     {
         if (ConfigDir().Length == 0) return;
         try
         {
             Directory.CreateDirectory(ConfigDir());
-            WriteAtomic(SettingsPath(), JsonSerializer.Serialize(s, WireJson.Default.Settings));
+            WriteAtomic(SettingsPath(), json);
         }
         catch (Exception ex) { AppLog.Write("save settings: " + ex.Message); }
     }

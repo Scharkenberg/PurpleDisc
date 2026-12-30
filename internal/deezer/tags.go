@@ -64,7 +64,7 @@ func defaultArtworkFetcher(ctx context.Context, url string) ([]byte, error) {
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("artwork CDN returned %s", resp.Status)
 	}
-	return io.ReadAll(resp.Body)
+	return readBody(resp.Body)
 }
 
 // tagFile writes metadata (and an optional cover) into a downloaded audio file. On
@@ -138,6 +138,9 @@ func tagMP3(path string, t Track, art []byte, trackNumber int, date string) erro
 	_, err = io.Copy(w, src)
 	if err == nil {
 		err = w.Flush()
+	}
+	if err == nil {
+		err = tmp.Sync() // on disk before it replaces the download
 	}
 	if cerr := tmp.Close(); err == nil {
 		err = cerr

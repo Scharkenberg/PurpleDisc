@@ -1,0 +1,54 @@
+name: Reuse an unchanged build
+description: >
+  Uploads the newest artifact of this name again when none of the given paths changed since the
+  commit it was built from. Needs a checkout with the whole history and the permission actions: read.
+inputs:
+  name:
+    description: The artifact's name
+    required: true
+  paths:
+    description: What the build reads, as git pathspecs, one per line
+    required: true
+outputs:
+  artifact:
+    description: The id of the artifact uploaded again; empty when the app has to be built
+    value: ${{ steps.upload.outputs.artifact-id }}
+runs:
+  using: composite
+  steps:
+    - id: find
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        NAME: ${{ inputs.name }}
+        PATHS: ${{ inputs.paths }}
+      run: |
+        mapfile -t paths < <(sed '/^[[:space:]]*$/d' <<< "$PATHS")
+        # Newest first. Artifacts of forks' pull requests are left out.
+        gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$NAME&per_page=50" --jq '
+          .artifacts[] | select((.expired | not) and .workflow_run.head_repository_id == .workflow_run.repository_id)
+          | "\(.workflow_run.id) \(.workflow_run.head_sha)"' > "$RUNNER_TEMP/builds"
+        while read -r run sha; do
+          git merge-base --is-ancestor "$sha" HEAD 2>/dev/null || continue
+          if git diff --quiet "$sha" HEAD -- "${paths[@]}"; then
+            echo "run=$run" >> "$GITHUB_OUTPUT"
+            echo "$NAME: nothing it is built from changed since ${sha:0:7}; the build of run $run is used again." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+        done < "$RUNNER_TEMP/builds"
+        echo "$NAME: no build of this code yet."
+    - if: steps.find.outputs.run != ''
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: ${{ inputs.name }}
+        path: ${{ runner.temp }}/reused
+        run-id: ${{ steps.find.outputs.run }}
+        github-token: ${{ github.token }}
+    - id: upload
+      if: steps.find.outputs.run != ''
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.name }}
+        path: ${{ runner.temp }}/reused/*
+        compression-level: 0
+        if-no-files-found: error

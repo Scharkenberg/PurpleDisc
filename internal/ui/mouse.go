@@ -1,7 +1,7 @@
 package ui
 
 import (
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 // handleMouse: the wheel scrolls the current screen, a left click selects the row (a
@@ -12,17 +12,20 @@ func (m *Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 	if m.screen == screenNoInternet || m.screen == screenLoading { // splash, no frame
 		return m, nil
 	}
-	m.plConfirm, m.signOutConfirm = false, false // a pending question is canceled by any mouse action
-	switch msg.Button {
-	case tea.MouseButtonWheelUp:
-		return m.handleWheel(true)
-	case tea.MouseButtonWheelDown:
-		return m.handleWheel(false)
-	case tea.MouseButtonLeft:
-		if msg.Action != tea.MouseActionPress {
-			return m, nil
+	switch msg := msg.(type) {
+	case tea.MouseWheelMsg:
+		m.plConfirm, m.signOutConfirm, m.clearConfirm, m.leaveGroup, m.cleanup = false, false, false, nil, nil // a pending question is canceled by a wheel or a click
+		switch msg.Button {
+		case tea.MouseWheelUp:
+			return m.handleWheel(true)
+		case tea.MouseWheelDown:
+			return m.handleWheel(false)
 		}
-		return m.handleClick(msg.X, msg.Y)
+	case tea.MouseClickMsg:
+		m.plConfirm, m.signOutConfirm, m.clearConfirm, m.leaveGroup, m.cleanup = false, false, false, nil, nil
+		if msg.Button == tea.MouseLeft {
+			return m.handleClick(msg.X, msg.Y)
+		}
 	}
 	return m, nil
 }
@@ -70,26 +73,51 @@ func (m *Model) handleClick(x, y int) (tea.Model, tea.Cmd) {
 	case y == 0:
 		return m.clickView(l, x)
 	case y == l.bar:
+		if l.framed {
+			if mm, cmd, ok := m.clickTransport(l, x); ok {
+				return mm, cmd
+			}
+		}
 		if ms, ok := l.seekAt(x, m.ev.durMS); ok {
 			return m, m.seekTo(ms)
 		}
 		return m, nil
 	case y < l.top || y >= l.top+l.rows:
 		return m, nil
-	case l.panel > 0 && x > l.main:
+	case l.side > 0 && x < l.side:
+		return m.openSide(m.sideLine(y - l.top))
+	case l.panel > 0 && x >= l.side+l.main:
 		m.toggleScreen(screenNowPlaying)
 		return m, nil
 	}
+	m.sideFocus = false
 	r := y - l.top - l.head
 	switch {
+	case r < 0 && m.screen == screenMenu && l.head == tilesRows && y > l.top && y <= l.top+5: // Home's tiles
+		if mm, cmd, ok := m.clickTile(x-l.side-1, l.main-2); ok {
+			return mm, cmd
+		}
+		return m, nil
+	case r < 0 && !m.isPicker() && m.collHead(l.rows) && (y == l.top+3 || (l.head == 2 && y == l.top)): // the collection header's chips
+		return m.clickCollHead(x - l.side - 1)
 	case r < 0:
 		return m, nil
+	case m.isPicker() && !insidePicker(x-l.side-1, l.main-2):
+		return m, nil // the dimmed page beside the box: nothing to pick there
 	case m.onListScreen():
 		return m.clickList(r)
 	case m.screen == screenQueue:
 		return m.clickQueue(r, l.rows-l.head)
 	}
 	return m, nil
+}
+
+// insidePicker is whether content column x is inside a picker box's border, the box drawn
+// centered in an area inner wide (pickerBody).
+func insidePicker(x, inner int) bool {
+	bw := pickerWidth(inner)
+	lo := (inner-bw)/2 + 1
+	return x >= lo && x <= lo+bw-3
 }
 
 // clickView opens the header view under x, as its key does; Browse leaves a view for
@@ -107,7 +135,7 @@ func (m *Model) clickView(l layout, x int) (tea.Model, tea.Cmd) {
 			m.screen = m.prevScreen
 			return m, nil
 		}
-		return m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(v.key)})
+		return m.handleKey(keyPress(v.key))
 	}
 	return m, nil
 }
@@ -115,6 +143,9 @@ func (m *Model) clickView(l layout, x int) (tea.Model, tea.Cmd) {
 // clickList selects list row r; a click on the selected row activates it (same as
 // enter). Clicks on a section or below the last item are ignored.
 func (m *Model) clickList(r int) (tea.Model, tea.Cmd) {
+	if m.twoLine { // two lines a row: either line selects it
+		r /= 2
+	}
 	idx := m.list.Paginator.Page*m.list.Paginator.PerPage + r
 	items := m.list.VisibleItems()
 	if r >= m.list.Paginator.PerPage || idx >= len(items) || items[idx].(row).kind == rowSection {
@@ -161,4 +192,13 @@ func (m *Model) skipSections(down bool) {
 			return
 		}
 	}
+}
+
+// keyPress is the key press that types s (a view's key, a test's keys).
+func keyPress(s string) tea.KeyPressMsg {
+	r := []rune(s)
+	if len(r) == 0 {
+		return tea.KeyPressMsg{}
+	}
+	return tea.KeyPressMsg{Code: r[0], Text: s}
 }

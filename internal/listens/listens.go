@@ -1,6 +1,7 @@
 // Package listens reports plays to Deezer's listen log as its players do: at each
 // start gw log.listen carries the ended listen and the starting track. A listen that
-// cannot be sent waits in listens.json for one log.batch_listen.
+// cannot be sent waits in listens.json, with the account that played it, for one
+// log.batch_listen by that account.
 package listens
 
 import (
@@ -50,33 +51,50 @@ type Sender interface {
 	LogListen(params json.RawMessage, next *deezer.ListenMedia) error
 	LogListens(params []json.RawMessage) error
 	ServerNow() time.Time
+	UserID() string
 }
 
 // Log follows the tracks a player plays and reports them.
 type Log struct {
 	sender func() Sender // the online client, nil while offline
+	user   func() string // the account playing, offline too
 	grace  time.Duration // how long a listen that ended waits for the next start
 
-	mu    sync.Mutex
-	open  *session        // the track playing
-	ended json.RawMessage // the listen that ended, until the next start or the grace
-	timer *time.Timer
+	mu        sync.Mutex
+	open      *session        // the track playing
+	ended     json.RawMessage // the listen that ended, until the next start or the grace
+	endedUser string          // the account that played it
+	timer     *time.Timer
 
 	qMu      sync.Mutex
 	queue    []job // sends waiting, in order
 	draining bool  // a goroutine is sending them
 	sends    sync.WaitGroup
+
+	// The listens kept to send later, read from listens.json once and written when they
+	// change; only the draining goroutine touches them.
+	kept       []kept
+	keptLoaded bool
 }
 
 type session struct {
 	start  Start
-	ts     int64 // when it started (unix s)
+	user   string // the account that played it
+	ts     int64  // when it started (unix s)
 	stream string
 }
 
-// New makes a Log that sends through sender's client (nil while offline).
-func New(sender func() Sender) *Log {
-	return &Log{sender: sender, grace: 5 * time.Second}
+// kept is a listen kept to send later, with the account that played it (an entry of
+// listens.json; one without an account, kept before they carried it, is dropped).
+type kept struct {
+	User   string          `json:"u"`
+	Params json.RawMessage `json:"p"`
+}
+
+// New makes a Log that sends through sender's client (nil while offline); user is the
+// account playing, which a listen keeps.
+func New(sender func() Sender, user func() string) *Log {
+	return &Log{sender: sender, user: user, grace: 5 * time.Second}
 }
 
 // Started reports that s starts playing: the listen that ended goes with it.
@@ -86,11 +104,16 @@ func (l *Log) Started(s Start) {
 	if snd := l.sender(); snd != nil {
 		ts = snd.ServerNow()
 	}
+	user := l.user()
 	l.mu.Lock()
-	ended := l.takeEndedLocked()
-	l.open = &session{start: s, ts: ts.Unix(), stream: deezer.NewUUID()}
+	ended, endedUser := l.takeEndedLocked()
+	l.open = &session{start: s, user: user, ts: ts.Unix(), stream: deezer.NewUUID()}
 	l.mu.Unlock()
-	l.send(ended, &deezer.ListenMedia{ID: s.ID, Type: mediaType(s)})
+	if ended != nil && endedUser != user { // another account's: alone, kept for it
+		l.send(ended, nil, endedUser)
+		ended = nil
+	}
+	l.send(ended, &deezer.ListenMedia{ID: s.ID, Type: mediaType(s)}, user)
 }
 
 // Ended reports what was heard of a track that stopped playing. A track this
@@ -101,41 +124,45 @@ func (l *Log) Ended(li audio.Listen) {
 	if l.open == nil || l.open.start.ID != li.TrackID {
 		return
 	}
-	if prev := l.takeEndedLocked(); prev != nil {
-		l.send(prev, nil)
+	if prev, user := l.takeEndedLocked(); prev != nil {
+		l.send(prev, nil, user)
 	}
-	l.ended = params(l.open, li)
+	l.ended, l.endedUser = params(l.open, li), l.open.user
 	l.open = nil
-	l.timer = time.AfterFunc(l.grace, func() {
-		l.mu.Lock()
-		ended := l.takeEndedLocked()
-		l.mu.Unlock()
-		if ended != nil {
-			l.send(ended, nil)
-		}
-	})
+	l.timer = time.AfterFunc(l.grace, l.SendEnded)
 }
 
-// takeEndedLocked returns the listen that ended and forgets it.
-func (l *Log) takeEndedLocked() json.RawMessage {
+// SendEnded sends the listen that ended now, not at the next start: before the client
+// goes or changes (a sign-out, another account).
+func (l *Log) SendEnded() {
+	l.mu.Lock()
+	ended, user := l.takeEndedLocked()
+	l.mu.Unlock()
+	if ended != nil {
+		l.send(ended, nil, user)
+	}
+}
+
+// takeEndedLocked returns the listen that ended and its account, and forgets it.
+func (l *Log) takeEndedLocked() (json.RawMessage, string) {
 	if l.timer != nil {
 		l.timer.Stop()
 		l.timer = nil
 	}
-	p := l.ended
-	l.ended = nil
-	return p
+	p, u := l.ended, l.endedUser
+	l.ended, l.endedUser = nil, ""
+	return p, u
 }
 
-// Flush sends the listens kept for later, when there is a client.
-func (l *Log) Flush() { l.send(nil, nil) }
+// Flush sends the listens kept for later of the client's account, when there is a client.
+func (l *Log) Flush() { l.send(nil, nil, "") }
 
-// send queues params and next (either may be nil) for the sender goroutine,
-// which sends them after those before (send).
-func (l *Log) send(params json.RawMessage, next *deezer.ListenMedia) {
+// send queues params and next (either may be nil) of user's play for the sender
+// goroutine, which sends them after those before (send).
+func (l *Log) send(params json.RawMessage, next *deezer.ListenMedia, user string) {
 	l.sends.Add(1)
 	l.qMu.Lock()
-	l.queue = append(l.queue, job{params, next})
+	l.queue = append(l.queue, job{params, next, user})
 	idle := !l.draining
 	l.draining = true
 	l.qMu.Unlock()
@@ -148,12 +175,14 @@ func (l *Log) send(params json.RawMessage, next *deezer.ListenMedia) {
 type job struct {
 	params json.RawMessage
 	next   *deezer.ListenMedia
+	user   string // the account that played it; "" for the client's
 }
 
-// drain sends the queued jobs in order, then ends. With no client, or when a
-// send fails for want of a network, its params are kept for later; one the gateway
-// refuses is dropped. After a send that worked, the listens kept go in one batch,
-// which is likewise kept only when the network failed.
+// drain sends the queued jobs in order, then ends. With no client, a client of another
+// account, or when a send fails for want of a network, its params are kept for later
+// with their account; one the gateway refuses is dropped. After a send that worked, the
+// listens kept for the client's account go in one batch, which is likewise kept only
+// when the network failed.
 func (l *Log) drain() {
 	for {
 		l.qMu.Lock()
@@ -166,6 +195,15 @@ func (l *Log) drain() {
 		l.queue = l.queue[1:]
 		l.qMu.Unlock()
 		s := l.sender()
+		uid := ""
+		if s != nil {
+			uid = s.UserID()
+			if j.user == "" {
+				j.user = uid
+			} else if j.user != uid {
+				s = nil // another account's play: kept for that account
+			}
+		}
 		keep := s == nil
 		if s != nil && (j.params != nil || j.next != nil) {
 			if err := s.LogListen(j.params, j.next); err != nil {
@@ -176,25 +214,64 @@ func (l *Log) drain() {
 				s = nil
 			}
 		}
-		kept := config.LoadListens()
+		l.loadKept()
 		switch {
 		case keep && j.params != nil:
-			if err := config.SaveListens(append(kept, j.params)); err != nil {
-				pdlog.Warn("listens.json: %v", err)
+			l.kept = append(l.kept, kept{j.user, j.params})
+			l.saveKept()
+		case s != nil:
+			var mine []json.RawMessage
+			var others []kept
+			for _, k := range l.kept {
+				if k.User == uid {
+					mine = append(mine, k.Params)
+				} else {
+					others = append(others, k)
+				}
 			}
-		case s != nil && len(kept) > 0:
-			err := s.LogListens(kept)
+			if len(mine) == 0 {
+				break
+			}
+			err := s.LogListens(mine)
 			if err != nil && deezer.IsNoNetwork(err) {
 				break
 			}
 			if err != nil {
 				pdlog.Warn("listen log batch: dropped: %v", err)
 			}
-			if err := config.SaveListens(nil); err != nil {
-				pdlog.Warn("listens.json: %v", err)
-			}
+			l.kept = others
+			l.saveKept()
 		}
 		l.sends.Done()
+	}
+}
+
+// loadKept reads listens.json the first time.
+func (l *Log) loadKept() {
+	if l.keptLoaded {
+		return
+	}
+	l.keptLoaded = true
+	for _, raw := range config.LoadListens() {
+		var k kept
+		if json.Unmarshal(raw, &k) == nil && k.User != "" && len(k.Params) > 0 {
+			l.kept = append(l.kept, k)
+		}
+	}
+}
+
+// saveKept writes the kept listens, the newest config.SaveListens keeps.
+func (l *Log) saveKept() {
+	out := make([]json.RawMessage, 0, len(l.kept))
+	for _, k := range l.kept {
+		b, _ := json.Marshal(k)
+		out = append(out, b)
+	}
+	if err := config.SaveListens(out); err != nil {
+		pdlog.Warn("listens.json: %v", err)
+	}
+	if n := len(out); n > config.MaxListens {
+		l.kept = l.kept[n-config.MaxListens:]
 	}
 }
 
@@ -227,7 +304,7 @@ func params(s *session, li audio.Listen) json.RawMessage {
 		"type":       b2i(s.start.Context.radio()),
 		"stat":       map[string]any{"seek": li.Seeks, "pause": li.Pauses, "sync": b2i(li.Cached)},
 		"lt":         li.HeardMS / 1000,
-		"ctxt":       s.start.Context,
+		"ctxt":       logContext(s.start.Context),
 		"payload":    map[string]any{},
 		"ls":         []any{},
 		"ts_listen":  s.ts,
@@ -245,4 +322,13 @@ func params(s *session, li audio.Listen) json.RawMessage {
 	}
 	b, _ := json.Marshal(p)
 	return b
+}
+
+// logContext is the listen's context as Deezer's log takes it: none for a smart tracklist,
+// whose "smart:<id>" is the apps' own id, not a playlist's.
+func logContext(c Context) Context {
+	if strings.HasPrefix(c.ID, deezer.SmartPrefix) {
+		return Context{}
+	}
+	return c
 }

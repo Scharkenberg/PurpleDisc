@@ -68,6 +68,10 @@
         <source>Login failed — the session was invalid or expired. Please try again.</source>
         <translation>Error al iniciar sesión: la sesión no era válida o había caducado. Inténtalo de nuevo.</translation>
     </message>
+    <message>
+        <source>The sign-in window closed unexpectedly. Start Purple Disc with PURPLEDISC_WEB_NO_GPU=1 or PURPLEDISC_WEB_NO_SANDBOX=1, or paste your ARL below instead.</source>
+        <translation>La ventana de inicio de sesión se cerró inesperadamente. Inicia Purple Disc con PURPLEDISC_WEB_NO_GPU=1 o PURPLEDISC_WEB_NO_SANDBOX=1, o pega tu ARL abajo.</translation>
+    </message>
 </context>
 <context>
     <name>LoginHelper</name>
@@ -80,6 +84,22 @@
         <location filename="../src/loginhelper.cpp" line="51"/>
         <source>Log in to Deezer — Purple Disc</source>
         <translation>Iniciar sesión en Deezer — Purple Disc</translation>
+    </message>
+    <message>
+        <source>My Deezer Year</source>
+        <translation>My Deezer Year</translation>
+    </message>
+    <message>
+        <source>Couldn't load My Deezer Year.</source>
+        <translation>No se pudo cargar My Deezer Year.</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Reintentar</translation>
+    </message>
+    <message>
+        <source>Not available right now.</source>
+        <translation>No disponible en este momento.</translation>
     </message>
 </context>
 <context>
@@ -669,34 +689,6 @@
         <translation>Error en la descarga sin conexión</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="2381"/>
-        <source>Downloading album…</source>
-        <translation>Descargando álbum…</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2382"/>
-        <source>Downloading playlist…</source>
-        <translation>Descargando lista de reproducción…</translation>
-    </message>
-    <message numerus="yes">
-        <location filename="../src/mainwindow.cpp" line="2396"/>
-        <source>Saved %n track(s) to %1</source>
-        <translation>
-            <numerusform>%n pista guardada en %1</numerusform>
-            <numerusform>%n pistas guardadas en %1</numerusform>
-        </translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2399"/>
-        <source>Saved %1, %2 failed</source>
-        <translation>%1 guardadas, %2 fallidas</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2401"/>
-        <source>Downloaded &quot;%1&quot;: %2 saved, %3 failed.</source>
-        <translation>Se descargó &quot;%1&quot;: %2 guardadas, %3 fallidas.</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="2435"/>
         <source>Download playlist</source>
         <translation>Descargar lista de reproducción</translation>
@@ -872,19 +864,9 @@
         <translation>Episodios</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="2970"/>
-        <source>Listening stats</source>
-        <translation>Estadísticas de escucha</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="2996"/>
         <source>Top artists</source>
         <translation>Artistas principales</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="3044"/>
-        <source>Listening time (last 30 days): %1h %2m</source>
-        <translation>Tiempo de escucha (últimos 30 días): %1 h %2 min</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/mainwindow.cpp" line="3059"/>
@@ -894,12 +876,6 @@
             <numerusform>(%n reproducción)</numerusform>
             <numerusform>(%n reproducciones)</numerusform>
         </translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="3065"/>
-        <location filename="../src/mainwindow.cpp" line="3076"/>
-        <source>No data yet.</source>
-        <translation>Aún no hay datos.</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/mainwindow.cpp" line="3079"/>
@@ -936,11 +912,6 @@
         <location filename="../src/mainwindow.cpp" line="3365"/>
         <source>Nothing is playing on the remote device</source>
         <translation>No se está reproduciendo nada en el dispositivo remoto</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="3305"/>
-        <source>No lyrics available.</source>
-        <translation>No hay letra disponible.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3370"/>
@@ -1125,11 +1096,6 @@
         <translation>Descargando…</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="2290"/>
-        <source>Saved to %1</source>
-        <translation>Guardado en %1</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="2292"/>
         <location filename="../src/mainwindow.cpp" line="2294"/>
         <location filename="../src/mainwindow.cpp" line="2405"/>
@@ -1205,6 +1171,522 @@
     <message>
         <source>No stations here right now.</source>
         <translation>No hay emisoras por ahora.</translation>
+    </message>
+    <message>
+        <source>Search in this list</source>
+        <translation>Buscar en esta lista</translation>
+    </message>
+    <message>
+        <source>Default order</source>
+        <translation>Orden predeterminado</translation>
+    </message>
+    <message>
+        <source>Title A–Z</source>
+        <translation>Título A–Z</translation>
+    </message>
+    <message>
+        <source>Artist A–Z</source>
+        <translation>Artista A–Z</translation>
+    </message>
+    <message>
+        <source>Album A–Z</source>
+        <translation>Álbum A–Z</translation>
+    </message>
+    <message>
+        <source>Recently added</source>
+        <translation>Añadidos recientemente</translation>
+    </message>
+    <message>
+        <source>Length</source>
+        <translation>Duración</translation>
+    </message>
+    <message>
+        <source>Sort</source>
+        <translation>Ordenar</translation>
+    </message>
+    <message>
+        <source>Stats</source>
+        <translation>Estadísticas</translation>
+    </message>
+    <message>
+        <source>Top albums</source>
+        <translation>Álbumes principales</translation>
+    </message>
+    <message>
+        <source>By day of the week</source>
+        <translation>Por día de la semana</translation>
+    </message>
+    <message>
+        <source>By hour of the day</source>
+        <translation>Por hora del día</translation>
+    </message>
+    <message>
+        <source>Last 4 weeks</source>
+        <translation>Últimas 4 semanas</translation>
+    </message>
+    <message>
+        <source>Last 6 months</source>
+        <translation>Últimos 6 meses</translation>
+    </message>
+    <message>
+        <source>This year</source>
+        <translation>Este año</translation>
+    </message>
+    <message>
+        <source>All time</source>
+        <translation>Desde siempre</translation>
+    </message>
+    <message>
+        <source>Listening time: %1 h %2 min</source>
+        <translation>Tiempo de escucha: %1 h %2 min</translation>
+    </message>
+    <message>
+        <source>Private session</source>
+        <translation>Sesión privada</translation>
+    </message>
+    <message>
+        <source>Private session: nothing is recorded</source>
+        <translation>Sesión privada: no se registra nada</translation>
+    </message>
+    <message>
+        <source>Clear queue</source>
+        <translation>Vaciar cola</translation>
+    </message>
+    <message>
+        <source>My Deezer Year</source>
+        <translation>My Deezer Year</translation>
+    </message>
+    <message>
+        <source>Dive into your highlight reel</source>
+        <translation>Descubre tus momentos destacados</translation>
+    </message>
+    <message>
+        <source>My Deezer Year %1</source>
+        <translation>My Deezer Year %1</translation>
+    </message>
+    <message>
+        <source>Curious to know which favorites made it into your recap?</source>
+        <translation>¿Quieres saber qué favoritos están en tu resumen?</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Cerrar</translation>
+    </message>
+    <message>
+        <source>No My Deezer Year right now.</source>
+        <translation>My Deezer Year no está disponible ahora.</translation>
+    </message>
+    <message>
+        <source>Couldn't open My Deezer Year.</source>
+        <translation>No se pudo abrir My Deezer Year.</translation>
+    </message>
+    <message>
+        <source>Clear queue?</source>
+        <translation>¿Vaciar la cola?</translation>
+    </message>
+    <message>
+        <source>This will clear all upcoming tracks from your queue.</source>
+        <translation>Se quitarán de la cola todas las canciones siguientes.</translation>
+    </message>
+    <message>
+        <source>Play something and your stats show up here.</source>
+        <translation>Reproduce algo y tus estadísticas aparecerán aquí.</translation>
+    </message>
+    <message>
+        <source>Nothing matches "%1".</source>
+        <translation>Nada coincide con "%1".</translation>
+    </message>
+    <message>
+        <source>Go to album</source>
+        <translation>Ir al álbum</translation>
+    </message>
+    <message>
+        <source>All genres</source>
+        <translation>Todos los géneros</translation>
+    </message>
+    <message>
+        <source>Not available right now.</source>
+        <translation>No disponible en este momento.</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>Salir</translation>
+    </message>
+    <message>
+        <source>Sign out this device?</source>
+        <translation>¿Cerrar sesión en este dispositivo?</translation>
+    </message>
+    <message>
+        <source>%1 recap unlocked!</source>
+        <translation>¡Resumen de %1 desbloqueado!</translation>
+    </message>
+    <message>
+        <source>A group&apos;s link</source>
+        <translation>Enlace de un grupo</translation>
+    </message>
+    <message>
+        <source>Biography</source>
+        <translation>Biografía</translation>
+    </message>
+    <message>
+        <source>Concerts</source>
+        <translation>Conciertos</translation>
+    </message>
+    <message>
+        <source>Create a group</source>
+        <translation>Crear un grupo</translation>
+    </message>
+    <message>
+        <source>Create your first group</source>
+        <translation>Crea tu primer grupo</translation>
+    </message>
+    <message>
+        <source>Dive into your full recap</source>
+        <translation>Descubre tu resumen completo</translation>
+    </message>
+    <message>
+        <source>Generate a playlist with words</source>
+        <translation>Genera una playlist con palabras</translation>
+    </message>
+    <message>
+        <source>Group mix</source>
+        <translation>Mix del grupo</translation>
+    </message>
+    <message>
+        <source>Group playlist</source>
+        <translation>Playlist del grupo</translation>
+    </message>
+    <message>
+        <source>Invite friends</source>
+        <translation>Invitar a amigos</translation>
+    </message>
+    <message>
+        <source>Join group</source>
+        <translation>Unirse al grupo</translation>
+    </message>
+    <message>
+        <source>Launch a music quiz</source>
+        <translation>Iniciar un quiz musical</translation>
+    </message>
+    <message>
+        <source>Leave the group</source>
+        <translation>Salir del grupo</translation>
+    </message>
+    <message>
+        <source>More options</source>
+        <translation>Más opciones</translation>
+    </message>
+    <message>
+        <source>Music quizzes</source>
+        <translation>Quizzes musicales</translation>
+    </message>
+    <message>
+        <source>Music Together</source>
+        <translation>Music Together</translation>
+    </message>
+    <message>
+        <source>My Deezer Month</source>
+        <translation>My Deezer Month</translation>
+    </message>
+    <message>
+        <source>New mix</source>
+        <translation>Nuevo mix</translation>
+    </message>
+    <message>
+        <source>New notifications: %1</source>
+        <translation>Notificaciones nuevas: %1</translation>
+    </message>
+    <message>
+        <source>New releases</source>
+        <translation>Novedades</translation>
+    </message>
+    <message>
+        <source>Notifications</source>
+        <translation>Notificaciones</translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation>Otro</translation>
+    </message>
+    <message>
+        <source>Other versions</source>
+        <translation>Otras versiones</translation>
+    </message>
+    <message>
+        <source>Playlist with AI</source>
+        <translation>Playlist con IA</translation>
+    </message>
+    <message>
+        <source>Report a problem</source>
+        <translation>Informar de un problema</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>Restablecer</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Guardar</translation>
+    </message>
+    <message>
+        <source>Select genres for Flow %1</source>
+        <translation>Elige géneros para Flow %1</translation>
+    </message>
+    <message>
+        <source>Test your music knowledge!</source>
+        <translation>¡Pon a prueba tus conocimientos musicales!</translation>
+    </message>
+    <message>
+        <source>Thanks for your feedback!</source>
+        <translation>¡Gracias por tus comentarios!</translation>
+    </message>
+    <message>
+        <source>The group mix comes once a friend joins.</source>
+        <translation>El mix del grupo llega cuando se une un amigo.</translation>
+    </message>
+    <message>
+        <source>The lyrics are missing.</source>
+        <translation>Falta la letra.</translation>
+    </message>
+    <message>
+        <source>There&apos;s an audio problem.</source>
+        <translation>Hay un problema de audio.</translation>
+    </message>
+    <message>
+        <source>This track wasn&apos;t recorded by the artist shown.</source>
+        <translation>Esta canción no la grabó el artista que aparece.</translation>
+    </message>
+    <message>
+        <source>Tune this Flow</source>
+        <translation>Ajustar este Flow</translation>
+    </message>
+    <message>
+        <source>Undesirable content.</source>
+        <translation>Contenido no deseado.</translation>
+    </message>
+    <message>
+        <source>You currently have no notifications.</source>
+        <translation>Ahora mismo no tienes notificaciones.</translation>
+    </message>
+    <message>
+        <source>You didn&apos;t stream enough in %1</source>
+        <translation>No escuchaste lo suficiente en %1</translation>
+    </message>
+    <message>
+        <source>Discover</source>
+        <translation>Descubrir</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Biblioteca</translation>
+    </message>
+    <message>
+        <source>%1 left</source>
+        <translation>Quedan %1</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 de %2</translation>
+    </message>
+    <message>
+        <source>Albums, playlists and tracks you make available offline appear here.</source>
+        <translation>Aquí aparecen los álbumes, listas y canciones que hagas disponibles sin conexión.</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Todo</translation>
+    </message>
+    <message>
+        <source>Artists</source>
+        <translation>Artistas</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
+    <message>
+        <source>Clear recent searches</source>
+        <translation>Borrar búsquedas recientes</translation>
+    </message>
+    <message>
+        <source>Collaborative</source>
+        <translation>Colaborativa</translation>
+    </message>
+    <message>
+        <source>Delete removes a search from the list</source>
+        <translation>Supr quita una búsqueda de la lista</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Descripción</translation>
+    </message>
+    <message>
+        <source>Don't recommend this artist</source>
+        <translation>No recomendar este artista</translation>
+    </message>
+    <message>
+        <source>Don't recommend this track</source>
+        <translation>No recomendar esta canción</translation>
+    </message>
+    <message>
+        <source>Downloading “%1”…</source>
+        <translation>Descargando «%1»…</translation>
+    </message>
+    <message>
+        <source>Downloads</source>
+        <translation>Descargas</translation>
+    </message>
+    <message>
+        <source>Edit details</source>
+        <translation>Editar detalles</translation>
+    </message>
+    <message>
+        <source>Edit details…</source>
+        <translation>Editar detalles…</translation>
+    </message>
+    <message>
+        <source>Episode speed: %1</source>
+        <translation>Velocidad del episodio: %1</translation>
+    </message>
+    <message>
+        <source>Got it. We won't recommend this artist again</source>
+        <translation>Entendido. No volveremos a recomendar este artista</translation>
+    </message>
+    <message>
+        <source>Got it. We won't recommend this track again</source>
+        <translation>Entendido. No volveremos a recomendar esta canción</translation>
+    </message>
+    <message>
+        <source>Home holds no more pins</source>
+        <translation>Inicio no admite más elementos fijados</translation>
+    </message>
+    <message>
+        <source>Leave the group?</source>
+        <translation>¿Salir del grupo?</translation>
+    </message>
+    <message>
+        <source>Liked on %1</source>
+        <translation>Te gustó el %1</translation>
+    </message>
+    <message>
+        <source>Mark as played</source>
+        <translation>Marcar como escuchado</translation>
+    </message>
+    <message>
+        <source>Mark as unplayed</source>
+        <translation>Marcar como no escuchado</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nombre</translation>
+    </message>
+    <message>
+        <source>No results</source>
+        <translation>Sin resultados</translation>
+    </message>
+    <message>
+        <source>Nothing downloaded yet</source>
+        <translation>Aún no hay descargas</translation>
+    </message>
+    <message>
+        <source>Nothing saved yet</source>
+        <translation>Aún no has guardado nada.</translation>
+    </message>
+    <message>
+        <source>Offline music</source>
+        <translation>Música sin conexión</translation>
+    </message>
+    <message>
+        <source>Only the music kept offline plays.</source>
+        <translation>Solo suena la música guardada sin conexión.</translation>
+    </message>
+    <message>
+        <source>Pin to Home</source>
+        <translation>Fijar en Inicio</translation>
+    </message>
+    <message>
+        <source>Pinned</source>
+        <translation>Fijados</translation>
+    </message>
+    <message>
+        <source>Play here</source>
+        <translation>Reproducir aquí</translation>
+    </message>
+    <message>
+        <source>Played</source>
+        <translation>Escuchado</translation>
+    </message>
+    <message>
+        <source>Playing in another player</source>
+        <translation>Reproduciendo en otro reproductor</translation>
+    </message>
+    <message>
+        <source>Private</source>
+        <translation>Privada</translation>
+    </message>
+    <message>
+        <source>Recent searches</source>
+        <translation>Búsquedas recientes</translation>
+    </message>
+    <message>
+        <source>Recently picked</source>
+        <translation>Abiertos recientemente</translation>
+    </message>
+    <message>
+        <source>Remove from offline</source>
+        <translation>Quitar de sin conexión</translation>
+    </message>
+    <message>
+        <source>Remove from search history</source>
+        <translation>Quitar del historial de búsqueda</translation>
+    </message>
+    <message>
+        <source>Save as playlist</source>
+        <translation>Guardar como lista</translation>
+    </message>
+    <message>
+        <source>Saved as %1</source>
+        <translation>Guardada como %1</translation>
+    </message>
+    <message>
+        <source>Saving “%1” for offline…</source>
+        <translation>Guardando «%1» para escuchar sin conexión…</translation>
+    </message>
+    <message>
+        <source>Search Deezer</source>
+        <translation>Buscar en Deezer</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Mostrar</translation>
+    </message>
+    <message>
+        <source>Songs</source>
+        <translation>Canciones</translation>
+    </message>
+    <message>
+        <source>Track details</source>
+        <translation>Detalles de la canción</translation>
+    </message>
+    <message>
+        <source>Try again later.</source>
+        <translation>Inténtalo de nuevo más tarde.</translation>
+    </message>
+    <message>
+        <source>Unpin from Home</source>
+        <translation>Quitar de Inicio</translation>
+    </message>
+    <message>
+        <source>Waiting…</source>
+        <translation>En espera…</translation>
+    </message>
+    <message>
+        <source>Who's listening?</source>
+        <translation>¿Quién escucha?</translation>
+    </message>
+    <message>
+        <source>Could not switch to this profile. You are still in the previous one.</source>
+        <translation>No se pudo cambiar a este perfil. Sigues en el perfil de antes.</translation>
     </message>
 </context>
 <context>
@@ -1365,11 +1847,6 @@
         <translation>Caché de transmisión (MB), 0 = desactivado</translation>
     </message>
     <message>
-        <location filename="../src/settingsdialog.cpp" line="268"/>
-        <source>Caches decoded streams on disk to avoid re-downloading. Takes effect at the next launch.</source>
-        <translation>Almacena en caché las transmisiones decodificadas en el disco para evitar volver a descargarlas. Se aplica en el próximo inicio.</translation>
-    </message>
-    <message>
         <location filename="../src/settingsdialog.cpp" line="336"/>
         <source>Equalizer</source>
         <translation>Ecualizador</translation>
@@ -1520,9 +1997,177 @@
         <translation>No informar de mis reproducciones</translation>
     </message>
     <message>
-        <location filename="../src/settingsdialog.cpp" line="316"/>
-        <source>Purple Disc plays no ads. It reports your plays to Deezer as Deezer&apos;s own player does, which credits the artists. Turning this on stops that: artists get no credit for those plays, and it breaks Deezer&apos;s terms of use. Use at your own risk.</source>
-        <translation>Purple Disc no reproduce anuncios. Informa a Deezer de tus reproducciones como lo hace el reproductor de Deezer, lo que acredita a los artistas. Si activas esto, deja de hacerlo: los artistas no reciben crédito por esas reproducciones y se incumplen las condiciones de uso de Deezer. Bajo tu propia responsabilidad.</translation>
+        <source>Listening</source>
+        <translation>Escucha</translation>
+    </message>
+    <message>
+        <source>Private session</source>
+        <translation>Sesión privada</translation>
+    </message>
+    <message>
+        <source>Keep my newest liked tracks offline</source>
+        <translation>Guardar sin conexión mis últimas canciones favoritas</translation>
+    </message>
+    <message>
+        <source>Scrobbling</source>
+        <translation>Scrobbling</translation>
+    </message>
+    <message>
+        <source>User token</source>
+        <translation>Token de usuario</translation>
+    </message>
+    <message>
+        <source>Connected as %1</source>
+        <translation>Conectado como %1</translation>
+    </message>
+    <message>
+        <source>Disconnect</source>
+        <translation>Desconectar</translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation>Conectar</translation>
+    </message>
+    <message>
+        <source>That user token was not accepted.</source>
+        <translation>Ese token de usuario no se aceptó.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n track(s)</source>
+        <translation>
+            <numerusform>%n canción</numerusform>
+            <numerusform>%n canciones</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Open Deezer settings</source>
+        <translation>Abrir los ajustes de Deezer</translation>
+    </message>
+    <message>
+        <source>AI-generated music is excluded from Flow, mixes, and Deezer playlists.</source>
+        <translation>La música generada por IA queda fuera de Flow, los mixes y las playlists de Deezer.</translation>
+    </message>
+    <message>
+        <source>Hide AI-generated music from search results</source>
+        <translation>Ocultar la música generada por IA en los resultados de búsqueda</translation>
+    </message>
+    <message>
+        <source>Manage AI content</source>
+        <translation>Gestionar contenido de IA</translation>
+    </message>
+    <message>
+        <source>Account</source>
+        <translation>Cuenta</translation>
+    </message>
+    <message>
+        <source>Any age</source>
+        <translation>Sin límite</translation>
+    </message>
+    <message>
+        <source>Cache cleared</source>
+        <translation>Caché borrada</translation>
+    </message>
+    <message>
+        <source>Cache folder</source>
+        <translation>Carpeta de caché</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>Elegir…</translation>
+    </message>
+    <message>
+        <source>Clear cache</source>
+        <translation>Vaciar caché</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Oscuro</translation>
+    </message>
+    <message>
+        <source>Don't recommend explicit content</source>
+        <translation>No recomendar contenido explícito</translation>
+    </message>
+    <message>
+        <source>Downloads…</source>
+        <translation>Descargas…</translation>
+    </message>
+    <message>
+        <source>Explicit content</source>
+        <translation>Contenido explícito</translation>
+    </message>
+    <message>
+        <source>Hide explicit content</source>
+        <translation>Ocultar contenido explícito</translation>
+    </message>
+    <message>
+        <source>Keeps the streams you play on disk so they don't download again. A change applies at once.</source>
+        <translation>Guarda en el disco lo que escuchas para no volver a descargarlo. Los cambios se aplican al instante.</translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation>Idioma</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>Claro</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>Sin conexión</translation>
+    </message>
+    <message>
+        <source>Offline mode</source>
+        <translation>Modo sin conexión</translation>
+    </message>
+    <message>
+        <source>Offline music…</source>
+        <translation>Música sin conexión…</translation>
+    </message>
+    <message>
+        <source>One player at a time</source>
+        <translation>Un reproductor a la vez</translation>
+    </message>
+    <message>
+        <source>Remove unplayed tracks after</source>
+        <translation>Quitar canciones no reproducidas tras</translation>
+    </message>
+    <message>
+        <source>Show explicit content</source>
+        <translation>Mostrar contenido explícito</translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation>Sistema</translation>
+    </message>
+    <message>
+        <source>That folder can't be used for downloads. Choose another one.</source>
+        <translation>Esa carpeta no sirve para descargas. Elige otra.</translation>
+    </message>
+    <message>
+        <source>The language and theme change at the next start.</source>
+        <translation>El idioma y el tema cambiarán en el próximo inicio.</translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation>Tema</translation>
+    </message>
+    <message>
+        <source>Try again later.</source>
+        <translation>Inténtalo de nuevo más tarde.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n day(s)</source>
+        <translation>
+            <numerusform>%n día</numerusform>
+            <numerusform>%n días</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n second(s)</source>
+        <translation>
+            <numerusform>%n segundo</numerusform>
+            <numerusform>%n segundos</numerusform>
+        </translation>
     </message>
 </context>
 </TS>

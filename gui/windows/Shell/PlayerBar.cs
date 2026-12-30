@@ -3,6 +3,7 @@
 
 using System;
 using System.Linq;
+using System.Threading.Tasks;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -20,6 +21,8 @@ internal sealed class PlayerBar
     private readonly Button _artButton = new() { Style = Ui.Styles.SubtleFlush };
     internal readonly TextBlock _title = Ui.Text("", TextKind.Strong);
     private readonly Border _explicit = Ui.ExplicitChip();
+    // The private session's mark.
+    private readonly FontIcon _private = Ui.Icon(Icons.Private, IconSize.Small);
     internal readonly TextBlock _artistText = Ui.Text("", TextKind.SecondaryCaption);
     private readonly HyperlinkButton _artist;
     private readonly TextBlock _formatText = Ui.ChipText("");
@@ -123,7 +126,12 @@ internal sealed class PlayerBar
         };
         _title.FontSize = _elsewhereTitle.FontSize = Size.BarTitleFont;
         _artistText.FontSize = _elsewhereArtist.FontSize = Size.BarArtistFont;
-        var lines = Ui.Stack(0, Ui.Grid("auto *", 0, _explicit, title), _artist);
+        Ui.Name(_private, Loc.S("Private_Mark"));
+        _private.Margin = Pad.MarkEnd;
+        _private.VerticalAlignment = VerticalAlignment.Center;
+        RenderPrivate();
+        PlaybackOptions.Changed += RenderPrivate;
+        var lines = Ui.Stack(0, Ui.Grid("auto auto *", 0, _private, _explicit, title), _artist);
         lines.VerticalAlignment = VerticalAlignment.Center;
         // Like over the codec chip, centered beside the text.
         _formatButton.HorizontalAlignment = HorizontalAlignment.Center;
@@ -185,11 +193,11 @@ internal sealed class PlayerBar
         _connectFlyout.Opened += (_, _) => RefreshDevices();
         _connect = Ui.IconButton(Icons.Cast, "Tooltip_Connect", null);
         _connect.Flyout = _connectFlyout;
-        _volume = Ui.Slider(0, 100, Player.Volume * 100, "Tooltip_Volume", v => Player.SetVolume(v / 100));
+        _volume = VolumeSlider();
         _volume.Width = Size.VolumeSlider;
         _volume.SmallChange = Steps.Volume;
         _volume.LargeChange = Steps.VolumePage;
-        _flyoutVolume = Ui.Slider(0, 100, Player.Volume * 100, "Tooltip_Volume", v => Player.SetVolume(v / 100));
+        _flyoutVolume = VolumeSlider();
         _volumeFlyout = Ui.Flyout("Tooltip_Volume", _flyoutVolume);
         _volumeButton = Ui.IconButton(Icons.Volume, "Tooltip_Mute", OnVolumeButton);
         _volumeButton.Content = _volumeIcon;
@@ -244,8 +252,10 @@ internal sealed class PlayerBar
         Root.ColumnDefinitions[1].MinWidth = Size.BarCenterMin;
         Root.ColumnDefinitions[1].MaxWidth = Size.BarCenterMax;
         Root.Style = Ui.Styles.Bar;
-        Root.Background = _wash;
         Root.Padding = Pad.Bar;
+        var wash = new Border { Background = _wash, IsHitTestVisible = false, Margin = new Thickness(-Pad.Bar.Left, -Pad.Bar.Top, -Pad.Bar.Right, -Pad.Bar.Bottom) };
+        Grid.SetColumnSpan(wash, 3);
+        Root.Children.Insert(0, wash);
         ApplyWidth(_width);
         // The bar's own width grows with the minimums Balance sets: the space it is given decides,
         // its width class too.
@@ -280,7 +290,7 @@ internal sealed class PlayerBar
             if (id.Length == 0 || id == Player.Current?.Id) RenderLike();
         };
         // The heart and the artist link follow offline mode.
-        App.Offline.Changed += RenderNowPlaying;
+        App.Offline.ModeChanged += RenderNowPlaying; // the mode only: not every finished pin
         RenderTrack();
         RenderTransport();
         RenderVolume();
@@ -444,6 +454,20 @@ internal sealed class PlayerBar
         RenderFormat();
     }
 
+    // The player's own volume: its percent shows while dragged, and a double click goes back to
+    // 100% (the curve is cubic: 80% is already -6 dB).
+    private static Slider VolumeSlider()
+    {
+        var s = Ui.Slider(0, 100, Player.Volume * 100, "Tooltip_Volume", v => Player.SetVolume(v / 100));
+        s.ThumbToolTipValueConverter = new VolumePercent();
+        s.DoubleTapped += (_, e) =>
+        {
+            s.Value = 100;
+            e.Handled = true;
+        };
+        return s;
+    }
+
     private void RenderVolume()
     {
         double v = Player.Volume * 100;
@@ -489,6 +513,8 @@ internal sealed class PlayerBar
 
     // The format panel, each fact once (the engine's Details): the stream as it plays, what else
     // its decoder found or the preview, and the quality setting when a track plays below it.
+    private void RenderPrivate() => _private.Visibility = Ui.Show(PlaybackOptions.Private);
+
     private void FillFormat()
     {
         var d = DeezerCore.FormatDetails();
@@ -496,6 +522,7 @@ internal sealed class PlayerBar
         var parts = new System.Collections.Generic.List<string>();
         if (d.Detail.Length > 0) parts.Add(d.Detail);
         if (d.Preview) parts.Add(Loc.S("Preview_Badge"));
+        if (d.Output.Length > 0) parts.Add(Loc.S(d.Output == "exclusive" ? "Format_Exclusive" : "Format_Shared"));
         _formatDetail.Text = string.Join(" · ", parts);
         _formatDetail.Visibility = Ui.Show(parts.Count > 0);
         _formatSetting.Text = Loc.S("Settings_AudioQuality") + ": " + d.Setting;
@@ -670,7 +697,8 @@ internal sealed class PlayerBar
                 Toast.Info(Loc.Format("Tooltip_SpeedFormat", Episodes.SpeedText(Episodes.Speed)), "");
             }));
         if (Player.Current is { Id.Length: > 0 } t) Menus.Track(menu.Items, t, new TrackMenu(Bar: true));
-        Menus.Group(menu.Items, Menus.Item("Settings_SleepTimer", Icons.Sleep, () => _sleepFlyout.ShowAt(_more)));
+        Menus.Group(menu.Items, Menus.Item("Settings_SleepTimer", Icons.Sleep, () => _sleepFlyout.ShowAt(_more)),
+            Menus.CheckItem("Private_Title", Icons.Private, PlaybackOptions.Private, PlaybackOptions.SetPrivate));
     }
 
     // The last list shows at once; a fresh discovery replaces it.
@@ -705,9 +733,20 @@ internal sealed class PlayerBar
     private async void Connect(ConnectDevice d)
     {
         _connectFlyout.Hide();
-        Toast.Info(Loc.S("Connect_Title"), Loc.Format("Connect_ConnectingFormat", d.Name.Length > 0 ? d.Name : d.Addr), sticky: true);
-        bool ok = await Player.ConnectAsync(d);
-        Toast.Hide();
+        string name = d.Name.Length > 0 ? d.Name : d.Addr;
+        async Task<(bool Ok, bool NeedsPairing)> Try()
+        {
+            Toast.Info(Loc.S("Connect_Title"), Loc.Format("Connect_ConnectingFormat", name), sticky: true);
+            var r = await Player.ConnectAsync(d);
+            Toast.Hide();
+            return r;
+        }
+        var (ok, needsPairing) = await Try();
+        if (!ok && needsPairing)
+        {
+            if (!await Dialogs.Code(name, DeezerCore.Text("pairAsk"), DeezerCore.Text("pair"), DeezerCore.Text("pairWrong"), code => Player.PairAsync(d, code))) return;
+            (ok, _) = await Try();
+        }
         if (!ok) Toast.Error(Loc.S("Dialog_ConnectFailTitle"), Loc.S("Dialog_ConnectFailBody"));
     }
 
@@ -749,4 +788,13 @@ internal sealed class PlayerBar
             : s.EndOfTrack ? Loc.S("Sleep_EndOfTrackActive")
             : Loc.Format("Sleep_RemainingFormat", Fmt.Time(s.RemainingMs));
     }
+}
+
+// The volume slider's value while dragged, as a percent.
+internal sealed partial class VolumePercent : Microsoft.UI.Xaml.Data.IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, string language) =>
+        (value is double d ? d / 100 : 0).ToString("P0", Loc.Culture);
+
+    public object ConvertBack(object value, Type targetType, object parameter, string language) => throw new NotSupportedException();
 }

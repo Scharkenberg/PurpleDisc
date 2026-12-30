@@ -1,0 +1,1649 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Nav_Home" xml:space="preserve">
+    <value>Kreu</value>
+  </data>
+  <data name="Nav_Back" xml:space="preserve">
+    <value>Prapa</value>
+  </data>
+  <data name="Nav_Pane" xml:space="preserve">
+    <value>Navigimi</value>
+  </data>
+  <data name="Nav_LikedSongs" xml:space="preserve">
+    <value>Këngët e pëlqyera</value>
+  </data>
+  <data name="Nav_Flow" xml:space="preserve">
+    <value>Flow</value>
+  </data>
+  <data name="Nav_Charts" xml:space="preserve">
+    <value>Klasifikimet</value>
+  </data>
+  <data name="Nav_Podcasts" xml:space="preserve">
+    <value>Podkaste</value>
+  </data>
+  <data name="Nav_Search" xml:space="preserve">
+    <value>Kërko</value>
+  </data>
+  <data name="Nav_Settings" xml:space="preserve">
+    <value>Cilësimet</value>
+  </data>
+  <data name="Nav_Artist" xml:space="preserve">
+    <value>Artist</value>
+  </data>
+  <data name="Btn_Download" xml:space="preserve">
+    <value>Shkarko</value>
+  </data>
+  <data name="Btn_NewPlaylist" xml:space="preserve">
+    <value>Listë e re luajtjeje…</value>
+  </data>
+  <data name="Btn_Cancel" xml:space="preserve">
+    <value>Anulo</value>
+  </data>
+  <data name="Btn_OK" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="Btn_Delete" xml:space="preserve">
+    <value>Fshi</value>
+  </data>
+  <data name="Btn_LogInWithDeezer" xml:space="preserve">
+    <value>Vazhdo me Deezer</value>
+  </data>
+  <data name="Btn_EnterArlManually" xml:space="preserve">
+    <value>Përdor një token ARL</value>
+  </data>
+  <data name="Section_TopTracks" xml:space="preserve">
+    <value>Këngët kryesore</value>
+  </data>
+  <data name="Section_Albums" xml:space="preserve">
+    <value>Albume</value>
+  </data>
+  <data name="Section_Artists" xml:space="preserve">
+    <value>Artistë</value>
+  </data>
+  <data name="Section_Playlists" xml:space="preserve">
+    <value>Lista luajtjeje</value>
+  </data>
+  <data name="Section_YourPlaylists" xml:space="preserve">
+    <value>Listat tuaja të luajtjes</value>
+  </data>
+  <data name="Section_RelatedArtists" xml:space="preserve">
+    <value>Artistë të ngjashëm</value>
+  </data>
+  <data name="Search_Placeholder" xml:space="preserve">
+    <value>Kërko në Deezer…</value>
+  </data>
+  <data name="Search_TracksHeader" xml:space="preserve">
+    <value>Këngë</value>
+  </data>
+  <data name="Greeting_Morning" xml:space="preserve">
+    <value>Mirëmëngjes</value>
+  </data>
+  <data name="Greeting_Afternoon" xml:space="preserve">
+    <value>Mirëdita</value>
+  </data>
+  <data name="Greeting_Evening" xml:space="preserve">
+    <value>Mirëmbrëma</value>
+  </data>
+  <data name="Tooltip_Shuffle" xml:space="preserve">
+    <value>Përziej</value>
+  </data>
+  <data name="Tooltip_Previous" xml:space="preserve">
+    <value>E mëparshmja</value>
+  </data>
+  <data name="Tooltip_Next" xml:space="preserve">
+    <value>Tjetra</value>
+  </data>
+  <data name="Tooltip_RepeatOff" xml:space="preserve">
+    <value>Përsëritja joaktive</value>
+  </data>
+  <data name="Tooltip_RepeatAll" xml:space="preserve">
+    <value>Përsërit të gjitha</value>
+  </data>
+  <data name="Tooltip_RepeatOne" xml:space="preserve">
+    <value>Përsërit një</value>
+  </data>
+  <data name="Tooltip_Lyrics" xml:space="preserve">
+    <value>Teksti</value>
+  </data>
+  <data name="Tooltip_Connect" xml:space="preserve">
+    <value>Lidhu me një pajisje</value>
+  </data>
+  <data name="Tooltip_Explicit" xml:space="preserve">
+    <value>Përmbajtje eksplicite</value>
+  </data>
+  <data name="Menu_Like" xml:space="preserve">
+    <value>Pëlqej</value>
+  </data>
+  <data name="Menu_AddToPlaylist" xml:space="preserve">
+    <value>Shto në listë luajtjeje</value>
+  </data>
+  <data name="Menu_Delete" xml:space="preserve">
+    <value>Fshi…</value>
+  </data>
+  <data name="Status_LoggingIn" xml:space="preserve">
+    <value>Po hyni…</value>
+  </data>
+  <data name="Connect_Title" xml:space="preserve">
+    <value>Lidhu me një pajisje</value>
+  </data>
+  <data name="Connect_Searching" xml:space="preserve">
+    <value>Po kërkohen pajisje…</value>
+  </data>
+  <data name="Connect_ThisComputer" xml:space="preserve">
+    <value>Ky kompjuter</value>
+  </data>
+  <data name="Connect_LocalPlayback" xml:space="preserve">
+    <value>Luajtje lokale</value>
+  </data>
+  <data name="Connect_NoDevices" xml:space="preserve">
+    <value>Nuk u gjet asnjë pajisje tjetër në rrjetin tuaj.</value>
+  </data>
+  <data name="Connect_VersionFormat" xml:space="preserve">
+    <value>{0} · Purple Disc {1}</value>
+  </data>
+  <data name="Connect_PlayingOnFormat" xml:space="preserve">
+    <value>Po luhet në {0}</value>
+  </data>
+  <data name="ConnectType_Terminal" xml:space="preserve">
+    <value>Terminali</value>
+  </data>
+  <data name="ConnectType_Device" xml:space="preserve">
+    <value>Pajisja</value>
+  </data>
+  <data name="Lyrics_PlayPrompt" xml:space="preserve">
+    <value>Luani një këngë për të parë tekstin e saj.</value>
+  </data>
+  <data name="Lyrics_None" xml:space="preserve">
+    <value>Nuk ka tekst.</value>
+  </data>
+  <data name="Dialog_SignInTitle" xml:space="preserve">
+    <value>Hyr në Purple Disc</value>
+  </data>
+  <data name="Dialog_PasteArlPlaceholder" xml:space="preserve">
+    <value>Ngjitni ARL-në tuaj të Deezer</value>
+  </data>
+  <data name="Dialog_NewPlaylistTitle" xml:space="preserve">
+    <value>Listë e re luajtjeje</value>
+  </data>
+  <data name="Dialog_PlaylistNamePlaceholder" xml:space="preserve">
+    <value>Emri i listës së luajtjes</value>
+  </data>
+  <data name="Dialog_DeletePlaylistTitle" xml:space="preserve">
+    <value>Fshi listën e luajtjes</value>
+  </data>
+  <data name="Dialog_DeletePlaylistBodyFormat" xml:space="preserve">
+    <value>Të fshihet “{0}”? Ky veprim nuk mund të zhbëhet.</value>
+  </data>
+  <data name="Dialog_CreateFailTitle" xml:space="preserve">
+    <value>Lista e luajtjes nuk u krijua</value>
+  </data>
+  <data name="Dialog_CreateFailBody" xml:space="preserve">
+    <value>Deezer nuk e krijoi listën e luajtjes. Provoni përsëri</value>
+  </data>
+  <data name="Dialog_AddFailTitle" xml:space="preserve">
+    <value>Nuk u shtua në listën e luajtjes</value>
+  </data>
+  <data name="Dialog_AddFailBody" xml:space="preserve">
+    <value>Deezer nuk e shtoi këngën. Provoni përsëri</value>
+  </data>
+  <data name="Dialog_DeleteFailTitle" xml:space="preserve">
+    <value>Fshirja dështoi</value>
+  </data>
+  <data name="Dialog_DeleteFailBody" xml:space="preserve">
+    <value>Deezer nuk e fshiu listën e luajtjes. Provoni përsëri</value>
+  </data>
+  <data name="Dialog_ConnectFailTitle" xml:space="preserve">
+    <value>Lidhja dështoi</value>
+  </data>
+  <data name="Dialog_ConnectFailBody" xml:space="preserve">
+    <value>Pajisja nuk u përgjigj. Kontrolloni që është në të njëjtin rrjet</value>
+  </data>
+  <data name="NoInternet_Title" xml:space="preserve">
+    <value>Nuk ka lidhje me internetin</value>
+  </data>
+  <data name="NoInternet_Body" xml:space="preserve">
+    <value>Kontrolloni lidhjen dhe provoni përsëri.</value>
+  </data>
+  <data name="Action_Retry" xml:space="preserve">
+    <value>Provo përsëri</value>
+  </data>
+  <data name="Tray_Open" xml:space="preserve">
+    <value>Shfaq Purple Disc</value>
+  </data>
+  <data name="Tray_Quit" xml:space="preserve">
+    <value>Dil</value>
+  </data>
+  <data name="Settings_Title" xml:space="preserve">
+    <value>Cilësimet</value>
+  </data>
+  <data name="Settings_AudioQuality" xml:space="preserve">
+    <value>Cilësia e audios</value>
+  </data>
+  <data name="Quality_Normal" xml:space="preserve">
+    <value>Standarde (MP3, 128 kbps)</value>
+  </data>
+  <data name="Quality_High" xml:space="preserve">
+    <value>E lartë (MP3, 320 kbps)</value>
+  </data>
+  <data name="Quality_HiFi" xml:space="preserve">
+    <value>HiFi (FLAC)</value>
+  </data>
+  <data name="Settings_QualityWarnFormat" xml:space="preserve">
+    <value>Plani yt ({0}) mund të mos e përfshijë. Luhet më e mira në dispozicion.</value>
+  </data>
+  <data name="Settings_OutputDevice" xml:space="preserve">
+    <value>Pajisja dalëse</value>
+  </data>
+  <data name="Settings_SystemDefault" xml:space="preserve">
+    <value>Parazgjedhja e sistemit</value>
+  </data>
+  <data name="Settings_DeviceDefaultFormat" xml:space="preserve">
+    <value>{0} (parazgjedhur)</value>
+  </data>
+  <data name="Settings_NoOutputDevices" xml:space="preserve">
+    <value>Nuk ka pajisje dalëse</value>
+  </data>
+  <data name="Settings_GaplessPlayback" xml:space="preserve">
+    <value>Luajtje pa ndërprerje</value>
+  </data>
+  <data name="Settings_GaplessOn" xml:space="preserve">
+    <value>Luaj këngët njëra pas tjetrës pa heshtje</value>
+  </data>
+  <data name="Settings_GaplessOff" xml:space="preserve">
+    <value>Pauzë e shkurtër mes këngëve</value>
+  </data>
+  <data name="Settings_Crossfade" xml:space="preserve">
+    <value>Kalim i butë</value>
+  </data>
+  <data name="Common_Off" xml:space="preserve">
+    <value>Joaktive</value>
+  </data>
+  <data name="Settings_Equalizer" xml:space="preserve">
+    <value>Barazuesi</value>
+  </data>
+  <data name="Settings_EqualizerDesc" xml:space="preserve">
+    <value>Barazues me 10 breza, paraamplifikator dhe audio mono.</value>
+  </data>
+  <data name="Settings_SleepTimer" xml:space="preserve">
+    <value>Kohëmatësi i gjumit</value>
+  </data>
+  <data name="Settings_EndOfTrack" xml:space="preserve">
+    <value>Fundi i këngës</value>
+  </data>
+  <data name="Settings_VolumeNormalization" xml:space="preserve">
+    <value>Normalizimi i volumit</value>
+  </data>
+  <data name="Settings_BackgroundPlayback" xml:space="preserve">
+    <value>Luajtje në sfond</value>
+  </data>
+  <data name="Settings_TrayOn" xml:space="preserve">
+    <value>Mbyllja e dritares vazhdon luajtjen në zonën e njoftimeve</value>
+  </data>
+  <data name="Settings_TrayOff" xml:space="preserve">
+    <value>Mbyllja e dritares mbyll Purple Disc</value>
+  </data>
+  <data name="Settings_RemoteControl" xml:space="preserve">
+    <value>Kontroll në distancë</value>
+  </data>
+  <data name="Settings_RemoteDesc" xml:space="preserve">
+    <value>Kontrolloni luajtjen nga një pajisje tjetër në rrjetin tuaj.</value>
+  </data>
+  <data name="Settings_RemoteLanOn" xml:space="preserve">
+    <value>I arritshëm në rrjetin lokal</value>
+  </data>
+  <data name="Settings_AccessToken" xml:space="preserve">
+    <value>Token aksesi (opsional)</value>
+  </data>
+  <data name="Settings_UpdateCheckDesc" xml:space="preserve">
+    <value>Kontrolloni GitHub për një version më të ri.</value>
+  </data>
+  <data name="Settings_CheckForUpdates" xml:space="preserve">
+    <value>Kontrollo për përditësime</value>
+  </data>
+  <data name="Settings_Checking" xml:space="preserve">
+    <value>Po kontrollohet…</value>
+  </data>
+  <data name="Settings_UpdateAvailFormat" xml:space="preserve">
+    <value>Versioni {0} është i disponueshëm. Ju keni {1}.</value>
+  </data>
+  <data name="Settings_UpdateNow" xml:space="preserve">
+    <value>Përditëso tani</value>
+  </data>
+  <data name="Settings_UpdateDownloadingFormat" xml:space="preserve">
+    <value>Po shkarkohet versioni {0}… {1}%</value>
+  </data>
+  <data name="Settings_UpdateInstallingFormat" xml:space="preserve">
+    <value>Po instalohet versioni {0}. Purple Disc riniset vetë pas pak.</value>
+  </data>
+  <data name="Settings_UpdateInstallFail" xml:space="preserve">
+    <value>S'u shkarkua përditësimi. Merre nga faqja e versionit.</value>
+  </data>
+  <data name="Settings_UpdateFail" xml:space="preserve">
+    <value>Nuk u kontrollua për përditësime. Provoni më vonë.</value>
+  </data>
+  <data name="Settings_UpToDateFormat" xml:space="preserve">
+    <value>Jeni të përditësuar ({0}).</value>
+  </data>
+  <data name="Settings_Language" xml:space="preserve">
+    <value>Gjuha</value>
+  </data>
+  <data name="Settings_LanguageSystem" xml:space="preserve">
+    <value>Parazgjedhja e sistemit</value>
+  </data>
+  <data name="Settings_LanguageRestart" xml:space="preserve">
+    <value>Rinisni Purple Disc për të zbatuar gjuhën e re</value>
+  </data>
+  <data name="EQ_Preset" xml:space="preserve">
+    <value>Paracaktimi</value>
+  </data>
+  <data name="EQ_Custom" xml:space="preserve">
+    <value>E personalizuar</value>
+  </data>
+  <data name="EQ_Preamp" xml:space="preserve">
+    <value>Paraamplifikatori</value>
+  </data>
+  <data name="EQ_MonoAudio" xml:space="preserve">
+    <value>Audio mono</value>
+  </data>
+  <data name="PhoneRemote_Instructions" xml:space="preserve">
+    <value>Skanoni me telefonin tuaj (i njëjti Wi-Fi), pastaj shkruani kodin.</value>
+  </data>
+  <data name="About_Title" xml:space="preserve">
+    <value>Rreth Purple Disc</value>
+  </data>
+  <data name="About_Tagline" xml:space="preserve">
+    <value>Klient jozyrtar me burim të hapur për Deezer.</value>
+  </data>
+  <data name="About_Credits" xml:space="preserve">
+    <value>Nga Scharkenberg, bazuar në OpenDeezer nga Cycl0o0. Licencuar sipas AGPL-3.0.</value>
+  </data>
+  <data name="Tracks_One" xml:space="preserve">
+    <value>{0} këngë</value>
+  </data>
+  <data name="Tracks_Other" xml:space="preserve">
+    <value>{0} këngë</value>
+  </data>
+  <data name="Episodes_One" xml:space="preserve">
+    <value>{0} episod</value>
+  </data>
+  <data name="Episodes_Other" xml:space="preserve">
+    <value>{0} episode</value>
+  </data>
+  <data name="Fans_One" xml:space="preserve">
+    <value>{0} adhurues</value>
+  </data>
+  <data name="Fans_Other" xml:space="preserve">
+    <value>{0} adhurues</value>
+  </data>
+  <data name="Minutes_One" xml:space="preserve">
+    <value>{0} minutë</value>
+  </data>
+  <data name="Minutes_Other" xml:space="preserve">
+    <value>{0} minuta</value>
+  </data>
+  <data name="Seconds_One" xml:space="preserve">
+    <value>{0} sekondë</value>
+  </data>
+  <data name="Seconds_Other" xml:space="preserve">
+    <value>{0} sekonda</value>
+  </data>
+  <data name="Menu_Download" xml:space="preserve">
+    <value>Shkarko</value>
+  </data>
+  <data name="Menu_DownloadRequiresPremium" xml:space="preserve">
+    <value>Kërkon një plan me pagesë të Deezer</value>
+  </data>
+  <data name="Settings_DownloadFolder" xml:space="preserve">
+    <value>Dosja e shkarkimeve</value>
+  </data>
+  <data name="Btn_Browse" xml:space="preserve">
+    <value>Shfleto…</value>
+  </data>
+  <data name="Dialog_DownloadDoneTitle" xml:space="preserve">
+    <value>Shkarkimi përfundoi</value>
+  </data>
+  <data name="Dialog_DownloadDoneBodyFormat" xml:space="preserve">
+    <value>U ruajt në {0}</value>
+  </data>
+  <data name="Dialog_DownloadFailTitle" xml:space="preserve">
+    <value>Shkarkimi dështoi</value>
+  </data>
+  <data name="Dialog_DownloadFailBody" xml:space="preserve">
+    <value>Shkarkimi nuk përfundoi. Provoni përsëri</value>
+  </data>
+  <data name="Preview_Badge" xml:space="preserve">
+    <value>Pamje paraprake</value>
+  </data>
+  <data name="Settings_DisableAds" xml:space="preserve">
+    <value>Mos i raporto dëgjimet e mia</value>
+  </data>
+  <data name="Settings_DisableAdsDisclaimer" xml:space="preserve">
+    <value>Artistët nuk paguhen për këto dëgjime. Shkel kushtet e Deezer.</value>
+  </data>
+  <data name="Nav_Recent" xml:space="preserve">
+    <value>Të fundit</value>
+  </data>
+  <data name="Menu_StartRadio" xml:space="preserve">
+    <value>Nis radion</value>
+  </data>
+  <data name="Radio_SongHeader" xml:space="preserve">
+    <value>Radio e këngës</value>
+  </data>
+  <data name="Radio_ArtistHeader" xml:space="preserve">
+    <value>Radio e artistit</value>
+  </data>
+  <data name="Dialog_RadioFailTitle" xml:space="preserve">
+    <value>Radioja nuk u nis</value>
+  </data>
+  <data name="Dialog_RadioFailBody" xml:space="preserve">
+    <value>Deezer nuk ka radio për këtë. Provoni një këngë ose artist tjetër</value>
+  </data>
+  <data name="Section_RecentlyPlayed" xml:space="preserve">
+    <value>Luajtur së fundi</value>
+  </data>
+  <data name="Section_TopArtists" xml:space="preserve">
+    <value>Artistët kryesorë</value>
+  </data>
+  <data name="Plays_One" xml:space="preserve">
+    <value>{0} dëgjim</value>
+  </data>
+  <data name="Plays_Other" xml:space="preserve">
+    <value>{0} dëgjime</value>
+  </data>
+  <data name="Dialog_DownloadBatchDoneFormat" xml:space="preserve">
+    <value>{0} të ruajtura, {1} dështuan. U ruajtën në {2}</value>
+  </data>
+  <data name="Settings_StreamCache" xml:space="preserve">
+    <value>Memoria e përkohshme e transmetimit</value>
+  </data>
+  <data name="Tooltip_Queue" xml:space="preserve">
+    <value>Radha</value>
+  </data>
+  <data name="Queue_Title" xml:space="preserve">
+    <value>Radha</value>
+  </data>
+  <data name="Queue_Clear" xml:space="preserve">
+    <value>Pastro…</value>
+  </data>
+  <data name="Queue_Remove" xml:space="preserve">
+    <value>Hiq nga radha</value>
+  </data>
+  <data name="Menu_PlayNext" xml:space="preserve">
+    <value>Luaj më pas</value>
+  </data>
+  <data name="Menu_AddToQueue" xml:space="preserve">
+    <value>Shto në radhë</value>
+  </data>
+  <data name="Btn_Play" xml:space="preserve">
+    <value>Luaj</value>
+  </data>
+  <data name="Btn_ShufflePlay" xml:space="preserve">
+    <value>Përziej</value>
+  </data>
+  <data name="Connect_ConnectingFormat" xml:space="preserve">
+    <value>Po lidhet me {0}…</value>
+  </data>
+  <data name="Page_Error" xml:space="preserve">
+    <value>Kjo faqe nuk u ngarkua.</value>
+  </data>
+  <data name="Search_NoResultsFormat" xml:space="preserve">
+    <value>Nuk ka rezultate për “{0}”.</value>
+  </data>
+  <data name="Login_Expired" xml:space="preserve">
+    <value>Seanca juaj skadoi. Hyni përsëri.</value>
+  </data>
+  <data name="Login_ErrorTitle" xml:space="preserve">
+    <value>Hyrja dështoi</value>
+  </data>
+  <data name="Login_ErrorBody" xml:space="preserve">
+    <value>Deezer nuk e pranoi hyrjen. Provoni përsëri.</value>
+  </data>
+  <data name="Login_ArlInvalid" xml:space="preserve">
+    <value>Ky nuk është një token ARL i vlefshëm.</value>
+  </data>
+  <data name="Login_WebView2Missing" xml:space="preserve">
+    <value>Hyrja në web kërkon Microsoft Edge WebView2 Runtime. Instalojeni ose përdorni një token ARL.</value>
+  </data>
+  <data name="Error_EngineMissing" xml:space="preserve">
+    <value>libdeezercore.dll nuk u ngarkua. Riinstaloni Purple Disc.</value>
+  </data>
+  <data name="Error_NoAudio" xml:space="preserve">
+    <value>S'u gjet dalje audio. Lidh altoparlantë ose kufje.</value>
+  </data>
+  <data name="Account_Title" xml:space="preserve">
+    <value>Llogaria</value>
+  </data>
+  <data name="Account_Switch" xml:space="preserve">
+    <value>Ndërro llogarinë</value>
+  </data>
+  <data name="Account_SignOut" xml:space="preserve">
+    <value>Dil…</value>
+  </data>
+  <data name="Dialog_SignOutTitle" xml:space="preserve">
+    <value>Dil</value>
+  </data>
+  <data name="Account_SignOutConfirm" xml:space="preserve">
+    <value>Të dilet në këtë PC? Luajtja ndalon.</value>
+  </data>
+  <data name="Account_UnknownTier" xml:space="preserve">
+    <value>S'u ngarkua plani. Disa opsione mund të mos jenë të sakta ende.</value>
+  </data>
+  <data name="Playback_FailTitle" xml:space="preserve">
+    <value>Luajtja dështoi</value>
+  </data>
+  <data name="Playback_FailBody" xml:space="preserve">
+    <value>Kjo këngë nuk mund të luhej.</value>
+  </data>
+  <data name="Playback_Skipping" xml:space="preserve">
+    <value>Po kalohet te kënga tjetër</value>
+  </data>
+  <data name="Playback_StoppedBody" xml:space="preserve">
+    <value>Disa këngë radhazi nuk u luajtën. Luajtja u ndal</value>
+  </data>
+  <data name="Like_FailTitle" xml:space="preserve">
+    <value>Biblioteka juaj nuk u përditësua</value>
+  </data>
+  <data name="Like_FailBody" xml:space="preserve">
+    <value>Deezer nuk e pranoi ndryshimin. Provoni më vonë</value>
+  </data>
+  <data name="Menu_Unlike" xml:space="preserve">
+    <value>Hiq pëlqimin</value>
+  </data>
+  <data name="Tooltip_More" xml:space="preserve">
+    <value>Më shumë</value>
+  </data>
+  <data name="Tooltip_Volume" xml:space="preserve">
+    <value>Volumi</value>
+  </data>
+  <data name="Tooltip_Seek" xml:space="preserve">
+    <value>Zhvendos</value>
+  </data>
+  <data name="Settings_GroupPlayback" xml:space="preserve">
+    <value>Luajtja</value>
+  </data>
+  <data name="Settings_GroupApp" xml:space="preserve">
+    <value>Aplikacioni</value>
+  </data>
+  <data name="Btn_RestartNow" xml:space="preserve">
+    <value>Rinis tani</value>
+  </data>
+  <data name="Btn_Generate" xml:space="preserve">
+    <value>Gjenero</value>
+  </data>
+  <data name="Settings_RemoteLanCaption" xml:space="preserve">
+    <value>Pa token, çdo pajisje e lidhur me llogarinë tuaj Deezer mund të kontrollojë luajtjen.</value>
+  </data>
+  <data name="Tray_HintTitle" xml:space="preserve">
+    <value>Purple Disc është ende në punë</value>
+  </data>
+  <data name="Tray_HintBody" xml:space="preserve">
+    <value>Muzika vazhdon të luhet. Hapni ose mbyllni Purple Disc nga ikona në zonën e njoftimeve.</value>
+  </data>
+  <data name="Sleep_RemainingFormat" xml:space="preserve">
+    <value>Pauzohet pas {0}</value>
+  </data>
+  <data name="Sleep_EndOfTrackActive" xml:space="preserve">
+    <value>Pauzohet kur mbaron kjo këngë</value>
+  </data>
+  <data name="Sleep_Inactive" xml:space="preserve">
+    <value>Kohëmatësi i gjumit është joaktiv.</value>
+  </data>
+  <data name="Error_Unhandled" xml:space="preserve">
+    <value>Diçka shkoi keq</value>
+  </data>
+  <data name="Search_ShowAllFormat" xml:space="preserve">
+    <value>Shfaq të gjitha ({0})</value>
+  </data>
+  <data name="Duration_HoursMinutesFormat" xml:space="preserve">
+    <value>{0} orë {1} min</value>
+  </data>
+  <data name="Tooltip_NowPlaying" xml:space="preserve">
+    <value>Po luhet tani</value>
+  </data>
+  <data name="Menu_GoToArtist" xml:space="preserve">
+    <value>Shko te artisti</value>
+  </data>
+  <data name="Menu_RemoveFromPlaylist" xml:space="preserve">
+    <value>Hiq nga kjo listë luajtjeje</value>
+  </data>
+  <data name="Playlist_RemoveFailBody" xml:space="preserve">
+    <value>Deezer nuk e hoqi këngën. Provoni përsëri</value>
+  </data>
+  <data name="Login_Busy" xml:space="preserve">
+    <value>Një hyrje është tashmë në proces</value>
+  </data>
+  <data name="Account_FreePlan" xml:space="preserve">
+    <value>Falas · 128 kbps</value>
+  </data>
+  <data name="Btn_SignIn" xml:space="preserve">
+    <value>Hyr</value>
+  </data>
+  <data name="EQ_Reset" xml:space="preserve">
+    <value>Rivendos</value>
+  </data>
+  <data name="Kind_Album" xml:space="preserve">
+    <value>Album</value>
+  </data>
+  <data name="Kind_Playlist" xml:space="preserve">
+    <value>Listë luajtjeje</value>
+  </data>
+  <data name="Kind_Podcast" xml:space="preserve">
+    <value>Podkast</value>
+  </data>
+  <data name="Nav_GroupDiscover" xml:space="preserve">
+    <value>Zbulo</value>
+  </data>
+  <data name="Nav_GroupLibrary" xml:space="preserve">
+    <value>Biblioteka</value>
+  </data>
+  <data name="Search_FilterAll" xml:space="preserve">
+    <value>Të gjitha</value>
+  </data>
+  <data name="Search_TitleFormat" xml:space="preserve">
+    <value>Rezultatet për “{0}”</value>
+  </data>
+  <data name="Settings_GroupAbout" xml:space="preserve">
+    <value>Rreth</value>
+  </data>
+  <data name="Settings_RequirePairing" xml:space="preserve">
+    <value>Kërko çiftim</value>
+  </data>
+  <data name="Settings_RequirePairingLine" xml:space="preserve">
+    <value>Pajisjet e tjera kanë nevojë për një kod për ta kontrolluar këtë. Kur është joaktive, mund ta bëjë kushdo në rrjetin tuaj që e di ID-në tuaj të përdoruesit në Deezer.</value>
+  </data>
+  <data name="Settings_PairDevice" xml:space="preserve">
+    <value>Çifto një pajisje</value>
+  </data>
+  <data name="Settings_PhoneRemote" xml:space="preserve">
+    <value>Telekomanda e telefonit</value>
+  </data>
+  <data name="Tooltip_Mute" xml:space="preserve">
+    <value>Hesht</value>
+  </data>
+  <data name="Tooltip_Unmute" xml:space="preserve">
+    <value>Aktivizo zërin</value>
+  </data>
+  <data name="Tooltip_Play" xml:space="preserve">
+    <value>Luaj</value>
+  </data>
+  <data name="Tooltip_Pause" xml:space="preserve">
+    <value>Pauzë</value>
+  </data>
+  <data name="Tooltip_ShuffleOn" xml:space="preserve">
+    <value>Përzierja aktive</value>
+  </data>
+  <data name="Tooltip_ShuffleOff" xml:space="preserve">
+    <value>Përzierja joaktive</value>
+  </data>
+  <data name="Action_ShowAll" xml:space="preserve">
+    <value>Shfaq të gjitha</value>
+  </data>
+  <data name="Column_Title" xml:space="preserve">
+    <value>Titulli</value>
+  </data>
+  <data name="Column_Album" xml:space="preserve">
+    <value>Album</value>
+  </data>
+  <data name="Column_Duration" xml:space="preserve">
+    <value>Kohëzgjatja</value>
+  </data>
+  <data name="Section_Popular" xml:space="preserve">
+    <value>Popullore</value>
+  </data>
+  <data name="Menu_NewPlaylist" xml:space="preserve">
+    <value>Listë e re luajtjeje…</value>
+  </data>
+  <data name="Empty_Liked" xml:space="preserve">
+    <value>Ende nuk ka këngë të pëlqyera</value>
+  </data>
+  <data name="Empty_Playlist" xml:space="preserve">
+    <value>Kjo listë luajtjeje është bosh</value>
+  </data>
+  <data name="Empty_Playlists" xml:space="preserve">
+    <value>Ende nuk ka lista luajtjeje</value>
+  </data>
+  <data name="Empty_Recent" xml:space="preserve">
+    <value>Ende nuk është luajtur asgjë</value>
+  </data>
+  <data name="Empty_Queue" xml:space="preserve">
+    <value>Asgjë në radhë</value>
+  </data>
+  <data name="Empty_Tracks" xml:space="preserve">
+    <value>Nuk ka këngë këtu</value>
+  </data>
+  <data name="Empty_Home" xml:space="preserve">
+    <value>Ende asgjë për të shfaqur</value>
+  </data>
+  <data name="Empty_Charts" xml:space="preserve">
+    <value>Klasifikimet nuk janë të disponueshme tani</value>
+  </data>
+  <data name="Empty_Artist" xml:space="preserve">
+    <value>Nuk u gjet asgjë për këtë artist</value>
+  </data>
+  <data name="Queue_LeftFormat" xml:space="preserve">
+    <value>{0} të mbetura</value>
+    <comment>Queue header: time left from the playing track to the end, e.g. 47 min left.</comment>
+  </data>
+  <data name="Nav_Track" xml:space="preserve">
+    <value>Këngë</value>
+  </data>
+  <data name="Section_Details" xml:space="preserve">
+    <value>Detajet</value>
+  </data>
+  <data name="Section_Credits" xml:space="preserve">
+    <value>Meritat</value>
+  </data>
+  <data name="Track_Artists" xml:space="preserve">
+    <value>Artistë</value>
+  </data>
+  <data name="Track_Album" xml:space="preserve">
+    <value>Album</value>
+  </data>
+  <data name="Track_Released" xml:space="preserve">
+    <value>Publikuar</value>
+  </data>
+  <data name="Track_Number" xml:space="preserve">
+    <value>Këngë</value>
+  </data>
+  <data name="Track_NumberFormat" xml:space="preserve">
+    <value>{0} nga {1}</value>
+  </data>
+  <data name="Track_Disc" xml:space="preserve">
+    <value>Disku</value>
+  </data>
+  <data name="Track_Length" xml:space="preserve">
+    <value>Gjatësia</value>
+  </data>
+  <data name="Track_Genre" xml:space="preserve">
+    <value>Zhanri</value>
+  </data>
+  <data name="Track_Label" xml:space="preserve">
+    <value>Shtëpia diskografike</value>
+  </data>
+  <data name="Track_Bpm" xml:space="preserve">
+    <value>BPM</value>
+  </data>
+  <data name="Track_Isrc" xml:space="preserve">
+    <value>ISRC</value>
+  </data>
+  <data name="Track_Copyright" xml:space="preserve">
+    <value>Të drejtat e autorit</value>
+  </data>
+  <data name="Menu_TrackDetails" xml:space="preserve">
+    <value>Detajet e këngës</value>
+  </data>
+  <data name="Bar_NothingPlaying" xml:space="preserve">
+    <value>Asgjë nuk po luhet</value>
+  </data>
+  <data name="Tooltip_PlayHere" xml:space="preserve">
+    <value>Luaj këtu</value>
+  </data>
+  <data name="Tooltip_PlayingElsewhere" xml:space="preserve">
+    <value>Po luhet në një luajtës tjetër</value>
+  </data>
+  <data name="Settings_GroupStorage" xml:space="preserve">
+    <value>Hapësira ruajtëse</value>
+  </data>
+  <data name="Settings_CacheFolder" xml:space="preserve">
+    <value>Dosja e memories së përkohshme</value>
+  </data>
+  <data name="Settings_ClearCache" xml:space="preserve">
+    <value>Pastro memorien e përkohshme</value>
+  </data>
+  <data name="Settings_ClearCacheConfirm" xml:space="preserve">
+    <value>Të pastrohet memoria e transmetimit? Muzika jashtë linje mbetet.</value>
+  </data>
+  <data name="Btn_Clear" xml:space="preserve">
+    <value>Pastro</value>
+  </data>
+  <data name="Settings_ClearCacheOffline" xml:space="preserve">
+    <value>Hiq edhe muzikën jashtë linje</value>
+  </data>
+  <data name="Settings_CacheUsedFormat" xml:space="preserve">
+    <value>{0} të përdorura</value>
+  </data>
+  <data name="Settings_CacheUsedOfflineFormat" xml:space="preserve">
+    <value>{0} të përdorura, {1} jashtë linje</value>
+  </data>
+  <data name="Size_MbFormat" xml:space="preserve">
+    <value>{0} MB</value>
+  </data>
+  <data name="Size_GbFormat" xml:space="preserve">
+    <value>{0} GB</value>
+  </data>
+  <data name="Settings_CacheAge" xml:space="preserve">
+    <value>Mbaj këngët e paluajtura</value>
+  </data>
+  <data name="Settings_CacheAgeDesc" xml:space="preserve">
+    <value>Këngët në memorien e përkohshme që nuk janë luajtur për kaq kohë hiqen. Muzika jashtë linje mbetet.</value>
+  </data>
+  <data name="Settings_CacheAge_0" xml:space="preserve">
+    <value>Përgjithmonë</value>
+  </data>
+  <data name="Settings_CacheAge_7" xml:space="preserve">
+    <value>1 javë</value>
+  </data>
+  <data name="Settings_CacheAge_30" xml:space="preserve">
+    <value>1 muaj</value>
+  </data>
+  <data name="Settings_CacheAge_90" xml:space="preserve">
+    <value>3 muaj</value>
+  </data>
+  <data name="Settings_CacheAge_180" xml:space="preserve">
+    <value>6 muaj</value>
+  </data>
+  <data name="Settings_CacheAge_365" xml:space="preserve">
+    <value>1 vit</value>
+  </data>
+  <data name="Days_One" xml:space="preserve">
+    <value>{0} ditë</value>
+  </data>
+  <data name="Days_Other" xml:space="preserve">
+    <value>{0} ditë</value>
+  </data>
+  <data name="Error_FolderRefused" xml:space="preserve">
+    <value>Kjo dosje nuk mund të përdoret. Zgjidhni një tjetër</value>
+  </data>
+  <data name="Error_StorageFailed" xml:space="preserve">
+    <value>Veprimi dështoi. Provoni përsëri</value>
+  </data>
+  <data name="Settings_CacheFolderConfirm" xml:space="preserve">
+    <value>Këngët e ruajtura në dosjen e vjetër hiqen.</value>
+  </data>
+  <data name="Btn_Change" xml:space="preserve">
+    <value>Ndrysho</value>
+  </data>
+  <data name="Nav_Offline" xml:space="preserve">
+    <value>Jashtë linje</value>
+  </data>
+  <data name="Offline_Available" xml:space="preserve">
+    <value>E disponueshme jashtë linje</value>
+  </data>
+  <data name="Offline_ProgressFormat" xml:space="preserve">
+    <value>{0} nga {1}</value>
+  </data>
+  <data name="Offline_Songs" xml:space="preserve">
+    <value>Këngë</value>
+  </data>
+  <data name="Offline_Mode" xml:space="preserve">
+    <value>Modaliteti jashtë linje</value>
+  </data>
+  <data name="Offline_YoureOffline" xml:space="preserve">
+    <value>Jeni jashtë linje</value>
+  </data>
+  <data name="Offline_YoureOfflineBody" xml:space="preserve">
+    <value>Po luhet muzika juaj jashtë linje. Provoni përsëri të hyni kur të jeni sërish në linjë.</value>
+  </data>
+  <data name="Offline_Empty" xml:space="preserve">
+    <value>Albumet, listat e luajtjes dhe këngët që i bëni të disponueshme jashtë linje shfaqen këtu.</value>
+  </data>
+  <data name="Offline_Remove" xml:space="preserve">
+    <value>Hiq nga muzika jashtë linje</value>
+  </data>
+  <data name="Offline_FetchStopped" xml:space="preserve">
+    <value>Muzika jashtë linje nuk u mor</value>
+  </data>
+  <data name="Offline_FailTitle" xml:space="preserve">
+    <value>Muzika jashtë linje nuk u ndryshua</value>
+  </data>
+  <data name="Settings_SingleDevice" xml:space="preserve">
+    <value>Një luajtës në të njëjtën kohë</value>
+  </data>
+  <data name="Settings_SingleDeviceOn" xml:space="preserve">
+    <value>Vetëm një luajtës i llogarisë luan njëherësh.</value>
+  </data>
+  <data name="Settings_SingleDeviceOff" xml:space="preserve">
+    <value>Luan krahas luajtësve të tjerë të llogarisë suaj</value>
+  </data>
+  <data name="Settings_AfterSearch" xml:space="preserve">
+    <value>Pas një kënge nga kërkimi</value>
+  </data>
+  <data name="Settings_AfterSearchDesc" xml:space="preserve">
+    <value>Çfarë luhet pasi mbaron një këngë që zgjodhët nga rezultatet e kërkimit</value>
+  </data>
+  <data name="Settings_AfterSearchResults" xml:space="preserve">
+    <value>Rezultatet e mëtejshme</value>
+  </data>
+  <data name="Settings_AfterSearchNone" xml:space="preserve">
+    <value>Asgjë</value>
+  </data>
+  <data name="Settings_AfterSearchRadio" xml:space="preserve">
+    <value>Radio nga ajo këngë</value>
+  </data>
+  <data name="Login_ExpiredTitle" xml:space="preserve">
+    <value>Seanca skadoi</value>
+  </data>
+  <data name="Login_SignInAgain" xml:space="preserve">
+    <value>Hyr përsëri</value>
+  </data>
+  <data name="Offline_ExpiredBody" xml:space="preserve">
+    <value>Deezer e mbylli seancën tuaj. Muzika juaj jashtë linje luhet ende; hyni përsëri për pjesën tjetër.</value>
+  </data>
+  <data name="Queue_TrackAdded" xml:space="preserve">
+    <value>Kënga u shtua në radhë</value>
+  </data>
+  <data name="Queue_TrackNext" xml:space="preserve">
+    <value>Kjo këngë do të luhet më pas</value>
+  </data>
+  <data name="Queue_AlbumAdded" xml:space="preserve">
+    <value>Albumi u shtua në radhë</value>
+  </data>
+  <data name="Queue_AlbumNext" xml:space="preserve">
+    <value>Ky album do të luhet më pas</value>
+  </data>
+  <data name="Queue_PlaylistAdded" xml:space="preserve">
+    <value>Lista e luajtjes u shtua në radhë</value>
+  </data>
+  <data name="Queue_PlaylistNext" xml:space="preserve">
+    <value>Kjo listë luajtjeje do të luhet më pas</value>
+  </data>
+  <data name="Queue_PodcastNext" xml:space="preserve">
+    <value>Ky podkast do të luhet më pas</value>
+  </data>
+  <data name="Queue_PodcastAdded" xml:space="preserve">
+    <value>Podkasti u shtua në radhë</value>
+  </data>
+  <data name="Queue_AddFailed" xml:space="preserve">
+    <value>Nuk u shtua në radhë</value>
+  </data>
+  <data name="Queue_ClearTitle" xml:space="preserve">
+    <value>Të pastrohet radha?</value>
+  </data>
+  <data name="Queue_ClearBody" xml:space="preserve">
+    <value>Kjo do të pastrojë të gjitha këngët në vazhdim nga radha juaj.</value>
+  </data>
+  <data name="Queue_ClearAll" xml:space="preserve">
+    <value>Pastro</value>
+  </data>
+  <data name="Btn_Open" xml:space="preserve">
+    <value>Hap</value>
+  </data>
+  <data name="Btn_OpenQueue" xml:space="preserve">
+    <value>Hap radhën</value>
+  </data>
+  <data name="Btn_Close" xml:space="preserve">
+    <value>Mbyll</value>
+  </data>
+  <data name="Episode_MarkPlayed" xml:space="preserve">
+    <value>Shëno si të luajtur</value>
+  </data>
+  <data name="Episode_MarkUnplayed" xml:space="preserve">
+    <value>Shëno si të paluajtur</value>
+  </data>
+  <data name="Episode_LearnMore" xml:space="preserve">
+    <value>Mësoni më shumë…</value>
+  </data>
+  <data name="Episode_MarkFailTitle" xml:space="preserve">
+    <value>Episodi nuk u ndryshua</value>
+  </data>
+  <data name="Episode_MarkFailBody" xml:space="preserve">
+    <value>Deezer nuk e pranoi ndryshimin. Provoni përsëri</value>
+  </data>
+  <data name="Menu_CopyLink" xml:space="preserve">
+    <value>Kopjo lidhjen</value>
+  </data>
+  <data name="Tooltip_Speed" xml:space="preserve">
+    <value>Shpejtësia e luajtjes</value>
+  </data>
+  <data name="Tooltip_SpeedFormat" xml:space="preserve">
+    <value>Shpejtësia e luajtjes: {0}</value>
+  </data>
+  <data name="Sleep_Set" xml:space="preserve">
+    <value>Kohëmatësi u caktua</value>
+  </data>
+  <data name="Sleep_Off" xml:space="preserve">
+    <value>Kohëmatësi joaktiv</value>
+  </data>
+  <data name="Sleep_EndOfEpisode" xml:space="preserve">
+    <value>Fundi i episodit</value>
+  </data>
+  <data name="Sleep_TurnOff" xml:space="preserve">
+    <value>Çaktivizo</value>
+  </data>
+  <data name="Offline_Shuffle" xml:space="preserve">
+    <value>Përziej muzikën jashtë linje</value>
+  </data>
+  <data name="Offline_StorageFormat" xml:space="preserve">
+    <value>{0} në këtë PC</value>
+  </data>
+  <data name="Offline_StorageUnknown" xml:space="preserve">
+    <value>… MB</value>
+  </data>
+  <data name="Offline_FailedFormat" xml:space="preserve">
+    <value>{0} nuk është plotësisht i disponueshëm jashtë linje</value>
+  </data>
+  <data name="Offline_FailedTracksFormat" xml:space="preserve">
+    <value>Këngë që nuk janë të disponueshme jashtë linje: {0}</value>
+  </data>
+  <data name="List_Sort" xml:space="preserve">
+    <value>Rendit</value>
+  </data>
+  <data name="List_Search" xml:space="preserve">
+    <value>Kërko në këtë listë</value>
+  </data>
+  <data name="List_NoMatch" xml:space="preserve">
+    <value>Asgjë nuk përputhet me kërkimin tuaj.</value>
+  </data>
+  <data name="Sort_Default" xml:space="preserve">
+    <value>Renditja e parazgjedhur</value>
+  </data>
+  <data name="Sort_Added" xml:space="preserve">
+    <value>Shtuar së fundi</value>
+  </data>
+  <data name="Sort_TitleAz" xml:space="preserve">
+    <value>Titulli A–Z</value>
+  </data>
+  <data name="Sort_ArtistAz" xml:space="preserve">
+    <value>Artisti A–Z</value>
+  </data>
+  <data name="Sort_AlbumAz" xml:space="preserve">
+    <value>Albumi A–Z</value>
+  </data>
+  <data name="Sort_NameAz" xml:space="preserve">
+    <value>Emri A–Z</value>
+  </data>
+  <data name="Filter_All" xml:space="preserve">
+    <value>Të gjitha</value>
+  </data>
+  <data name="Filter_ByYou" xml:space="preserve">
+    <value>Nga ju</value>
+  </data>
+  <data name="Filter_ByOthers" xml:space="preserve">
+    <value>Nga të tjerët</value>
+  </data>
+  <data name="Nav_Favorites" xml:space="preserve">
+    <value>Të preferuarat</value>
+  </data>
+  <data name="Empty_Favorites" xml:space="preserve">
+    <value>Ende s'ka gjë. Përdor zemrën te një album, artist ose podkast.</value>
+  </data>
+  <data name="Menu_AddFavorite" xml:space="preserve">
+    <value>Shto te të preferuarat</value>
+  </data>
+  <data name="Menu_RemoveFavorite" xml:space="preserve">
+    <value>Hiq nga të preferuarat</value>
+  </data>
+  <data name="Menu_SaveAsPlaylist" xml:space="preserve">
+    <value>Ruaj si listë luajtjeje…</value>
+  </data>
+  <data name="Playlist_Edit" xml:space="preserve">
+    <value>Modifiko listën e luajtjes…</value>
+  </data>
+  <data name="Playlist_EditFailTitle" xml:space="preserve">
+    <value>Lista e luajtjes nuk u modifikua</value>
+  </data>
+  <data name="Dialog_EditPlaylistTitle" xml:space="preserve">
+    <value>Modifiko listën e luajtjes</value>
+  </data>
+  <data name="Playlist_Title" xml:space="preserve">
+    <value>Titulli</value>
+  </data>
+  <data name="Playlist_Description" xml:space="preserve">
+    <value>Përshkrimi</value>
+  </data>
+  <data name="Playlist_Private" xml:space="preserve">
+    <value>Private</value>
+  </data>
+  <data name="Playlist_Collaborative" xml:space="preserve">
+    <value>Bashkëpunuese</value>
+  </data>
+  <data name="Btn_Save" xml:space="preserve">
+    <value>Ruaj</value>
+  </data>
+  <data name="Dialog_SaveAsPlaylistTitle" xml:space="preserve">
+    <value>Ruaj si listë luajtjeje</value>
+  </data>
+  <data name="Dialog_SavedAsPlaylistFormat" xml:space="preserve">
+    <value>U ruajt si “{0}”</value>
+  </data>
+  <data name="Error_Generic" xml:space="preserve">
+    <value>Ndodhi një gabim</value>
+  </data>
+  <data name="Link_Copied_track" xml:space="preserve">
+    <value>Lidhja e kësaj kënge u kopjua</value>
+  </data>
+  <data name="Link_Copied_album" xml:space="preserve">
+    <value>Lidhja e këtij albumi u kopjua</value>
+  </data>
+  <data name="Link_Copied_playlist" xml:space="preserve">
+    <value>Lidhja e kësaj liste luajtjeje u kopjua</value>
+  </data>
+  <data name="Link_Copied_artist" xml:space="preserve">
+    <value>Lidhja e këtij artisti u kopjua</value>
+  </data>
+  <data name="Link_Copied_show" xml:space="preserve">
+    <value>Lidhja e këtij podkasti u kopjua</value>
+  </data>
+  <data name="Link_Copied_episode" xml:space="preserve">
+    <value>Lidhja e këtij episodi u kopjua</value>
+  </data>
+  <data name="Ban_Track" xml:space="preserve">
+    <value>Mos e rekomando këtë këngë</value>
+  </data>
+  <data name="Ban_Artist" xml:space="preserve">
+    <value>Mos e rekomando këtë artist</value>
+  </data>
+  <data name="Ban_Done_track" xml:space="preserve">
+    <value>Në rregull. Nuk do ta rekomandojmë më këtë këngë</value>
+  </data>
+  <data name="Ban_Done_artist" xml:space="preserve">
+    <value>Në rregull. Nuk do ta rekomandojmë më këtë artist</value>
+  </data>
+  <data name="Credit_Author" xml:space="preserve">
+    <value>Autori</value>
+  </data>
+  <data name="Credit_Composer" xml:space="preserve">
+    <value>Kompozitori</value>
+  </data>
+  <data name="Credit_Other" xml:space="preserve">
+    <value>Kontribues të tjerë</value>
+  </data>
+  <data name="Search_TopResult" xml:space="preserve">
+    <value>Rezultati kryesor</value>
+  </data>
+  <data name="Kind_Track" xml:space="preserve">
+    <value>Këngë</value>
+  </data>
+  <data name="Kind_Artist" xml:space="preserve">
+    <value>Artist</value>
+  </data>
+  <data name="Kind_Episode" xml:space="preserve">
+    <value>Episod</value>
+  </data>
+  <data name="Search_ClearRecent" xml:space="preserve">
+    <value>Pastro kërkimet e fundit…</value>
+  </data>
+  <data name="Dialog_ClearRecentTitle" xml:space="preserve">
+    <value>Pastro kërkimet e fundit</value>
+  </data>
+  <data name="Search_ClearRecentBody" xml:space="preserve">
+    <value>Kërkimet tuaja të fundit do të pastrohen.</value>
+  </data>
+  <data name="Search_RecentCleared" xml:space="preserve">
+    <value>Kërkimet e fundit u pastruan</value>
+  </data>
+  <data name="Account_ManagePlan" xml:space="preserve">
+    <value>Menaxho planin tim</value>
+  </data>
+  <data name="Settings_Explicit" xml:space="preserve">
+    <value>Përmbajtje eksplicite</value>
+  </data>
+  <data name="Explicit_Display" xml:space="preserve">
+    <value>Shfaq përmbajtjen eksplicite</value>
+  </data>
+  <data name="Explicit_NoRecommendation" xml:space="preserve">
+    <value>Mos rekomando përmbajtje eksplicite</value>
+  </data>
+  <data name="Explicit_Hide" xml:space="preserve">
+    <value>Fshih përmbajtjen eksplicite</value>
+  </data>
+  <data name="Settings_Theme" xml:space="preserve">
+    <value>Tema</value>
+  </data>
+  <data name="Settings_ThemeSystem" xml:space="preserve">
+    <value>Njësoj si Windows</value>
+  </data>
+  <data name="Settings_ThemeLight" xml:space="preserve">
+    <value>E çelët</value>
+  </data>
+  <data name="Settings_ThemeDark" xml:space="preserve">
+    <value>E errët</value>
+  </data>
+  <data name="Lyrics_Translation" xml:space="preserve">
+    <value>Përkthimi</value>
+  </data>
+  <data name="EQ_Refused" xml:space="preserve">
+    <value>Barazuesi nuk e pranoi atë ndryshim</value>
+  </data>
+  <data name="Settings_DeviceRefused" xml:space="preserve">
+    <value>Ajo pajisje dalëse nuk mund të përdorej</value>
+  </data>
+  <data name="Section_TopAlbums" xml:space="preserve">
+    <value>Albumet kryesore</value>
+  </data>
+  <data name="Section_Pinned" xml:space="preserve">
+    <value>E fiksuar</value>
+  </data>
+  <data name="Pin_Add" xml:space="preserve">
+    <value>Fikso te Kreu</value>
+  </data>
+  <data name="Pin_Remove" xml:space="preserve">
+    <value>Hiq fiksimin nga Kreu</value>
+  </data>
+  <data name="Pin_Added" xml:space="preserve">
+    <value>U fiksua te Kreu</value>
+  </data>
+  <data name="Pin_Removed" xml:space="preserve">
+    <value>U hoq fiksimi nga Kreu</value>
+  </data>
+  <data name="Pin_Full" xml:space="preserve">
+    <value>Kreu është plot. Hiqni fiksimin e diçkaje më parë</value>
+  </data>
+  <data name="Track_Unavailable" xml:space="preserve">
+    <value>Nuk është i disponueshëm në Deezer</value>
+  </data>
+  <data name="Menu_GoToAlbum" xml:space="preserve">
+    <value>Shko te albumi</value>
+  </data>
+  <data name="Charts_AllGenres" xml:space="preserve">
+    <value>Të gjitha zhanret</value>
+  </data>
+  <data name="Charts_Genre" xml:space="preserve">
+    <value>Zhanri</value>
+  </data>
+  <data name="Menu_On" xml:space="preserve">
+    <value>Aktive</value>
+  </data>
+  <data name="Menu_Off" xml:space="preserve">
+    <value>Joaktive</value>
+  </data>
+  <data name="Downloads_Header" xml:space="preserve">
+    <value>Shkarkon në dosjen</value>
+  </data>
+  <data name="Download_Waiting" xml:space="preserve">
+    <value>Në pritje…</value>
+  </data>
+  <data name="Download_Running" xml:space="preserve">
+    <value>Po shkarkohet…</value>
+  </data>
+  <data name="Download_CanceledFormat" xml:space="preserve">
+    <value>Shkarkimi i {0} u anulua</value>
+  </data>
+  <data name="Menu_Share" xml:space="preserve">
+    <value>Ndaj…</value>
+  </data>
+  <data name="Settings_SystemAccent" xml:space="preserve">
+    <value>Ngjyra e theksit</value>
+  </data>
+  <data name="Settings_SystemAccentOn" xml:space="preserve">
+    <value>Ngjyra e theksit e Windows (nga nisja e ardhshme)</value>
+  </data>
+  <data name="Settings_SystemAccentOff" xml:space="preserve">
+    <value>Vjollcë Purple Disc</value>
+  </data>
+  <data name="Nav_Radio" xml:space="preserve">
+    <value>Radio drejtpërdrejt</value>
+  </data>
+  <data name="Radio_Live" xml:space="preserve">
+    <value>DREJTPËRDREJT</value>
+  </data>
+  <data name="Radio_Reconnecting" xml:space="preserve">
+    <value>Po rilidhet…</value>
+  </data>
+  <data name="Radio_Favorites" xml:space="preserve">
+    <value>Stacionet e preferuara</value>
+  </data>
+  <data name="Section_Stations" xml:space="preserve">
+    <value>Stacionet</value>
+  </data>
+  <data name="Empty_Radio" xml:space="preserve">
+    <value>Nuk ka stacione këtu tani.</value>
+  </data>
+  <data name="Radio_Unplayable" xml:space="preserve">
+    <value>Ky stacion nuk mund të luhet.</value>
+  </data>
+  <data name="Link_Copied_livestream" xml:space="preserve">
+    <value>Lidhja e stacionit u kopjua.</value>
+  </data>
+  <data name="Radio_Play" xml:space="preserve">
+    <value>Luaj stacionin</value>
+  </data>
+  <data name="Private_Title" xml:space="preserve">
+    <value>Seancë private</value>
+  </data>
+  <data name="Private_Desc" xml:space="preserve">
+    <value>Asgjë s'ruhet: pa historik, dëgjime, scrobble ose kërkime.</value>
+  </data>
+  <data name="Private_Mark" xml:space="preserve">
+    <value>Seancë private: asgjë nuk regjistrohet</value>
+  </data>
+  <data name="Stats_Title" xml:space="preserve">
+    <value>Statistikat</value>
+  </data>
+  <data name="Stats_Period4w" xml:space="preserve">
+    <value>4 javët e fundit</value>
+  </data>
+  <data name="Stats_Period6m" xml:space="preserve">
+    <value>6 muajt e fundit</value>
+  </data>
+  <data name="Stats_PeriodYear" xml:space="preserve">
+    <value>Këtë vit</value>
+  </data>
+  <data name="Stats_PeriodAll" xml:space="preserve">
+    <value>Gjithë kohës</value>
+  </data>
+  <data name="Stats_Time" xml:space="preserve">
+    <value>Koha e dëgjimit</value>
+  </data>
+  <data name="Stats_TopAlbums" xml:space="preserve">
+    <value>Albumet kryesore</value>
+  </data>
+  <data name="Stats_ByWeekday" xml:space="preserve">
+    <value>Sipas ditës së javës</value>
+  </data>
+  <data name="Stats_ByHour" xml:space="preserve">
+    <value>Sipas orës së ditës</value>
+  </data>
+  <data name="Sort_Length" xml:space="preserve">
+    <value>Gjatësia</value>
+  </data>
+  <data name="Smart_Title" xml:space="preserve">
+    <value>Mbaj jashtë linje këngët e mia më të reja të pëlqyera</value>
+  </data>
+  <data name="Smart_Desc" xml:space="preserve">
+    <value>Këngët e pëlqyera rishtazi mbahen jashtë linje; më të vjetrat lënë vend.</value>
+  </data>
+  <data name="Smart_Collection" xml:space="preserve">
+    <value>Këngët e pëlqyera (inteligjente)</value>
+  </data>
+  <data name="Exclusive_Title" xml:space="preserve">
+    <value>Modaliteti ekskluziv</value>
+  </data>
+  <data name="Exclusive_Desc" xml:space="preserve">
+    <value>Aplikacionet e tjera heshtin; volumi i sistemit anashkalohet.</value>
+  </data>
+  <data name="Format_Exclusive" xml:space="preserve">
+    <value>Ekskluzive</value>
+  </data>
+  <data name="Format_Shared" xml:space="preserve">
+    <value>E ndarë</value>
+  </data>
+  <data name="Settings_GroupListening" xml:space="preserve">
+    <value>Dëgjimi</value>
+  </data>
+  <data name="Scrobble_Title" xml:space="preserve">
+    <value>Scrobbling</value>
+  </data>
+  <data name="Scrobble_TokenField" xml:space="preserve">
+    <value>Token përdoruesi</value>
+  </data>
+  <data name="Scrobble_Connect" xml:space="preserve">
+    <value>Lidhu</value>
+  </data>
+  <data name="Scrobble_Disconnect" xml:space="preserve">
+    <value>Shkëputu</value>
+  </data>
+  <data name="Scrobble_ConnectedAsFormat" xml:space="preserve">
+    <value>I lidhur si {0}</value>
+  </data>
+  <data name="Quick_Normalize" xml:space="preserve">
+    <value>Normalizo</value>
+  </data>
+  <data name="Recap_Title" xml:space="preserve">
+    <value>Viti im në Deezer</value>
+  </data>
+  <data name="Recap_Banner" xml:space="preserve">
+    <value>Jeni kureshtarë të dini cilat nga të preferuarat tuaja janë në përmbledhje?</value>
+  </data>
+  <data name="Recap_Open" xml:space="preserve">
+    <value>Hap</value>
+  </data>
+  <data name="Recap_EntryTitleFormat" xml:space="preserve">
+    <value>Viti im në Deezer {0}</value>
+  </data>
+  <data name="Recap_EntryText" xml:space="preserve">
+    <value>Zhytuni në momentet tuaja më të mira</value>
+  </data>
+  <data name="Scrobble_BadToken" xml:space="preserve">
+    <value>Ai token përdoruesi nuk u pranua.</value>
+  </data>
+  <data name="Stats_Empty" xml:space="preserve">
+    <value>Luani diçka dhe statistikat tuaja do të shfaqen këtu.</value>
+  </data>
+  <data name="Exclusive_Shared" xml:space="preserve">
+    <value>Modaliteti ekskluziv s'ofrohet: luhet në modalitet të përbashkët.</value>
+  </data>
+  <data name="Recap_Failed" xml:space="preserve">
+    <value>Viti im në Deezer nuk u ngarkua.</value>
+  </data>
+  <data name="List_NoMatchFormat" xml:space="preserve">
+    <value>Asgjë nuk përputhet me "{0}".</value>
+  </data>
+  <data name="List_Clear" xml:space="preserve">
+    <value>Pastro</value>
+  </data>
+  <data name="Smart_ProgressFormat" xml:space="preserve">
+    <value>{0} nga {1}</value>
+  </data>
+  <data name="Scrobble_LastFMLine" xml:space="preserve">
+    <value>Last.fm: lidheni te llogaria juaj Deezer; Deezer regjistron atje çfarë dëgjoni këtu.</value>
+  </data>
+  <data name="Scrobble_OpenDeezer" xml:space="preserve">
+    <value>Hap cilësimet e Deezer</value>
+  </data>
+  <data name="Month_UnlockedFormat" xml:space="preserve">
+    <value>Përmbledhja e {0} u hap!</value>
+  </data>
+  <data name="Month_Banner" xml:space="preserve">
+    <value>Zbuloni përmbledhjen tuaj të plotë</value>
+  </data>
+  <data name="Inbox_Title" xml:space="preserve">
+    <value>Njoftimet</value>
+  </data>
+  <data name="Inbox_Empty" xml:space="preserve">
+    <value>Aktualisht nuk keni njoftime.</value>
+  </data>
+  <data name="Inbox_NewFormat" xml:space="preserve">
+    <value>Njoftime të reja: {0}</value>
+  </data>
+  <data name="Quiz_Title" xml:space="preserve">
+    <value>Kuize muzikore</value>
+  </data>
+  <data name="Quiz_Text" xml:space="preserve">
+    <value>Provoni njohuritë tuaja muzikore!</value>
+  </data>
+  <data name="Quiz_Playlist" xml:space="preserve">
+    <value>Nisni një kuiz muzikor</value>
+  </data>
+  <data name="AiPlaylist_Title" xml:space="preserve">
+    <value>Playlist me AI</value>
+  </data>
+  <data name="AiPlaylist_Text" xml:space="preserve">
+    <value>Krijoni një playlist me fjalë</value>
+  </data>
+  <data name="Web_None" xml:space="preserve">
+    <value>Nuk është i disponueshëm tani.</value>
+  </data>
+  <data name="Section_NewReleases" xml:space="preserve">
+    <value>Publikime të reja</value>
+  </data>
+  <data name="Section_AlbumVersions" xml:space="preserve">
+    <value>Versione të tjera</value>
+  </data>
+  <data name="Section_Biography" xml:space="preserve">
+    <value>Biografia</value>
+  </data>
+  <data name="Section_Concerts" xml:space="preserve">
+    <value>Koncertet</value>
+  </data>
+  <data name="Ai_Filter" xml:space="preserve">
+    <value>Fshihni muzikën e krijuar me AI nga rezultatet e kërkimit</value>
+  </data>
+  <data name="Ai_FilterText" xml:space="preserve">
+    <value>Muzika e krijuar me AI përjashtohet nga Flow, mikset dhe playlistet e Deezer.</value>
+  </data>
+  <data name="Report_Title" xml:space="preserve">
+    <value>Raportoni një problem</value>
+  </data>
+  <data name="Report_Sent" xml:space="preserve">
+    <value>Faleminderit për komentin!</value>
+  </data>
+  <data name="Flow_Tune" xml:space="preserve">
+    <value>Përshtatni këtë Flow</value>
+  </data>
+  <data name="Flow_TuneTextFormat" xml:space="preserve">
+    <value>Zgjidhni zhanret për Flow {0}</value>
+  </data>
+  <data name="Btn_Reset" xml:space="preserve">
+    <value>Rivendos</value>
+  </data>
+  <data name="Together_Title" xml:space="preserve">
+    <value>Music Together</value>
+  </data>
+  <data name="Together_Create" xml:space="preserve">
+    <value>Krijoni një grup</value>
+  </data>
+  <data name="Together_Join" xml:space="preserve">
+    <value>Bashkohuni me grupin</value>
+  </data>
+  <data name="Together_JoinHint" xml:space="preserve">
+    <value>Lidhja e një grupi</value>
+  </data>
+  <data name="Together_Invite" xml:space="preserve">
+    <value>Ftoni miqtë</value>
+  </data>
+  <data name="Together_Leave" xml:space="preserve">
+    <value>Largohuni nga grupi</value>
+  </data>
+  <data name="Together_Mix" xml:space="preserve">
+    <value>Miksi i grupit</value>
+  </data>
+  <data name="Together_Playlist" xml:space="preserve">
+    <value>Playlisti i grupit</value>
+  </data>
+  <data name="Together_Refresh" xml:space="preserve">
+    <value>Mix i ri</value>
+  </data>
+  <data name="Together_Waiting" xml:space="preserve">
+    <value>Miksi i grupit vjen sapo të bashkohet një mik.</value>
+  </data>
+  <data name="Together_Empty" xml:space="preserve">
+    <value>Krijoni grupin tuaj të parë</value>
+  </data>
+  <data name="Recap_Stories" xml:space="preserve">
+    <value>Përmbledhjet e mia në Deezer</value>
+  </data>
+  <data name="Track_LikedOnFormat" xml:space="preserve">
+    <value>Pëlqyer më {0}</value>
+  </data>
+  <data name="PhoneRemote_StartFailed" xml:space="preserve">
+    <value>Telekomanda me telefon nuk u nis</value>
+  </data>
+  <data name="PhoneRemote_StartFailedBody" xml:space="preserve">
+    <value>Adresa mund të përdoret nga një aplikacion tjetër.</value>
+  </data>
+  <data name="Search_QueryRemoved" xml:space="preserve">
+    <value>U hoq nga historiku i kërkimit</value>
+  </data>
+  <data name="Settings_Autoplay" xml:space="preserve">
+    <value>Luaj automatikisht</value>
+  </data>
+  <data name="Settings_AutoplayDesc" xml:space="preserve">
+    <value>Kur mbaron muzika juaj, vazhdojnë këngë të ngjashme</value>
+  </data>
+  <data name="Playlist_Import" xml:space="preserve">
+    <value>Importo listë luajtjeje</value>
+  </data>
+  <data name="Playlist_Importing" xml:space="preserve">
+    <value>Po importohet…</value>
+  </data>
+  <data name="Playlist_ImportMissing" xml:space="preserve">
+    <value>Nuk u gjetën në Deezer:</value>
+  </data>
+  <data name="Playlist_ImportFailed" xml:space="preserve">
+    <value>Asgjë nga ky skedar nuk u gjet në Deezer.</value>
+  </data>
+  <data name="Playlist_Cleanup" xml:space="preserve">
+    <value>Pastro</value>
+  </data>
+  <data name="Playlist_CleanupNothing" xml:space="preserve">
+    <value>Nuk ka asgjë për të pastruar.</value>
+  </data>
+  <data name="History_Export" xml:space="preserve">
+    <value>Eksporto historikun</value>
+  </data>
+  <data name="Playlist_Imported_One" xml:space="preserve">
+    <value>{0} këngë u importua</value>
+  </data>
+  <data name="Playlist_Imported_Other" xml:space="preserve">
+    <value>{0} këngë u importuan</value>
+  </data>
+  <data name="Cleanup_Duplicates_One" xml:space="preserve">
+    <value>{0} dublikatë</value>
+  </data>
+  <data name="Cleanup_Duplicates_Other" xml:space="preserve">
+    <value>{0} dublikata</value>
+  </data>
+  <data name="Cleanup_Unavailable_One" xml:space="preserve">
+    <value>{0} këngë nuk është më e disponueshme</value>
+  </data>
+  <data name="Cleanup_Unavailable_Other" xml:space="preserve">
+    <value>{0} këngë nuk janë më të disponueshme</value>
+  </data>
+  <data name="Cleanup_Removed_One" xml:space="preserve">
+    <value>{0} këngë u hoq</value>
+  </data>
+  <data name="Cleanup_Removed_Other" xml:space="preserve">
+    <value>{0} këngë u hoqën</value>
+  </data>
+  <data name="Btn_Remove" xml:space="preserve">
+    <value>Hiq</value>
+  </data>
+  <data name="Profile_Who" xml:space="preserve">
+    <value>Kush po dëgjon?</value>
+  </data>
+  <data name="Profile_Current" xml:space="preserve">
+    <value>Po dëgjon tani</value>
+  </data>
+  <data name="Profile_Failed" xml:space="preserve">
+    <value>Nuk u kalua dot në këtë profil. Mbetesh në profilin e mëparshëm.</value>
+  </data>
+</root>

@@ -82,6 +82,14 @@ struct Track: Decodable, Hashable, Identifiable {
     var isLive = false
     var station = ""
     var reconnecting = false
+    var albumId: String?
+    /// A podcast episode adapted to a track (it has a speed, no like).
+    var isEpisode = false
+    /// The list a queue row was played from (Deezer's listen log), kept by the engine with the row.
+    var ctxType = ""
+    var ctxId = ""
+    /// When a liked or playlist track was added (unix s), 0 when unknown.
+    var addedAt: Int64 = 0
 
     /// Manual constructor (e.g. adapting a podcast `Episode` to a `Track` for
     /// the player queue) — the engine only ever adapts episodes client-side.
@@ -116,10 +124,15 @@ struct Track: Decodable, Hashable, Identifiable {
         isLive = c.first(["live"], default: false)
         station = c.first(["station"], default: "")
         reconnecting = c.first(["reconnecting"], default: false)
+        albumId = c.firstOpt(["albumId", "AlbumID"])
+        isEpisode = c.first(["kind"], default: "") == "episode"
+        ctxType = c.first(["ctxType"], default: "")
+        ctxId = c.first(["ctxId"], default: "")
+        addedAt = c.first(["addedAt"], default: Int64(0))
     }
 
-    /// The kind the engine's rules and calls take: "live" a station, else "track".
-    var kind: String { isLive ? "live" : "track" }
+    /// The kind the engine's rules and calls take: "live" a station, "episode", else "track".
+    var kind: String { isLive ? "live" : isEpisode ? "episode" : "track" }
 
     /// Line two of a playing item: a station's song artist and the station (just the artist
     /// when the title already is the station), else the artist.
@@ -142,6 +155,14 @@ struct Album: Decodable, Hashable, Identifiable {
     let artists: [Artist]
     let artworkUrl: String
     var artistLine: String { artists.map(\.name).joined(separator: ", ") }
+
+    /// An album known by its id and name only (a Stats row): its page reads the rest.
+    init(id: String, name: String, artworkUrl: String) {
+        self.id = id
+        self.name = name
+        self.artists = []
+        self.artworkUrl = artworkUrl
+    }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: AnyCodingKey.self)
@@ -177,7 +198,9 @@ struct Playlist: Decodable, Hashable, Identifiable {
 
 // MARK: - Response wrappers
 
-struct TracksResponse: Decodable { let tracks: [Track] }
+/// A tracks reply; an album's or playlist's also names its title, picture and owner.
+struct TracksResponse: Decodable { let tracks: [Track]; var title: String? = nil; var picture: String? = nil; var owner: String? = nil }
+struct AlbumsResponse: Decodable { let albums: [Album]? }
 struct PlaylistsResponse: Decodable { let playlists: [Playlist] }
 struct ErrorResponse: Decodable { let error: String }
 struct CreatedPlaylist: Decodable { let id: String }
@@ -202,6 +225,10 @@ struct ChartsResponse: Decodable {
     let playlists: [Playlist]
 }
 
+/// A charts genre; "0" is all genres.
+struct Genre: Decodable, Hashable, Identifiable { let id: String; let name: String }
+struct GenresResponse: Decodable { let genres: [Genre] }
+
 // ArtistProfile: {artist, top, albums, related}.
 struct ArtistProfilePage: Decodable {
     let artist: ArtistInfo
@@ -214,12 +241,31 @@ struct ArtistProfilePage: Decodable {
 struct LyricLine: Decodable, Hashable {
     let timeMs: Int64
     let text: String
+    /// The line spelled in Latin letters when it is in another script.
+    let latin: String?
 }
 
+/// A failure or a refusal decodes as the error's kind (engine.ErrorKind) with no lines; source is
+/// "lrclib" for the engine's second source.
 struct Lyrics: Decodable {
-    let plain: String
-    let synced: [LyricLine]
+    var plain = ""
+    var synced: [LyricLine] = []
+    var source = ""
+    var kind = ""
+    /// Each line of plain in Latin letters ("" for one in them already); empty when none is.
+    var plainLatin: [String] = []
     var isSynced: Bool { !synced.isEmpty }
+
+    enum CodingKeys: String, CodingKey { case plain, synced, source, kind, plainLatin }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        plain = try c.decodeIfPresent(String.self, forKey: .plain) ?? ""
+        synced = try c.decodeIfPresent([LyricLine].self, forKey: .synced) ?? []
+        source = try c.decodeIfPresent(String.self, forKey: .source) ?? ""
+        kind = try c.decodeIfPresent(String.self, forKey: .kind) ?? ""
+        plainLatin = try c.decodeIfPresent([String].self, forKey: .plainLatin) ?? []
+    }
 }
 
 // Podcasts (documented lowercase wire contract, same keys as pdmobile/corelib).
@@ -232,10 +278,100 @@ struct Podcast: Decodable, Hashable, Identifiable {
 }
 struct PodcastsResponse: Decodable { let podcasts: [Podcast] }
 
-/// A search's top result (BestResultJSON): type "Track", "Album", "Artist", "Playlist" or "Podcast".
+/// An item a search, the search history or Home's pins name: type "Track", "Album", "Artist",
+/// "Playlist" or "Podcast".
 struct SearchItem: Decodable, Hashable {
     let type: String
     let id: String
+    var title: String? = nil
+    var subtitle: String? = nil
+    var picture: String? = nil
+}
+
+/// A track's details (TrackInfoJSON); fields Deezer does not give are absent.
+struct TrackInfo: Decodable {
+    struct Credit: Decodable, Hashable { let id: String; let name: String; var role: String? = nil }
+    struct AlbumInfo: Decodable { var id: String? = nil; var title: String? = nil; var releaseDate: String? = nil; var label: String? = nil; var genres: [String]? = nil }
+    struct Contributor: Decodable, Hashable { let roleKey: String; let names: [String] }
+    let id: String
+    let title: String
+    var version: String? = nil
+    var artists: [Credit]? = nil
+    var album: AlbumInfo? = nil
+    var trackNumber: Int? = nil
+    var diskNumber: Int? = nil
+    var durationMs: Int64? = nil
+    var releaseDate: String? = nil
+    var bpm: Double? = nil
+    var isrc: String? = nil
+    var copyright: String? = nil
+    var contributors: [Contributor]? = nil
+    /// The engine's lines: loudness and ReplayGain, and for the playing track the player's volume.
+    var loudnessLine: String? = nil
+    var volumeLine: String? = nil
+}
+
+/// An episode's bookmark: where it was left (seconds) and whether it was heard.
+struct Bookmark: Hashable { let offsetSec: Int64; let heard: Bool }
+
+/// A pinned album or playlist, or the single-track pins (kind "track", id "").
+struct OfflineCollection: Decodable, Hashable, Identifiable {
+    let kind: String
+    let id: String
+    var title: String? = nil
+    var cover: String? = nil
+    var trackCount: Int? = nil
+    var fetched: Int? = nil
+    var bytes: Int64? = nil
+    var key: String { kind + ":" + id }
+}
+
+/// An offline fetch: running, or stopped with its reason.
+struct OfflineJob: Decodable, Hashable {
+    let kind: String
+    let id: String
+    var done: Int? = nil
+    var total: Int? = nil
+    var failed: Int? = nil
+    var error: String? = nil
+}
+
+/// A download job (DownloadJobsJSON): state "queued", "running", "done", "failed" or "canceled".
+struct DownloadJob: Decodable, Hashable, Identifiable {
+    let id: Int64
+    var kind: String? = nil
+    var title: String? = nil
+    let state: String
+    var done: Int? = nil
+    var total: Int? = nil
+    var saved: Int? = nil
+    var failed: Int? = nil
+    var error: String? = nil
+    var path: String? = nil
+    var dir: String? = nil
+    var active: Bool { state == "queued" || state == "running" }
+}
+
+/// What another session of the account plays (ElsewhereJSON); no track for an unnamed one.
+struct Elsewhere: Decodable, Equatable {
+    var track: Track? = nil
+    var untilMs: Int64 = 0
+}
+
+/// The queue of the Purple Disc host that plays a track (TakeOverJSON).
+struct TakeOver: Decodable {
+    let tracks: [Track]
+    var index: Int? = nil
+    var positionMs: Int64? = nil
+    var shuffle: Bool? = nil
+    var `repeat`: String? = nil
+}
+
+/// The account's explicit-content level and the levels it may choose.
+struct ExplicitSetting: Decodable, Equatable {
+    let level: String
+    var available: [String]? = nil
+    var canEdit: Bool? = nil
 }
 
 struct Episode: Decodable, Hashable, Identifiable {
@@ -251,6 +387,15 @@ struct Episode: Decodable, Hashable, Identifiable {
 struct EpisodesResponse: Decodable { let episodes: [Episode] }
 
 // Account (DZAccountJSON — tagged lowerCamelCase).
+/// A member of the Family plan (ProfilesJSON). `picture` is "" when the member has none.
+struct FamilyProfile: Decodable, Identifiable, Sendable {
+    let userId: String
+    let name: String
+    let picture: String
+    let current: Bool
+    var id: String { userId }
+}
+
 struct Account: Decodable {
     let userId: String
     let name: String
@@ -377,17 +522,19 @@ struct HistoryEntry: Decodable, Hashable, Identifiable {
     }
 }
 
-// Aggregated listening stats (PdmobileHistoryStatsJSON — tagged lowerCamelCase).
+// The stats' rows (PdmobileStatsJSON — tagged lowerCamelCase).
 struct HistoryTrackStat: Decodable, Hashable, Identifiable {
     let trackId: String
     let title: String
     let artist: String
     let plays: Int
     let totalSec: Int64
-    var id: String { trackId }
+    let album: String?
+    /// The track id, or artist and title for an entry without one (the engine groups those so).
+    var id: String { trackId.isEmpty ? "\(artist)\u{0}\(title)" : trackId }
 
     var asTrack: Track {
-        Track(id: trackId, name: title, durationMs: 0, artistLine: artist)
+        Track(id: trackId, name: title, durationMs: 0, artistLine: artist, albumName: album ?? "")
     }
 }
 
@@ -395,13 +542,119 @@ struct HistoryArtistStat: Decodable, Hashable, Identifiable {
     let artist: String
     let plays: Int
     let totalSec: Int64
+    let pictureUrl: String?
     var id: String { artist }
 }
 
-struct HistoryStats: Decodable {
-    let topTracks: [HistoryTrackStat]
-    let topArtists: [HistoryArtistStat]
-    let totalSeconds: Int64
+struct HistoryAlbumStat: Decodable, Hashable, Identifiable {
+    let album: String
+    let albumId: String?
+    let artist: String
+    let artworkUrl: String?
+    let plays: Int
+    var id: String { album + "\u{1}" + artist }
+}
+
+/// The listening stats over a period (PdmobileStatsJSON): weekdays Monday first and hours count
+/// song plays.
+struct ListeningStats: Decodable {
+    let seconds: Int64
+    let tracks: [HistoryTrackStat]
+    let artists: [HistoryArtistStat]
+    let albums: [HistoryAlbumStat]
+    let weekdays: [Int]
+    let hours: [Int]
+
+    static let empty = ListeningStats(seconds: 0, tracks: [], artists: [], albums: [], weekdays: Array(repeating: 0, count: 7), hours: Array(repeating: 0, count: 24))
+}
+
+/// ListenBrainz's settings row: name the connected account (none while not connected); error its
+/// last refusal; lastfm the Deezer page where the account connects Last.fm.
+struct Scrobbling: Decodable {
+    var name: String?
+    var error: String?
+    var lastfm: String?
+}
+
+// MARK: - Discover
+
+/// A month of My Deezer Month; its story opens once available.
+struct MonthRecap: Decodable, Hashable {
+    let year: Int
+    let month: Int
+    let available: Bool
+    let seen: Bool
+    let message: String?
+    let picture: String?
+    /// The web page's id for the month.
+    var key: String { "\(year)-\(month)" }
+}
+
+/// An entry of the notification center; kind and itemId name what it opens.
+struct InboxItem: Decodable, Hashable, Identifiable {
+    let id: String
+    let title: String
+    let subtitle: String?
+    let footer: String?
+    let picture: String?
+    let kind: String?
+    let itemId: String?
+    let date: String
+    let read: Bool
+}
+
+/// The notification center, newest first, and how many came since the last look.
+struct Inbox: Decodable {
+    let items: [InboxItem]
+    let unseen: Int
+
+    enum CodingKeys: String, CodingKey { case items, unseen }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        items = try c.decodeIfPresent([InboxItem].self, forKey: .items) ?? []
+        unseen = try c.decode(Int.self, forKey: .unseen)
+    }
+}
+
+struct Concert: Decodable, Hashable, Identifiable {
+    let id: String
+    let name: String
+    let date: String
+    let venue: String?
+    let city: String?
+    let country: String?
+    var place: String { [venue, city, country].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ") }
+}
+
+struct ArtistAbout: Decodable {
+    let bio: String?
+    let concerts: [Concert]?
+}
+
+/// One of the account's Flows: a mood, or a genre (group).
+struct FlowMood: Decodable, Hashable, Identifiable {
+    let id: String
+    let title: String
+    let group: String?
+}
+
+/// A genre a Flow draws from, on or off.
+struct FlowGenre: Decodable, Hashable, Identifiable {
+    let id: String
+    let title: String
+    let artists: [String]?
+    let on: Bool
+}
+
+/// A Music Together group: its mix plays once ready (a friend joined).
+struct MusicGroup: Decodable, Hashable, Identifiable {
+    let id: String
+    let name: String
+    let ready: Bool
+    let members: [String]?
+    let playlist: String?
+    let link: String
 }
 
 // MARK: - Live radio

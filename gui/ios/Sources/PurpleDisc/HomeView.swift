@@ -6,18 +6,38 @@ struct HomeView: View {
     @EnvironmentObject private var session: SessionStore
 
     @State private var home: HomeResponse?
+    @State private var releases: [Album] = []
+    @State private var recent: [HistoryEntry] = []
     @State private var isLoading = true
     @State private var errorText: String?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
-                Text(greeting)
-                    .font(.inter(.largeTitle).bold())
-                    .padding(.horizontal, 20)
-                    .padding(.top, 4)
+                HStack {
+                    Text(greeting)
+                        .font(.inter(.largeTitle).bold())
+                    Spacer()
+                    InboxButton()
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 4)
 
                 quickPicks
+                if !library.pinned.isEmpty {
+                    SectionHeader(title: "Pinned")
+                    PinnedRail(items: library.pinned)
+                }
+                if !recent.isEmpty {
+                    SectionHeader(title: "Recently played")
+                    TrackRail(tracks: recent.map(\.asTrack))
+                }
+                FlowMoodRow()
+                WebFeatureTiles()
+                if !releases.isEmpty {
+                    SectionHeader(title: "New releases")
+                    AlbumRail(albums: releases)
+                }
 
                 if isLoading {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
@@ -46,7 +66,7 @@ struct HomeView: View {
         }
         .navigationTitle("")
         .navigationBarHidden(true)
-        .task { await load() }
+        .task { if home == nil { await load() } } // shown again: as it was; pull to refresh
         .refreshable { await load() }
     }
 
@@ -95,7 +115,16 @@ struct HomeView: View {
             if home == nil { errorText = error.localizedDescription }
         }
         isLoading = false
+        recent = Self.distinct(await Engine.historyRecent(30)).prefix(12).map { $0 }
+        releases = await Engine.newReleases()
         await library.refreshPlaylists()
+        await library.refreshPinned()
+    }
+
+    /// Each song or station once, newest first; episodes play from their podcast.
+    private static func distinct(_ entries: [HistoryEntry]) -> [HistoryEntry] {
+        var seen = Set<String>()
+        return entries.filter { !$0.isEpisode && seen.insert($0.trackId).inserted }
     }
 }
 
@@ -105,7 +134,7 @@ struct SectionHeader: View {
     let title: LocalizedStringKey
     var body: some View {
         Text(title)
-            .font(.inter(.title2).bold())
+            .font(.inter(.title3).weight(.semibold))
             .padding(.horizontal, 20)
     }
 }
@@ -114,15 +143,17 @@ struct QuickPickCard: View {
     let title: LocalizedStringKey
     let systemImage: String
     let tint: Color
+    // Wider with larger text, so the title is not cut.
+    @ScaledMetric(relativeTo: .subheadline) private var cardWidth: CGFloat = 200
 
     var body: some View {
         HStack(spacing: 10) {
             ZStack {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(tint.gradient)
+                    .fill(tint.opacity(0.18))
                     .frame(width: 44, height: 44)
                 Image(systemName: systemImage)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(tint)
                     .font(.inter(size: 18, weight: .semibold))
             }
             Text(title)
@@ -131,8 +162,46 @@ struct QuickPickCard: View {
                 .lineLimit(1)
         }
         .padding(.trailing, 16)
-        .frame(width: 200, height: 44)
+        .frame(width: cardWidth)
+        .frame(minHeight: 44)
         .glassCard(cornerRadius: 8)
+    }
+}
+
+/// What the account pinned to Home: each opens as it is (a track plays).
+struct PinnedRail: View {
+    let items: [SearchItem]
+    @EnvironmentObject private var player: PlayerController
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: 16) {
+                ForEach(items, id: \.self) { item in
+                    if item.type == "Track" {
+                        Button {
+                            player.play(Track(id: item.id, name: item.title ?? "", durationMs: 0, artistLine: item.subtitle, artworkUrl: item.picture ?? ""))
+                        } label: { tile(item) }
+                        .buttonStyle(.plain)
+                    } else {
+                        NavigationLink {
+                            LinkedItem(kind: item.type.lowercased(), id: item.id, title: item.title ?? "", picture: item.picture ?? "").destination
+                        } label: { tile(item) }
+                        .buttonStyle(.plain)
+                        .itemMenu(item.type.lowercased(), item.id, item.title ?? "")
+                    }
+                }
+            }
+            .padding(.horizontal, 20)
+        }
+    }
+
+    private func tile(_ item: SearchItem) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            RemoteArtwork(url: item.picture ?? "", cornerRadius: item.type == "Artist" ? 65 : 6)
+                .frame(width: 130, height: 130)
+            Text(verbatim: item.title ?? "").font(.inter(.subheadline).weight(.semibold)).lineLimit(1).foregroundStyle(.primary)
+            if let s = item.subtitle, !s.isEmpty { Text(verbatim: s).font(.inter(.caption)).foregroundStyle(.secondary).lineLimit(1) }
+        }
+        .frame(width: 130)
     }
 }
 

@@ -88,7 +88,7 @@ func main() {
 				state.Volume = v
 				fmt.Printf("Volume → %.0f%%\n", v*100)
 			},
-			PlayTrack: func(id string) {
+			PlayTrack: func(id string) error {
 				mu.Lock()
 				defer mu.Unlock()
 				state.State = "playing"
@@ -96,6 +96,7 @@ func main() {
 					ID: id, Title: "Track " + id, Artist: "Unknown",
 				}
 				fmt.Printf("PlayTrack %s\n", id)
+				return nil
 			},
 		},
 		client, // enables GET /search and GET /playlists

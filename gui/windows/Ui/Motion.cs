@@ -110,7 +110,10 @@ internal static class Motion
         circle.Center = size / 2;
         circle.Radius = new Vector2(Math.Min(size.X, size.Y) / 2 - Moves.RingWidth);
         var stroke = c.CreateSpriteShape(circle);
-        stroke.StrokeBrush = c.CreateColorBrush((Windows.UI.Color)Application.Current.Resources["SystemAccentColor"]);
+        // The accent, or the system's highlight color in high contrast.
+        stroke.StrokeBrush = c.CreateColorBrush(Ui.HighContrast
+            ? new Windows.UI.ViewManagement.UISettings().UIElementColor(Windows.UI.ViewManagement.UIElementType.Highlight)
+            : (Windows.UI.Color)Application.Current.Resources["SystemAccentColor"]);
         stroke.StrokeThickness = Moves.RingWidth;
         var ring = c.CreateShapeVisual();
         ring.Size = size;

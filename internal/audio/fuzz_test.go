@@ -18,8 +18,8 @@ func FuzzFLACDecode(f *testing.F) {
 			return // not a valid FLAC stream → clean error, not a crash
 		}
 		buf := make([]byte, 4096)
-		// Drain a bounded number of frames; a panic here (e.g. an out-of-range
-		// subframe index in framePCM on a malformed frame) is the bug we hunt.
+		// Drain a bounded number of frames; a panic here (an out-of-range index on a
+		// malformed frame) is the bug we hunt.
 		for i := 0; i < 4096; i++ {
 			if _, err := st.Read(buf); err != nil {
 				break

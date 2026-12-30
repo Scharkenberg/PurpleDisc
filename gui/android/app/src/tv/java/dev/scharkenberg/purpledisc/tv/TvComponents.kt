@@ -42,7 +42,6 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -67,6 +66,9 @@ import dev.scharkenberg.purpledisc.ui.components.PlayingBars
 import dev.scharkenberg.purpledisc.ui.components.HeartIcon
 import dev.scharkenberg.purpledisc.ui.components.rememberHeartPop
 import dev.scharkenberg.purpledisc.ui.components.LocalFavoriteKeys
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.Role
 
 // A shelf's card width: the page's width shared by [TvCount.cards] cards.
 private val LocalCardWidth = compositionLocalOf { 120.dp }
@@ -119,7 +121,8 @@ fun TvHeart(on: Boolean, onToggle: () -> Unit) {
 @Composable
 private fun HeartBadge(modifier: Modifier = Modifier) {
     Box(modifier.size(28.dp).background(Color.Black.copy(alpha = 0.55f), CircleShape), contentAlignment = Alignment.Center) {
-        HeartIcon(true, Modifier.size(16.dp), onTint = TvPalette.Accent)
+        // A status, not a button: no "Unlike" read over a cover.
+        HeartIcon(true, Modifier.size(16.dp), onTint = TvPalette.Accent, contentDescription = null)
     }
 }
 
@@ -190,6 +193,8 @@ fun <T> TvRow(
     title: String,
     entries: List<T>,
     modifier: Modifier = Modifier,
+    // A card's key (an id): a list that changes keeps the focus on the same item.
+    key: ((T) -> Any)? = null,
     card: @Composable (index: Int, item: T) -> Unit,
 ) {
     if (entries.isEmpty()) return
@@ -202,7 +207,7 @@ fun <T> TvRow(
                     horizontalArrangement = Arrangement.spacedBy(TvSpace.gap),
                     contentPadding = PaddingValues(horizontal = TvSpace.page, vertical = TvSpace.focusRoom),
                 ) {
-                    itemsIndexed(entries) { i, item -> card(i, item) }
+                    itemsIndexed(entries, key = key?.let { k -> { _: Int, item: T -> k(item) } }) { i, item -> card(i, item) }
                 }
             }
         }
@@ -329,7 +334,7 @@ fun TvButton(
             Icon(leadingIcon, contentDescription = contentDescription, tint = fg, modifier = Modifier.size(24.dp))
         }
         if (!iconOnly) {
-            Text(label, color = fg, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            Text(label, color = fg, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -343,6 +348,8 @@ fun TvChip(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     leadingIcon: ImageVector? = null,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     val bg = when {
@@ -358,14 +365,17 @@ fun TvChip(
             .clip(TvShape.card)
             .background(bg)
             .then(if (selected && !focused) Modifier.border(1.dp, TvPalette.Accent, TvShape.card) else Modifier)
-            .clickable(enabled = enabled, interactionSource = null, indication = null, onClick = onClick)
+            // TalkBack hears the chip's state (it is only a color otherwise) and its long press.
+            .semantics { this.selected = selected }
+            .combinedClickable(enabled = enabled, interactionSource = null, indication = null, onClick = onClick,
+                onLongClick = onLongClick, onLongClickLabel = onLongClickLabel, role = Role.Tab)
             .heightIn(min = 44.dp)
             .padding(horizontal = 18.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (leadingIcon != null) Icon(leadingIcon, contentDescription = null, tint = fg, modifier = Modifier.size(20.dp))
-        Text(label, color = fg, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        Text(label, color = fg, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -385,15 +395,13 @@ fun <T> TvChips(title: String?, entries: List<T>, chip: @Composable (T) -> Unit)
 }
 
 /**
- * Home's large tiles (Flow, Charts…): the label and its glyph on a wash from one color into
- * another, as on the phone. Focus grows it and rings it in white.
+ * Home's large tiles (Flow, Charts…): the label and its glyph in the accent on a quiet fill, as
+ * on the phone. Focus grows it and rings it in white.
  */
 @Composable
 fun TvQuickTile(
     label: String,
     icon: ImageVector,
-    from: Color,
-    to: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
@@ -409,15 +417,15 @@ fun TvQuickTile(
             .alpha(if (enabled) 1f else DISABLED_ALPHA)
             .onFocusChanged { focused = it.isFocused }
             .clip(TvShape.panel)
-            .background(Brush.linearGradient(listOf(from, to)))
+            .background(if (focused) TvPalette.Highest else TvPalette.Raised)
             .then(if (focused) Modifier.border(Ring, Color.White, TvShape.panel) else Modifier)
             .clickable(enabled = enabled, interactionSource = null, indication = null, onClick = onClick)
             .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
-        Text(label, style = MaterialTheme.typography.titleSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
+        Text(label, style = MaterialTheme.typography.titleSmall, color = TvPalette.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

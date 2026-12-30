@@ -57,6 +57,7 @@ internal sealed class AboutSettings
         _download.Visibility = Ui.Show(has && !install);
         _install.Visibility = Ui.Show(install);
         if (has) _update.Description = Loc.Format("Settings_UpdateAvailFormat", info!.Latest, info.Current);
+        if (install && Session.InstallingUpdate) Install(); // another page started it: follow its progress here
     }
 
     private async void Install()

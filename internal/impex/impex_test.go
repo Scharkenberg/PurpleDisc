@@ -84,6 +84,23 @@ func TestParseCSVEmptyInput(t *testing.T) {
 
 // ---- export ----
 
+// A name that starts like a formula is written so a spreadsheet shows it as text,
+// and reads back unchanged.
+func TestExportCSVNeutralizesFormulas(t *testing.T) {
+	tracks := []deezer.Track{track("1", "=HYPERLINK(\"x\")", "@Artist", "-Album")}
+	var buf bytes.Buffer
+	if err := ExportCSV(&buf, "", tracks); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(buf.String(), "\n=") || strings.Contains(buf.String(), ",@") {
+		t.Fatalf("formula written raw:\n%s", buf.String())
+	}
+	rows, _ := ParseCSV(bytes.NewReader(buf.Bytes()))
+	if len(rows) != 1 || rows[0].Title != tracks[0].Name || rows[0].Artist != "@Artist" || rows[0].Album != "-Album" {
+		t.Fatalf("round trip = %+v", rows)
+	}
+}
+
 func TestExportCSVRoundTrip(t *testing.T) {
 	tracks := []deezer.Track{
 		track("1", "One More Time", "Daft Punk", "Discovery"),

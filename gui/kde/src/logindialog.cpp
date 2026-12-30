@@ -1,6 +1,8 @@
 #include "logindialog.h"
+#include "type.h"
 
 #include <QCloseEvent>
+#include <QThreadPool>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -10,6 +12,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QLocale>
 #include <QMetaObject>
 #include <QPointer>
 #include <QProcess>
@@ -44,10 +47,7 @@ LoginDialog::LoginDialog(QString arlPath, QWidget *parent)
     v->setSpacing(14);
 
     auto *title = new QLabel(tr("Welcome to Purple Disc"));
-    QFont tf = title->font();
-    tf.setPointSize(tf.pointSize() + 6);
-    tf.setBold(true);
-    title->setFont(tf);
+    setType(title, Type::Page);
     v->addWidget(title);
 
     auto *blurb = new QLabel(tr(
@@ -99,7 +99,7 @@ LoginDialog::LoginDialog(QString arlPath, QWidget *parent)
 
 // Locate the purpledisc-login helper: next to this executable first (where both
 // the standalone build and the unified launcher install it), then PATH.
-QString LoginDialog::helperPath() const {
+QString LoginDialog::helperPath() {
     const QString beside = QCoreApplication::applicationDirPath() + "/purpledisc-login";
     if (QFileInfo::exists(beside))
         return beside;
@@ -128,6 +128,7 @@ void LoginDialog::runHelper() {
 
     m_helper = new QProcess(this);
     m_helper->setProgram(helper);
+    m_helper->setProcessChannelMode(QProcess::ForwardedErrorChannel); // its errors to ours
     // Capture the process pointer: on a helper crash Qt emits
     // errorOccurred(Crashed) *before* finished(), so the handlers must not
     // assume m_helper is still set. The crash path is handled solely by
@@ -135,16 +136,22 @@ void LoginDialog::runHelper() {
     // is never emitted).
     QProcess *proc = m_helper;
     connect(proc, &QProcess::finished, this,
-            [this, proc](int code, QProcess::ExitStatus) {
+            [this, proc](int code, QProcess::ExitStatus status) {
                 const QString out = QString::fromUtf8(proc->readAllStandardOutput()).trimmed();
                 proc->deleteLater();
                 if (m_helper == proc)
                     m_helper = nullptr;
-                if (code == 0 && !out.isEmpty()) {
+                if (status == QProcess::NormalExit && code == 0 && !out.isEmpty()) {
                     tryArl(out);
-                } else {
+                } else if (status == QProcess::NormalExit && code <= 1) {
                     setBusy(false);
-                    m_status->setVisible(false); // user closed it / no capture
+                    m_status->setVisible(false); // the window was closed with nothing captured
+                } else {
+                    // the web view did not start or went down: what to try, and the other way in
+                    setBusy(false);
+                    showError(tr("The sign-in window closed unexpectedly. Start Purple Disc with "
+                                 "PURPLEDISC_WEB_NO_GPU=1 or PURPLEDISC_WEB_NO_SANDBOX=1, or paste "
+                                 "your ARL below instead."));
                 }
             });
     connect(proc, &QProcess::errorOccurred, this, [this, proc](QProcess::ProcessError err) {
@@ -188,17 +195,21 @@ void LoginDialog::tryArl(const QString &arl) {
     // dialog.
     const QByteArray ab = arl.toUtf8();
     QPointer<LoginDialog> self(this);
-    QtConcurrent::run([this, self, ab, arl] {
+    QThreadPool::globalInstance()->start([this, self, ab, arl] {
         const int ok = DZInit(cstr(ab));
-        QMetaObject::invokeMethod(qApp, [this, self, ok, arl] {
+        const int kind = ok ? 0 : DZLoginErrorKind();
+        QMetaObject::invokeMethod(qApp, [this, self, ok, kind, arl] {
             if (!self)
                 return;
             m_verifying = false;
             if (ok) {
-                m_arl = arl;
-                QDir().mkpath(QFileInfo(m_arlPath).absolutePath());
+                // The session: the folder and the file are the user's only (0700, 0600).
+                const QString dir = QFileInfo(m_arlPath).absolutePath();
+                QDir().mkpath(dir);
+                QFile::setPermissions(dir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
                 QFile f(m_arlPath);
-                if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+                if (f.open(QIODevice::WriteOnly | QIODevice::Truncate, QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
+                    f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner); // a file there before
                     f.write(arl.toUtf8());
                     f.write("\n");
                     f.close();
@@ -207,8 +218,17 @@ void LoginDialog::tryArl(const QString &arl) {
                 return;
             }
             setBusy(false);
-            showError(tr(
-                "Login failed — the session was invalid or expired. Please try again."));
+            // what went wrong, in the engine's words: no internet, no audio device, Deezer's
+            // silence; a refused session in ours
+            const char *key = kind == 2 ? "errornetwork" : kind == 4 ? "errornoaudio" : kind == 1 ? nullptr : "errorserver";
+            if (!key) {
+                showError(tr("Login failed — the session was invalid or expired. Please try again."));
+                return;
+            }
+            const QByteArray loc = QLocale().name().toUtf8();
+            char *s = DZText(const_cast<char *>(key), const_cast<char *>(loc.constData()));
+            showError(QString::fromUtf8(s));
+            DZFree(s);
         }, Qt::QueuedConnection);
     });
 }

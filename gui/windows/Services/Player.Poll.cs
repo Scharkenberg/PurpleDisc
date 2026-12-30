@@ -18,11 +18,13 @@ namespace PurpleDisc;
 // DispatchGen: the last play dispatched, read before the engine's state.
 // StopsInFlight: the stops then queued whose DZStop had not run, read before the engine's state.
 // SessionExpired: Deezer refused the account's login since it signed in (DZSessionExpired).
+// Private: the engine's private session (DZPrivate), whoever switched it.
 internal readonly record struct EngineSnap(
     int State, long Pos, long Dur, int Finished, string NowId, Track? NowTrack, int QueueIndex, long QueueVersion, string LastError,
     bool Slow, string Format, string FormatChip, bool Preview, RepeatMode Repeat, bool Shuffle, double Volume, string Connected,
     int QueueOpGen, long ReadTick, int PlayOkGen = -1, int PlaysInFlight = 0, int DispatchGen = 0, Elsewhere? Elsewhere = null,
-    bool SessionExpired = false, bool LastErrorNetwork = false, int StopsInFlight = 0, long FavoritesVersion = 0)
+    bool SessionExpired = false, bool LastErrorNetwork = false, int StopsInFlight = 0, long FavoritesVersion = 0, bool Private = false,
+    long OfflineVersion = 0, long DownloadsVersion = 0)
 {
     // Nothing for the UI thread to do after `sent`: equal but for the position while both play
     // (the UI clock carries it; slow snapshots bring the engine's to compare). An error snapshot
@@ -39,14 +41,11 @@ internal readonly record struct EngineSnap(
 // The engine reads the poll makes.
 internal interface IEngineReads
 {
-    // The finished count and the state in one read, the count first (DZFinishedState).
-    (int Finished, int State) FinishedState();
-    long PositionMs();
-    long DurationMs();
-    int QueueIndex();
-    long QueueVersion();
+    // The poll's fast fields in one read (DZPoll), in the engine's order (Poll): the finished
+    // count first, then the state, position, duration, queue index and version, and the
+    // now-playing, settings, favorites and elsewhere versions.
+    void Poll(Span<long> into);
     LastErrorReply LastError();
-    long NowPlayingVersion();
     byte[] NowPlayingUtf8();
     string Format();
     string FormatChip();
@@ -55,21 +54,18 @@ internal interface IEngineReads
     bool Shuffle();
     double Volume();
     string Connected();
-    long ElsewhereVersion();
     Elsewhere Elsewhere();
     bool SessionExpired();
-    long FavoritesVersion();
+    bool Private();
 }
+
+// DZPoll's fields, in its order.
+internal enum PollField { Finished, State, Position, Duration, QueueIndex, QueueVersion, NowPlayingVersion, SettingsVersion, FavoritesVersion, ElsewhereVersion, OfflineVersion, DownloadsVersion, Count }
 
 internal sealed class NativeEngineReads : IEngineReads
 {
-    public (int Finished, int State) FinishedState() => (DeezerCore.DZFinishedState(out int state), state);
-    public long PositionMs() => DeezerCore.DZPositionMS();
-    public long DurationMs() => DeezerCore.DZDurationMS();
-    public int QueueIndex() => DeezerCore.DZQueueIndex();
-    public long QueueVersion() => DeezerCore.DZQueueVersion();
+    public void Poll(Span<long> into) => DeezerCore.DZPoll(into, into.Length);
     public LastErrorReply LastError() => DeezerCore.LastError();
-    public long NowPlayingVersion() => DeezerCore.DZNowPlayingVersion();
     public byte[] NowPlayingUtf8() => DeezerCore.NowPlayingUtf8();
     public string Format() => DeezerCore.Format();
     public string FormatChip() => DeezerCore.FormatChip();
@@ -78,10 +74,9 @@ internal sealed class NativeEngineReads : IEngineReads
     public bool Shuffle() => DeezerCore.GetShuffle();
     public double Volume() => DeezerCore.DZVolume();
     public string Connected() => DeezerCore.ConnectedDevice();
-    public long ElsewhereVersion() => DeezerCore.DZElsewhereVersion();
     public Elsewhere Elsewhere() => DeezerCore.Elsewhere();
     public bool SessionExpired() => DeezerCore.DZSessionExpired() == 1;
-    public long FavoritesVersion() => DeezerCore.DZFavoritesVersion();
+    public bool Private() => DeezerCore.DZPrivate() != 0;
 }
 
 // Reads and parses the now-playing JSON only when its version moved. Poller thread only.
@@ -91,25 +86,29 @@ internal sealed class EngineSnapReader(IEngineReads engine)
     private string _nowId = "";
     private Track? _nowTrack;
     private long _elsewhereVersion = -1;
+    private long _settingsVersion = -1;
     private Elsewhere? _elsewhere;
     private EngineSnap _last = new() { NowId = "", LastError = "", Format = "", FormatChip = "", Connected = "" };
 
-    // `slow`: also read volume, repeat, shuffle, format, preview, the Connect device, whether the
-    // session ended and, when its version moved, the track another session of the account plays.
+    // `slow`: also read volume, repeat, shuffle, format, preview, the Connect device, the private
+    // session, whether the session ended and, when its version moved, the track another session of the account plays.
     public EngineSnap Read(int queueOpGen, int playOkGen, int playsInFlight, int dispatchGen, bool slow, int stopsInFlight = 0)
     {
-        // One read, the count first: a finish between them must not look like a gapless swap.
-        var (finished, state) = engine.FinishedState();
-        long pos = engine.PositionMs();
+        // One read of the fast fields (the count first: a finish between them must not look like
+        // a gapless swap), not ten calls.
+        Span<long> p = stackalloc long[(int)PollField.Count];
+        engine.Poll(p);
+        int finished = (int)p[(int)PollField.Finished], state = (int)p[(int)PollField.State];
+        long pos = p[(int)PollField.Position];
         long readTick = Environment.TickCount64;
-        long dur = engine.DurationMs();
-        int queueIndex = engine.QueueIndex();
-        long queueVersion = engine.QueueVersion();
+        long dur = p[(int)PollField.Duration];
+        int queueIndex = (int)p[(int)PollField.QueueIndex];
+        long queueVersion = p[(int)PollField.QueueVersion];
         // Read once when the error state begins.
         var lastError = state != (int)PlayState.Error ? new LastErrorReply()
             : _last.State == state ? new LastErrorReply { Error = _last.LastError, Network = _last.LastErrorNetwork } : engine.LastError();
         // The version moves exactly when the now-playing JSON does, a Connect device's included.
-        long nowVersion = engine.NowPlayingVersion();
+        long nowVersion = p[(int)PollField.NowPlayingVersion];
         if (nowVersion != _nowVersion)
         {
             _nowVersion = nowVersion;
@@ -123,22 +122,33 @@ internal sealed class EngineSnapReader(IEngineReads engine)
             QueueIndex = queueIndex, QueueVersion = queueVersion, LastError = lastError.Error, LastErrorNetwork = lastError.Network,
             Slow = slow, QueueOpGen = queueOpGen, ReadTick = readTick, PlayOkGen = playOkGen,
             PlaysInFlight = playsInFlight, DispatchGen = dispatchGen, StopsInFlight = stopsInFlight,
+            OfflineVersion = p[(int)PollField.OfflineVersion], DownloadsVersion = p[(int)PollField.DownloadsVersion],
         };
         if (slow)
         {
             s = s with
             {
-                Format = engine.Format(),
-                FormatChip = engine.FormatChip(),
                 Preview = (PlayState)state is PlayState.Loading or PlayState.Playing or PlayState.Paused && engine.IsPreview(),
-                Repeat = engine.Repeat(),
-                Shuffle = engine.Shuffle(),
-                Volume = engine.Volume(),
-                Connected = engine.Connected(),
-                SessionExpired = engine.SessionExpired(),
-                FavoritesVersion = engine.FavoritesVersion(),
+                FavoritesVersion = p[(int)PollField.FavoritesVersion],
             };
-            long elsewhereVersion = engine.ElsewhereVersion();
+            // The strings and the rest only when the engine's version of them moved.
+            long settingsVersion = p[(int)PollField.SettingsVersion];
+            if (settingsVersion != _settingsVersion)
+            {
+                _settingsVersion = settingsVersion;
+                s = s with
+                {
+                    Format = engine.Format(),
+                    FormatChip = engine.FormatChip(),
+                    Repeat = engine.Repeat(),
+                    Shuffle = engine.Shuffle(),
+                    Volume = engine.Volume(),
+                    Connected = engine.Connected(),
+                    SessionExpired = engine.SessionExpired(),
+                    Private = engine.Private(),
+                };
+            }
+            long elsewhereVersion = p[(int)PollField.ElsewhereVersion];
             if (elsewhereVersion != _elsewhereVersion)
             {
                 _elsewhereVersion = elsewhereVersion;
@@ -154,11 +164,10 @@ internal sealed class EngineSnapReader(IEngineReads engine)
 internal sealed partial class Player
 {
     private CancellationTokenSource? _pollCts;
-    private int _snapQueued;
+    private int _snapQueued, _slowNow;
     // Released by every command, so the poll reads its effect at once.
     private readonly SemaphoreSlim _wake = new(0, 1);
     private bool _visible = true;
-    private int _lastFinished;
     internal string _engineNowId = "";
     private long _posBase, _posBaseTick;
 
@@ -175,6 +184,7 @@ internal sealed partial class Player
     {
         _pollCts?.Cancel();
         _pollCts = null;
+        DeezerCore.DZWakeChange(); // a hidden wait returns and sees the cancel
         _positionTimer.Stop();
     }
 
@@ -188,7 +198,13 @@ internal sealed partial class Player
         _visible = visible;
         UpdateClock();
         Wake();
-        if (changed) VisibleChanged?.Invoke();
+        if (changed)
+        {
+            // Out of sight the engine renders the audio ahead, played without entering it, and runs
+            // on one thread; the equalizer's changes are then heard after the few seconds ahead.
+            DeezerCore.DZSetBackground(visible ? 0 : 1);
+            VisibleChanged?.Invoke();
+        }
     }
 
     private async Task PollLoop(CancellationToken ct)
@@ -196,22 +212,41 @@ internal sealed partial class Player
         var reader = new EngineSnapReader(new NativeEngineReads());
         EngineSnap? sent = null;
         int tick = 0, delay = Timing.PollBackoffMs;
-        bool pending = false;
+        long changeGen = 0;
+        bool pending = false, waitChange = false;
         while (!ct.IsCancellationRequested)
         {
-            // A wake or read that met a snapshot still queued for the UI thread is retried shortly.
-            int wait = pending ? Timing.PollFastMs : delay;
-            try { await _wake.WaitAsync(wait, ct).ConfigureAwait(false); }
-            catch (OperationCanceledException) { return; }
+            if (waitChange && !pending)
+            {
+                // Waiting for the engine (waitChange above); a command or showing the window releases it
+                // (Wake).
+                changeGen = DeezerCore.DZWaitChange(changeGen, Timing.ChangeWaitMs);
+                _wake.Wait(0);
+                if (ct.IsCancellationRequested) return;
+            }
+            else
+            {
+                // A wake or read that met a snapshot still queued for the UI thread is retried shortly.
+                int wait = pending ? Timing.PollFastMs : delay;
+                try { await _wake.WaitAsync(wait, ct).ConfigureAwait(false); }
+                catch (OperationCanceledException) { return; }
+            }
             pending = Volatile.Read(ref _snapQueued) == 1;
             if (pending) continue;
-            bool slow = ReadsSlow(delay, tick++);
+            bool forced = Interlocked.Exchange(ref _slowNow, 0) == 1;
+            bool slow = ReadsSlow(delay, tick++) | forced;
             // Memory reads of the engine and its own JSON: nothing outside the app can fail them.
-            var s = reader.Read(_mirror.OpGen, Volatile.Read(ref _playOkGen), Volatile.Read(ref _playsInFlight), Volatile.Read(ref _playDispatchGen), slow, Volatile.Read(ref _stopsInFlight));
+            var s = reader.Read(0, Volatile.Read(ref _playOkGen), Volatile.Read(ref _playsInFlight), Volatile.Read(ref _playDispatchGen), slow, Volatile.Read(ref _stopsInFlight));
             // A play in flight shows as Loading, whatever the engine still reports.
             delay = PollDelay(Volatile.Read(ref _playsInFlight) > 0 ? PlayState.Loading : (PlayState)s.State, Volatile.Read(ref _visible));
-            // Slow snapshots always go through: they carry the settings a remote may have changed.
-            if (!s.Slow && sent is { } last && s.SameAs(last)) continue;
+            // No position moves on screen (hidden, or nothing plays): the engine says when something
+            // changed, its state, the favorites, offline music, downloads, a Connect device.
+            var shown = (PlayState)s.State;
+            waitChange = !(Volatile.Read(ref _visible) && shown is PlayState.Playing) && shown != PlayState.Loading
+                && Volatile.Read(ref _playsInFlight) == 0 && Volatile.Read(ref _stopsInFlight) == 0;
+            // A snapshot equal to the last one sent has nothing for the UI thread, a slow one too (its
+            // settings are compared); one asked for after an own change always goes through.
+            if (!forced && sent is { } last && s.SameAs(last)) continue;
             sent = s;
             Volatile.Write(ref _snapQueued, 1);
             if (!_dq.TryEnqueue(() =>
@@ -228,7 +263,8 @@ internal sealed partial class Player
 
     internal static int PollDelay(PlayState state, bool visible) => state switch
     {
-        PlayState.Playing when visible => Timing.PollFastMs,
+        // Loading too: an auto-advance between two songs shows at once, not a second late.
+        PlayState.Playing or PlayState.Loading when visible => Timing.PollFastMs,
         PlayState.Playing or PlayState.Loading => Timing.PollSlowMs,
         _ => Timing.PollBackoffMs,
     };
@@ -244,11 +280,20 @@ internal sealed partial class Player
     // A change made in the engine (a queued album): the poll reads it now, not at its next period.
     public void PollNow() => Wake();
 
-    // Two commands can land before the poll takes the first wake: one is enough.
+    // A setting changed in the engine: the poll reads the slow fields now.
+    public void PollSlowNow()
+    {
+        Volatile.Write(ref _slowNow, 1);
+        Wake();
+    }
+
+    // Two commands can land before the poll takes the first wake: one is enough. A hidden wait
+    // on the engine returns too (only a running poll waits: before it the engine may still load).
     private void Wake()
     {
         try { _wake.Release(); }
         catch (SemaphoreFullException) { }
+        if (_pollCts != null) DeezerCore.DZWakeChange();
     }
 
     private void SetPositionBase(long pos, long atTick)
@@ -274,22 +319,12 @@ internal sealed partial class Player
         // DZPlayItem keeps the old stream Playing until the new one starts: only a real start clears the streak.
         bool currentPlayStarted = Volatile.Read(ref _playOkGen) == _playDispatchGen;
         if (engineState == PlayState.Playing && currentPlayStarted) _playFailures = 0;
-        bool queueFresh = s.QueueOpGen == _mirror.OpGen && _mirror.Pending == 0;
         if (s.Slow) _library.FollowFavorites(s.FavoritesVersion);
-
-        // DZFinishedCount bumps only for finishes of a queue the engine does not own.
-        if (s.Finished != _lastFinished)
-        {
-            _lastFinished = s.Finished;
-            // A finish counted while a user play is loading belongs to the track being replaced.
-            bool stale = Volatile.Read(ref _playsInFlight) > 0 || s.Finished <= Volatile.Read(ref _finishedAtPlay);
-            if (!stale)
-            {
-                if (Repeat == RepeatMode.One) PlayCurrent();
-                else if (PlaybackOptions.Gapless && engineState == PlayState.Playing && HasDeterministicNext(out int n)) AdvanceToPreloaded(n);
-                else Next();
-            }
-        }
+        // Offline music and downloads are read when the engine's version of them moves: no timers.
+        App.Offline.Follow(s.OfflineVersion);
+        App.Downloads.Follow(s.DownloadsVersion);
+        // The engine plays the queue: its rows and cursor are read again when they moved.
+        if (s.QueueVersion != Interlocked.Read(ref _queueVersion) || s.QueueIndex != _engineIndex) PullEngineQueue();
 
         // While a play is in flight the engine's state, position, length and now-playing are the old
         // stream's (also for the same id played again, and for an intermediate play of quick skips):
@@ -313,16 +348,6 @@ internal sealed partial class Player
         {
             LiveNow = live;
             TrackChanged?.Invoke();
-        }
-
-        if (!inFlight && _queueSynced && queueFresh && s.NowId.Length > 0)
-        {
-            int eidx = s.QueueIndex;
-            if (eidx >= 0 && eidx < _queue.Count && eidx != _queueIndex && _queue[eidx].Id == s.NowId)
-            {
-                MoveCursor(eidx);
-                if (PlaybackOptions.Gapless && HasDeterministicNext(out int gn)) Preload(gn);
-            }
         }
 
         // The engine plays what it started by itself (a remote, the control API): the kept resume
@@ -361,17 +386,11 @@ internal sealed partial class Player
             }
         }
 
-        long known = _mirror.KnownVersion;
-        if (queueFresh && known >= 0 && s.QueueVersion >= 0 && s.QueueVersion != known)
-            PullEngineQueue();
-
         // A stream failure, once per play, after the adoption above so a failed auto-advance skips from
         // its row. It is this play's only when this play had started before the snapshot was read.
         if (state == PlayState.Error && !IsCasting && s.PlayOkGen == _playDispatchGen && _errHandledGen != _playDispatchGen)
         {
             _errHandledGen = _playDispatchGen;
-            if (_queueSynced && queueFresh && s.QueueIndex >= 0 && s.QueueIndex < _queue.Count && s.QueueIndex != _queueIndex)
-                MoveCursor(s.QueueIndex);
             OnPlayFailed(_playDispatchGen, s.LastError, s.LastErrorNetwork);
         }
 
@@ -401,8 +420,12 @@ internal sealed partial class Player
                 Repeat = s.Repeat;
                 changed = true;
             }
-            // The engine only records the flag (host-owned): a remote's change reorders here, unsent.
-            if (s.Shuffle != Shuffle && !IsCasting) ApplyShuffle(s.Shuffle);
+            // A remote's change: the engine reorders, the next read shows it.
+            if (s.Shuffle != Shuffle)
+            {
+                Shuffle = s.Shuffle;
+                changed = true;
+            }
         }
 
         if (!_volumePump.Busy && s.ReadTick > _lastVolumeTick && Math.Abs(Volume - s.Volume) > Steps.VolumeSame)
@@ -418,6 +441,7 @@ internal sealed partial class Player
             Elsewhere = away;
             ElsewhereChanged?.Invoke();
         }
+        PlaybackOptions.FollowPrivate(s.Private);
         if (s.SessionExpired != _sessionExpired)
         {
             _sessionExpired = s.SessionExpired;

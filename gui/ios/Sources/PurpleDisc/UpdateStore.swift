@@ -9,7 +9,7 @@ final class UpdateStore: ObservableObject {
     @Published private(set) var info: UpdateInfo?
     @Published var bannerDismissed = false
     @Published private(set) var isChecking = false
-    @Published private(set) var lastCheckWasManual = false
+    @Published private(set) var failed = false
 
     private var checkedThisLaunch = false
 
@@ -31,8 +31,8 @@ final class UpdateStore: ObservableObject {
 
     private func check(manual: Bool) async {
         isChecking = true
-        lastCheckWasManual = manual
         info = await Engine.checkUpdate()
+        failed = info == nil
         if hasUpdate { bannerDismissed = false }
         isChecking = false
     }

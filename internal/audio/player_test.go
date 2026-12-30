@@ -23,6 +23,11 @@ func (m *mockOutput) setLostHandler(fn func(string))        { m.lostHandler = fn
 func (m *mockOutput) close()                                {}
 func (m *mockOutput) deviceDown() bool                      { return false }
 func (m *mockOutput) latencyFrames() int                    { return 0 }
+func (m *mockOutput) setExclusive(bool) error               { return nil }
+func (m *mockOutput) exclusive() (bool, bool)               { return false, false }
+func (m *mockOutput) release()                              {}
+func (m *mockOutput) pause(bool) bool                       { return false }
+func (m *mockOutput) paused() bool                          { return false }
 
 type latencyMockOutput struct {
 	mockOutput
@@ -462,5 +467,66 @@ func TestIdleSleepTimerDoesNotTick(t *testing.T) {
 	waitFor(t, "the idle timer to clear", func() bool { return !p.SleepActive() })
 	if n := p.ticks.Load(); n != 0 {
 		t.Fatalf("%d ticks while the idle timer ran", n)
+	}
+}
+
+// In a crossfade the position counts the current track's bytes only, not the next's mixed in.
+func TestCrossfadePositionCountsCurOnly(t *testing.T) {
+	p := newPlayer(&mockOutput{})
+	cur := testSource("MP3", 100000)
+	next := testSource("MP3", 100000)
+	defer cur.kill()
+	defer next.kill()
+	cur.ring.write(fullScale(400), cur.ring.seq())
+	next.ring.write(fullScale(16<<10), next.ring.seq())
+	p.cur.Store(cur)
+	p.next.Store(next)
+	p.crossfadeMS.Store(5000)
+	p.played.Store(98 * bytesPerSec) // inside the window
+	p.state.Store(int32(Playing))
+	before := p.played.Load()
+	p.readPCM(make([]byte, 4096))
+	if grew := p.played.Load() - before; grew != 400 {
+		t.Fatalf("position grew by %d bytes, want 400 (the current track's)", grew)
+	}
+}
+
+// The crossfade mixes next in only when the swap will follow, and a track no longer than
+// the window fades over its second half only.
+func TestCrossfadeWindowAndGuards(t *testing.T) {
+	mixed := func(setup func(p *Player, cur *source)) bool {
+		p := newPlayer(&mockOutput{})
+		cur := testSource("MP3", 9000) // a 9 s interlude
+		next := testSource("MP3", 100000)
+		defer cur.kill()
+		defer next.kill()
+		cur.ring.write(fullScale(4096), cur.ring.seq())
+		next.ring.write(fullScale(16<<10), next.ring.seq())
+		p.cur.Store(cur)
+		p.next.Store(next)
+		p.crossfadeMS.Store(12000)
+		p.state.Store(int32(Playing))
+		setup(p, cur)
+		p.readPCM(make([]byte, 4096))
+		return next.xfadeConsumed.Load() > 0
+	}
+	if mixed(func(p *Player, _ *source) { p.played.Store(2 * bytesPerSec) }) {
+		t.Error("a 9 s track with a 12 s crossfade mixed next in at 2 s")
+	}
+	if !mixed(func(p *Player, _ *source) { p.played.Store(6 * bytesPerSec) }) {
+		t.Error("no crossfade in the second half of a short track")
+	}
+	if mixed(func(p *Player, _ *source) {
+		p.played.Store(6 * bytesPerSec)
+		p.sleepArmed.Store(true)
+		p.sleepEOT.Store(true)
+	}) {
+		t.Error("next faded in under the end-of-track sleep timer")
+	}
+	if mixed(func(p *Player, cur *source) {
+		p.played.Store(6 * bytesPerSec)
+		cur.errMsg.Store("decode failed")
+	}) {
+		t.Error("next faded in under a failed track")
 	}
 }

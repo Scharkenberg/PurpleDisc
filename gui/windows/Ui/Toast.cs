@@ -13,7 +13,7 @@ namespace PurpleDisc;
 internal static class Toast
 {
     private static readonly Vector3 s_below = new(0, Size.ToastRise, 0);
-    private static readonly InfoBar s_bar = new() { IsOpen = false, IsClosable = true, Style = Ui.Styles.Get("ToastInfoBar") };
+    private static readonly InfoBar s_bar = new() { IsOpen = false, IsClosable = true, Style = Ui.Styles.Get("ToastInfoBar"), CloseButtonStyle = Ui.CloseButtonStyle() };
     private static readonly DispatcherQueueTimer s_timer = Timer(Timing.ToastMs, Hide);
     private static readonly DispatcherQueueTimer s_fadeOut = Timer(Timing.ToastOutMs, FadedOut);
 
@@ -55,6 +55,13 @@ internal static class Toast
             Animate(Timing.ToastInMs);
             Root.Opacity = 1;
             Root.Translation = Vector3.Zero;
+        }
+        else // already open: the new text is said, as opening says it
+        {
+            Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.FromElement(s_bar)?.RaiseNotificationEvent(
+                Microsoft.UI.Xaml.Automation.Peers.AutomationNotificationKind.Other,
+                Microsoft.UI.Xaml.Automation.Peers.AutomationNotificationProcessing.ImportantMostRecent,
+                text.Length > 0 ? title + ", " + text : title, "PurpleDisc.Toast");
         }
         if (!sticky && action == null) s_timer.Start();
     }

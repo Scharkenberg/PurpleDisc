@@ -277,9 +277,6 @@ msgstr "流媒体音质"
 msgid "Loudness normalization"
 msgstr "音量标准化"
 
-#: src/main.c:1815
-msgid "Even out volume across tracks (ReplayGain)"
-msgstr "让各歌曲音量保持一致（ReplayGain）"
 
 #: src/main.c:1825
 msgid "Gapless playback"
@@ -869,33 +866,6 @@ msgstr "无法使用该下载文件夹"
 msgid "Downloads require Deezer Premium"
 msgstr "下载需要 Deezer Premium"
 
-#: src/main.c:2429
-msgid "Downloading…"
-msgstr "正在下载…"
-
-#: src/main.c:2357
-#, c-format
-msgid "Saved “%s” to %s"
-msgstr "已将“%s”保存到 %s"
-
-#: src/main.c:2359
-#, c-format
-msgid "Saved to %s"
-msgstr "已保存到 %s"
-
-#: src/main.c:2361
-msgid "Download complete"
-msgstr "下载完成"
-
-#: src/main.c:2363
-#, c-format
-msgid "Download failed: %s"
-msgstr "下载失败：%s"
-
-#: src/main.c:2364
-msgid "Couldn't download that track"
-msgstr "无法下载该歌曲"
-
 #: src/main.c:5203
 msgid "Free account · standard quality (128 kbps)"
 msgstr "Free 账户 · 标准音质（128 kbps）"
@@ -920,10 +890,6 @@ msgstr "播放上报"
 #: src/main.c:1839
 msgid "Don't report my plays"
 msgstr "不上报我的播放"
-
-#: src/main.c:1842
-msgid "Purple Disc plays no ads. It reports your plays to Deezer as Deezer's own player does, which credits the artists. Turning this on stops that: artists get no credit for those plays, and it breaks Deezer's terms of use. Use at your own risk."
-msgstr "Purple Disc 不播放任何广告。它会像 Deezer 自己的播放器一样向 Deezer 上报你的播放，从而为艺人计入播放量。开启此项后将不再上报：这些播放不会计入艺人，并且违反 Deezer 的使用条款。风险自负。"
 
 #: data/dev.scharkenberg.PurpleDisc.desktop.in:3
 msgid "PurpleDisc"
@@ -958,26 +924,12 @@ msgid "Download playlist"
 msgstr "下载播放列表"
 
 #: src/main.c
-msgid "Downloading album…"
-msgstr "正在下载专辑…"
-
-#: src/main.c
-msgid "Downloading playlist…"
-msgstr "正在下载播放列表…"
-
-#: src/main.c
-msgid "no tracks were saved"
-msgstr "未保存任何曲目"
-
-#: src/main.c
 msgid "Stream cache (MB)"
 msgstr "流媒体缓存（MB）"
 
 #: src/main.c
-msgid ""
-"Cache streams on disk to save data (0 = off). Takes effect at the next "
-"launch."
-msgstr ""
+msgid "Keeps the streams you play on disk so they don't download again (0 = off). A change applies at once."
+msgstr "将播放过的音频流保存在磁盘上，避免重复下载（0 = 关闭）。更改立即生效。"
 
 #: src/main.c
 msgid "Recently played"
@@ -988,32 +940,13 @@ msgid "No listening history yet"
 msgstr "暂无收听历史"
 
 #: src/main.c
-msgid "Listening stats (last 30 days)"
-msgstr "收听统计（最近 30 天）"
-
-#: src/main.c
-msgid "Total listening time"
-msgstr "总收听时长"
-
-#: src/main.c
 msgid "Top artists"
 msgstr "常听艺人"
 
 #: src/main.c
 #, c-format
-msgid "Saved %d tracks, %d failed"
-msgstr "已保存 %d 首，%d 首失败"
-
-#: src/main.c
-#, c-format
 msgid "%lld h %lld min"
 msgstr "%lld 小时 %lld 分钟"
-
-#: src/main.c
-#, c-format
-msgid "Saved %d track to %s"
-msgid_plural "Saved %d tracks to %s"
-msgstr[0] "已保存 %d 首曲目到 %s"
 
 #: src/main.c
 #, c-format
@@ -1147,3 +1080,542 @@ msgstr "电台"
 
 msgid "This station can't be played."
 msgstr "无法播放此电台。"
+
+msgid "Search in this list"
+msgstr "在此列表中搜索"
+
+msgid "Default order"
+msgstr "默认顺序"
+
+msgid "Title A–Z"
+msgstr "标题 A–Z"
+
+msgid "Artist A–Z"
+msgstr "艺人 A–Z"
+
+msgid "Album A–Z"
+msgstr "专辑 A–Z"
+
+msgid "Recently added"
+msgstr "最近添加"
+
+msgid "Length"
+msgstr "时长"
+
+msgid "Sort"
+msgstr "排序"
+
+msgid "Stats"
+msgstr "统计"
+
+msgid "Listening time"
+msgstr "收听时长"
+
+msgid "Top albums"
+msgstr "热门专辑"
+
+msgid "By day of the week"
+msgstr "按星期"
+
+msgid "By hour of the day"
+msgstr "按小时"
+
+msgid "Last 4 weeks"
+msgstr "最近 4 周"
+
+msgid "Last 6 months"
+msgstr "最近 6 个月"
+
+msgid "This year"
+msgstr "今年"
+
+msgid "All time"
+msgstr "全部时间"
+
+msgid "Listening"
+msgstr "收听"
+
+msgid "Private session"
+msgstr "私密会话"
+
+msgid "Keep my newest liked tracks offline"
+msgstr "离线保存我最新喜欢的曲目"
+
+msgid "Scrobbling"
+msgstr "Scrobbling"
+
+msgid "User token"
+msgstr "用户令牌"
+
+#, c-format
+msgid "Connected as %s"
+msgstr "已连接为 %s"
+
+msgid "Disconnect"
+msgstr "断开连接"
+
+msgid "Connect"
+msgstr "连接"
+
+msgid "Private session: nothing is recorded"
+msgstr "私密会话：不记录任何内容"
+
+msgid "My Deezer Year"
+msgstr "My Deezer Year"
+
+msgid "Curious to know which favorites made it into your recap?"
+msgstr "想知道哪些最爱进入了你的年度回顾吗？"
+
+msgid "Open"
+msgstr "打开"
+
+msgid "Close"
+msgstr "关闭"
+
+msgid "No My Deezer Year right now."
+msgstr "My Deezer Year 当前不可用。"
+
+#, c-format
+msgid "My Deezer Year %s"
+msgstr "My Deezer Year %s"
+
+msgid "Dive into your highlight reel"
+msgstr "回顾你的精彩时刻"
+
+msgid "Clear queue?"
+msgstr "清空队列？"
+
+msgid "This will clear all upcoming tracks from your queue."
+msgstr "这将清除队列中所有即将播放的曲目。"
+
+msgid "That user token was not accepted."
+msgstr "该用户令牌未被接受。"
+
+msgid "Play something and your stats show up here."
+msgstr "播放一些内容，你的统计数据就会显示在这里。"
+
+#, c-format
+msgid "Nothing matches \"%s\"."
+msgstr "没有与“%s”匹配的内容。"
+
+msgid "Couldn't load My Deezer Year."
+msgstr "无法加载 My Deezer Year。"
+
+#, c-format
+msgid "%d track"
+msgid_plural "%d tracks"
+msgstr[0] "%d 首曲目"
+
+#: src/main.c
+msgid "Go to album"
+msgstr "转到专辑"
+
+#: src/main.c
+msgid "All genres"
+msgstr "全部流派"
+
+#: src/main.c
+msgid "Episode speed"
+msgstr "单集播放速度"
+
+#: src/main.c
+msgid "Open Deezer settings"
+msgstr "打开 Deezer 设置"
+
+#: src/main.c
+msgid "Not available right now."
+msgstr "目前不可用。"
+
+#: src/main.c
+msgid "Sign out"
+msgstr "退出登录"
+
+#: src/main.c
+msgid "Sign out this device?"
+msgstr "在此设备上退出登录？"
+
+#: src/main.c
+#, c-format
+msgid "%s recap unlocked!"
+msgstr "%s 回顾已解锁！"
+
+#: src/main.c
+msgid "A group's link"
+msgstr "群组链接"
+
+#: src/main.c
+msgid "AI-generated music is excluded from Flow, mixes, and Deezer playlists."
+msgstr "AI 生成的音乐不会出现在 Flow、混音和 Deezer 歌单中。"
+
+#: src/main.c
+msgid "Biography"
+msgstr "简介"
+
+#: src/main.c
+msgid "Concerts"
+msgstr "演唱会"
+
+#: src/main.c
+msgid "Create a group"
+msgstr "创建群组"
+
+#: src/main.c
+msgid "Create your first group"
+msgstr "创建你的第一个群组"
+
+#: src/main.c
+msgid "Dive into your full recap"
+msgstr "查看你的完整回顾"
+
+#: src/main.c
+msgid "Generate a playlist with words"
+msgstr "用文字生成歌单"
+
+#: src/main.c
+msgid "Group mix"
+msgstr "群组混音"
+
+#: src/main.c
+msgid "Group playlist"
+msgstr "群组歌单"
+
+#: src/main.c
+msgid "Hide AI-generated music from search results"
+msgstr "在搜索结果中隐藏 AI 生成的音乐"
+
+#: src/main.c
+msgid "Invite friends"
+msgstr "邀请好友"
+
+#: src/main.c
+msgid "Join group"
+msgstr "加入群组"
+
+#: src/main.c
+msgid "Launch a music quiz"
+msgstr "开始音乐竞猜"
+
+#: src/main.c
+msgid "Leave the group"
+msgstr "退出群组"
+
+#: src/main.c
+msgid "Manage AI content"
+msgstr "管理 AI 内容"
+
+#: src/main.c
+msgid "Music quizzes"
+msgstr "音乐竞猜"
+
+#: src/main.c
+msgid "Music Together"
+msgstr "Music Together"
+
+#: src/main.c
+msgid "My Deezer Month"
+msgstr "My Deezer Month"
+
+#: src/main.c
+msgid "New mix"
+msgstr "新混音"
+
+#: src/main.c
+msgid "New releases"
+msgstr "新发行"
+
+#: src/main.c
+msgid "Notifications"
+msgstr "通知"
+
+#: src/main.c
+msgid "Other versions"
+msgstr "其他版本"
+
+#: src/main.c
+msgid "Playlist with AI"
+msgstr "AI 歌单"
+
+#: src/main.c
+msgid "Report a problem"
+msgstr "报告问题"
+
+#: src/main.c
+msgid "Reset"
+msgstr "重置"
+
+#: src/main.c
+msgid "Save"
+msgstr "保存"
+
+#: src/main.c
+#, c-format
+msgid "Select genres for Flow %s"
+msgstr "为 Flow %s 选择曲风"
+
+#: src/main.c
+msgid "Test your music knowledge!"
+msgstr "测测你的音乐知识！"
+
+#: src/main.c
+msgid "Thanks for your feedback!"
+msgstr "感谢你的反馈！"
+
+#: src/main.c
+msgid "The group mix comes once a friend joins."
+msgstr "好友加入后即可生成群组混音。"
+
+#: src/main.c
+msgid "Tune this Flow"
+msgstr "调整此 Flow"
+
+#: src/main.c
+msgid "You currently have no notifications."
+msgstr "你目前没有通知。"
+
+#: src/main.c
+#, c-format
+msgid "You didn't stream enough in %s"
+msgstr "你在%s的收听量不足"
+
+msgid "Discover"
+msgstr "发现"
+
+msgid "%lld of %lld"
+msgstr "%1$lld/%2$lld"
+
+msgid "%s left"
+msgstr "剩余 %s"
+
+msgid "Albums, playlists and tracks you make available offline appear here."
+msgstr "设为可离线播放的专辑、歌单和曲目会显示在这里。"
+
+msgid "All"
+msgstr "全部"
+
+msgid "Any age"
+msgstr "不限"
+
+msgid "Author"
+msgstr "作词"
+
+msgid "Clear cache"
+msgstr "清除缓存"
+
+msgid "Clear recent searches"
+msgstr "清除最近搜索"
+
+msgid "Collaborative"
+msgstr "协作"
+
+msgid "Composer"
+msgstr "作曲"
+
+msgid "Copyright"
+msgstr "版权"
+
+msgid "Description"
+msgstr "描述"
+
+msgid "Don't recommend explicit content"
+msgstr "不推荐露骨内容"
+
+msgid "Don't recommend this artist"
+msgstr "不再推荐此艺人"
+
+msgid "Don't recommend this track"
+msgstr "不再推荐此曲目"
+
+msgid "Download failed"
+msgstr "下载失败"
+
+msgid "Downloaded %s"
+msgstr "已下载 %s"
+
+msgid "Downloaded: %d, failed: %d"
+msgstr "已下载：%1$d，失败：%2$d"
+
+msgid "Downloading “%s”…"
+msgstr "正在下载“%s”…"
+
+msgid "Edit details"
+msgstr "编辑详细信息"
+
+msgid "Got it. We won't recommend this track again"
+msgstr "好的。我们不会再推荐此曲目"
+
+msgid "Hide explicit content"
+msgstr "隐藏露骨内容"
+
+msgid "Home holds no more pins"
+msgstr "首页已无法固定更多内容"
+
+msgid "Language"
+msgstr "语言"
+
+msgid "Liked on %s"
+msgstr "%s 收藏"
+
+msgid "Mark as played"
+msgstr "标记为已播放"
+
+msgid "Mark as unplayed"
+msgstr "标记为未播放"
+
+msgid "Name"
+msgstr "名称"
+
+msgid "Offline"
+msgstr "离线"
+
+msgid "Offline mode"
+msgstr "离线模式"
+
+msgid "One player at a time"
+msgstr "一次一个播放器"
+
+msgid "Other contributors"
+msgstr "其他贡献者"
+
+msgid "Pin to Home"
+msgstr "固定到首页"
+
+msgid "Pinned"
+msgstr "已固定"
+
+msgid "Played"
+msgstr "已播放"
+
+msgid "Playing in another player"
+msgstr "正在其他播放器中播放"
+
+msgid "Private"
+msgstr "私密"
+
+msgid "Recent searches"
+msgstr "最近搜索"
+
+msgid "Recently picked"
+msgstr "最近打开"
+
+msgid "Released"
+msgstr "发行日期"
+
+msgid "Remove from offline"
+msgstr "从离线中移除"
+
+msgid "Remove from search history"
+msgstr "从搜索记录中移除"
+
+msgid "Remove unplayed tracks after"
+msgstr "未播放的曲目保留时长"
+
+msgid "Save as playlist"
+msgstr "另存为歌单"
+
+msgid "Saved as %s"
+msgstr "已另存为 %s"
+
+msgid "Saving “%s” for offline…"
+msgstr "正在保存“%s”以供离线播放…"
+
+msgid "Show explicit content"
+msgstr "显示露骨内容"
+
+msgid "Stream cache"
+msgstr "流缓存"
+
+msgid "System"
+msgstr "跟随系统"
+
+msgid "Track"
+msgstr "曲目"
+
+msgid "Track details"
+msgstr "曲目详细信息"
+
+msgid "Tracks"
+msgstr "单曲"
+
+msgid "Try again later."
+msgstr "请稍后再试。"
+
+msgid "Unpin from Home"
+msgstr "从首页取消固定"
+
+msgid "Waiting…"
+msgstr "等待中…"
+
+msgid "Edit details…"
+msgstr "编辑详细信息…"
+
+msgid "Canceled"
+msgstr "已取消"
+
+msgid "Cache cleared"
+msgstr "缓存已清除"
+
+msgid "Cache folder"
+msgstr "缓存文件夹"
+
+msgid "Choose…"
+msgstr "选择…"
+
+msgid "Couldn't create a group"
+msgstr "无法创建群组"
+
+msgid "Couldn't join that group"
+msgstr "无法加入该群组"
+
+msgid "Couldn't leave the group"
+msgstr "无法退出群组"
+
+msgid "Couldn't make a new mix"
+msgstr "无法生成新的混音"
+
+msgid "Couldn't play this track"
+msgstr "无法播放此曲目"
+
+msgid "Default folder"
+msgstr "默认文件夹"
+
+msgid "More"
+msgstr "更多"
+
+msgid "Nothing downloaded yet"
+msgstr "尚未下载任何内容"
+
+msgid "Nothing saved yet"
+msgstr "还没有保存任何内容。"
+
+msgid "Offline music"
+msgstr "离线音乐"
+
+msgid "Remove from this playlist"
+msgstr "从此歌单中移除"
+
+msgid "The language changes at the next start."
+msgstr "语言将在下次启动时更改。"
+
+msgid "%d day"
+msgid_plural "%d days"
+msgstr[0] "%d 天"
+
+msgid "%d new notification"
+msgid_plural "%d new notifications"
+msgstr[0] "%d 条新通知"
+
+msgid "%g minute"
+msgid_plural "%g minutes"
+msgstr[0] "%g 分钟"
+
+msgid "%g second"
+msgid_plural "%g seconds"
+msgstr[0] "%g 秒"
+
+#: src/main.c
+msgid "Who's listening?"
+msgstr "谁在听？"
+
+#: src/main.c
+msgid "Could not switch to this profile. You are still in the previous one."
+msgstr "无法切换到此个人资料。你仍在之前的个人资料中。"

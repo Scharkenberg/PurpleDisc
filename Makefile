@@ -37,7 +37,7 @@ clean:
 
 # The terminal app for Windows, cross-built with mingw-w64 (`brew install mingw-w64` /
 # `apt install gcc-mingw-w64-x86-64`). The decoders and the audio output are C (cgo) on
-# every OS, so macOS and Linux are built natively (.github/workflows/release.yml).
+# every OS, so macOS and Linux are built natively (.github/workflows/build-tui.yml).
 cross: pgo
 	@rm -rf $(DIST) && mkdir -p $(DIST)
 	@command -v x86_64-w64-mingw32-gcc >/dev/null 2>&1 || \

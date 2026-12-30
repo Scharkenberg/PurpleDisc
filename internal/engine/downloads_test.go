@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -14,8 +15,9 @@ import (
 func fakeDownloads(t *testing.T, total int) (release chan struct{}) {
 	t.Helper()
 	release = make(chan struct{}, 64)
-	oldOnline, oldSave := dlOnline, dlSave
+	oldOnline, oldSave, oldTitle := dlOnline, dlSave, downloadTitle
 	dlOnline = func() (*deezer.Client, error) { return &deezer.Client{}, nil }
+	downloadTitle = func(context.Context, *deezer.Client, string, string) string { return "" } // nothing asks Deezer
 	dlSave = func(ctx context.Context, _ *deezer.Client, kind, id, dir string, opts deezer.DownloadOptions) ([]string, error) {
 		var saved []string
 		n := total
@@ -40,7 +42,12 @@ func fakeDownloads(t *testing.T, total int) (release chan struct{}) {
 	}
 	t.Cleanup(func() {
 		cancelDownloads()
-		dlOnline, dlSave = oldOnline, oldSave
+		waitFor(t, "the jobs to end", func() bool {
+			dlMu.Lock()
+			defer dlMu.Unlock()
+			return dlRunning == 0
+		})
+		dlOnline, dlSave, downloadTitle = oldOnline, oldSave, oldTitle
 		dlMu.Lock()
 		dlJobs = nil
 		dlMu.Unlock()
@@ -177,4 +184,13 @@ func TestDownloadListKeepsRecentEndedJobs(t *testing.T) {
 		t.Fatalf("%d jobs kept", n)
 	}
 	job(t, last)
+}
+
+// A failed job carries the sentence a host shows, in the engine's language, and its kind.
+func TestFailedJobSaysWhy(t *testing.T) {
+	j := &dlJob{DownloadJob: DownloadJob{Kind: "track", ItemID: "1"}}
+	endDownload(j, nil, fmt.Errorf("get: %w", deezer.ErrNoNetwork))
+	if j.State != DownloadFailed || j.ErrorKind != "network" || j.Error != Text("errornetwork", "") {
+		t.Fatalf("job %+v", j.DownloadJob)
+	}
 }

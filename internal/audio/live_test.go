@@ -225,7 +225,21 @@ func TestLiveTitles(t *testing.T) {
 		st.hold = make(chan struct{})
 		p := livePlayer(t, c, st.srv.URL)
 		waitLive(t, "the first title", func() bool { s, _ := p.LiveTitle(); return s == "Artist - One" })
+		news := p.LiveNews()
+		if news == nil {
+			t.Fatal("no news channel while a station plays")
+		}
+		select { // the connect and the first title
+		case <-news:
+		default:
+			t.Fatal("no news of the first title")
+		}
 		close(st.hold)
+		select { // the follower wakes for the next title instead of looking every second
+		case <-news:
+		case <-time.After(10 * time.Second):
+			t.Fatal("no news of the second title")
+		}
 		waitLive(t, "the Latin-1 title", func() bool { s, _ := p.LiveTitle(); return s == "Café - Two" })
 		if _, seq := p.LiveTitle(); seq != 2 {
 			t.Fatalf("title count %d, want 2 (empty blocks change nothing)", seq)

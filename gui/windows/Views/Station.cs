@@ -26,14 +26,13 @@ internal sealed class StationView : View
 
     public StationView()
     {
-        _hero = new Hero(ArtShape.Large, Size.ArtistArt,
+        _hero = new Hero(ArtShape.Large, Size.HeroArt,
             Ui.Button(Loc.S("Btn_Play"), Play, Icons.Play, accent: true),
             _favorite.Root,
             Menus.MoreButton(items => Menus.Station(items, _station, new[] { _station })));
         _songSection = new Section("Tooltip_NowPlaying", _song.Root);
         _scroller = Ui.Page(Section.Stack(_hero.Root, _songSection.Root));
         _backdrop = new Backdrop(_scroller);
-        Player.TrackChanged += FillSong;
     }
 
     // The playing station pauses or resumes; another one starts.
@@ -45,6 +44,8 @@ internal sealed class StationView : View
 
     public override bool SameArg(object? shown, object? arg) => (shown as Station)?.Id == (arg as Station)?.Id;
 
+    public override void Hide() => Player.TrackChanged -= FillSong;
+
     public override void Show(object? arg, bool isBack)
     {
         _station = arg as Station ?? new();
@@ -52,6 +53,9 @@ internal sealed class StationView : View
         _song.Context = new("livestream", _station.Id);
         _hero.Set(Loc.S("Nav_Radio"), _station.Name, _station.Country, _station.Picture);
         _backdrop.Set(_station.Picture);
+        // The song follows the player while the page shows (Hide lets go), as Track does.
+        Player.TrackChanged -= FillSong;
+        Player.TrackChanged += FillSong;
         FillSong();
         if (!isBack) _scroller.ChangeView(null, 0, null, disableAnimation: true);
         ContentReady();

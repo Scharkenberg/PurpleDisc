@@ -7,19 +7,22 @@ import SwiftUI
 /// tracks with no lyrics, which must not leak into the UI).
 struct LyricsView: View {
     let track: Track
+    /// Read by a small child only (ActiveLine): the page redraws when the line changes, not each tick.
+    let clock: PlaybackClock
     @EnvironmentObject private var player: PlayerController
     @Environment(\.dismiss) private var dismiss
 
-    @State private var lyrics: Lyrics?
     @State private var isLoading = true
-
-    /// Synced lines with blank separator/noise entries removed.
-    private var syncedLines: [LyricLine] {
-        (lyrics?.synced ?? []).filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }
-    }
-    private var plainText: String {
-        (lyrics?.plain ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-    }
+    /// Synced lines with blank separator/noise entries removed, and the plain text: made once
+    /// when the lyrics load, not per row per tick.
+    @State private var syncedLines: [LyricLine] = []
+    @State private var plainText = ""
+    /// The plain lines with their Latin spelling, when one of them is in another script.
+    @State private var plainRows: [PlainRow] = []
+    @State private var note = ""    // why there are none (the engine's sentence), "" for none
+    @State private var source = ""
+    /// The synced line playing, set by ActiveLine when it changes.
+    @State private var activeIndex: Int?
 
     var body: some View {
         NavigationStack {
@@ -31,6 +34,7 @@ struct LyricsView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background { background }
                 .navigationTitle(track.name)
+                .background { ActiveLine(clock: clock, times: syncedLines.map(\.timeMs), active: $activeIndex) }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
@@ -45,6 +49,8 @@ struct LyricsView: View {
             }
             .task(id: track.id) { await load() }
         }
+        // The page is always dark (the blurred cover under it): its text is drawn for dark.
+        .environment(\.colorScheme, .dark)
     }
 
     @ViewBuilder private var content: some View {
@@ -58,8 +64,13 @@ struct LyricsView: View {
             ContentUnavailableMessage(
                 systemImage: "quote.bubble",
                 title: "Lyrics not available",
-                message: String(localized: "This track doesn't have lyrics yet.")
+                message: note.isEmpty ? Engine.text("lyricsNone") : note
             )
+        }
+        if source == "lrclib" && !(syncedLines.isEmpty && plainText.isEmpty) {
+            Text(Engine.text("lyricsSource"))
+                .font(.inter(.caption)).foregroundStyle(.secondary)
+                .padding(.bottom, 8)
         }
     }
 
@@ -73,18 +84,26 @@ struct LyricsView: View {
                 ScrollView(showsIndicators: false) {
                     LazyVStack(alignment: .leading, spacing: 22) {
                         Color.clear.frame(height: 8)
+                        let active = activeIndex
                         ForEach(Array(syncedLines.enumerated()), id: \.offset) { index, line in
-                            Text(line.text)
-                                .font(.inter(.title2).weight(.bold))
+                            // The line in Latin letters under it, smaller, when it is in another script.
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(line.text)
+                                    .font(.inter(.title2).weight(.bold))
+                                if let latin = line.latin, !latin.isEmpty {
+                                    Text(latin)
+                                        .font(.inter(.body).weight(.semibold))
+                                }
+                            }
                                 .multilineTextAlignment(.leading)
-                                .foregroundStyle(color(for: index))
-                                .opacity(opacity(for: index))
+                                .foregroundStyle(color(for: index, active))
+                                .opacity(opacity(for: index, active))
                                 .frame(width: max(0, geo.size.width - 52), alignment: .leading)
-                                .scaleEffect(index == activeIndex ? 1.0 : 0.96, anchor: .leading)
-                                .animation(.easeOut(duration: 0.25), value: activeIndex)
+                                .scaleEffect(index == active ? 1.0 : 0.96, anchor: .leading)
+                                .animation(.easeOut(duration: 0.25), value: active)
                                 .contentShape(Rectangle())
                                 .accessibilityAddTraits(.isButton)
-                                .accessibilityAddTraits(index == activeIndex ? .isSelected : [])
+                                .accessibilityAddTraits(index == active ? .isSelected : [])
                                 .id(index)
                                 .onTapGesture { player.seek(to: line.timeMs) }
                         }
@@ -103,16 +122,12 @@ struct LyricsView: View {
         }
     }
 
-    private var activeIndex: Int? {
-        var result: Int?
-        for (i, line) in syncedLines.enumerated() where line.timeMs <= player.positionMs { result = i }
-        return result
+
+    private func color(for index: Int, _ active: Int?) -> Color {
+        index == active ? .white : .white.opacity(0.55)
     }
-    private func color(for index: Int) -> Color {
-        index == activeIndex ? .white : .white.opacity(0.55)
-    }
-    private func opacity(for index: Int) -> Double {
-        guard let active = activeIndex else { return 0.55 }
+    private func opacity(for index: Int, _ active: Int?) -> Double {
+        guard let active else { return 0.55 }
         return index == active ? 1.0 : (index < active ? 0.4 : 0.55)
     }
 
@@ -120,8 +135,25 @@ struct LyricsView: View {
 
     private var plainView: some View {
         ScrollView(showsIndicators: false) {
-            Text(plainText)
-                .font(.inter(.title3).weight(.semibold))
+            Group {
+                if plainRows.isEmpty {
+                    Text(plainText)
+                        .font(.inter(.title3).weight(.semibold))
+                } else {
+                    // Line by line, each one in another script followed by its Latin spelling, smaller.
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(Array(plainRows.enumerated()), id: \.offset) { _, row in
+                            Text(row.text.isEmpty ? " " : row.text)
+                                .font(.inter(.title3).weight(.semibold))
+                            if !row.latin.isEmpty {
+                                Text(row.latin)
+                                    .font(.inter(.subheadline).weight(.medium))
+                                    .foregroundStyle(.white.opacity(0.7))
+                            }
+                        }
+                    }
+                }
+            }
                 .foregroundStyle(.white.opacity(0.85))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 26)
@@ -149,14 +181,37 @@ struct LyricsView: View {
 
     private func load() async {
         isLoading = true
-        lyrics = nil
-        // Deliberately swallow errors: a gw failure (no lyrics) must render the
-        // clean empty state, not the raw engine/gw error string.
+        syncedLines = []
+        plainText = ""
+        plainRows = []
+        // A failure or a refusal shows the engine's sentence for its kind, never its error text.
         let response = try? await Engine.lyrics(track.id)
         guard !Task.isCancelled else { return }
-        lyrics = response
+        note = response.map { $0.kind.isEmpty ? "" : Engine.lyricsNote($0.kind) } ?? Engine.lyricsNote("server")
+        source = response?.source ?? ""
+        syncedLines = (response?.synced ?? []).filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }
+        plainText = (response?.plain ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        plainRows = Self.rows(response?.plain ?? "", response?.plainLatin ?? [])
         isLoading = false
     }
+
+    /// Each line of plain with its Latin spelling, the blank lines at either end dropped; none when
+    /// no line has a spelling.
+    static func rows(_ plain: String, _ latin: [String]) -> [PlainRow] {
+        guard latin.contains(where: { !$0.isEmpty }) else { return [] }
+        var rows = plain.components(separatedBy: "\n").enumerated().map { i, text in
+            PlainRow(text: text, latin: i < latin.count ? latin[i] : "")
+        }
+        while let first = rows.first, first.text.trimmingCharacters(in: .whitespaces).isEmpty { rows.removeFirst() }
+        while let last = rows.last, last.text.trimmingCharacters(in: .whitespaces).isEmpty { rows.removeLast() }
+        return rows
+    }
+}
+
+/// One line of plain lyrics and its Latin spelling ("" for a line in Latin letters already).
+struct PlainRow {
+    let text: String
+    let latin: String
 }
 
 /// Tiny stand-in for `ContentUnavailableView`, styled for the dark lyrics/player
@@ -186,5 +241,28 @@ struct ContentUnavailableMessage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Follows the position and sets the line playing when it changes: the one view of the lyrics page
+/// that redraws each tick, and it draws nothing.
+private struct ActiveLine: View {
+    @ObservedObject var clock: PlaybackClock
+    let times: [Int64]
+    @Binding var active: Int?
+
+    var body: some View {
+        Color.clear.frame(width: 0, height: 0)
+            .onChange(of: Self.index(times, clock.positionMs), initial: true) { _, i in active = i }
+    }
+
+    /// The last line started, by binary search over the line times.
+    static func index(_ times: [Int64], _ pos: Int64) -> Int? {
+        var lo = 0, hi = times.count
+        while lo < hi {
+            let mid = (lo + hi) / 2
+            if times[mid] <= pos { lo = mid + 1 } else { hi = mid }
+        }
+        return lo > 0 ? lo - 1 : nil
     }
 }

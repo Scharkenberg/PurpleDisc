@@ -111,10 +111,10 @@ func TestQueueJSONExport(t *testing.T) {
 	}
 }
 
-// TestFavoritesNoClient: with no client Favorites answers why,
+// TestFavoritesNoClient: with no client Favorites answers why and its kind,
 // as the desktop export does.
 func TestFavoritesNoClient(t *testing.T) {
-	if got := Favorites(); got != `{"error":"not logged in"}` {
+	if got := Favorites(); got != `{"error":"not logged in","kind":"signin"}` {
 		t.Fatalf("Favorites with no client = %q", got)
 	}
 }
@@ -149,12 +149,13 @@ func TestQueueEditExports(t *testing.T) {
 		t.Fatalf("after Move: %v", got)
 	}
 
-	// bad indices are no-ops, no panic
+	// bad indices and a bad payload change nothing (and do not panic)
+	ids, ver := queueIDs(t), QueueVersion()
 	QueueRemove(99)
 	QueueMove(-1, 5)
-	QueueInsertNext(`{"not":"valid"}`) // noop
-	if got := QueueVersion(); got == 0 {
-		t.Fatal("version zero after edits")
+	QueueInsertNext(`{"not":"valid"}`)
+	if got := queueIDs(t); strings.Join(got, ",") != strings.Join(ids, ",") || QueueVersion() != ver {
+		t.Fatalf("bad edits changed the queue: %v (version %d -> %d)", got, ver, QueueVersion())
 	}
 }
 
@@ -181,7 +182,7 @@ func TestFetchDropsCutBody(t *testing.T) {
 		w.(http.Flusher).Flush()
 		conn, _, err := w.(http.Hijacker).Hijack()
 		if err == nil {
-			conn.Close()
+			_ = conn.Close()
 		}
 	}))
 	defer ts.Close()

@@ -40,8 +40,12 @@ replays deterministically — commit it as a regression seed once fixed.
 
 ## Continuous fuzzing (CI)
 
-[ClusterFuzzLite](https://google.github.io/clusterfuzzlite/) fuzzes these paths in
-GitHub Actions — it's OSS-Fuzz's engine, self-hosted:
+[ClusterFuzzLite](https://google.github.io/clusterfuzzlite/) runs some of these in
+GitHub Actions — it's OSS-Fuzz's engine, self-hosted. It always runs
+`FuzzDecryptTrack` and `FuzzStripeChunking`; it also tries `FuzzPlaylist`, `FuzzTS`,
+`FuzzMP4` and `FuzzAURecords`, which need `internal/audio` to build with cgo inside
+the fuzzing image, and skips any that does not (the build log says so). The FLAC,
+ADTS and AAC decoder fuzzers run locally only:
 
 - **`.github/workflows/cflite-pr.yml`** — a short (3 min) run on each PR, focused
   on the changed code.

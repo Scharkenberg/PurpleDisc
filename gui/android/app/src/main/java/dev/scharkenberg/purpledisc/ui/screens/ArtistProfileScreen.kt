@@ -1,8 +1,9 @@
 package dev.scharkenberg.purpledisc.ui.screens
 
+import dev.scharkenberg.purpledisc.ui.components.ButtonLabel
 import dev.scharkenberg.purpledisc.ui.components.CollectionSheetRequest
 import dev.scharkenberg.purpledisc.ui.components.listEnd
-import dev.scharkenberg.purpledisc.ui.components.GradientButton
+import dev.scharkenberg.purpledisc.ui.components.AppButton
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import dev.scharkenberg.purpledisc.ui.components.pressScale
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +39,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -119,6 +121,7 @@ fun ArtistProfileScreen(artistId: String, artistName: String, player: PlayerCont
                         }
                     }
                 }
+                item(key = "about") { if (!LocalOfflineMode.current) ArtistAboutSection(page.artist.id) }
             }
             }
         }
@@ -140,34 +143,43 @@ private fun ArtistHeader(page: ArtistPage, fallbackName: String, player: PlayerC
         }
         if (page.top.isNotEmpty()) {
             Spacer(Modifier.height(Space.l))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                GradientButton(onClick = { player.playQueue(page.top, 0, context, shuffle = false) }, modifier = Modifier.weight(1f)) {
+            // Play and Shuffle as one pair, then ⋮, which holds the favorite and the radio: no row
+            // of their own.
+            Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
+                AppButton(onClick = { player.playQueue(page.top, 0, context, shuffle = false) }, modifier = Modifier.weight(1f).fillMaxHeight()) {
                     ButtonIcon(Icons.Filled.PlayArrow)
-                    Text(stringResource(R.string.action_play))
+                    ButtonLabel(stringResource(R.string.action_play))
                 }
-                GradientButton(tonal = true, onClick = { player.playQueue(page.top, page.top.indices.random(), context, shuffle = true) }, modifier = Modifier.weight(1f)) {
+                AppButton(tonal = true, onClick = { player.playQueue(page.top, page.top.indices.random(), context, shuffle = true) }, modifier = Modifier.weight(1f).fillMaxHeight()) {
                     ButtonIcon(Icons.Filled.Shuffle)
-                    Text(stringResource(R.string.btn_shuffle))
+                    ButtonLabel(stringResource(R.string.btn_shuffle))
                 }
+                MoreButton { more = true }
             }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (!offlineMode) FavoriteHeart("artist", a.id, tint = MaterialTheme.colorScheme.onSurface)
-            if (!offlineMode) {
-                AppIconButton(onClick = { player.startArtistRadio(a.id) }) {
-                    Icon(Icons.Filled.Radio, contentDescription = stringResource(R.string.action_start_radio))
-                }
-            }
+        } else {
             MoreButton { more = true }
         }
     }
     if (more) {
         val ctx = LocalContext.current
         ActionSheet(onDismiss = { more = false }) { close ->
+            if (!offlineMode) {
+                val favs by dev.scharkenberg.purpledisc.data.Favorites.ids.collectAsState()
+                val fav = dev.scharkenberg.purpledisc.data.Favorites.key("artist", a.id) in favs
+                SheetItem(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, stringResource(if (fav) R.string.menu_remove_favorite else R.string.menu_add_favorite)) {
+                    close { scope.launch { dev.scharkenberg.purpledisc.data.Favorites.toggle("artist", a.id) } }
+                }
+                SheetItem(Icons.Filled.Radio, stringResource(R.string.action_start_radio)) { close { player.startArtistRadio(a.id) } }
+            }
             SheetItem(Icons.Filled.Share, stringResource(R.string.menu_share)) { close { shareLink(ctx, "artist", a.id) } }
             if (!offlineMode) {
                 SheetItem(Icons.Filled.Block, stringResource(R.string.ban_artist)) {
-                    close { scope.launch { Engine.setRecommendationBan("artist", a.id, true) } }
+                    close {
+                        scope.launch {
+                            val done = Engine.setRecommendationBan("artist", a.id, true)
+                            android.widget.Toast.makeText(ctx, ctx.getString(if (done) R.string.ban_done else R.string.load_failed), android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 }
             }
         }

@@ -68,6 +68,10 @@
         <source>Login failed — the session was invalid or expired. Please try again.</source>
         <translation>लॉगिन विफल — सत्र अमान्य या समाप्त हो गया था। कृपया फिर से प्रयास करें।</translation>
     </message>
+    <message>
+        <source>The sign-in window closed unexpectedly. Start Purple Disc with PURPLEDISC_WEB_NO_GPU=1 or PURPLEDISC_WEB_NO_SANDBOX=1, or paste your ARL below instead.</source>
+        <translation>साइन-इन विंडो अचानक बंद हो गई। Purple Disc को PURPLEDISC_WEB_NO_GPU=1 या PURPLEDISC_WEB_NO_SANDBOX=1 के साथ शुरू करें, या नीचे अपना ARL चिपकाएँ।</translation>
+    </message>
 </context>
 <context>
     <name>LoginHelper</name>
@@ -80,6 +84,22 @@
         <location filename="../src/loginhelper.cpp" line="51"/>
         <source>Log in to Deezer — Purple Disc</source>
         <translation>Deezer में लॉग इन करें — Purple Disc</translation>
+    </message>
+    <message>
+        <source>My Deezer Year</source>
+        <translation>My Deezer Year</translation>
+    </message>
+    <message>
+        <source>Couldn't load My Deezer Year.</source>
+        <translation>My Deezer Year लोड नहीं हो सका।</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>पुनः प्रयास करें</translation>
+    </message>
+    <message>
+        <source>Not available right now.</source>
+        <translation>अभी उपलब्ध नहीं है।</translation>
     </message>
 </context>
 <context>
@@ -669,34 +689,6 @@
         <translation>ऑफ़लाइन डाउनलोड विफल</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="2381"/>
-        <source>Downloading album…</source>
-        <translation>एल्बम डाउनलोड हो रहा है…</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2382"/>
-        <source>Downloading playlist…</source>
-        <translation>प्लेलिस्ट डाउनलोड हो रही है…</translation>
-    </message>
-    <message numerus="yes">
-        <location filename="../src/mainwindow.cpp" line="2396"/>
-        <source>Saved %n track(s) to %1</source>
-        <translation>
-            <numerusform>%1 में %n ट्रैक सहेजा गया</numerusform>
-            <numerusform>%1 में %n ट्रैक सहेजे गए</numerusform>
-        </translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2399"/>
-        <source>Saved %1, %2 failed</source>
-        <translation>%1 सहेजे गए, %2 विफल</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2401"/>
-        <source>Downloaded &quot;%1&quot;: %2 saved, %3 failed.</source>
-        <translation>&quot;%1&quot; डाउनलोड किया: %2 सहेजे गए, %3 विफल।</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="2435"/>
         <source>Download playlist</source>
         <translation>प्लेलिस्ट डाउनलोड करें</translation>
@@ -872,19 +864,9 @@
         <translation>एपिसोड</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="2970"/>
-        <source>Listening stats</source>
-        <translation>सुनने के आँकड़े</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="2996"/>
         <source>Top artists</source>
         <translation>शीर्ष कलाकार</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="3044"/>
-        <source>Listening time (last 30 days): %1h %2m</source>
-        <translation>सुनने का समय (पिछले 30 दिन): %1घं %2मि</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/mainwindow.cpp" line="3059"/>
@@ -894,12 +876,6 @@
             <numerusform>(%n प्ले)</numerusform>
             <numerusform>(%n प्ले)</numerusform>
         </translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="3065"/>
-        <location filename="../src/mainwindow.cpp" line="3076"/>
-        <source>No data yet.</source>
-        <translation>अभी कोई डेटा नहीं।</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/mainwindow.cpp" line="3079"/>
@@ -936,11 +912,6 @@
         <location filename="../src/mainwindow.cpp" line="3365"/>
         <source>Nothing is playing on the remote device</source>
         <translation>रिमोट डिवाइस पर कुछ नहीं चल रहा है</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="3305"/>
-        <source>No lyrics available.</source>
-        <translation>कोई बोल उपलब्ध नहीं है।</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3370"/>
@@ -1125,11 +1096,6 @@
         <translation>डाउनलोड हो रहा है…</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="2290"/>
-        <source>Saved to %1</source>
-        <translation>%1 में सहेजा गया</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="2292"/>
         <location filename="../src/mainwindow.cpp" line="2294"/>
         <location filename="../src/mainwindow.cpp" line="2405"/>
@@ -1205,6 +1171,522 @@
     <message>
         <source>No stations here right now.</source>
         <translation>अभी यहाँ कोई स्टेशन नहीं है।</translation>
+    </message>
+    <message>
+        <source>Search in this list</source>
+        <translation>इस सूची में खोजें</translation>
+    </message>
+    <message>
+        <source>Default order</source>
+        <translation>डिफ़ॉल्ट क्रम</translation>
+    </message>
+    <message>
+        <source>Title A–Z</source>
+        <translation>शीर्षक A–Z</translation>
+    </message>
+    <message>
+        <source>Artist A–Z</source>
+        <translation>कलाकार A–Z</translation>
+    </message>
+    <message>
+        <source>Album A–Z</source>
+        <translation>एल्बम A–Z</translation>
+    </message>
+    <message>
+        <source>Recently added</source>
+        <translation>हाल में जोड़े गए</translation>
+    </message>
+    <message>
+        <source>Length</source>
+        <translation>अवधि</translation>
+    </message>
+    <message>
+        <source>Sort</source>
+        <translation>क्रमबद्ध करें</translation>
+    </message>
+    <message>
+        <source>Stats</source>
+        <translation>आँकड़े</translation>
+    </message>
+    <message>
+        <source>Top albums</source>
+        <translation>शीर्ष एल्बम</translation>
+    </message>
+    <message>
+        <source>By day of the week</source>
+        <translation>सप्ताह के दिन के अनुसार</translation>
+    </message>
+    <message>
+        <source>By hour of the day</source>
+        <translation>दिन के घंटे के अनुसार</translation>
+    </message>
+    <message>
+        <source>Last 4 weeks</source>
+        <translation>पिछले 4 सप्ताह</translation>
+    </message>
+    <message>
+        <source>Last 6 months</source>
+        <translation>पिछले 6 महीने</translation>
+    </message>
+    <message>
+        <source>This year</source>
+        <translation>इस वर्ष</translation>
+    </message>
+    <message>
+        <source>All time</source>
+        <translation>अब तक</translation>
+    </message>
+    <message>
+        <source>Listening time: %1 h %2 min</source>
+        <translation>सुनने का समय: %1 घं %2 मि</translation>
+    </message>
+    <message>
+        <source>Private session</source>
+        <translation>निजी सत्र</translation>
+    </message>
+    <message>
+        <source>Private session: nothing is recorded</source>
+        <translation>निजी सत्र: कुछ भी दर्ज नहीं होता</translation>
+    </message>
+    <message>
+        <source>Clear queue</source>
+        <translation>कतार साफ़ करें</translation>
+    </message>
+    <message>
+        <source>My Deezer Year</source>
+        <translation>My Deezer Year</translation>
+    </message>
+    <message>
+        <source>Dive into your highlight reel</source>
+        <translation>अपनी खास झलकियाँ देखें</translation>
+    </message>
+    <message>
+        <source>My Deezer Year %1</source>
+        <translation>My Deezer Year %1</translation>
+    </message>
+    <message>
+        <source>Curious to know which favorites made it into your recap?</source>
+        <translation>जानना चाहते हैं कि आपके रीकैप में कौन-से पसंदीदा शामिल हुए?</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>बंद करें</translation>
+    </message>
+    <message>
+        <source>No My Deezer Year right now.</source>
+        <translation>My Deezer Year अभी उपलब्ध नहीं है।</translation>
+    </message>
+    <message>
+        <source>Couldn't open My Deezer Year.</source>
+        <translation>My Deezer Year नहीं खुल सका।</translation>
+    </message>
+    <message>
+        <source>Clear queue?</source>
+        <translation>कतार साफ़ करें?</translation>
+    </message>
+    <message>
+        <source>This will clear all upcoming tracks from your queue.</source>
+        <translation>इससे आपकी कतार से सभी आने वाले ट्रैक हट जाएँगे।</translation>
+    </message>
+    <message>
+        <source>Play something and your stats show up here.</source>
+        <translation>कुछ चलाएँ और आपके आँकड़े यहाँ दिखेंगे।</translation>
+    </message>
+    <message>
+        <source>Nothing matches "%1".</source>
+        <translation>"%1" से कुछ मेल नहीं खाता।</translation>
+    </message>
+    <message>
+        <source>Go to album</source>
+        <translation>एल्बम पर जाएं</translation>
+    </message>
+    <message>
+        <source>All genres</source>
+        <translation>सभी शैलियाँ</translation>
+    </message>
+    <message>
+        <source>Not available right now.</source>
+        <translation>अभी उपलब्ध नहीं है।</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>साइन आउट</translation>
+    </message>
+    <message>
+        <source>Sign out this device?</source>
+        <translation>इस डिवाइस से साइन आउट करें?</translation>
+    </message>
+    <message>
+        <source>%1 recap unlocked!</source>
+        <translation>%1 का रीकैप अनलॉक हो गया!</translation>
+    </message>
+    <message>
+        <source>A group&apos;s link</source>
+        <translation>किसी ग्रुप का लिंक</translation>
+    </message>
+    <message>
+        <source>Biography</source>
+        <translation>जीवनी</translation>
+    </message>
+    <message>
+        <source>Concerts</source>
+        <translation>कॉन्सर्ट</translation>
+    </message>
+    <message>
+        <source>Create a group</source>
+        <translation>ग्रुप बनाएँ</translation>
+    </message>
+    <message>
+        <source>Create your first group</source>
+        <translation>अपना पहला ग्रुप बनाएँ</translation>
+    </message>
+    <message>
+        <source>Dive into your full recap</source>
+        <translation>अपना पूरा रीकैप देखें</translation>
+    </message>
+    <message>
+        <source>Generate a playlist with words</source>
+        <translation>शब्दों से प्लेलिस्ट बनाएँ</translation>
+    </message>
+    <message>
+        <source>Group mix</source>
+        <translation>ग्रुप मिक्स</translation>
+    </message>
+    <message>
+        <source>Group playlist</source>
+        <translation>ग्रुप प्लेलिस्ट</translation>
+    </message>
+    <message>
+        <source>Invite friends</source>
+        <translation>दोस्तों को आमंत्रित करें</translation>
+    </message>
+    <message>
+        <source>Join group</source>
+        <translation>ग्रुप में शामिल हों</translation>
+    </message>
+    <message>
+        <source>Launch a music quiz</source>
+        <translation>म्यूज़िक क्विज़ शुरू करें</translation>
+    </message>
+    <message>
+        <source>Leave the group</source>
+        <translation>ग्रुप छोड़ें</translation>
+    </message>
+    <message>
+        <source>More options</source>
+        <translation>और विकल्प</translation>
+    </message>
+    <message>
+        <source>Music quizzes</source>
+        <translation>म्यूज़िक क्विज़</translation>
+    </message>
+    <message>
+        <source>Music Together</source>
+        <translation>Music Together</translation>
+    </message>
+    <message>
+        <source>My Deezer Month</source>
+        <translation>My Deezer Month</translation>
+    </message>
+    <message>
+        <source>New mix</source>
+        <translation>नया मिक्स</translation>
+    </message>
+    <message>
+        <source>New notifications: %1</source>
+        <translation>नई सूचनाएँ: %1</translation>
+    </message>
+    <message>
+        <source>New releases</source>
+        <translation>नई रिलीज़</translation>
+    </message>
+    <message>
+        <source>Notifications</source>
+        <translation>सूचनाएँ</translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation>अन्य</translation>
+    </message>
+    <message>
+        <source>Other versions</source>
+        <translation>अन्य संस्करण</translation>
+    </message>
+    <message>
+        <source>Playlist with AI</source>
+        <translation>AI से प्लेलिस्ट</translation>
+    </message>
+    <message>
+        <source>Report a problem</source>
+        <translation>समस्या की रिपोर्ट करें</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>रीसेट करें</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>सहेजें</translation>
+    </message>
+    <message>
+        <source>Select genres for Flow %1</source>
+        <translation>Flow %1 के लिए शैलियाँ चुनें</translation>
+    </message>
+    <message>
+        <source>Test your music knowledge!</source>
+        <translation>अपना संगीत ज्ञान परखें!</translation>
+    </message>
+    <message>
+        <source>Thanks for your feedback!</source>
+        <translation>आपकी प्रतिक्रिया के लिए धन्यवाद!</translation>
+    </message>
+    <message>
+        <source>The group mix comes once a friend joins.</source>
+        <translation>किसी दोस्त के जुड़ते ही ग्रुप मिक्स आ जाएगा।</translation>
+    </message>
+    <message>
+        <source>The lyrics are missing.</source>
+        <translation>बोल मौजूद नहीं हैं।</translation>
+    </message>
+    <message>
+        <source>There&apos;s an audio problem.</source>
+        <translation>ऑडियो में समस्या है।</translation>
+    </message>
+    <message>
+        <source>This track wasn&apos;t recorded by the artist shown.</source>
+        <translation>यह ट्रैक दिखाए गए कलाकार ने रिकॉर्ड नहीं किया।</translation>
+    </message>
+    <message>
+        <source>Tune this Flow</source>
+        <translation>यह Flow ट्यून करें</translation>
+    </message>
+    <message>
+        <source>Undesirable content.</source>
+        <translation>अवांछित सामग्री।</translation>
+    </message>
+    <message>
+        <source>You currently have no notifications.</source>
+        <translation>अभी आपके पास कोई सूचना नहीं है।</translation>
+    </message>
+    <message>
+        <source>You didn&apos;t stream enough in %1</source>
+        <translation>%1 में आपने पर्याप्त नहीं सुना</translation>
+    </message>
+    <message>
+        <source>Discover</source>
+        <translation>डिस्कवर</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>लाइब्रेरी</translation>
+    </message>
+    <message>
+        <source>%1 left</source>
+        <translation>%1 शेष</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%2 में से %1</translation>
+    </message>
+    <message>
+        <source>Albums, playlists and tracks you make available offline appear here.</source>
+        <translation>जिन एल्बम, प्लेलिस्ट और ट्रैक को आप ऑफ़लाइन उपलब्ध करेंगे, वे यहाँ दिखेंगे।</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>सभी</translation>
+    </message>
+    <message>
+        <source>Artists</source>
+        <translation>कलाकार</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>रद्द करें</translation>
+    </message>
+    <message>
+        <source>Clear recent searches</source>
+        <translation>हाल की खोजें साफ़ करें</translation>
+    </message>
+    <message>
+        <source>Collaborative</source>
+        <translation>सहयोगी</translation>
+    </message>
+    <message>
+        <source>Delete removes a search from the list</source>
+        <translation>Delete सूची से खोज हटाता है</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>विवरण</translation>
+    </message>
+    <message>
+        <source>Don't recommend this artist</source>
+        <translation>यह कलाकार सुझाएँ नहीं</translation>
+    </message>
+    <message>
+        <source>Don't recommend this track</source>
+        <translation>यह ट्रैक सुझाएँ नहीं</translation>
+    </message>
+    <message>
+        <source>Downloading “%1”…</source>
+        <translation>“%1” डाउनलोड हो रहा है…</translation>
+    </message>
+    <message>
+        <source>Downloads</source>
+        <translation>डाउनलोड</translation>
+    </message>
+    <message>
+        <source>Edit details</source>
+        <translation>विवरण संपादित करें</translation>
+    </message>
+    <message>
+        <source>Edit details…</source>
+        <translation>विवरण संपादित करें…</translation>
+    </message>
+    <message>
+        <source>Episode speed: %1</source>
+        <translation>एपिसोड की गति: %1</translation>
+    </message>
+    <message>
+        <source>Got it. We won't recommend this artist again</source>
+        <translation>ठीक है। हम यह कलाकार फिर से सुझाव नहीं देंगे</translation>
+    </message>
+    <message>
+        <source>Got it. We won't recommend this track again</source>
+        <translation>ठीक है। हम यह ट्रैक दोबारा नहीं सुझाएँगे</translation>
+    </message>
+    <message>
+        <source>Home holds no more pins</source>
+        <translation>होम पर और पिन नहीं हो सकते</translation>
+    </message>
+    <message>
+        <source>Leave the group?</source>
+        <translation>समूह छोड़ें?</translation>
+    </message>
+    <message>
+        <source>Liked on %1</source>
+        <translation>%1 को पसंद किया</translation>
+    </message>
+    <message>
+        <source>Mark as played</source>
+        <translation>चलाया गया चिह्नित करें</translation>
+    </message>
+    <message>
+        <source>Mark as unplayed</source>
+        <translation>नहीं चलाया गया चिह्नित करें</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>नाम</translation>
+    </message>
+    <message>
+        <source>No results</source>
+        <translation>कोई परिणाम नहीं</translation>
+    </message>
+    <message>
+        <source>Nothing downloaded yet</source>
+        <translation>अभी तक कुछ डाउनलोड नहीं हुआ</translation>
+    </message>
+    <message>
+        <source>Nothing saved yet</source>
+        <translation>अभी कुछ भी सहेजा नहीं गया।</translation>
+    </message>
+    <message>
+        <source>Offline music</source>
+        <translation>ऑफ़लाइन संगीत</translation>
+    </message>
+    <message>
+        <source>Only the music kept offline plays.</source>
+        <translation>केवल ऑफ़लाइन रखा संगीत ही चलता है।</translation>
+    </message>
+    <message>
+        <source>Pin to Home</source>
+        <translation>होम पर पिन करें</translation>
+    </message>
+    <message>
+        <source>Pinned</source>
+        <translation>पिन किए गए</translation>
+    </message>
+    <message>
+        <source>Play here</source>
+        <translation>यहाँ चलाएँ</translation>
+    </message>
+    <message>
+        <source>Played</source>
+        <translation>सुना गया</translation>
+    </message>
+    <message>
+        <source>Playing in another player</source>
+        <translation>किसी अन्य प्लेयर में चल रहा है</translation>
+    </message>
+    <message>
+        <source>Private</source>
+        <translation>निजी</translation>
+    </message>
+    <message>
+        <source>Recent searches</source>
+        <translation>हाल की खोजें</translation>
+    </message>
+    <message>
+        <source>Recently picked</source>
+        <translation>हाल ही में खोले गए</translation>
+    </message>
+    <message>
+        <source>Remove from offline</source>
+        <translation>ऑफ़लाइन से हटाएँ</translation>
+    </message>
+    <message>
+        <source>Remove from search history</source>
+        <translation>खोज इतिहास से हटाएँ</translation>
+    </message>
+    <message>
+        <source>Save as playlist</source>
+        <translation>प्लेलिस्ट के रूप में सहेजें</translation>
+    </message>
+    <message>
+        <source>Saved as %1</source>
+        <translation>%1 के रूप में सहेजा गया</translation>
+    </message>
+    <message>
+        <source>Saving “%1” for offline…</source>
+        <translation>“%1” ऑफ़लाइन के लिए सहेजा जा रहा है…</translation>
+    </message>
+    <message>
+        <source>Search Deezer</source>
+        <translation>Deezer में खोजें</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>दिखाएँ</translation>
+    </message>
+    <message>
+        <source>Songs</source>
+        <translation>गाने</translation>
+    </message>
+    <message>
+        <source>Track details</source>
+        <translation>ट्रैक विवरण</translation>
+    </message>
+    <message>
+        <source>Try again later.</source>
+        <translation>बाद में फिर से कोशिश करें।</translation>
+    </message>
+    <message>
+        <source>Unpin from Home</source>
+        <translation>होम से अनपिन करें</translation>
+    </message>
+    <message>
+        <source>Waiting…</source>
+        <translation>प्रतीक्षा में…</translation>
+    </message>
+    <message>
+        <source>Who's listening?</source>
+        <translation>कौन सुन रहा है?</translation>
+    </message>
+    <message>
+        <source>Could not switch to this profile. You are still in the previous one.</source>
+        <translation>इस प्रोफ़ाइल पर नहीं जा सके। आप पिछली प्रोफ़ाइल पर ही हैं।</translation>
     </message>
 </context>
 <context>
@@ -1365,11 +1847,6 @@
         <translation>स्ट्रीम कैश (MB), 0 = बंद</translation>
     </message>
     <message>
-        <location filename="../src/settingsdialog.cpp" line="268"/>
-        <source>Caches decoded streams on disk to avoid re-downloading. Takes effect at the next launch.</source>
-        <translation>फिर से डाउनलोड करने से बचने के लिए डिकोड की गई स्ट्रीम को डिस्क पर कैश करता है। अगली बार शुरू करने पर लागू होगा।</translation>
-    </message>
-    <message>
         <location filename="../src/settingsdialog.cpp" line="336"/>
         <source>Equalizer</source>
         <translation>इक्वलाइज़र</translation>
@@ -1520,9 +1997,177 @@
         <translation>मेरे प्ले रिपोर्ट न करें</translation>
     </message>
     <message>
-        <location filename="../src/settingsdialog.cpp" line="316"/>
-        <source>Purple Disc plays no ads. It reports your plays to Deezer as Deezer&apos;s own player does, which credits the artists. Turning this on stops that: artists get no credit for those plays, and it breaks Deezer&apos;s terms of use. Use at your own risk.</source>
-        <translation>Purple Disc कोई विज्ञापन नहीं चलाता। यह Deezer के अपने प्लेयर की तरह आपके प्ले Deezer को रिपोर्ट करता है, जिससे कलाकारों को श्रेय मिलता है। इसे चालू करने पर यह रुक जाता है: कलाकारों को उन प्ले का श्रेय नहीं मिलता, और यह Deezer की उपयोग शर्तों का उल्लंघन है। अपने जोखिम पर।</translation>
+        <source>Listening</source>
+        <translation>सुनना</translation>
+    </message>
+    <message>
+        <source>Private session</source>
+        <translation>निजी सत्र</translation>
+    </message>
+    <message>
+        <source>Keep my newest liked tracks offline</source>
+        <translation>मेरे सबसे नए पसंदीदा ट्रैक ऑफ़लाइन रखें</translation>
+    </message>
+    <message>
+        <source>Scrobbling</source>
+        <translation>स्क्रॉबलिंग</translation>
+    </message>
+    <message>
+        <source>User token</source>
+        <translation>यूज़र टोकन</translation>
+    </message>
+    <message>
+        <source>Connected as %1</source>
+        <translation>%1 के रूप में कनेक्टेड</translation>
+    </message>
+    <message>
+        <source>Disconnect</source>
+        <translation>डिस्कनेक्ट करें</translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation>कनेक्ट करें</translation>
+    </message>
+    <message>
+        <source>That user token was not accepted.</source>
+        <translation>यह उपयोगकर्ता टोकन स्वीकार नहीं हुआ।</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n track(s)</source>
+        <translation>
+            <numerusform>%n ट्रैक</numerusform>
+            <numerusform>%n ट्रैक</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Open Deezer settings</source>
+        <translation>Deezer सेटिंग्स खोलें</translation>
+    </message>
+    <message>
+        <source>AI-generated music is excluded from Flow, mixes, and Deezer playlists.</source>
+        <translation>AI-निर्मित संगीत Flow, मिक्स और Deezer प्लेलिस्ट में शामिल नहीं होता।</translation>
+    </message>
+    <message>
+        <source>Hide AI-generated music from search results</source>
+        <translation>खोज परिणामों से AI-निर्मित संगीत छिपाएँ</translation>
+    </message>
+    <message>
+        <source>Manage AI content</source>
+        <translation>AI सामग्री प्रबंधित करें</translation>
+    </message>
+    <message>
+        <source>Account</source>
+        <translation>खाता</translation>
+    </message>
+    <message>
+        <source>Any age</source>
+        <translation>कभी नहीं</translation>
+    </message>
+    <message>
+        <source>Cache cleared</source>
+        <translation>कैश साफ़ किया गया</translation>
+    </message>
+    <message>
+        <source>Cache folder</source>
+        <translation>कैश फ़ोल्डर</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>चुनें…</translation>
+    </message>
+    <message>
+        <source>Clear cache</source>
+        <translation>कैश साफ़ करें</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>गहरा</translation>
+    </message>
+    <message>
+        <source>Don't recommend explicit content</source>
+        <translation>स्पष्ट सामग्री न सुझाएँ</translation>
+    </message>
+    <message>
+        <source>Downloads…</source>
+        <translation>डाउनलोड…</translation>
+    </message>
+    <message>
+        <source>Explicit content</source>
+        <translation>स्पष्ट सामग्री</translation>
+    </message>
+    <message>
+        <source>Hide explicit content</source>
+        <translation>स्पष्ट सामग्री छिपाएँ</translation>
+    </message>
+    <message>
+        <source>Keeps the streams you play on disk so they don't download again. A change applies at once.</source>
+        <translation>जो आप सुनते हैं उसे डिस्क पर रखता है ताकि वह दोबारा डाउनलोड न हो। बदलाव तुरंत लागू होता है।</translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation>भाषा</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>हल्का</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>ऑफ़लाइन</translation>
+    </message>
+    <message>
+        <source>Offline mode</source>
+        <translation>ऑफ़लाइन मोड</translation>
+    </message>
+    <message>
+        <source>Offline music…</source>
+        <translation>ऑफ़लाइन संगीत…</translation>
+    </message>
+    <message>
+        <source>One player at a time</source>
+        <translation>एक समय में एक प्लेयर</translation>
+    </message>
+    <message>
+        <source>Remove unplayed tracks after</source>
+        <translation>न चलाए गए ट्रैक इसके बाद हटाएँ</translation>
+    </message>
+    <message>
+        <source>Show explicit content</source>
+        <translation>स्पष्ट सामग्री दिखाएँ</translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation>सिस्टम</translation>
+    </message>
+    <message>
+        <source>That folder can't be used for downloads. Choose another one.</source>
+        <translation>उस फ़ोल्डर का उपयोग डाउनलोड के लिए नहीं हो सकता। कोई दूसरा चुनें।</translation>
+    </message>
+    <message>
+        <source>The language and theme change at the next start.</source>
+        <translation>भाषा और थीम अगली बार शुरू करने पर बदलेंगी।</translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation>थीम</translation>
+    </message>
+    <message>
+        <source>Try again later.</source>
+        <translation>बाद में फिर से कोशिश करें।</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n day(s)</source>
+        <translation>
+            <numerusform>%n दिन</numerusform>
+            <numerusform>%n दिन</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n second(s)</source>
+        <translation>
+            <numerusform>%n सेकंड</numerusform>
+            <numerusform>%n सेकंड</numerusform>
+        </translation>
     </message>
 </context>
 </TS>

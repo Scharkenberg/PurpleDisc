@@ -130,7 +130,7 @@ func TestStreamCacheStoresExactCiphertext(t *testing.T) {
 	if !ok {
 		t.Fatal("cache miss after a full play")
 	}
-	defer rc.Close()
+	defer func() { _ = rc.Close() }()
 	got, err := io.ReadAll(rc)
 	if err != nil {
 		t.Fatal(err)
@@ -167,7 +167,7 @@ func TestStreamCacheResumedDownloadCached(t *testing.T) {
 				t.Fatal("resumed complete download was not cached")
 			}
 			got, _ := io.ReadAll(rc)
-			rc.Close()
+			_ = rc.Close()
 			if size != int64(len(fx.cipher)) || !bytes.Equal(got, fx.cipher) {
 				t.Fatalf("cached entry is not the served ciphertext: %d bytes (size %d)", len(got), size)
 			}

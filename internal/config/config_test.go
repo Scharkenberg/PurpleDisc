@@ -27,6 +27,7 @@ func TestIsLoopbackAddr(t *testing.T) {
 }
 
 func TestLoadControlEnv(t *testing.T) {
+	isolateProfile(t)
 	t.Setenv("PURPLEDISC_CONTROL", ":7654")
 	t.Setenv("PURPLEDISC_CONTROL_TOKEN", "")
 	c := LoadControl()
@@ -46,7 +47,21 @@ func TestLoadControlEnv(t *testing.T) {
 	}
 }
 
+// isolateProfile points the config folder and the home folders at a temp folder, so a test
+// never reads the real profile's files (control-token.txt, connect-peers.txt).
+func isolateProfile(t *testing.T) {
+	t.Helper()
+	d := t.TempDir()
+	SetBaseDir(d)
+	t.Cleanup(func() { SetBaseDir("") })
+	t.Setenv("HOME", d)
+	t.Setenv("USERPROFILE", d)
+	t.Setenv("APPDATA", d)
+	t.Setenv("XDG_CONFIG_HOME", d)
+}
+
 func TestLoadControlDisableValues(t *testing.T) {
+	isolateProfile(t)
 	t.Setenv("PURPLEDISC_CONTROL_TOKEN", "")
 	for _, v := range []string{"0", "off", "false", "no", "FALSE", "No"} {
 		t.Setenv("PURPLEDISC_CONTROL", v)
@@ -160,5 +175,24 @@ func TestLoadDiscordAppIDEnv(t *testing.T) {
 	t.Setenv("PURPLEDISC_DISCORD_APP_ID", "12345")
 	if LoadDiscordAppID() != "12345" {
 		t.Fatal("env app id not read")
+	}
+}
+
+// media.json is written with the defaults when missing, and left alone when there.
+func TestEnsureMedia(t *testing.T) {
+	SetBaseDir(t.TempDir())
+	t.Cleanup(func() { SetBaseDir("") })
+	if err := EnsureMedia(); err != nil {
+		t.Fatal(err)
+	}
+	dir, _ := Dir()
+	if _, err := os.Stat(filepath.Join(dir, "media.json")); err != nil {
+		t.Fatalf("media.json not written: %v", err)
+	}
+	if err := SaveMedia(Media{MediaCacheMB: 500}); err != nil {
+		t.Fatal(err)
+	}
+	if err := EnsureMedia(); err != nil || LoadMedia().MediaCacheMB != 500 {
+		t.Fatalf("an existing media.json was changed: %v %+v", err, LoadMedia())
 	}
 }

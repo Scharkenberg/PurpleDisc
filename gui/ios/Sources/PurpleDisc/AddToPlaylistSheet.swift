@@ -21,7 +21,8 @@ struct AddToPlaylistSheet: View {
                 } label: {
                     Label("New playlist", systemImage: "plus.circle.fill")
                 }
-                ForEach(library.playlists.filter { $0.id != track.id }) { playlist in
+                // The account's own playlists: Deezer refuses writes to the ones it follows.
+                ForEach(library.ownPlaylists.filter { $0.id != track.id }) { playlist in
                     Button {
                         Task {
                             guard !addingTo.contains(playlist.id) else { return }
@@ -101,6 +102,11 @@ struct ItemMenu: View {
     @Binding var addingToPlaylist: Bool
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var player: PlayerController
+    @EnvironmentObject private var session: SessionStore
+    @EnvironmentObject private var downloads: DownloadStore
+    @Environment(\.openWebPage) private var openWebPage
+
+    private var pinType: String { kind.prefix(1).uppercased() + kind.dropFirst() }
 
     var body: some View {
         if kind == "album" || kind == "playlist" {
@@ -114,10 +120,34 @@ struct ItemMenu: View {
                 Label("Add to playlist", systemImage: "text.badge.plus")
             }
         }
+        if kind == "playlist" {
+            Button { openWebPage(WebPage(kind: "quiz", item: id)) } label: {
+                Label("Launch a music quiz", systemImage: "questionmark.bubble")
+            }
+        }
         if !library.isFavorite("own", id) {
             Button { library.toggleFavorite(kind, id) } label: {
                 Label(library.isFavorite(kind, id) ? "Remove from favorites" : "Add to favorites",
                       systemImage: library.isFavorite(kind, id) ? "heart.slash" : "heart")
+            }
+        }
+        Button { library.togglePin(pinType, id) } label: {
+            Label(library.isPinned(pinType, id) ? "Unpin from Home" : "Pin to Home",
+                  systemImage: library.isPinned(pinType, id) ? "pin.slash" : "pin")
+        }
+        if (kind == "album" || kind == "playlist"), session.account?.premium == true {
+            Button { downloads.keepOffline(kind, id: id, name: name, isPremium: true) } label: {
+                Label("Keep offline", systemImage: "arrow.down.circle")
+            }
+        }
+        if kind == "artist" {
+            Button {
+                Task {
+                    let ok = await Engine.setRecommendationBan("artist", id, true)
+                    if !ok { downloads.setStatus(String(localized: "Try again later.")) }
+                }
+            } label: {
+                Label("Don't recommend this artist", systemImage: "hand.thumbsdown")
             }
         }
         if let link = Palette.deezerLink(kind, id) {

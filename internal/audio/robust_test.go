@@ -10,8 +10,8 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"runtime"
-	"strings"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -209,11 +209,13 @@ func TestRingReaderGeneration(t *testing.T) {
 	for range 2000 {
 		r := newPCMRing(4096)
 		rd := r.reader()
-		r.put([]byte{1, 1, 1, 1}, r.seq())
+		if err := r.put([]byte{1, 1, 1, 1}, r.seq()); err != nil {
+			t.Fatal(err)
+		}
 		done := make(chan struct{})
 		go func() {
 			r.flush()
-			r.put([]byte{2, 2, 2, 2}, r.seq())
+			_ = r.put([]byte{2, 2, 2, 2}, r.seq())
 			close(done)
 		}()
 		buf := make([]byte, 4)
@@ -251,7 +253,7 @@ func TestHLSTargetClamp(t *testing.T) {
 // A body over the cap is refused, not cut and used.
 func TestHLSBodyCap(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write(make([]byte, hlsMaxBody+100))
+		_, _ = w.Write(make([]byte, hlsMaxBody+100))
 	}))
 	defer srv.Close()
 	h := &hlsSession{ctx: t.Context(), hc: srv.Client()}
@@ -279,8 +281,8 @@ func TestHLSEndList(t *testing.T) {
 			return
 		}
 		var i int
-		fmt.Sscanf(r.URL.Path, "/s/%d", &i)
-		w.Write(segs[i])
+		_, _ = fmt.Sscanf(r.URL.Path, "/s/%d", &i)
+		_, _ = w.Write(segs[i])
 	}))
 	defer srv.Close()
 	out := &drainOutput{stop: make(chan struct{})}
@@ -288,7 +290,9 @@ func TestHLSEndList(t *testing.T) {
 	go p.manage()
 	t.Cleanup(func() { close(out.stop); p.Close() })
 	_ = p.out.start(p.readPCM)
-	p.Play(&deezer.StreamPlan{CDNURL: srv.URL + "/live.m3u8", TrackID: "end", Live: true, Codec: "hls"}, 0)
+	if err := p.Play(&deezer.StreamPlan{CDNURL: srv.URL + "/live.m3u8", TrackID: "end", Live: true, Codec: "hls"}, 0); err != nil {
+		t.Fatal(err)
+	}
 	waitLive(t, "the end", func() bool { st := p.State(); return st == Stopped || st == Errored || p.cur.Load() == nil })
 	time.Sleep(200 * time.Millisecond)
 	if n := lists.Load(); n > 2 {
@@ -435,7 +439,9 @@ func TestAACDecoderReplaced(t *testing.T) {
 		if _, err := m.Seek(int64(i%150)*1024*4, io.SeekStart); err != nil {
 			t.Fatal(err)
 		}
-		m.Read(buf)
+		if _, err := m.Read(buf); err != nil {
+			t.Fatal(err)
+		}
 		most = max(most, open()-base)
 	}
 	m.Close()
@@ -456,11 +462,13 @@ func TestLiveFileEnds(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests.Add(1)
 		w.Header().Set("Content-Type", "audio/mp4")
-		w.Write(file)
+		_, _ = w.Write(file)
 	}))
 	defer srv.Close()
 	p := drainPlayer(t)
-	p.Play(&deezer.StreamPlan{CDNURL: srv.URL, TrackID: "file", Live: true, Codec: "aac"}, 0)
+	if err := p.Play(&deezer.StreamPlan{CDNURL: srv.URL, TrackID: "file", Live: true, Codec: "aac"}, 0); err != nil {
+		t.Fatal(err)
+	}
 	waitLive(t, "the source", func() bool { return p.cur.Load() != nil })
 	cur := p.cur.Load()
 	waitLive(t, "playing", func() bool { return p.State() == Playing })
@@ -490,19 +498,21 @@ func TestLiveFileResumes(t *testing.T) {
 			// the whole length announced, half of it sent, then the connection is gone
 			w.Header().Set("Content-Type", "audio/mp4")
 			w.Header().Set("Content-Length", strconv.Itoa(len(file)))
-			w.Write(file[:len(file)/2])
+			_, _ = w.Write(file[:len(file)/2])
 			if f, ok := w.(http.Flusher); ok {
 				f.Flush()
 			}
 			conn, _, _ := w.(http.Hijacker).Hijack()
-			conn.Close()
+			_ = conn.Close()
 			return
 		}
 		http.ServeContent(w, r, "station.m4a", time.Time{}, bytes.NewReader(file))
 	}))
 	defer srv.Close()
 	p := drainPlayer(t)
-	p.Play(&deezer.StreamPlan{CDNURL: srv.URL, TrackID: "file", Live: true, Codec: "aac"}, 0)
+	if err := p.Play(&deezer.StreamPlan{CDNURL: srv.URL, TrackID: "file", Live: true, Codec: "aac"}, 0); err != nil {
+		t.Fatal(err)
+	}
 	waitLive(t, "the source", func() bool { return p.cur.Load() != nil })
 	cur := p.cur.Load()
 	waitLive(t, "the end", func() bool { return cur.eof.Load() })
@@ -521,11 +531,13 @@ func TestLiveFileBounded(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "audio/mp4")
 		w.Header().Set("Content-Length", strconv.Itoa(maxStationFile+1))
-		w.Write(file)
+		_, _ = w.Write(file)
 	}))
 	defer srv.Close()
 	p := drainPlayer(t)
-	p.Play(&deezer.StreamPlan{CDNURL: srv.URL, TrackID: "file", Live: true, Codec: "aac"}, 0)
+	if err := p.Play(&deezer.StreamPlan{CDNURL: srv.URL, TrackID: "file", Live: true, Codec: "aac"}, 0); err != nil {
+		t.Fatal(err)
+	}
 	waitLive(t, "the refusal", func() bool { return p.LastError() != "" })
 	if e := p.LastError(); !strings.Contains(e, errStationFileSize.Error()) {
 		t.Fatalf("error %q", e)
@@ -551,12 +563,14 @@ func TestHLSCodecChangeKeepsAudio(t *testing.T) {
 			return
 		}
 		var i int
-		fmt.Sscanf(r.URL.Path, "/s/%d", &i)
-		w.Write(segs[i])
+		_, _ = fmt.Sscanf(r.URL.Path, "/s/%d", &i)
+		_, _ = w.Write(segs[i])
 	}))
 	defer srv.Close()
 	p := drainPlayer(t)
-	p.Play(&deezer.StreamPlan{CDNURL: srv.URL + "/live.m3u8", TrackID: "switch", Live: true, Codec: "hls"}, 0)
+	if err := p.Play(&deezer.StreamPlan{CDNURL: srv.URL + "/live.m3u8", TrackID: "switch", Live: true, Codec: "hls"}, 0); err != nil {
+		t.Fatal(err)
+	}
 	waitLive(t, "the source", func() bool { return p.cur.Load() != nil })
 	cur := p.cur.Load()
 	waitLive(t, "the end", func() bool { return cur.eof.Load() })
@@ -575,7 +589,7 @@ func TestHLSBodyStall(t *testing.T) {
 	release := make(chan struct{})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Length", "1000")
-		w.Write([]byte("#EXTM3U\n"))
+		_, _ = w.Write([]byte("#EXTM3U\n"))
 		w.(http.Flusher).Flush()
 		select {
 		case <-release:
@@ -689,5 +703,54 @@ func TestAAC51ReachesToStereo(t *testing.T) {
 	}
 	if len(pcm) < 40*1024*4 || len(pcm)%4 != 0 {
 		t.Fatalf("%d bytes of stereo", len(pcm))
+	}
+}
+
+// unsized hides a reader's size, as a chunked download's.
+type unsized struct{ io.ReadSeeker }
+
+// The same chunk with a download of unknown size: the bytes received bound nothing, so the
+// offsets are not made ahead.
+func TestMP4HugeSamplesPerChunkUnknownSize(t *testing.T) {
+	file := m4aFile(makeADTS(20, 2, 4), true)
+	mp4Patch(t, file, "stsz", func(p []byte) {
+		binary.BigEndian.PutUint32(p[4:], 9)
+		binary.BigEndian.PutUint32(p[8:], 1<<24-1)
+	})
+	mp4Patch(t, file, "stsc", func(p []byte) { binary.BigEndian.PutUint32(p[12:], 1<<24) })
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	m, err := newProgressiveMP4(unsized{bytes.NewReader(file)})
+	runtime.ReadMemStats(&after)
+	if grew := after.TotalAlloc - before.TotalAlloc; grew > 1<<20 {
+		t.Fatalf("allocated %d MB for a %d-byte file of unknown size", grew>>20, len(file))
+	}
+	if err == nil {
+		if _, err := m.sample(m.count() - 1); err == nil {
+			t.Fatal("the last of 16 million samples read from a file of a few hundred bytes")
+		}
+	}
+}
+
+// A stray byte before a packet loses only that byte: the packet right after it is read.
+func TestTSResyncKeepsTheNextPacket(t *testing.T) {
+	packet := func(fill byte) []byte {
+		p := make([]byte, tsPacket)
+		p[0], p[1], p[2], p[3] = 0x47, 0x01, 0x00, 0x10 // PID 0x100, payload only
+		for i := 4; i < tsPacket; i++ {
+			p[i] = fill
+		}
+		return p
+	}
+	seg := append([]byte{0x00}, packet(0xAA)...)
+	seg = append(seg, packet(0xBB)...)
+	d := newTSDemux(nil)
+	d.audioPID = 0x100
+	out, err := d.demux(seg, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := 2 * (tsPacket - 4); len(out) != want || out[0] != 0xAA {
+		t.Fatalf("got %d bytes starting %#x, want %d starting 0xaa", len(out), out[0], want)
 	}
 }

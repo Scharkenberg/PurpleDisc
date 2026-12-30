@@ -1,0 +1,15 @@
+name: build Android phone app
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  phone:
+    uses: ./.github/workflows/android-apk.yml
+    with:
+      flavor: mobile
+    secrets: inherit

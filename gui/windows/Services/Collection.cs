@@ -7,7 +7,7 @@ using System.Runtime.CompilerServices;
 namespace PurpleDisc;
 
 // The list a play comes from, as Deezer's players name it in their listen log: a page type and
-// the id of what it shows (DZSetListenContext).
+// the id of what it shows (each queue row's ctxType and ctxId, Track.WithContext).
 internal sealed record ListenContext(string Type, string Id)
 {
     public static readonly ListenContext None = new("", "");
@@ -18,7 +18,8 @@ internal enum CollectionKind { Liked, Playlist, Album, Podcast, Tracks, Pinned }
 
 internal sealed record Collection(CollectionKind Kind, string Id, string Title, string Owner, string ArtUrl)
 {
-    public static readonly Collection Liked = new(CollectionKind.Liked, "", Loc.S("Nav_LikedSongs"), "", "");
+    // Made on each use, in the language of the moment (records compare by value).
+    public static Collection Liked => new(CollectionKind.Liked, "", Loc.S("Nav_LikedSongs"), "", "");
 
     // Already fetched (radio, search): shown as is, not through the Library, with the list they came from.
     public IReadOnlyList<Track>? Tracks { get; init; }
@@ -27,6 +28,8 @@ internal sealed record Collection(CollectionKind Kind, string Id, string Title, 
     // An album's first artist, whose page its name opens.
     public string ArtistId { get; init; } = "";
     private ListenContext TracksListen { get; init; } = ListenContext.None;
+    // The line over the title for a list of fetched tracks ("Track radio"); "" names the kind.
+    public string Label { get; init; } = "";
 
     public static Collection Of(Playlist p) => new(CollectionKind.Playlist, p.Id, p.Name, p.Owner, p.ArtworkUrl) { OwnerId = p.OwnerId };
     public static Collection Of(Album a) => new(CollectionKind.Album, a.Id, a.Name, a.ArtistLine, a.ArtworkUrl) { ArtistId = a.Artists.Count > 0 ? a.Artists[0].Id : "" };
@@ -37,6 +40,8 @@ internal sealed record Collection(CollectionKind Kind, string Id, string Title, 
     {
         "album" => new(CollectionKind.Album, o.Id, o.Title, "", o.Cover),
         "playlist" => new(CollectionKind.Playlist, o.Id, o.Title, "", o.Cover) { OwnerId = App.Library.OwnerOf(o.Id) },
+        // Smart downloads' newest liked tracks: a pin of their own (kind "liked", id "smart").
+        "liked" => new(CollectionKind.Pinned, o.Id, Loc.S("Smart_Collection"), "", o.Cover),
         _ => new(CollectionKind.Pinned, "", Loc.S("Offline_Songs"), "", o.Cover),
     };
 
@@ -46,7 +51,7 @@ internal sealed record Collection(CollectionKind Kind, string Id, string Title, 
         CollectionKind.Playlist => Library.Key("playlist", Id),
         CollectionKind.Album => Library.Key("album", Id),
         CollectionKind.Podcast => Library.Key("podcast", Id),
-        CollectionKind.Pinned => Library.Key(Offline.TrackKind, ""),
+        CollectionKind.Pinned => Library.Key(Id.Length > 0 ? "liked" : Offline.TrackKind, Id),
         _ => "",
     };
 
@@ -62,7 +67,7 @@ internal sealed record Collection(CollectionKind Kind, string Id, string Title, 
     };
 
     // Album, Playlist and Podcast are named as Deezer names them; the other kinds have no label.
-    public string KindLabel => SearchView.KindLabel(Kind.ToString());
+    public string KindLabel => Label.Length > 0 ? Label : SearchView.KindLabel(Kind.ToString());
 
     // The tracks made from a reply's episodes, once per reply.
     private static readonly ConditionalWeakTable<EpisodesReply, IReadOnlyList<Track>> s_episodeTracks = new();

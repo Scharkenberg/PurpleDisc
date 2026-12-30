@@ -40,7 +40,9 @@ func (h *Host) pinned() bool { return h.Pinned != nil && h.Pinned() }
 
 // SetMB saves a size of mb megabytes and applies it at once: a lower size
 // evicts the least recent tracks; 0 (or less) removes every track not pinned,
-// also from a folder not opened in this session, and stops caching.
+// also from a folder not opened in this session, and stops caching. While another
+// running app holds the folder, the size is saved and that app applies it at its
+// next start.
 func (h *Host) SetMB(mb int) error {
 	mb = max(mb, 0)
 	h.mu.Lock()
@@ -84,6 +86,9 @@ func (h *Host) applyLocked(mb int) error {
 			return err
 		}
 		if c, err = New(dir, int64(mb)<<20); err != nil {
+			if errors.Is(err, ErrInUse) {
+				return nil // saved; the app that holds the folder applies it when it starts again
+			}
 			return err
 		}
 		h.use(c) // Attach gives the entries their pins, which the age never removes
@@ -203,6 +208,10 @@ func (h *Host) SetDir(dir string) error {
 	defer h.mu.Unlock()
 	if err == nil && h.cur.Load() != prev {
 		err = errors.New("mediacache: the cache closed during the move")
+	}
+	if err == nil {
+		// Tracks pinned while the first copy ran: they are in prev only, which Clear empties.
+		err = prev.copyPinned(next)
 	}
 	m := config.LoadMedia() // the size and age as currently set, also during the copy
 	m.MediaCacheDir = dir

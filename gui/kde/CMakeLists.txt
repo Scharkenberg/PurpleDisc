@@ -4,7 +4,8 @@ project(purpledisc-kde LANGUAGES CXX C)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# List every Qt component explicitly (Qt >= 6.7.2 requires it).
+# Qt 6.3 at least: QFile::open with permissions (logindialog.cpp, mainwindow.cpp) and
+# qt_standard_project_setup. Every component the targets use is listed.
 # DBus powers the MPRIS2 media-controls bridge (system overlay / media keys).
 # WebEngineWidgets is used ONLY by the standalone purpledisc-login helper
 # (src/loginhelper.cpp) — NOT by the main app/lib, so QtWebEngine never loads
@@ -13,17 +14,20 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # LinguistTools provides lrelease (compiles the committed i18n/*.ts catalogs to
 # .qm at build time) and lupdate. On Ubuntu the CMake config + tools ship in the
 # qt6-l10n-tools package (add it to the CI apt line alongside qt6-base-dev).
-find_package(Qt6 REQUIRED COMPONENTS Widgets Concurrent DBus WebEngineWidgets LinguistTools)
+find_package(Qt6 6.3 REQUIRED COMPONENTS Widgets Concurrent DBus Multimedia WebEngineWidgets LinguistTools)
 find_package(Threads REQUIRED)
-qt_standard_project_setup()            # enables AUTOMOC/UIC/RCC
+qt_standard_project_setup()            # enables AUTOMOC and AUTOUIC
+set(CMAKE_AUTORCC ON)                  # resources.qrc, which it leaves out
 
 set(PURPLEDISC_SRCS
     src/main.cpp
     src/mainwindow.cpp
+    src/symbols.cpp          # the buttons' and rows' icons
+    src/recapdeck.cpp        # My Deezer Year's deck and a month's page
     src/mpris.cpp
     src/settingsdialog.cpp
     src/logindialog.cpp      # login chooser; spawns the purpledisc-login helper
-    resources.qrc            # embeds the app icon (purpledisc.png)
+    resources.qrc            # the app icon, the symbols, Inter and the licenses
 )
 
 qt_add_executable(purpledisc-kde ${PURPLEDISC_SRCS} src/standalone.cpp)
@@ -32,12 +36,12 @@ qt_add_executable(purpledisc-kde ${PURPLEDISC_SRCS} src/standalone.cpp)
 qt_add_library(purpledisc-qt SHARED ${PURPLEDISC_SRCS})
 target_include_directories(purpledisc-qt PRIVATE ${CMAKE_SOURCE_DIR}/lib)
 target_link_libraries(purpledisc-qt PRIVATE
-    Qt6::Widgets Qt6::Concurrent Qt6::DBus
+    Qt6::Widgets Qt6::Concurrent Qt6::DBus Qt6::Multimedia
     deezercore Threads::Threads asound ${CMAKE_DL_LIBS} m)
 
 # Standalone login helper: runs the QtWebEngine Deezer login out-of-process so it
 # works in the dlopen'd unified launcher and can never crash the main app.
-qt_add_executable(purpledisc-login src/loginhelper.cpp)
+qt_add_executable(purpledisc-login src/loginhelper.cpp resources.qrc) # Inter, as in the app
 target_link_libraries(purpledisc-login PRIVATE Qt6::Widgets Qt6::WebEngineWidgets)
 install(TARGETS purpledisc-login RUNTIME DESTINATION bin)
 
@@ -57,6 +61,7 @@ target_link_libraries(purpledisc-kde PRIVATE
     Qt6::Widgets
     Qt6::Concurrent
     Qt6::DBus
+    Qt6::Multimedia       # My Deezer Year's music
     deezercore
     Threads::Threads      # -pthread
     asound
@@ -65,7 +70,17 @@ target_link_libraries(purpledisc-kde PRIVATE
 )
 
 install(TARGETS purpledisc-kde RUNTIME DESTINATION bin)
-
+# The desktop entry main.cpp names (and MPRIS reports): the unified one, run as purpledisc-kde.
+file(READ ${CMAKE_CURRENT_SOURCE_DIR}/../linux/dev.scharkenberg.PurpleDisc.desktop PD_DESKTOP)
+string(REPLACE "Exec=purpledisc" "Exec=purpledisc-kde" PD_DESKTOP "${PD_DESKTOP}")
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/dev.scharkenberg.PurpleDisc.desktop "${PD_DESKTOP}")
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/dev.scharkenberg.PurpleDisc.desktop DESTINATION share/applications)
+# The icon theme's sizes of the set (assets/make-icons.ps1), named as the .desktop Icon= key.
+foreach(size 16 22 24 32 48 64 128 256 512)
+    install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/../../assets/icons/${size}.png
+            DESTINATION share/icons/hicolor/${size}x${size}/apps
+            RENAME dev.scharkenberg.PurpleDisc.png)
+endforeach()
 # ---- Translations (Qt Linguist) -------------------------------------------
 # main.cpp / loginhelper.cpp install a QTranslator that loads
 # ":/i18n/purpledisc_<lang>" for QLocale::system(); English has no catalog and
@@ -73,7 +88,7 @@ install(TARGETS purpledisc-kde RUNTIME DESTINATION bin)
 #
 # lrelease compiles each committed i18n/*.ts into purpledisc_<lang>.qm in the
 # build tree, and the .qm are embedded under the resource prefix /i18n. This is
-# done explicitly (rather than via qt_add_translations) so the SAME six catalogs
+# done explicitly (rather than via qt_add_translations) so the SAME nine catalogs
 # can be shared by all three targets — the standalone exe, the dlopen'd
 # unified-launcher lib, and the out-of-process login helper — with a single
 # lrelease rule per file (three qt_add_translations calls would each try to
@@ -85,6 +100,9 @@ set(PURPLEDISC_TS_FILES
     ${CMAKE_CURRENT_SOURCE_DIR}/i18n/purpledisc_es.ts
     ${CMAKE_CURRENT_SOURCE_DIR}/i18n/purpledisc_fr.ts
     ${CMAKE_CURRENT_SOURCE_DIR}/i18n/purpledisc_ar.ts
+    ${CMAKE_CURRENT_SOURCE_DIR}/i18n/purpledisc_he.ts
+    ${CMAKE_CURRENT_SOURCE_DIR}/i18n/purpledisc_sq.ts
+    ${CMAKE_CURRENT_SOURCE_DIR}/i18n/purpledisc_de.ts
     ${CMAKE_CURRENT_SOURCE_DIR}/i18n/purpledisc_ru.ts
 )
 

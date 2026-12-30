@@ -1,30 +1,22 @@
 import SwiftUI
 import AppKit
 
-// AppSettings is the small, JSON-persisted preferences blob, stored alongside
-// arl.txt in ~/.config/purpledisc/settings.json.
+// AppSettings is the small, JSON-persisted preferences blob of this app, in
+// ~/.config/purpledisc/settings.json (the session is the engine's).
+// Quality, gapless and crossfade are the engine's (playback.json, shared with the terminal app).
 struct AppSettings: Codable {
-    // Quality level: 0 = Normal (MP3 128), 1 = High (MP3 320), 2 = HiFi (FLAC).
-    var quality: Int = 1
     // Keep playing in background: closing the window hides to the tray instead
     // of quitting.
     var closeToTray: Bool = true
-    // Gapless playback (engine swaps preloaded tracks with no silence).
-    var gapless: Bool = true
-    // Crossfade duration in ms (0 = off). Applied to the engine on launch.
-    var crossfadeMS: Int = 0
 
-    enum CodingKeys: String, CodingKey { case quality, closeToTray, gapless, crossfadeMS }
+    enum CodingKeys: String, CodingKey { case closeToTray }
 
     init() {}
 
-    // Tolerant decode so older settings.json files (without the newer keys) load.
+    // Tolerant decode so older settings.json files (with keys now the engine's) load.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        quality = try c.decodeIfPresent(Int.self, forKey: .quality) ?? 1
         closeToTray = try c.decodeIfPresent(Bool.self, forKey: .closeToTray) ?? true
-        gapless = try c.decodeIfPresent(Bool.self, forKey: .gapless) ?? true
-        crossfadeMS = try c.decodeIfPresent(Int.self, forKey: .crossfadeMS) ?? 0
     }
 
     static var configDir: URL {
@@ -56,10 +48,14 @@ struct SettingsView: View {
     @EnvironmentObject var app: AppState
 
     // Phone Remote state (engine-owned, not persisted to settings.json).
+    @State private var lyricsOther = Core.lyricsOther
+    @State private var autoplay = Core.autoplay
     @State private var webRemoteEnabled = false
     @State private var webRemoteCode = ""
     @State private var webRemoteURL = ""
     @State private var webRemoteQRImage: NSImage? = nil
+    @State private var requirePairing = false
+    @State private var pairingHost: (text: String, forget: String)?
 
     // Remote control (control API) state — read from DZControlConfigJSON on
     // appear, applied via DZSetControlConfig only on explicit user changes
@@ -90,11 +86,15 @@ struct SettingsView: View {
     // 0 the next results, 1 nothing, 2 the track's song radio. Loaded on appear.
     @State private var afterSearch = "results"
 
-    // Sleep timer remaining, refreshed once a second while the sheet is open.
-    // The armed mode itself lives in AppState (app.sleepMode); the engine owns
-    // the countdown, so we only mirror the "12:34" display here.
-    @State private var sleepRemaining = ""
-    private let sleepTick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    // Smart downloads: how many newest liked tracks are kept offline (engine-owned, playback.json).
+    @State private var smartCount = Core.smartDownloads
+
+    // The sleep timer as the engine runs it: the choice it shows as (its countdown is SleepNote's).
+    @State private var sleepChoice = Core.sleepChoice
+    // The values each setting offers (the engine's), read once when the sheet opens.
+    @State private var crossfadeChoices: [Int] = []
+    @State private var smartChoices: [Int] = []
+    @State private var sleepChoices: [Int] = []
 
     // Equalizer state (engine-owned, persisted in ~/.config/purpledisc/eq.json).
     // Re-read on appear: another client (TUI, phone remote) may have changed it.
@@ -105,14 +105,14 @@ struct SettingsView: View {
     @State private var eqPreset = "flat"
     @State private var eqGains = [Double](repeating: 0, count: 10)
     @State private var eqPreamp = 0.0
-    @State private var eqBands: [Double] = [31.5, 63, 125, 250, 500,
-                                            1000, 2000, 4000, 8000, 16000]
+    @State private var eqBands = [Double](repeating: 0, count: 10) // from the engine
     @State private var eqPresets = ["flat"]
     // Coalesces continuous Slider drags into at most one in-flight engine call
     // (same shape as AppState.flushVolume). No client-side saving: the engine
     // debounces disk persistence itself.
     @State private var pendingEQ: (@Sendable () -> Void)? = nil
     @State private var eqSendInFlight = false
+    @State private var confirmSignOut = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -133,7 +133,7 @@ struct SettingsView: View {
                     Label(L("Audio quality"), systemImage: "waveform")
                         .font(.inter(size: 13, weight: .semibold)).foregroundStyle(DZ.textPri)
                     Picker("", selection: Binding(
-                        get: { app.settings.quality },
+                        get: { app.quality },
                         set: { app.setQuality($0) })) {
                         Text(L("Normal · MP3 128")).tag(0)
                         Text(L("High · MP3 320")).tag(1)
@@ -150,37 +150,60 @@ struct SettingsView: View {
                 }
             }
 
-            // Output device
-            settingsCard {
-                VStack(alignment: .leading, spacing: 10) {
-                    Label(L("Output device"), systemImage: "hifispeaker.fill")
-                        .font(.inter(size: 13, weight: .semibold)).foregroundStyle(DZ.textPri)
-                    Picker("", selection: Binding(
-                        get: { app.currentAudioDeviceID },
-                        set: { app.setAudioDevice($0) })) {
-                        // The engine reports "" as the system default device.
-                        if !app.audioDevices.contains(where: { $0.id == app.currentAudioDeviceID }) {
-                            Text(L("System default")).tag(app.currentAudioDeviceID)
+            if app.profiles.count > 1 {
+                settingsCard {
+                    HStack {
+                        Label(L("Who's listening?"), systemImage: "person.2")
+                            .font(.inter(size: 13, weight: .semibold)).foregroundStyle(DZ.textPri)
+                        Spacer()
+                        Picker("", selection: Binding(
+                            get: { app.profiles.first(where: { $0.current })?.userId ?? "" },
+                            set: { app.switchProfile($0) })) {
+                            ForEach(app.profiles) { Text($0.name).tag($0.userId) }
                         }
-                        ForEach(app.audioDevices) { d in
-                            Text(d.isDefault ? Lf("%@ (System Default)", d.name) : d.name).tag(d.id)
-                        }
+                        .labelsHidden().fixedSize().disabled(app.busy)
                     }
-                    .labelsHidden()
-                    Text(L("Choose where audio plays. Switching takes effect on the next track or seek."))
-                        .font(.inter(.caption)).foregroundStyle(DZ.textSec)
+                }
+            }
+
+            // The look, the language, offline mode and the account's settings. (No output device:
+            // macOS plays through the output chosen in Control Center or System Settings › Sound.)
+            settingsCard {
+                VStack(alignment: .leading, spacing: 10) { MoreSettingsSection() }
+            }
+            if !app.downloadJobs.isEmpty {
+                settingsCard {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Label(L("Downloads"), systemImage: "arrow.down.circle")
+                            .font(.inter(size: 13, weight: .semibold)).foregroundStyle(DZ.textPri)
+                        DownloadJobsSection()
+                    }
                 }
             }
 
             // Gapless playback
             settingsCard {
                 Toggle(isOn: Binding(
-                    get: { app.settings.gapless },
+                    get: { app.gapless },
                     set: { app.setGapless($0) })) {
                     VStack(alignment: .leading, spacing: 2) {
                         Label(L("Gapless playback"), systemImage: "forward.end.alt.fill")
                             .font(.inter(size: 13, weight: .semibold)).foregroundStyle(DZ.textPri)
                         Text(L("Preloads the next track so albums play with no silence between songs."))
+                            .font(.inter(.caption)).foregroundStyle(DZ.textSec)
+                    }
+                }
+                .toggleStyle(.switch)
+                .tint(DZ.accent)
+            }
+
+            // Other lyrics source (LRCLIB): engine-side; its title and line are the engine's.
+            settingsCard {
+                Toggle(isOn: Binding(get: { lyricsOther }, set: { lyricsOther = $0; Core.lyricsOther = $0 })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Label(Core.text("lyricsOther"), systemImage: "quote.bubble")
+                            .font(.inter(size: 13, weight: .semibold)).foregroundStyle(DZ.textPri)
+                        Text(Core.text("lyricsOtherLine"))
                             .font(.inter(.caption)).foregroundStyle(DZ.textSec)
                     }
                 }
@@ -194,12 +217,11 @@ struct SettingsView: View {
                     Label(L("Crossfade"), systemImage: "wave.3.forward")
                         .font(.inter(size: 13, weight: .semibold)).foregroundStyle(DZ.textPri)
                     Picker("", selection: Binding(
-                        get: { app.settings.crossfadeMS },
+                        get: { app.crossfadeMS },
                         set: { app.setCrossfadeMS($0) })) {
-                        Text(L("Off")).tag(0)
-                        Text("3s").tag(3000)
-                        Text("6s").tag(6000)
-                        Text("12s").tag(12000)
+                        ForEach(crossfadeChoices, id: \.self) { ms in
+                            Text(ms == 0 ? L("Off") : "\(ms / 1000)s").tag(ms)
+                        }
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
@@ -207,6 +229,35 @@ struct SettingsView: View {
                         .font(.inter(.caption)).foregroundStyle(DZ.textSec)
                 }
             }
+
+            // Private session, Smart downloads and Scrobbling, in that order.
+            settingsCard {
+                Toggle(isOn: Binding(get: { app.isPrivate }, set: { app.setPrivate($0) })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Label(L("Private session"), systemImage: "eye.slash")
+                            .font(.inter(size: 13, weight: .semibold)).foregroundStyle(DZ.textPri)
+                        Text(Core.text("setPrivateLine"))
+                            .font(.inter(.caption)).foregroundStyle(DZ.textSec)
+                    }
+                }
+                .toggleStyle(.switch)
+                .tint(DZ.accent)
+            }
+            settingsCard {
+                VStack(alignment: .leading, spacing: 10) {
+                    Label(L("Keep my newest liked tracks offline"), systemImage: "arrow.down.circle")
+                        .font(.inter(size: 13, weight: .semibold)).foregroundStyle(DZ.textPri)
+                    Picker("", selection: Binding(get: { smartCount }, set: { n in smartCount = n; Task.detached { Core.setSmartDownloads(n) } })) { // it may start fetches
+                        ForEach(smartChoices, id: \.self) { n in
+                            Text(n == 0 ? L("Off") : "\(n)").tag(n)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                }
+            }
+            settingsCard { ScrobbleRows() }
+            settingsCard { AIFilterRow() }
 
             // After a track from search
             settingsCard {
@@ -236,16 +287,19 @@ struct SettingsView: View {
                     Label(L("Sleep timer"), systemImage: "moon.zzz.fill")
                         .font(.inter(size: 13, weight: .semibold)).foregroundStyle(DZ.textPri)
                     Picker("", selection: Binding(
-                        get: { app.sleepMode },
-                        set: { app.setSleepMode($0); updateSleepRemaining() })) {
-                        Text(L("Off")).tag(0)
-                        ForEach([5, 10, 20, 30, 45, 60], id: \.self) { Text(Lf("%d min", $0)).tag($0) }
-                        Text(L("End of track")).tag(-1)
+                        get: { sleepChoice },
+                        set: { m in
+                            // 0 off, -1 the end of the track, else minutes (fading out).
+                            Core.setSleepTimer(minutes: max(m, 0), endOfTrack: m < 0)
+                            sleepChoice = Core.sleepChoice
+                        })) {
+                        ForEach(sleepChoices, id: \.self) { m in
+                            Text(m == 0 ? L("Off") : m < 0 ? L("End of track") : Lf("%d min", m)).tag(m)
+                        }
                     }
                     .pickerStyle(.menu)
                     .labelsHidden()
-                    Text(sleepTimerNote)
-                        .font(.inter(.caption)).foregroundStyle(DZ.textSec)
+                    SleepNote(choice: sleepChoice)
                 }
             }
 
@@ -257,12 +311,27 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Label(L("Volume normalization"), systemImage: "speaker.wave.2.fill")
                             .font(.inter(size: 13, weight: .semibold)).foregroundStyle(DZ.textPri)
-                        Text(L("Evens out loudness differences between tracks (ReplayGain)."))
+                        Text(Core.text("setReplayGainLine")) // what it does, as every app says it
                             .font(.inter(.caption)).foregroundStyle(DZ.textSec)
                     }
                 }
                 .toggleStyle(.switch)
                 .tint(DZ.accent)
+            }
+
+            // Autoplay: the engine's, its name and line as every app says them.
+            settingsCard {
+                Toggle(isOn: $autoplay) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Label(Core.text("setAutoplay"), systemImage: "infinity")
+                            .font(.inter(size: 13, weight: .semibold)).foregroundStyle(DZ.textPri)
+                        Text(Core.text("setAutoplayLine"))
+                            .font(.inter(.caption)).foregroundStyle(DZ.textSec)
+                    }
+                }
+                .toggleStyle(.switch)
+                .tint(DZ.accent)
+                .onChanged(of: autoplay) { _, on in Core.autoplay = on }
             }
 
             // Equalizer — 10-band graphic EQ applied by the shared engine.
@@ -314,8 +383,10 @@ struct SettingsView: View {
                                 sendEQ { Core.setEQPreamp(v) }
                             }), in: -12...12)
                             .tint(DZ.accent)
+                            .accessibilityLabel(L("Preamp"))
+                            .accessibilityValue(dbLabel(eqPreamp) + " dB")
                         Text(dbLabel(eqPreamp) + " dB")
-                            .font(.system(size: 11, design: .monospaced))
+                            .font(.inter(size: 11).monospacedDigit())
                             .foregroundStyle(DZ.textSec)
                             .frame(width: 56, alignment: .trailing)
                     }
@@ -354,13 +425,13 @@ struct SettingsView: View {
                         .font(.inter(.caption)).foregroundStyle(DZ.textSec)
                     HStack(spacing: 8) {
                         Text(downloadFolder.isEmpty ? L("Default folder") : downloadFolder)
-                            .font(.system(size: 12, design: .monospaced))
+                            .font(.inter(size: 12).monospacedDigit())
                             .foregroundStyle(DZ.textSec)
                             .lineLimit(1).truncationMode(.middle)
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         Button(L("Choose…")) { chooseDownloadFolder() }
-                            .buttonStyle(.glass).tint(DZ.accent)
+                            .glassButton().tint(DZ.accent)
                     }
                     if !app.isPremium {
                         Label(L("Requires a paid Deezer plan"),
@@ -397,6 +468,7 @@ struct SettingsView: View {
                     .labelsHidden()
                     Text(L("On-disk cache for streamed audio (0 = off). Applies at next launch."))
                         .font(.inter(.caption)).foregroundStyle(DZ.textSec)
+                    CacheMoreRows()
                 }
             }
 
@@ -416,7 +488,7 @@ struct SettingsView: View {
                         }
                         .toggleStyle(.switch)
                         .tint(DZ.accent)
-                        Text(L("Purple Disc plays no ads. It reports your plays to Deezer as Deezer's own player does, which credits the artists. Turning this on stops that: artists get no credit for those plays, and it breaks Deezer's terms of use. Use at your own risk."))
+                        Text(Core.text("setReportOffLine"))
                             .font(.inter(.caption)).foregroundStyle(DZ.textSec)
                     }
                 }
@@ -475,7 +547,7 @@ struct SettingsView: View {
 
                     HStack(spacing: 8) {
                         Text(L("Access token")).font(.inter(size: 13)).foregroundStyle(DZ.textPri)
-                        TextField(L("None"), text: Binding(
+                        SecureField(L("None"), text: Binding( // the control API's token: not shown
                             get: { controlToken },
                             set: { controlToken = $0 }))
                             .textFieldStyle(.roundedBorder)
@@ -521,7 +593,7 @@ struct SettingsView: View {
                                     .clipShape(RoundedRectangle(cornerRadius: 6))
                             }
                             Text(webRemoteCode)
-                                .font(.system(size: 32, weight: .bold, design: .monospaced))
+                                .font(.inter(size: 32, weight: .bold).monospacedDigit())
                                 .foregroundStyle(DZ.textPri)
                             Text(webRemoteURL)
                                 .font(.inter(.caption)).foregroundStyle(DZ.textSec)
@@ -530,6 +602,27 @@ struct SettingsView: View {
                         .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.top, 4)
                     }
+
+                    Toggle(isOn: Binding(
+                        get: { requirePairing },
+                        set: { Core.setRequirePairing($0); requirePairing = Core.requirePairing })) {
+                        Text(Core.text("setPairing")).font(.inter(size: 13)).foregroundStyle(DZ.textPri)
+                    }
+                    .toggleStyle(.switch)
+                    .tint(DZ.accent)
+                    Text(Core.text("setPairingLine"))
+                        .font(.inter(.caption)).foregroundStyle(DZ.textSec)
+                    Button(Core.text("pairDevice")) { pairingHost = Core.pairingHost() }
+                        .alert(Core.text("pairDevice"),
+                               isPresented: Binding(get: { pairingHost != nil }, set: { if !$0 { pairingHost = nil } }),
+                               presenting: pairingHost) { host in
+                            if !host.forget.isEmpty {
+                                Button(host.forget, role: .destructive) { Core.forgetPairedDevices() }
+                            }
+                            Button(L("Done"), role: .cancel) {}
+                        } message: { host in
+                            Text(host.text)
+                        }
                 }
             }
               }
@@ -540,8 +633,13 @@ struct SettingsView: View {
                 Text(Lf("Stored in %@", "~/.config/purpledisc/settings.json"))
                     .font(.inter(.caption2)).foregroundStyle(DZ.textSec)
                 Spacer()
+                Button(L("Sign out")) { confirmSignOut = true }
+                    .controlSize(.large)
+                    .confirmationDialog(L("Sign out this device?"), isPresented: $confirmSignOut) {
+                        Button(L("Sign out"), role: .destructive) { app.signOut() }
+                    }
                 Button(L("Done")) { app.showSettings = false }
-                    .buttonStyle(.glassProminent).tint(DZ.accent).controlSize(.large)
+                    .glassButton(prominent: true).tint(DZ.accent).controlSize(.large)
             }
             .padding(.top, 18)
         }
@@ -549,17 +647,19 @@ struct SettingsView: View {
         .frame(width: 440, height: 620)
         .background(DZ.windowBG)
         .onAppear {
-            app.loadAudioDevices()
+            crossfadeChoices = Core.choices("crossfade").map { Int($0) }
+            smartChoices = Core.choices("smart").map { Int($0) }
+            sleepChoices = Core.choices("sleep").map { Int($0) }
             loadWebRemoteInfo()
+            requirePairing = Core.requirePairing
             loadControlConfig()
             loadEQState()
             loadDownloadFolder()
             loadAdsDisabled()
             loadMediaCache()
             afterSearch = Core.afterSearch
-            updateSleepRemaining()
+            sleepChoice = Core.sleepChoice
         }
-        .onReceive(sleepTick) { _ in updateSleepRemaining() }
     }
 
     // MARK: equalizer
@@ -571,13 +671,17 @@ struct SettingsView: View {
     private func eqBandColumn(_ i: Int) -> some View {
         VStack(spacing: 4) {
             Text(dbLabel(eqGains[i]))
-                .font(.system(size: 9, design: .monospaced)).foregroundStyle(DZ.textSec)
+                .font(.inter(size: 9).monospacedDigit()).foregroundStyle(DZ.textSec)
+                .accessibilityHidden(true)
             Slider(value: eqGainBinding(i), in: -12...12)
                 .tint(DZ.accent)
+                .accessibilityLabel(eqBands[i] > 0 ? hzLabel(eqBands[i]) + " Hz" : L("Equalizer"))
+                .accessibilityValue(dbLabel(eqGains[i]) + " dB")
                 .frame(width: 96)
+                .environment(\.layoutDirection, .leftToRight) // up is louder in every language
                 .rotationEffect(.degrees(-90))
                 .frame(width: 24, height: 96)
-            Text(hzLabel(eqBands[i]))
+            Text(eqBands[i] > 0 ? hzLabel(eqBands[i]) : "")
                 .font(.inter(size: 9)).foregroundStyle(DZ.textSec)
         }
         .frame(maxWidth: .infinity)
@@ -653,11 +757,10 @@ struct SettingsView: View {
         }
     }
 
-    // "bass-boost" -> "Bass Boost" for the preset menu.
+    // A preset's name in the app's language (the engine's eq.<id> text), its id when it has none.
     private func eqPresetLabel(_ name: String) -> String {
-        name.split(separator: "-")
-            .map { $0.prefix(1).uppercased() + $0.dropFirst() }
-            .joined(separator: " ")
+        let t = Core.text("eq." + name)
+        return t.isEmpty ? name : t
     }
 
     // 31.5 -> "31", 250 -> "250", 16000 -> "16k".
@@ -670,27 +773,6 @@ struct SettingsView: View {
         db == 0 ? "0" : String(format: "%+.1f", db)
     }
 
-    // Caption under the sleep-timer picker: shows the live countdown while a
-    // minutes-based timer runs, otherwise a short description of the choice.
-    private var sleepTimerNote: String {
-        if app.sleepMode == -1 {
-            return L("Playback pauses when the current track ends.")
-        } else if app.sleepMode > 0 {
-            return sleepRemaining.isEmpty
-                ? Lp("Fades out and pauses after %d minutes.", app.sleepMode)
-                : Lf("Fades out and pauses in %@.", sleepRemaining)
-        }
-        return L("Automatically pause playback after a set time.")
-    }
-
-    // Refresh the "12:34" remaining string from the engine (minutes mode only).
-    private func updateSleepRemaining() {
-        guard app.sleepMode > 0, Core.sleepActive() else { sleepRemaining = ""; return }
-        let ms = Core.sleepRemainingMS()
-        guard ms > 0 else { sleepRemaining = ""; return }
-        let secs = Int(ms / 1000)
-        sleepRemaining = String(format: "%d:%02d", secs / 60, secs % 60)
-    }
 
     // MARK: downloads
 
@@ -781,7 +863,85 @@ struct SettingsView: View {
         content()
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 8))
+            .glassSurface(in: RoundedRectangle(cornerRadius: 8))
             .padding(.bottom, 14)
+    }
+}
+
+// ScrobbleRows — Scrobbling: ListenBrainz's row as the engine reports it, taking the user token;
+// connected, it names the account, with Disconnect; the service's refusal shows under it. The
+// engine keeps the session beside arl.txt. Then Last.fm's line: Deezer's own connection scrobbles
+// what plays here, set up on the account page.
+private struct ScrobbleRows: View {
+    @State private var s = Scrobbling()
+    @State private var text = ""
+    @State private var error = ""
+
+    var body: some View {
+        let connected = !(s.name ?? "").isEmpty
+        VStack(alignment: .leading, spacing: 10) {
+            Label(L("Scrobbling"), systemImage: "dot.radiowaves.left.and.right")
+                .font(.inter(size: 13, weight: .semibold)).foregroundStyle(DZ.textPri)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    Text(verbatim: "ListenBrainz").frame(width: 100, alignment: .leading)
+                    if connected, let n = s.name {
+                        Text(Lf("Connected as %@", n)).foregroundStyle(DZ.textSec)
+                    } else {
+                        SecureField(L("User token"), text: $text) // a token: not shown as typed
+                    }
+                    Spacer()
+                    Button(connected ? L("Disconnect") : L("Connect")) { act(connected) }
+                        .disabled(!connected && text.isEmpty)
+                }
+                if let e = s.error, !e.isEmpty { Text(verbatim: e).font(.inter(.caption)).foregroundStyle(DZ.accentMag) }
+            }
+            HStack {
+                Text(verbatim: "Last.fm").frame(width: 100, alignment: .leading)
+                Text(Core.text("setLastfmLine"))
+                    .foregroundStyle(DZ.textSec)
+                Spacer()
+                Button(L("Open Deezer settings")) { if let u = URL(string: s.lastfm ?? "") { NSWorkspace.shared.open(u) } }
+                    .disabled((s.lastfm ?? "").isEmpty)
+            }
+            if !error.isEmpty { Text(error).font(.inter(.caption)).foregroundStyle(DZ.accentMag) }
+        }
+        .onAppear { s = Core.scrobble() }
+    }
+
+    private func act(_ connected: Bool) {
+        let input = text
+        Task.detached {
+            let failed = connected ? Core.scrobbleDisconnect() : Core.scrobbleConnect(input)
+            let now = Core.scrobble()
+            await MainActor.run {
+                error = failed == "token" ? L("That user token was not accepted.") : failed // "token": the engine's code
+                text = ""
+                s = now
+            }
+        }
+    }
+}
+
+/// The caption under the sleep timer: the live countdown while a minutes timer runs (a timeline
+/// of its own, so only this line redraws each second), else what the choice does.
+private struct SleepNote: View {
+    let choice: Int
+
+    var body: some View {
+        if choice > 0 {
+            TimelineView(.periodic(from: .now, by: 1)) { _ in Text(note).font(.inter(.caption)).foregroundStyle(DZ.textSec) }
+        } else {
+            Text(note).font(.inter(.caption)).foregroundStyle(DZ.textSec)
+        }
+    }
+
+    private var note: String {
+        if choice == -1 { return L("Playback pauses when the current track ends.") }
+        guard choice > 0 else { return L("Automatically pause playback after a set time.") }
+        let ms = Core.sleepActive() ? Core.sleepRemainingMS() : 0
+        guard ms > 0 else { return Lp("Fades out and pauses after %d minutes.", choice) }
+        let secs = Int(ms / 1000)
+        return Lf("Fades out and pauses in %@.", String(format: "%d:%02d", secs / 60, secs % 60))
     }
 }

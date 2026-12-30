@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"golang.org/x/net/ipv4"
+
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/lan"
 )
 
 const (
@@ -68,8 +70,8 @@ type Responder struct {
 // which the OS firewall never asks about.
 var bindHost = ""
 
-// listenPort is the UDP port the responder binds: Port. Tests use a free
-// port the OS picked, so a running Purple Disc does not answer them.
+// listenPort is the UDP port the responder binds and probes go to: Port. Tests use a
+// free port the OS picked, so a running Purple Disc neither answers nor takes them.
 var listenPort = Port
 
 // Advertise starts the discovery responder on UDP :Port (reuse-port, so several
@@ -147,25 +149,72 @@ func (r *Responder) serve(conn *net.UDPConn) {
 	}
 }
 
-var supervisorInterval = 30 * time.Second
+// supervisorRetry is how soon a rebind that failed (the port still held a moment) is tried
+// again; the timer runs only until it binds. A test shortens it.
+var supervisorRetry = 2 * time.Second
 
+// supervisorFallback is the interface scan's period where the system gives no notice of an
+// address change and no host passes one on (AddressesChanged): never on Windows, Linux, macOS
+// and iOS (watchAddrs) nor on Android (its network callback).
+const supervisorFallback = 30 * time.Second
+
+// addrWake carries AddressesChanged's notices.
+var addrWake = make(chan struct{}, 1)
+
+// AddressesChanged tells the responder that the device's addresses may have changed, for a
+// host that hears of it from the platform (Android's network callback). It never blocks.
+func AddressesChanged() {
+	select {
+	case addrWake <- struct{}{}:
+	default:
+	}
+}
+
+// supervisor joins the multicast group again on the new interfaces when the device's
+// addresses change. It waits for the system's notice of a change (watchAddrs) or a host's
+// (AddressesChanged): no timer looks while nothing changes.
 func (r *Responder) supervisor() {
-	ticker := time.NewTicker(supervisorInterval)
-	defer ticker.Stop()
+	notices, stop := watchAddrs()
+	defer stop()
+	var fallback <-chan time.Time
+	if notices == nil && !hostNotifiesAddrs {
+		t := time.NewTicker(supervisorFallback)
+		defer t.Stop()
+		fallback = t.C
+	}
+	var retry *time.Timer
+	var retryC <-chan time.Time
+	defer func() {
+		if retry != nil {
+			retry.Stop()
+		}
+	}()
 
 	lastIPs := r.baseIPs // baseline captured in Advertise (avoids the scheduling race)
 	for {
 		select {
-		case <-ticker.C:
-			currentIPs := getLocalIPsList()
-			if ipsChanged(lastIPs, currentIPs) {
-				if err := r.rebind(); err == nil {
-					lastIPs = currentIPs
-				}
-			}
+		case <-notices:
+		case <-addrWake:
+		case <-fallback:
+		case <-retryC:
+			retryC = nil
 		case <-r.done:
 			return
 		}
+		currentIPs := getLocalIPsList()
+		if !ipsChanged(lastIPs, currentIPs) {
+			continue
+		}
+		if err := r.rebind(); err == nil {
+			lastIPs = currentIPs
+			continue
+		}
+		if retry == nil {
+			retry = time.NewTimer(supervisorRetry)
+		} else {
+			retry.Reset(supervisorRetry)
+		}
+		retryC = retry.C
 	}
 }
 
@@ -198,7 +247,7 @@ func Discover(timeout time.Duration, selfPort int, staticPeers ...string) ([]Dev
 	defer func() { _ = conn.Close() }()
 
 	probe := []byte(probeMagic)
-	group := &net.UDPAddr{IP: groupIP, Port: Port}
+	group := &net.UDPAddr{IP: groupIP, Port: listenPort}
 
 	_ = conn.SetReadDeadline(time.Now().Add(timeout))
 	// Probes go out from a goroutine at once and every 2 s, so resolving a hostname peer
@@ -208,11 +257,16 @@ func Discover(timeout time.Duration, selfPort int, staticPeers ...string) ([]Dev
 	go func() {
 		ticker := time.NewTicker(2 * time.Second)
 		defer ticker.Stop()
-		sendProbes(conn, probe, group, staticPeers)
+		// Static peers first: listing the interfaces can take most of a short timeout on a
+		// machine with many virtual adapters. They are listed once per search.
+		sendStatic(conn, probe, staticPeers)
+		ifaces, bcs := multicastInterfaces(), broadcastAddrs()
+		sendLAN(conn, probe, group, ifaces, bcs)
 		for {
 			select {
 			case <-ticker.C:
-				sendProbes(conn, probe, group, staticPeers)
+				sendStatic(conn, probe, staticPeers)
+				sendLAN(conn, probe, group, ifaces, bcs)
 			case <-done:
 				return
 			}
@@ -258,25 +312,24 @@ func Discover(timeout time.Duration, selfPort int, staticPeers ...string) ([]Dev
 	return out, nil
 }
 
-func sendProbes(conn *net.UDPConn, probe []byte, group *net.UDPAddr, staticPeers []string) {
-	// Static peers first: listing the interfaces below can take most of a short timeout on
-	// a machine with many virtual adapters.
+// sendStatic unicasts the probe to each static peer.
+func sendStatic(conn *net.UDPConn, probe []byte, staticPeers []string) {
 	for _, peer := range staticPeers {
 		host, _, err := net.SplitHostPort(peer)
 		if err != nil {
 			host = peer
 		}
-		addrStr := net.JoinHostPort(host, strconv.Itoa(Port))
+		addrStr := net.JoinHostPort(host, strconv.Itoa(listenPort))
 		if udpAddr, err := net.ResolveUDPAddr("udp4", addrStr); err == nil {
 			_, _ = conn.WriteToUDP(probe, udpAddr)
 		}
 	}
+}
 
+// sendLAN multicasts the probe out of each capable interface, then broadcasts it.
+func sendLAN(conn *net.UDPConn, probe []byte, group *net.UDPAddr, ifaces []net.Interface, bcs []net.IP) {
 	p := ipv4.NewPacketConn(conn)
 	_ = p.SetMulticastTTL(4)
-
-	// Multicast the probe out of each capable interface.
-	ifaces := multicastInterfaces()
 	for i := range ifaces {
 		if p.SetMulticastInterface(&ifaces[i]) == nil {
 			_, _ = conn.WriteToUDP(probe, group)
@@ -287,10 +340,10 @@ func sendProbes(conn *net.UDPConn, probe []byte, group *net.UDPAddr, staticPeers
 	}
 	// Fallbacks for networks that filter multicast: per-interface directed broadcast
 	// (e.g. 192.168.1.255), which crosses a subnet more reliably, plus limited broadcast.
-	for _, bc := range broadcastAddrs() {
-		_, _ = conn.WriteToUDP(probe, &net.UDPAddr{IP: bc, Port: Port})
+	for _, bc := range bcs {
+		_, _ = conn.WriteToUDP(probe, &net.UDPAddr{IP: bc, Port: listenPort})
 	}
-	_, _ = conn.WriteToUDP(probe, &net.UDPAddr{IP: net.IPv4bcast, Port: Port})
+	_, _ = conn.WriteToUDP(probe, &net.UDPAddr{IP: net.IPv4bcast, Port: listenPort})
 }
 
 var getLocalIPsList = func() []string {
@@ -386,8 +439,4 @@ func multicastInterfaces() []net.Interface {
 // isLAN reports whether ip is a private/loopback/link-local or carrier-grade
 // NAT (100.64.0.0/10, Tailscale) address: safe to answer; public sources are
 // refused to avoid being a reflection amplifier.
-func isLAN(ip net.IP) bool {
-	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || cgnat.Contains(ip)
-}
-
-var cgnat = &net.IPNet{IP: net.IPv4(100, 64, 0, 0), Mask: net.CIDRMask(10, 32)}
+func isLAN(ip net.IP) bool { return lan.LocalIP(ip) }

@@ -1,10 +1,9 @@
 // Package pdmobile exposes the Purple Disc engine to gomobile for native Android and iOS
 // apps (gomobile bind -target=android ./mobile). Browse calls return JSON strings; the
-// app advances its own queue on FinishedCount.
+// engine plays the queue and advances it, the app follows on FinishedCount.
 package pdmobile
 
 import (
-	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"time"
@@ -12,6 +11,8 @@ import (
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/bridge"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/config"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/engine"
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/pagetrackers"
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/translit"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/update"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/version"
 )
@@ -19,10 +20,10 @@ import (
 // Version is the engine/app version (single source: internal/version).
 const Version = version.Number
 
-// The app advances its own queue on FinishedCount and has a Connect host
-// switch (ConnectHostSetEnabled).
+// The engine advances the queue (the app follows on FinishedCount), and the app has a
+// Connect host switch (ConnectHostSetEnabled).
 func init() {
-	engine.SetHostAdvances(true)
+	engine.SetHostAdvances(false) // the engine plays the queue (and advances it)
 	engine.SetConnectHostSwitch(true)
 }
 
@@ -38,7 +39,25 @@ func ok(err error) bool { return err == nil }
 func SetDataDir(dir string) {
 	if dir != "" {
 		config.SetBaseDir(filepath.Join(dir, "purpledisc"))
+		// Where the Android app kept its queue before the engine did: taken over at sign-in.
+		engine.SetLegacyQueueFile(filepath.Join(dir, "queue.json"))
 	}
+}
+
+// Transliterator spells text in Latin letters by an ICU transform id, "" when it cannot.
+type Transliterator interface {
+	Latin(text, id string) string
+}
+
+// SetTransliterator gives the engine the system's ICU for lyrics in scripts it does not spell
+// itself (Chinese, Arabic, Hebrew, the Indic scripts, Thai). Android sets it at startup; iOS
+// needs none, the engine reaches Apple's.
+func SetTransliterator(t Transliterator) {
+	if t == nil {
+		translit.SetBackend(nil)
+		return
+	}
+	translit.SetBackend(t.Latin)
 }
 
 // SetCacheDir points stream temp files and the default media cache at dir/purpledisc,
@@ -58,19 +77,17 @@ func Init(arl string) bool { return engine.Init(arl) }
 // or invalid, 2 = no internet, 3 = other, 4 = no audio output device.
 func LoginErrorKind() int { return engine.LoginErrorKind() }
 
-// LoggedIn reports whether Init succeeded.
-func LoggedIn() bool { return engine.LoggedIn() }
-
 // Logout ends the engine session: stops playback, closes the control server (dropping
 // pairing sessions and same-account auth), stops Connect-host advertising and forgets
 // the client. A later Init starts the services again.
 func Logout() { engine.Logout() }
 
 // CheckUpdate checks GitHub for a newer release; returns JSON
-// {current, latest, hasUpdate, url, notes}.
+// {current, latest, hasUpdate, url, notes}, or {error, kind} when the check failed
+// (offline, rate limited) so the app never says it is up to date then.
 func CheckUpdate() string {
-	info, _ := update.Check(Version)
-	return jstr(info, nil)
+	info, err := update.Check(Version)
+	return jstr(info, err)
 }
 
 // ---- account / settings ----
@@ -86,9 +103,25 @@ func Quality() int          { return engine.Quality() }
 func SetReplayGain(on bool) { engine.SetReplayGain(on) }
 func ReplayGain() bool      { return engine.ReplayGain() }
 func SetGapless(on bool)    { engine.SetGapless(on) }
-func Gapless() bool         { return engine.Gapless() }
-func SetCrossfadeMS(ms int) { engine.SetCrossfadeMS(ms) }
-func CrossfadeMS() int      { return engine.CrossfadeMS() }
+
+// SetLyricsOther turns the second lyrics source (LRCLIB) on or off; LyricsOther reads it.
+func SetLyricsOther(on bool) { engine.SetLyricsOther(on) }
+
+// CanFavorite reports whether an item has a heart (engine.CanFavorite): not a smart tracklist.
+func CanFavorite(kind, id string) bool { return engine.CanFavorite(kind, id) }
+
+// ListSort is the sort kept for a list across runs; SetListSort keeps one (engine.ListSort).
+func ListSort(list string) string   { return engine.ListSort(list) }
+func SetListSort(list, sort string) { engine.SetListSort(list, sort) }
+func LyricsOther() bool             { return engine.LyricsOther() }
+
+// Text is the engine's sentence for key (engine.Text) in the language of locale ("" the
+// engine's own); RefusalText a refusal's.
+func Text(key, locale string) string           { return engine.Text(key, locale) }
+func RefusalText(reason, locale string) string { return engine.RefusalText(reason, locale) }
+func Gapless() bool                            { return engine.Gapless() }
+func SetCrossfadeMS(ms int)                    { engine.SetCrossfadeMS(ms) }
+func CrossfadeMS() int                         { return engine.CrossfadeMS() }
 
 // SetSingleDevice turns single-device playback on (default) or off and saves it: when
 // on, playback pauses as another session of the account starts a track, and local
@@ -100,7 +133,12 @@ func SetSingleDevice(on bool) { engine.SetSingleDevice(on) }
 // SetAfterSearch sets and saves it (another value is "results").
 func AfterSearch() string        { return engine.AfterSearch() }
 func SetAfterSearch(mode string) { engine.SetAfterSearch(mode) }
-func SingleDevice() bool         { return engine.SingleDevice() }
+
+// Autoplay reports whether the last track's mix follows the end of a queue (on by default);
+// SetAutoplay sets and saves it.
+func Autoplay() bool      { return engine.Autoplay() }
+func SetAutoplay(on bool) { engine.SetAutoplay(on) }
+func SingleDevice() bool  { return engine.SingleDevice() }
 
 // SearchPicked is SearchPick's answer: play rows From to To (excluded), starting at the
 // picked row; Radio: under the track's mix context ("track_mix_contextual", its id), which
@@ -130,6 +168,21 @@ func SetListenContext(pageType, id string) { engine.SetListenContext(pageType, i
 func ElsewhereJSON() string   { return engine.ElsewhereJSON() }
 func ElsewhereVersion() int64 { return engine.ElsewhereVersion() }
 
+// ProfilesJSON lists the Family plan's members this sign-in may enter, as
+// [{"userId","name","picture","isKid","isAdmin","current"}]; "[]" without a Family plan.
+func ProfilesJSON() string { return engine.ProfilesJSON() }
+
+// TrackerBlocked reports whether url, asked for by one of Deezer's pages in the app (not
+// navigated to: mainFrame false), goes to an advertising, analytics, A/B testing or survey service.
+func TrackerBlocked(url string, mainFrame bool) bool { return pagetrackers.Blocked(url, mainFrame) }
+
+// TrackerRulesJSON is the same list as WebKit content-blocker rules (WKContentRuleList).
+func TrackerRulesJSON() string { return pagetrackers.ContentRules() }
+
+// SwitchProfile signs in again as the Family profile userID ("" = the account's own) and keeps
+// the choice; false when it failed (the session before it is back).
+func SwitchProfile(userID string) bool { return engine.SwitchProfile(userID) }
+
 // SetSleepTimer arms the sleep timer: pause after `minutes` (with a fade-out), or
 // when the current track ends if endOfTrack != 0 (minutes ignored). minutes <= 0
 // with endOfTrack == 0 cancels it.
@@ -139,28 +192,20 @@ func SetSleepTimer(minutes int, endOfTrack int) { engine.SetSleepTimer(minutes, 
 func CancelSleepTimer() { engine.CancelSleepTimer() }
 
 // SleepActive reports whether a sleep timer is armed (1) or not (0).
-func SleepActive() int {
-	if p := engine.Player(); p != nil && p.SleepActive() {
-		return 1
-	}
-	return 0
-}
+func SleepActive() int { return oneIf(engine.SleepActive()) }
 
 // SleepEndOfTrack reports whether the armed timer is end-of-track mode (1/0).
-func SleepEndOfTrack() int {
-	if p := engine.Player(); p != nil && p.SleepEndOfTrack() {
+func SleepEndOfTrack() int { return oneIf(engine.SleepEndOfTrack()) }
+
+func oneIf(b bool) int {
+	if b {
 		return 1
 	}
 	return 0
 }
 
 // SleepRemainingMS returns milliseconds until the timer fires (0 if none).
-func SleepRemainingMS() int64 {
-	if p := engine.Player(); p != nil {
-		return p.SleepRemainingMS()
-	}
-	return 0
-}
+func SleepRemainingMS() int64 { return engine.SleepRemainingMS() }
 
 // Preload records trackID to follow the current track (gapless or crossfade), with the
 // synced queue's length for it; it is fetched once max(30 s, crossfade + 20 s) remain.
@@ -178,7 +223,7 @@ func Favorites() string { return jstr(bridge.Tracks(engine.LikedTracks())) }
 // LibraryJSON returns the account's favorite albums ({"albums":[...]}),
 // artists ({"artists":[...]}) or podcasts ({"podcasts":[...]}) by kind
 // ("album", "artist", "podcast"), newest first.
-func LibraryJSON(kind string) string { return libraryJSON(kind) }
+func LibraryJSON(kind string) string { return string(engine.LibraryJSON(kind)) }
 
 // SetFavorite adds (on) or removes an album, artist, playlist or podcast (kind
 // "album", "artist", "playlist", "podcast") from the favorites.
@@ -212,6 +257,59 @@ func AddSearchQuery(q string) bool { return ok(engine.AddSearchQuery(q)) }
 
 // RemoveSearchQuery forgets q.
 func RemoveSearchQuery(q string) bool { return ok(engine.RemoveSearchQuery(q)) }
+
+// ---- the calls the desktop library has (corelib), for the same features ----
+
+// ReorderPlaylist sets the order of a playlist the account owns (idsJSON: a JSON array of
+// track ids).
+func ReorderPlaylist(id, idsJSON string) bool { return ok(engine.ReorderPlaylist(id, idsJSON)) }
+
+// TrackInfoJSON returns a track's credits and details with its loudness and, playing, the
+// player's volume (engine.TrackDetails).
+func TrackInfoJSON(id string) string { return jstr(engine.TrackDetails(id)) }
+
+// SetExplicitLevel saves the explicit-content level (one of ExplicitJSON's available).
+func SetExplicitLevel(level string) bool { return ok(engine.SetExplicitLevel(level)) }
+
+// MediaCacheMaxAgeDays is how many days a cached track may stay unplayed (0: any age).
+func MediaCacheMaxAgeDays() int { return engine.MediaCacheMaxAgeDays() }
+
+// SetMediaCacheMaxAgeDays saves that age (<= 0: no limit) and applies it at once.
+func SetMediaCacheMaxAgeDays(days int) bool { return ok(engine.Caches().SetMaxAgeDays(days)) }
+
+// ControlConfigJSON returns the remote-control settings: {enabled, addr, hasToken, lan, running}.
+func ControlConfigJSON() string { return jstr(engine.ControlConfig(), nil) }
+
+// SetControlConfig saves the remote-control settings and applies them.
+func SetControlConfig(enabled bool, addr, token string) {
+	engine.SetControlConfig(enabled, addr, token)
+}
+
+// DownloadUpdate writes the release package at url to path, checked against its SHA-256
+// (hex): {} or {error}. Blocking; UpdateProgress reports it meanwhile.
+func DownloadUpdate(url, sum, path string) string {
+	return jstr(struct{}{}, update.Download(url, sum, path))
+}
+
+// UpdateProgress is the running DownloadUpdate's progress in percent, 0 while its size is unknown.
+func UpdateProgress() int {
+	done, total := update.Progress()
+	if total == 0 {
+		return 0
+	}
+	return int(done * 100 / total)
+}
+
+// ArtistAlbumsJSON returns an artist's albums from index on: {albums, next} (next: 0 at the end).
+func ArtistAlbumsJSON(id string, index int) string {
+	return jstr(bridge.ArtistAlbums(engine.ArtistAlbums(id, index)))
+}
+
+// CancelOffline stops the running offline fetches; the pins stay and resume later.
+func CancelOffline() { engine.CancelOffline() }
+
+// NowRefusal is the playing item's reason to refuse action, "" when it allows it.
+func NowRefusal(action string) string { return engine.NowRefusal(action) }
 
 // EpisodeBookmarksJSON returns the account's podcast bookmarks by episode id:
 // {"<id>":{"offset":754,"heard":false},...} (seconds).
@@ -251,10 +349,7 @@ func SetPinned(typ, id string, on bool) int { return engine.SetPinned(typ, id, o
 // FavoriteKeysJSON returns the account's favorites as one JSON array ("track:<id>",
 // "album:<id>", "artist:<id>", "playlist:<id>", "podcast:<id>", "own:<id>" for its own
 // playlists); "null" while they are not read.
-func FavoriteKeysJSON() string {
-	b, _ := json.Marshal(engine.FavoriteKeys())
-	return string(b)
-}
+func FavoriteKeysJSON() string { return string(engine.FavoriteKeysJSON()) }
 
 // FavoritesVersion moves on every change to FavoriteKeysJSON's set.
 func FavoritesVersion() int64 { return int64(engine.FavoritesVersion()) }
@@ -268,13 +363,13 @@ func Playlists() string { return jstr(bridge.Playlists(engine.Playlists())) }
 // PlaylistTracks lists a playlist's tracks; a pinned playlist is kept in
 // step with the list.
 func PlaylistTracks(id string) string {
-	return jstr(bridge.Tracks(engine.PlaylistTracks(id)))
+	return jstr(engine.PlaylistTracksReply(id))
 }
 
 // AlbumTracks lists an album's tracks; a pinned album is kept in step with
 // the list.
 func AlbumTracks(id string) string {
-	return jstr(bridge.Tracks(engine.AlbumTracks(id)))
+	return jstr(engine.AlbumTracksReply(id))
 }
 
 // Flow returns a batch of the account's Flow, or of one of its moods (a
@@ -291,7 +386,6 @@ func FlowMoodsJSON() string { return jstr(engine.FlowMoods()) }
 // ArtistMixJSON returns an "artist radio" mix seeded from an artist:
 // {tracks:[...]} in the shared wire shape, mirroring Flow.
 func ArtistMixJSON(id string) string { return jstr(bridge.Tracks(engine.ArtistMix(id))) }
-func ArtistTop(id string) string     { return jstr(bridge.Tracks(engine.ArtistTop(id))) }
 func ArtistProfile(id string) string { return jstr(bridge.ArtistPage(engine.ArtistProfile(id))) }
 func Lyrics(id string) string        { return jstr(bridge.Lyrics(engine.Lyrics(id))) }
 
@@ -324,6 +418,26 @@ func RemoveFromPlaylist(playlistID, trackID string) bool {
 	return ok(engine.RemoveFromPlaylist(playlistID, trackID))
 }
 
+// RemoveFromPlaylistAll removes the tracks of idsJSON (a JSON array of ids) from a playlist.
+func RemoveFromPlaylistAll(playlistID, idsJSON string) bool {
+	return ok(engine.RemoveFromPlaylistAll(playlistID, bridge.IDs(idsJSON)))
+}
+
+// ImportPlaylistCSV creates playlist title from CSV text: {playlistId, matched, unmatched:[...]}.
+func ImportPlaylistCSV(data, title string) string { return jstr(engine.ImportPlaylistCSV(data, title)) }
+
+// PlaylistCleanup is what a playlist could lose: {duplicates:[track], unavailable:[track]}.
+func PlaylistCleanup(id string) string { return jstr(engine.PlaylistCleanup(id)) }
+
+// HistoryCSV is the local listening history as CSV, "" when there is none.
+func HistoryCSV() string {
+	s, _ := engine.HistoryCSV()
+	return s
+}
+
+// QRPNG is a size×size PNG of text's QR code, nil when text does not fit one.
+func QRPNG(text string, size int) []byte { return engine.QRPNG(text, size) }
+
 // ---- live radio ----
 
 // RadioJSON is the Radio page: {favorites:[station], sections:[{title, stations:[station]}]},
@@ -345,8 +459,8 @@ func AddCollectionToPlaylist(kind, id, playlistID string) int {
 }
 
 // QueueCollection queues every playable track of an album or a playlist after the playing one
-// (next) or at the end; with nothing queued it plays them. The count queued, -1 on failure.
-// The host follows the engine queue by QueueVersion.
+// (next) or as Add to queue does; with nothing queued it plays them. The count queued, -1 on
+// failure. The host follows the engine queue by QueueVersion.
 func QueueCollection(kind, id string, next bool) int {
 	n, err := engine.QueueCollection(kind, id, next)
 	if err != nil {
@@ -371,11 +485,7 @@ func DeletePlaylist(id string) bool        { return ok(engine.DeletePlaylist(id)
 // {"path":"..."} or {"error":"..."}. It blocks, so call it off the UI thread. Premium
 // only.
 func DownloadTrack(trackID, destDir string) string {
-	path, err := engine.DownloadTrack(trackID, destDir)
-	if err != nil {
-		return jstr(nil, err)
-	}
-	return jstr(map[string]string{"path": path}, nil)
+	return string(engine.DownloadTrackJSON(trackID, destDir))
 }
 
 // DownloadAlbum saves every track of albumID not yet in DownloadDir and returns
@@ -412,8 +522,9 @@ func DownloadCancel(id int64) bool { return engine.CancelDownload(id) }
 // DownloadDir returns the current download folder (env/config/default).
 func DownloadDir() string { return engine.DownloadDir() }
 
-// SetDownloadDir persists the download folder ("" resets to the default).
-func SetDownloadDir(path string) bool { return ok(engine.SetDownloadDir(path)) }
+// SetDownloadDir saves downloads to dir (\"\" the platform's folder): the phone offers its own
+// storage and a memory card's app folder.
+func SetDownloadDir(dir string) bool { return ok(engine.SetDownloadDir(dir)) }
 
 // MediaCacheMB returns the on-disk raw-stream cache budget in megabytes
 // (media.json; 0 = cache disabled, the default).
@@ -466,6 +577,9 @@ func SetOutputSuspended(on bool) {
 }
 func Seek(ms int64) { engine.Seek(ms) }
 
+// SetBackground tells the engine whether the app is out of sight (engine.SetBackground).
+func SetBackground(on bool) { engine.SetBackground(on) }
+
 // ReopenOutput opens the audio output afresh once a new route (headphones connected or gone)
 // has settled; false without a player or when no output opens.
 func ReopenOutput() bool {
@@ -490,7 +604,7 @@ func Format() string    { return engine.Format() }
 func FormatChip() string { return engine.FormatChip() }
 
 // FormatDetailsJSON is the format panel's facts: {label, codec, detail, setting, live, preview}.
-func FormatDetailsJSON() string { return jstr(engine.Details(), nil) }
+func FormatDetailsJSON() string { return string(engine.DetailsJSON()) }
 func FinishedCount() int        { return engine.FinishedCount() }
 
 // NowPlaying returns the track actually playing (remote when routed, else
@@ -529,7 +643,27 @@ func QueueVersion() int64 { return int64(engine.QueueVersion()) }
 
 // QueueJSON returns the engine queue as {"version":N,"index":I,"tracks":[..]}
 // (tracks in the shared wire shape), so the app can adopt remote queue edits.
-func QueueJSON() string { return jstr(bridge.Queue(engine.QueueSnapshot())) }
+func QueueJSON() string { return string(engine.QueueJSON()) }
+
+// OwnPlaylistsJSON is the account's own playlists, {"playlists":[...]}: Add to playlist's list.
+func OwnPlaylistsJSON() string { return jstr(bridge.Playlists(engine.OwnPlaylists())) }
+
+// TrackProblemsJSON is Report a problem's choices, [{code, label}], labels in locale's language.
+func TrackProblemsJSON(locale string) string { return jstr(engine.TrackProblems(locale), nil) }
+
+// ChoicesJSON is the values a setting offers (engine.Choices) as a JSON array; SleepChoice the
+// sleep choice a running timer shows as.
+func ChoicesJSON(name string) string { return jstr(engine.Choices(name), nil) }
+func SleepChoice() float64           { return engine.SleepChoice() }
+
+// QueuePlay replaces the queue with js's rows and plays the row at start; QueueJump plays the
+// row at index; both report as PlayItem does. Next and Previous step the queue and play.
+// QueueResumeMS is where the restored current row starts, 0 when none waits.
+func QueuePlay(js string, start int) int { return int(engine.QueuePlay(js, start)) }
+func QueueJump(index int) int            { return int(engine.QueueJump(index)) }
+func Next()                              { engine.Next() }
+func Previous()                          { engine.Previous() }
+func QueueResumeMS() int64               { return engine.QueueResumeMS() }
 
 // QueueRemove removes the track at index from the engine queue (if valid and
 // not the playing row); routed to a Connect device, the edit goes to it.
@@ -614,7 +748,7 @@ func GetShuffle() bool { return engine.Shuffle() }
 // one is selected.
 func SetShuffle(on int) { engine.SetShuffle(on != 0) }
 
-// SetShuffleHostOwned(true) declares that the app owns the play order: SetShuffle
+// SetShuffleHostOwned with true declares that the app owns the play order: SetShuffle
 // only records the flag and never reorders the engine queue. Call before Init.
 func SetShuffleHostOwned(on bool) { engine.SetShuffleHostOwned(on) }
 
@@ -636,7 +770,7 @@ func WebRemoteQRPNG() []byte { return engine.WebRemoteQRPNG() }
 
 // ---- Purple Disc Connect host (make this device controllable) ----
 
-// ConnectHostSetEnabled(on!=0) advertises this device on the LAN as a Connect target
+// ConnectHostSetEnabled with a nonzero on advertises this device on the LAN as a Connect target
 // for the account's other devices (control server on a LAN address, same-account
 // auth); 0 stops advertising. Idempotent.
 func ConnectHostSetEnabled(on int) { engine.ConnectHostSetEnabled(on != 0) }
@@ -668,29 +802,20 @@ func SetEQJSON(js string) bool { return engine.SetEQJSON(js) }
 // HistoryRecentJSON returns the newest n local history entries (n <= 0: all, "[]" when
 // none), as /history/recent serves them. "kind" is the row's ("track", "episode", "live" a
 // station), which PlayItem replays it as.
-func HistoryRecentJSON(n int) string {
-	entries, err := engine.HistoryRecent(n)
-	if err != nil {
-		return "[]"
-	}
-	return jstr(entries, nil)
-}
+func HistoryRecentJSON(n int) string { return string(engine.HistoryRecentJSON(n)) }
 
-// HistoryStatsJSON returns {topTracks, topArtists, totalSeconds} over the last
-// sinceDays (<= 0: all). Podcast episodes count only in totalSeconds; no history gives
-// empty arrays.
-func HistoryStatsJSON(sinceDays int) string { return jstr(engine.HistoryStats(sinceDays), nil) }
+// StatsJSON returns the listening stats over period ("4w", "6m", "year", else all) as
+// {seconds, tracks, artists, albums, weekdays, hours} (corelib's DZStatsJSON).
+func StatsJSON(period string) string { return jstr(engine.Stats(period), nil) }
+
+// StatsArtistsJSON returns StatsJSON's artists with their pictures, looked up over the network
+// (StatsJSON gives only those already known); ask it once the page shows StatsJSON.
+func StatsArtistsJSON(period string) string { return jstr(engine.StatsArtists(period), nil) }
 
 // ---- offline music ----
 
 // errorReply is {"error":""} for nil, else {"error":"reason"}.
-func errorReply(err error) string {
-	msg := ""
-	if err != nil {
-		msg = err.Error()
-	}
-	return jstr(map[string]string{"error": msg}, nil)
-}
+func errorReply(err error) string { return string(engine.ErrorReplyJSON(err)) }
 
 // PinOffline pins a track, album or playlist (episodes are refused) for the account and
 // fetches it in the background (OfflineProgressJSON); offline, a collection's list must
@@ -704,34 +829,21 @@ func UnpinOffline(kind, id string) string { return errorReply(engine.UnpinOfflin
 // OfflineProgressJSON returns {"active","jobs":[{"kind","id","done","total","failed",
 // "error"}],"error"}. A stopped job keeps its reason until the next pin, unpin or
 // cancel.
-func OfflineProgressJSON() string {
-	active, jobs := engine.OfflineProgress()
-	return jstr(map[string]any{"active": active, "jobs": jobs, "error": ""}, nil)
-}
+func OfflineProgressJSON() string { return string(engine.OfflineProgressJSON()) }
 
 // OfflineCollectionsJSON returns the account's pins newest first as {"collections":
 // [{"kind","id","title","cover","trackCount","fetched","pinnedAt"}]}. Single-track pins
 // form one entry (kind "track", id ""); cover is a local file once stored.
-func OfflineCollectionsJSON() string {
-	return jstr(map[string]any{"collections": engine.OfflineCollections(), "error": ""}, nil)
-}
+func OfflineCollectionsJSON() string { return string(engine.OfflineCollectionsJSON()) }
 
 // OfflineTracksJSON returns the tracks of the account's pin of kind and id in
 // order ({"tracks":[...],"error":""}; kind "track", id "": the single-track
 // pins, newest first), pictures local once stored. Needs no network.
-func OfflineTracksJSON(kind, id string) string {
-	ts, err := engine.OfflineTracks(kind, id)
-	if err != nil {
-		return jstr(nil, err)
-	}
-	return jstr(map[string]any{"tracks": ts, "error": ""}, nil)
-}
+func OfflineTracksJSON(kind, id string) string { return string(engine.OfflineTracksJSON(kind, id)) }
 
 // OfflineIDsJSON returns {"ids":[...],"error":""}: every track the account can
 // play offline (pinned and fetched).
-func OfflineIDsJSON() string {
-	return jstr(map[string]any{"ids": engine.OfflineIDs(), "error": ""}, nil)
-}
+func OfflineIDsJSON() string { return string(engine.OfflineIDsJSON()) }
 
 // SetOfflineMode turns offline mode on or off: nothing is requested in it and
 // only pinned or cached tracks play. Init turns it on when the login fails
@@ -744,9 +856,9 @@ func OfflineMode() bool { return engine.OfflineMode() }
 // ---- what a row can do, decided by the engine for every host ----
 //
 // Every list the engine hands a host gives each row its "kind" ("track", "episode", "live" a
-// radio station, "album", ...). A queue or history row is acted on by its place (list "queue"
-// or "history", its index and the id the host shows there, so a list that changed meanwhile
-// refuses); any other row by its kind; the playing item by the Now calls.
+// radio station, "album", ...). A queue row is acted on by its place (list "queue", its index
+// and the id the host shows there, so a queue that changed meanwhile refuses); any other row,
+// a history row too, by its kind; the playing item by the Now calls.
 
 // CapabilitiesJSON is what an item of kind can do, as a JSON array of the engine's actions
 // ("lyrics", "download", "offline", "playlist", "like", "shuffle", "repeat", "seek", "radio",
@@ -771,10 +883,4 @@ func ItemShareURL(kind, id string) string { return engine.ItemShareURL(kind, id)
 // PlayItem plays an item as what it is. Returns as Play does.
 func PlayItem(kind, id string, durationMS int64) int {
 	return int(engine.PlayItem(kind, id, durationMS))
-}
-
-// libraryJSON is the favorites of one kind on the wire.
-func libraryJSON(kind string) string {
-	l, err := engine.Library(kind)
-	return jstr(bridge.Library(kind, l.Albums, l.Artists, l.Podcasts, err))
 }

@@ -11,8 +11,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 )
@@ -28,19 +28,21 @@ const (
 // errPipeAuth is a 401 from Pipe or the auth service.
 var errPipeAuth = errors.New("pipe: unauthorized")
 
-// pipe runs a GraphQL operation and decodes its data into out. A 401 renews
-// the JWT once and retries.
+// pipe runs a GraphQL operation and decodes its data into out. A token error (a 401, or a
+// GraphQL error of type JwtTokenExpired, JwtTokenExpiredError or JwtTokenMissingError, as
+// Deezer's app 9.0.29.1 reads them) renews the JWT and sends the request once more.
 func (c *Client) pipe(op, query string, vars map[string]any, out any) error {
-	return c.pipeDo(op, query, vars, out, false)
+	return c.pipeDo(op, query, vars, out, false, Language())
 }
 
 // pipePartial is pipe for a query whose parts may fail on their own (a page's sections):
 // the data that came is decoded and the errors are dropped, unless no data came.
 func (c *Client) pipePartial(op, query string, vars map[string]any, out any) error {
-	return c.pipeDo(op, query, vars, out, true)
+	return c.pipeDo(op, query, vars, out, true, Language())
 }
 
-func (c *Client) pipeDo(op, query string, vars map[string]any, out any, partial bool) error {
+// pipeDo sends lang as Accept-Language (none when ""): Pipe's texts follow it.
+func (c *Client) pipeDo(op, query string, vars map[string]any, out any, partial bool, lang string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if vars == nil {
@@ -58,43 +60,87 @@ func (c *Client) pipeDo(op, query string, vars map[string]any, out any, partial 
 		}
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Authorization", "Bearer "+jwt)
+		if lang != "" {
+			req.Header.Set("Accept-Language", lang)
+		}
 		webHeaders(req, "")
 		resp, err := c.http.Do(req)
 		if err != nil {
 			return classifyNet(err)
 		}
-		b, err := io.ReadAll(resp.Body)
+		b, err := readBody(resp.Body)
 		resp.Body.Close()
 		if err != nil {
 			return err
 		}
-		if resp.StatusCode == http.StatusUnauthorized {
+		tokenErr, err := decodePipe(op, b, out, partial)
+		if tokenErr || resp.StatusCode == http.StatusUnauthorized {
 			if attempt == 0 {
 				continue
 			}
 			return errPipeAuth
 		}
-		var r struct {
-			Data   json.RawMessage `json:"data"`
-			Errors []struct {
-				Message string `json:"message"`
-			} `json:"errors"`
-		}
-		if err := json.Unmarshal(b, &r); err != nil {
+		if errors.Is(err, errUnreadable) {
 			return fmt.Errorf("pipe %s: HTTP %d: unreadable reply", op, resp.StatusCode)
 		}
-		if len(r.Errors) > 0 && !(partial && len(r.Data) > 0 && string(r.Data) != "null") {
-			msgs := make([]string, len(r.Errors))
-			for i, e := range r.Errors {
-				msgs[i] = e.Message
-			}
-			return fmt.Errorf("pipe %s: %s", op, strings.Join(msgs, "; "))
+		// A 429 or 5xx with a JSON body and no errors array is a refusal, not empty data.
+		var pe *PipeError
+		if (resp.StatusCode < 200 || resp.StatusCode > 299) && !errors.As(err, &pe) {
+			return fmt.Errorf("pipe %s: HTTP %d", op, resp.StatusCode)
 		}
-		if out == nil || len(r.Data) == 0 || string(r.Data) == "null" {
-			return nil
-		}
-		return json.Unmarshal(r.Data, out)
+		return err
 	}
+}
+
+var errUnreadable = errors.New("unreadable reply")
+
+// decodePipe reads a Pipe reply in one pass, its data straight into out (nil: none wanted):
+// whether a JWT was refused, and the reply's GraphQL errors as a PipeError (in partial mode only
+// when no data came).
+func decodePipe(op string, b []byte, out any, partial bool) (tokenErr bool, err error) {
+	var r struct {
+		Data   any `json:"data"`
+		Errors []struct {
+			Message    string `json:"message"`
+			Extensions struct {
+				Type string `json:"type"`
+			} `json:"extensions"`
+		} `json:"errors"`
+	}
+	r.Data = out // decoded into where it points; set to nil by a null data
+	if out == nil {
+		r.Data = new(json.RawMessage)
+	}
+	jerr := json.Unmarshal(b, &r)
+	for _, e := range r.Errors {
+		tokenErr = tokenErr || strings.HasPrefix(e.Extensions.Type, "JwtToken")
+	}
+	switch {
+	case tokenErr:
+		return true, nil
+	case jerr != nil:
+		return false, errUnreadable
+	case len(r.Errors) > 0 && (!partial || r.Data == nil):
+		e := &PipeError{Op: op}
+		for _, x := range r.Errors {
+			e.Messages = append(e.Messages, x.Message)
+		}
+		return false, e
+	}
+	return false, nil
+}
+
+// PipeError is Pipe's answer with GraphQL errors: it was reached and refused the query.
+type PipeError struct {
+	Op       string
+	Messages []string
+}
+
+func (e *PipeError) Error() string { return "pipe " + e.Op + ": " + strings.Join(e.Messages, "; ") }
+
+// says reports whether one of the messages contains s.
+func (e *PipeError) says(s string) bool {
+	return slices.ContainsFunc(e.Messages, func(m string) bool { return strings.Contains(m, s) })
 }
 
 // pipeJWT returns a JWT valid for at least jwtMargin: the cached one, else one

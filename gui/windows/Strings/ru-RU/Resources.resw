@@ -287,7 +287,7 @@
     <value>HiFi (FLAC)</value>
   </data>
   <data name="Settings_QualityWarnFormat" xml:space="preserve">
-    <value>Ваш тариф ({0}) может не включать это качество. Будет использовано лучшее доступное.</value>
+    <value>Ваш тариф ({0}) может это не включать. Играет лучшее доступное.</value>
   </data>
   <data name="Settings_OutputDevice" xml:space="preserve">
     <value>Устройство вывода</value>
@@ -330,12 +330,6 @@
   </data>
   <data name="Settings_VolumeNormalization" xml:space="preserve">
     <value>Нормализация громкости</value>
-  </data>
-  <data name="Settings_ReplayGainOn" xml:space="preserve">
-    <value>Выравнивать громкость между треками (ReplayGain)</value>
-  </data>
-  <data name="Settings_ReplayGainOff" xml:space="preserve">
-    <value>Воспроизводить треки с исходной громкостью</value>
   </data>
   <data name="Settings_BackgroundPlayback" xml:space="preserve">
     <value>Фоновое воспроизведение</value>
@@ -380,7 +374,7 @@
     <value>Устанавливается версия {0}. Purple Disc сейчас перезапустится сам.</value>
   </data>
   <data name="Settings_UpdateInstallFail" xml:space="preserve">
-    <value>Не удалось скачать или проверить обновление. Скачайте его со страницы выпуска.</value>
+    <value>Не удалось скачать обновление. Скачайте его со страницы релиза.</value>
   </data>
   <data name="Settings_UpdateFail" xml:space="preserve">
     <value>Не удалось проверить обновления. Попробуйте позже.</value>
@@ -512,7 +506,7 @@
     <value>Не сообщать о моих прослушиваниях</value>
   </data>
   <data name="Settings_DisableAdsDisclaimer" xml:space="preserve">
-    <value>Перестаёт сообщать Deezer о ваших прослушиваниях. Исполнители не получают их в зачёт, и это нарушает условия использования Deezer. Purple Disc в любом случае не показывает рекламу.</value>
+    <value>Артисты не получают за эти прослушивания. Нарушает условия Deezer.</value>
   </data>
   <data name="Nav_Recent" xml:space="preserve">
     <value>Недавние</value>
@@ -602,7 +596,7 @@
     <value>Не удалось загрузить libdeezercore.dll. Переустановите Purple Disc.</value>
   </data>
   <data name="Error_NoAudio" xml:space="preserve">
-    <value>Не найден аудиовыход. Подключите колонки или наушники и повторите попытку.</value>
+    <value>Аудиовыход не найден. Подключите колонки или наушники.</value>
   </data>
   <data name="Account_Title" xml:space="preserve">
     <value>Аккаунт</value>
@@ -620,7 +614,7 @@
     <value>Выйти на этом компьютере? Воспроизведение остановится.</value>
   </data>
   <data name="Account_UnknownTier" xml:space="preserve">
-    <value>Не удалось загрузить ваш тариф. Пока он не загрузится, параметры скачивания, офлайн-доступа и качества могут быть неверны.</value>
+    <value>Не удалось загрузить тариф. Некоторые параметры пока могут быть неточны.</value>
   </data>
   <data name="Playback_FailTitle" xml:space="preserve">
     <value>Ошибка воспроизведения</value>
@@ -730,9 +724,6 @@
   <data name="Nav_GroupLibrary" xml:space="preserve">
     <value>Медиатека</value>
   </data>
-  <data name="Recent_ListenTimeLabel" xml:space="preserve">
-    <value>Время прослушивания за {0} дней</value>
-  </data>
   <data name="Search_FilterAll" xml:space="preserve">
     <value>Все</value>
   </data>
@@ -741,6 +732,15 @@
   </data>
   <data name="Settings_GroupAbout" xml:space="preserve">
     <value>О программе</value>
+  </data>
+  <data name="Settings_RequirePairing" xml:space="preserve">
+    <value>Требовать сопряжение</value>
+  </data>
+  <data name="Settings_RequirePairingLine" xml:space="preserve">
+    <value>Другим устройствам нужен код, чтобы управлять этим. Если выключено, это может любой в вашей сети, кто знает ваш ID пользователя Deezer.</value>
+  </data>
+  <data name="Settings_PairDevice" xml:space="preserve">
+    <value>Сопрячь устройство</value>
   </data>
   <data name="Settings_PhoneRemote" xml:space="preserve">
     <value>Пульт на телефоне</value>
@@ -879,7 +879,7 @@
     <value>Очистить кэш</value>
   </data>
   <data name="Settings_ClearCacheConfirm" xml:space="preserve">
-    <value>Удалить треки из кэша воспроизведения? Офлайн-музыка останется, если не удалить и её.</value>
+    <value>Очистить кэш потока? Офлайн-музыка останется.</value>
   </data>
   <data name="Btn_Clear" xml:space="preserve">
     <value>Очистить</value>
@@ -990,7 +990,7 @@
     <value>Один плеер за раз</value>
   </data>
   <data name="Settings_SingleDeviceOn" xml:space="preserve">
-    <value>Пауза, когда другой плеер вашего аккаунта начинает играть; воспроизведение здесь ставит остальные на паузу</value>
+    <value>Одновременно играет только один плеер аккаунта.</value>
   </data>
   <data name="Settings_SingleDeviceOff" xml:space="preserve">
     <value>Играет одновременно с другими плеерами аккаунта</value>
@@ -1050,10 +1050,10 @@
     <value>Очистить очередь?</value>
   </data>
   <data name="Queue_ClearBody" xml:space="preserve">
-    <value>Все треки будут удалены из очереди.</value>
+    <value>Все следующие треки будут удалены из очереди.</value>
   </data>
   <data name="Queue_ClearAll" xml:space="preserve">
-    <value>Очистить всё</value>
+    <value>Очистить</value>
   </data>
   <data name="Btn_Open" xml:space="preserve">
     <value>Открыть</value>
@@ -1155,7 +1155,7 @@
     <value>Избранное</value>
   </data>
   <data name="Empty_Favorites" xml:space="preserve">
-    <value>Пока пусто. Нажмите на сердечко у альбома, исполнителя или подкаста, чтобы сохранить его здесь.</value>
+    <value>Пока пусто. Нажмите сердечко у альбома, исполнителя или подкаста.</value>
   </data>
   <data name="Menu_AddFavorite" xml:space="preserve">
     <value>Добавить в избранное</value>
@@ -1387,5 +1387,329 @@
   </data>
   <data name="Radio_Play" xml:space="preserve">
     <value>Слушать станцию</value>
+  </data>
+  <data name="Private_Title" xml:space="preserve">
+    <value>Приватный сеанс</value>
+  </data>
+  <data name="Private_Desc" xml:space="preserve">
+    <value>Ничего не сохраняется: ни история, ни прослушивания, ни скробблы, ни поиск.</value>
+  </data>
+  <data name="Private_Mark" xml:space="preserve">
+    <value>Приватный сеанс: ничего не записывается</value>
+  </data>
+  <data name="Stats_Title" xml:space="preserve">
+    <value>Статистика</value>
+  </data>
+  <data name="Stats_Period4w" xml:space="preserve">
+    <value>Последние 4 недели</value>
+  </data>
+  <data name="Stats_Period6m" xml:space="preserve">
+    <value>Последние 6 месяцев</value>
+  </data>
+  <data name="Stats_PeriodYear" xml:space="preserve">
+    <value>Этот год</value>
+  </data>
+  <data name="Stats_PeriodAll" xml:space="preserve">
+    <value>За всё время</value>
+  </data>
+  <data name="Stats_Time" xml:space="preserve">
+    <value>Время прослушивания</value>
+  </data>
+  <data name="Stats_TopAlbums" xml:space="preserve">
+    <value>Топ альбомов</value>
+  </data>
+  <data name="Stats_ByWeekday" xml:space="preserve">
+    <value>По дням недели</value>
+  </data>
+  <data name="Stats_ByHour" xml:space="preserve">
+    <value>По часам</value>
+  </data>
+  <data name="Sort_Length" xml:space="preserve">
+    <value>Длительность</value>
+  </data>
+  <data name="Smart_Title" xml:space="preserve">
+    <value>Хранить офлайн мои последние любимые треки</value>
+  </data>
+  <data name="Smart_Desc" xml:space="preserve">
+    <value>Новые любимые треки сохраняются офлайн, самые старые освобождают место.</value>
+  </data>
+  <data name="Smart_Collection" xml:space="preserve">
+    <value>Любимые треки (умные)</value>
+  </data>
+  <data name="Exclusive_Title" xml:space="preserve">
+    <value>Монопольный режим</value>
+  </data>
+  <data name="Exclusive_Desc" xml:space="preserve">
+    <value>Другие приложения молчат; системная громкость не действует.</value>
+  </data>
+  <data name="Format_Exclusive" xml:space="preserve">
+    <value>Монопольно</value>
+  </data>
+  <data name="Format_Shared" xml:space="preserve">
+    <value>Общий</value>
+  </data>
+  <data name="Settings_GroupListening" xml:space="preserve">
+    <value>Прослушивание</value>
+  </data>
+  <data name="Scrobble_Title" xml:space="preserve">
+    <value>Скробблинг</value>
+  </data>
+  <data name="Scrobble_TokenField" xml:space="preserve">
+    <value>Токен пользователя</value>
+  </data>
+  <data name="Scrobble_Connect" xml:space="preserve">
+    <value>Подключить</value>
+  </data>
+  <data name="Scrobble_Disconnect" xml:space="preserve">
+    <value>Отключить</value>
+  </data>
+  <data name="Scrobble_ConnectedAsFormat" xml:space="preserve">
+    <value>Подключено как {0}</value>
+  </data>
+  <data name="Quick_Normalize" xml:space="preserve">
+    <value>Нормализация</value>
+  </data>
+  <data name="Recap_Title" xml:space="preserve">
+    <value>My Deezer Year</value>
+  </data>
+  <data name="Recap_Banner" xml:space="preserve">
+    <value>Хотите узнать, что из любимого попало в ваши итоги?</value>
+  </data>
+  <data name="Recap_Open" xml:space="preserve">
+    <value>Открыть</value>
+  </data>
+  <data name="Recap_EntryTitleFormat" xml:space="preserve">
+    <value>My Deezer Year {0}</value>
+  </data>
+  <data name="Recap_EntryText" xml:space="preserve">
+    <value>Посмотрите свои главные моменты</value>
+  </data>
+  <data name="Scrobble_BadToken" xml:space="preserve">
+    <value>Этот токен пользователя не принят.</value>
+  </data>
+  <data name="Stats_Empty" xml:space="preserve">
+    <value>Включите что-нибудь, и здесь появится ваша статистика.</value>
+  </data>
+  <data name="Exclusive_Shared" xml:space="preserve">
+    <value>Монопольный режим недоступен: воспроизведение в общем режиме.</value>
+  </data>
+  <data name="Recap_Failed" xml:space="preserve">
+    <value>Не удалось загрузить My Deezer Year.</value>
+  </data>
+  <data name="List_NoMatchFormat" xml:space="preserve">
+    <value>Ничего не найдено по запросу «{0}».</value>
+  </data>
+  <data name="List_Clear" xml:space="preserve">
+    <value>Очистить</value>
+  </data>
+  <data name="Smart_ProgressFormat" xml:space="preserve">
+    <value>{0} из {1}</value>
+  </data>
+  <data name="Scrobble_LastFMLine" xml:space="preserve">
+    <value>Last.fm: подключите его в аккаунте Deezer — Deezer будет отправлять туда то, что вы слушаете здесь.</value>
+  </data>
+  <data name="Scrobble_OpenDeezer" xml:space="preserve">
+    <value>Открыть настройки Deezer</value>
+  </data>
+  <data name="Month_UnlockedFormat" xml:space="preserve">
+    <value>Итоги за {0} доступны!</value>
+  </data>
+  <data name="Month_Banner" xml:space="preserve">
+    <value>Посмотрите свои итоги целиком</value>
+  </data>
+  <data name="Inbox_Title" xml:space="preserve">
+    <value>Уведомления</value>
+  </data>
+  <data name="Inbox_Empty" xml:space="preserve">
+    <value>Сейчас у вас нет уведомлений.</value>
+  </data>
+  <data name="Inbox_NewFormat" xml:space="preserve">
+    <value>Новые уведомления: {0}</value>
+  </data>
+  <data name="Quiz_Title" xml:space="preserve">
+    <value>Музыкальные викторины</value>
+  </data>
+  <data name="Quiz_Text" xml:space="preserve">
+    <value>Проверьте свои знания музыки!</value>
+  </data>
+  <data name="Quiz_Playlist" xml:space="preserve">
+    <value>Начать музыкальную викторину</value>
+  </data>
+  <data name="AiPlaylist_Title" xml:space="preserve">
+    <value>Плейлист с ИИ</value>
+  </data>
+  <data name="AiPlaylist_Text" xml:space="preserve">
+    <value>Создайте плейлист по словам</value>
+  </data>
+  <data name="Web_None" xml:space="preserve">
+    <value>Сейчас недоступно.</value>
+  </data>
+  <data name="Section_NewReleases" xml:space="preserve">
+    <value>Новинки</value>
+  </data>
+  <data name="Section_AlbumVersions" xml:space="preserve">
+    <value>Другие версии</value>
+  </data>
+  <data name="Section_Biography" xml:space="preserve">
+    <value>Биография</value>
+  </data>
+  <data name="Section_Concerts" xml:space="preserve">
+    <value>Концерты</value>
+  </data>
+  <data name="Ai_Filter" xml:space="preserve">
+    <value>Скрывать музыку, созданную ИИ, в результатах поиска</value>
+  </data>
+  <data name="Ai_FilterText" xml:space="preserve">
+    <value>Музыка, созданная ИИ, не попадает во Flow, миксы и плейлисты Deezer.</value>
+  </data>
+  <data name="Report_Title" xml:space="preserve">
+    <value>Сообщить о проблеме</value>
+  </data>
+  <data name="Report_Sent" xml:space="preserve">
+    <value>Спасибо за отзыв!</value>
+  </data>
+  <data name="Flow_Tune" xml:space="preserve">
+    <value>Настроить этот Flow</value>
+  </data>
+  <data name="Flow_TuneTextFormat" xml:space="preserve">
+    <value>Выберите жанры для Flow «{0}»</value>
+  </data>
+  <data name="Btn_Reset" xml:space="preserve">
+    <value>Сбросить</value>
+  </data>
+  <data name="Together_Title" xml:space="preserve">
+    <value>Music Together</value>
+  </data>
+  <data name="Together_Create" xml:space="preserve">
+    <value>Создать группу</value>
+  </data>
+  <data name="Together_Join" xml:space="preserve">
+    <value>Вступить в группу</value>
+  </data>
+  <data name="Together_JoinHint" xml:space="preserve">
+    <value>Ссылка на группу</value>
+  </data>
+  <data name="Together_Invite" xml:space="preserve">
+    <value>Пригласить друзей</value>
+  </data>
+  <data name="Together_Leave" xml:space="preserve">
+    <value>Выйти из группы</value>
+  </data>
+  <data name="Together_Mix" xml:space="preserve">
+    <value>Микс группы</value>
+  </data>
+  <data name="Together_Playlist" xml:space="preserve">
+    <value>Плейлист группы</value>
+  </data>
+  <data name="Together_Refresh" xml:space="preserve">
+    <value>Новый микс</value>
+  </data>
+  <data name="Together_Waiting" xml:space="preserve">
+    <value>Микс группы появится, когда вступит друг.</value>
+  </data>
+  <data name="Together_Empty" xml:space="preserve">
+    <value>Создайте свою первую группу</value>
+  </data>
+  <data name="Recap_Stories" xml:space="preserve">
+    <value>Мои итоги Deezer</value>
+  </data>
+  <data name="Track_LikedOnFormat" xml:space="preserve">
+    <value>Понравилось {0}</value>
+  </data>
+  <data name="PhoneRemote_StartFailed" xml:space="preserve">
+    <value>Не удалось запустить пульт на телефоне</value>
+  </data>
+  <data name="PhoneRemote_StartFailedBody" xml:space="preserve">
+    <value>Возможно, адрес занят другим приложением.</value>
+  </data>
+  <data name="Search_QueryRemoved" xml:space="preserve">
+    <value>Удалено из истории поиска</value>
+  </data>
+  <data name="Settings_Autoplay" xml:space="preserve">
+    <value>Автовоспроизведение</value>
+  </data>
+  <data name="Settings_AutoplayDesc" xml:space="preserve">
+    <value>Когда музыка заканчивается, играют похожие треки</value>
+  </data>
+  <data name="Playlist_Import" xml:space="preserve">
+    <value>Импортировать плейлист</value>
+  </data>
+  <data name="Playlist_Importing" xml:space="preserve">
+    <value>Импорт…</value>
+  </data>
+  <data name="Playlist_ImportMissing" xml:space="preserve">
+    <value>Не найдено в Deezer:</value>
+  </data>
+  <data name="Playlist_ImportFailed" xml:space="preserve">
+    <value>Ничего из этого файла не найдено в Deezer.</value>
+  </data>
+  <data name="Playlist_Cleanup" xml:space="preserve">
+    <value>Очистить</value>
+  </data>
+  <data name="Playlist_CleanupNothing" xml:space="preserve">
+    <value>Очищать нечего.</value>
+  </data>
+  <data name="History_Export" xml:space="preserve">
+    <value>Экспортировать историю</value>
+  </data>
+  <data name="Playlist_Imported_One" xml:space="preserve">
+    <value>Импортирован {0} трек</value>
+  </data>
+  <data name="Playlist_Imported_Few" xml:space="preserve">
+    <value>Импортировано {0} трека</value>
+  </data>
+  <data name="Playlist_Imported_Many" xml:space="preserve">
+    <value>Импортировано {0} треков</value>
+  </data>
+  <data name="Playlist_Imported_Other" xml:space="preserve">
+    <value>Импортировано {0} трека</value>
+  </data>
+  <data name="Cleanup_Duplicates_One" xml:space="preserve">
+    <value>{0} дубликат</value>
+  </data>
+  <data name="Cleanup_Duplicates_Few" xml:space="preserve">
+    <value>{0} дубликата</value>
+  </data>
+  <data name="Cleanup_Duplicates_Many" xml:space="preserve">
+    <value>{0} дубликатов</value>
+  </data>
+  <data name="Cleanup_Duplicates_Other" xml:space="preserve">
+    <value>{0} дубликата</value>
+  </data>
+  <data name="Cleanup_Unavailable_One" xml:space="preserve">
+    <value>{0} трек больше недоступен</value>
+  </data>
+  <data name="Cleanup_Unavailable_Few" xml:space="preserve">
+    <value>{0} трека больше недоступны</value>
+  </data>
+  <data name="Cleanup_Unavailable_Many" xml:space="preserve">
+    <value>{0} треков больше недоступны</value>
+  </data>
+  <data name="Cleanup_Unavailable_Other" xml:space="preserve">
+    <value>{0} трека больше недоступны</value>
+  </data>
+  <data name="Cleanup_Removed_One" xml:space="preserve">
+    <value>Удалён {0} трек</value>
+  </data>
+  <data name="Cleanup_Removed_Few" xml:space="preserve">
+    <value>Удалено {0} трека</value>
+  </data>
+  <data name="Cleanup_Removed_Many" xml:space="preserve">
+    <value>Удалено {0} треков</value>
+  </data>
+  <data name="Cleanup_Removed_Other" xml:space="preserve">
+    <value>Удалено {0} трека</value>
+  </data>
+  <data name="Btn_Remove" xml:space="preserve">
+    <value>Удалить</value>
+  </data>
+  <data name="Profile_Who" xml:space="preserve">
+    <value>Кто слушает?</value>
+  </data>
+  <data name="Profile_Current" xml:space="preserve">
+    <value>Слушает сейчас</value>
+  </data>
+  <data name="Profile_Failed" xml:space="preserve">
+    <value>Не удалось переключиться на этот профиль. Вы остаётесь в прежнем профиле.</value>
   </data>
 </root>

@@ -68,6 +68,10 @@
         <source>Login failed — the session was invalid or expired. Please try again.</source>
         <translation>登录失败——会话无效或已过期。请重试。</translation>
     </message>
+    <message>
+        <source>The sign-in window closed unexpectedly. Start Purple Disc with PURPLEDISC_WEB_NO_GPU=1 or PURPLEDISC_WEB_NO_SANDBOX=1, or paste your ARL below instead.</source>
+        <translation>登录窗口意外关闭。请使用 PURPLEDISC_WEB_NO_GPU=1 或 PURPLEDISC_WEB_NO_SANDBOX=1 启动 Purple Disc，或在下方粘贴 ARL。</translation>
+    </message>
 </context>
 <context>
     <name>LoginHelper</name>
@@ -80,6 +84,22 @@
         <location filename="../src/loginhelper.cpp" line="51"/>
         <source>Log in to Deezer — Purple Disc</source>
         <translation>登录 Deezer — Purple Disc</translation>
+    </message>
+    <message>
+        <source>My Deezer Year</source>
+        <translation>My Deezer Year</translation>
+    </message>
+    <message>
+        <source>Couldn't load My Deezer Year.</source>
+        <translation>无法加载 My Deezer Year。</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>重试</translation>
+    </message>
+    <message>
+        <source>Not available right now.</source>
+        <translation>暂时不可用。</translation>
     </message>
 </context>
 <context>
@@ -664,33 +684,6 @@
         <translation>离线下载失败</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="2381"/>
-        <source>Downloading album…</source>
-        <translation>正在下载专辑…</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2382"/>
-        <source>Downloading playlist…</source>
-        <translation>正在下载播放列表…</translation>
-    </message>
-    <message numerus="yes">
-        <location filename="../src/mainwindow.cpp" line="2396"/>
-        <source>Saved %n track(s) to %1</source>
-        <translation>
-            <numerusform>已保存 %n 首曲目到 %1</numerusform>
-        </translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2399"/>
-        <source>Saved %1, %2 failed</source>
-        <translation>已保存 %1 首，%2 首失败</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2401"/>
-        <source>Downloaded &quot;%1&quot;: %2 saved, %3 failed.</source>
-        <translation>已下载 &quot;%1&quot;：%2 首成功，%3 首失败。</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="2435"/>
         <source>Download playlist</source>
         <translation>下载播放列表</translation>
@@ -866,19 +859,9 @@
         <translation>单集</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="2970"/>
-        <source>Listening stats</source>
-        <translation>收听统计</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="2996"/>
         <source>Top artists</source>
         <translation>常听艺人</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="3044"/>
-        <source>Listening time (last 30 days): %1h %2m</source>
-        <translation>收听时长（最近 30 天）：%1 小时 %2 分钟</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/mainwindow.cpp" line="3059"/>
@@ -887,12 +870,6 @@
         <translation>
             <numerusform>（%n 次播放）</numerusform>
         </translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="3065"/>
-        <location filename="../src/mainwindow.cpp" line="3076"/>
-        <source>No data yet.</source>
-        <translation>暂无数据。</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/mainwindow.cpp" line="3079"/>
@@ -926,11 +903,6 @@
         <location filename="../src/mainwindow.cpp" line="3365"/>
         <source>Nothing is playing on the remote device</source>
         <translation>远程设备上没有播放</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="3305"/>
-        <source>No lyrics available.</source>
-        <translation>暂无歌词。</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3370"/>
@@ -1114,11 +1086,6 @@
         <translation>正在下载…</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="2290"/>
-        <source>Saved to %1</source>
-        <translation>已保存到 %1</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="2292"/>
         <location filename="../src/mainwindow.cpp" line="2294"/>
         <location filename="../src/mainwindow.cpp" line="2405"/>
@@ -1194,6 +1161,522 @@
     <message>
         <source>No stations here right now.</source>
         <translation>暂时没有电台。</translation>
+    </message>
+    <message>
+        <source>Search in this list</source>
+        <translation>在此列表中搜索</translation>
+    </message>
+    <message>
+        <source>Default order</source>
+        <translation>默认顺序</translation>
+    </message>
+    <message>
+        <source>Title A–Z</source>
+        <translation>标题 A–Z</translation>
+    </message>
+    <message>
+        <source>Artist A–Z</source>
+        <translation>艺人 A–Z</translation>
+    </message>
+    <message>
+        <source>Album A–Z</source>
+        <translation>专辑 A–Z</translation>
+    </message>
+    <message>
+        <source>Recently added</source>
+        <translation>最近添加</translation>
+    </message>
+    <message>
+        <source>Length</source>
+        <translation>时长</translation>
+    </message>
+    <message>
+        <source>Sort</source>
+        <translation>排序</translation>
+    </message>
+    <message>
+        <source>Stats</source>
+        <translation>统计</translation>
+    </message>
+    <message>
+        <source>Top albums</source>
+        <translation>热门专辑</translation>
+    </message>
+    <message>
+        <source>By day of the week</source>
+        <translation>按星期</translation>
+    </message>
+    <message>
+        <source>By hour of the day</source>
+        <translation>按小时</translation>
+    </message>
+    <message>
+        <source>Last 4 weeks</source>
+        <translation>最近 4 周</translation>
+    </message>
+    <message>
+        <source>Last 6 months</source>
+        <translation>最近 6 个月</translation>
+    </message>
+    <message>
+        <source>This year</source>
+        <translation>今年</translation>
+    </message>
+    <message>
+        <source>All time</source>
+        <translation>全部时间</translation>
+    </message>
+    <message>
+        <source>Listening time: %1 h %2 min</source>
+        <translation>收听时长：%1 小时 %2 分钟</translation>
+    </message>
+    <message>
+        <source>Private session</source>
+        <translation>私密会话</translation>
+    </message>
+    <message>
+        <source>Private session: nothing is recorded</source>
+        <translation>私密会话：不记录任何内容</translation>
+    </message>
+    <message>
+        <source>Clear queue</source>
+        <translation>清空队列</translation>
+    </message>
+    <message>
+        <source>My Deezer Year</source>
+        <translation>My Deezer Year</translation>
+    </message>
+    <message>
+        <source>Dive into your highlight reel</source>
+        <translation>回顾你的精彩时刻</translation>
+    </message>
+    <message>
+        <source>My Deezer Year %1</source>
+        <translation>My Deezer Year %1</translation>
+    </message>
+    <message>
+        <source>Curious to know which favorites made it into your recap?</source>
+        <translation>想知道哪些最爱进入了你的年度回顾吗？</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <source>No My Deezer Year right now.</source>
+        <translation>My Deezer Year 当前不可用。</translation>
+    </message>
+    <message>
+        <source>Couldn't open My Deezer Year.</source>
+        <translation>无法打开 My Deezer Year。</translation>
+    </message>
+    <message>
+        <source>Clear queue?</source>
+        <translation>清空队列？</translation>
+    </message>
+    <message>
+        <source>This will clear all upcoming tracks from your queue.</source>
+        <translation>这将清除队列中所有即将播放的曲目。</translation>
+    </message>
+    <message>
+        <source>Play something and your stats show up here.</source>
+        <translation>播放一些内容，你的统计数据就会显示在这里。</translation>
+    </message>
+    <message>
+        <source>Nothing matches "%1".</source>
+        <translation>没有与“%1”匹配的内容。</translation>
+    </message>
+    <message>
+        <source>Go to album</source>
+        <translation>转到专辑</translation>
+    </message>
+    <message>
+        <source>All genres</source>
+        <translation>全部流派</translation>
+    </message>
+    <message>
+        <source>Not available right now.</source>
+        <translation>目前不可用。</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>退出登录</translation>
+    </message>
+    <message>
+        <source>Sign out this device?</source>
+        <translation>在此设备上退出登录？</translation>
+    </message>
+    <message>
+        <source>%1 recap unlocked!</source>
+        <translation>%1 回顾已解锁！</translation>
+    </message>
+    <message>
+        <source>A group&apos;s link</source>
+        <translation>群组链接</translation>
+    </message>
+    <message>
+        <source>Biography</source>
+        <translation>简介</translation>
+    </message>
+    <message>
+        <source>Concerts</source>
+        <translation>演唱会</translation>
+    </message>
+    <message>
+        <source>Create a group</source>
+        <translation>创建群组</translation>
+    </message>
+    <message>
+        <source>Create your first group</source>
+        <translation>创建你的第一个群组</translation>
+    </message>
+    <message>
+        <source>Dive into your full recap</source>
+        <translation>查看你的完整回顾</translation>
+    </message>
+    <message>
+        <source>Generate a playlist with words</source>
+        <translation>用文字生成歌单</translation>
+    </message>
+    <message>
+        <source>Group mix</source>
+        <translation>群组混音</translation>
+    </message>
+    <message>
+        <source>Group playlist</source>
+        <translation>群组歌单</translation>
+    </message>
+    <message>
+        <source>Invite friends</source>
+        <translation>邀请好友</translation>
+    </message>
+    <message>
+        <source>Join group</source>
+        <translation>加入群组</translation>
+    </message>
+    <message>
+        <source>Launch a music quiz</source>
+        <translation>开始音乐竞猜</translation>
+    </message>
+    <message>
+        <source>Leave the group</source>
+        <translation>退出群组</translation>
+    </message>
+    <message>
+        <source>More options</source>
+        <translation>更多选项</translation>
+    </message>
+    <message>
+        <source>Music quizzes</source>
+        <translation>音乐竞猜</translation>
+    </message>
+    <message>
+        <source>Music Together</source>
+        <translation>Music Together</translation>
+    </message>
+    <message>
+        <source>My Deezer Month</source>
+        <translation>My Deezer Month</translation>
+    </message>
+    <message>
+        <source>New mix</source>
+        <translation>新混音</translation>
+    </message>
+    <message>
+        <source>New notifications: %1</source>
+        <translation>新通知：%1</translation>
+    </message>
+    <message>
+        <source>New releases</source>
+        <translation>新发行</translation>
+    </message>
+    <message>
+        <source>Notifications</source>
+        <translation>通知</translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation>其他</translation>
+    </message>
+    <message>
+        <source>Other versions</source>
+        <translation>其他版本</translation>
+    </message>
+    <message>
+        <source>Playlist with AI</source>
+        <translation>AI 歌单</translation>
+    </message>
+    <message>
+        <source>Report a problem</source>
+        <translation>报告问题</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>重置</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>保存</translation>
+    </message>
+    <message>
+        <source>Select genres for Flow %1</source>
+        <translation>为 Flow %1 选择曲风</translation>
+    </message>
+    <message>
+        <source>Test your music knowledge!</source>
+        <translation>测测你的音乐知识！</translation>
+    </message>
+    <message>
+        <source>Thanks for your feedback!</source>
+        <translation>感谢你的反馈！</translation>
+    </message>
+    <message>
+        <source>The group mix comes once a friend joins.</source>
+        <translation>好友加入后即可生成群组混音。</translation>
+    </message>
+    <message>
+        <source>The lyrics are missing.</source>
+        <translation>缺少歌词。</translation>
+    </message>
+    <message>
+        <source>There&apos;s an audio problem.</source>
+        <translation>音频有问题。</translation>
+    </message>
+    <message>
+        <source>This track wasn&apos;t recorded by the artist shown.</source>
+        <translation>这首歌并非所示艺人录制。</translation>
+    </message>
+    <message>
+        <source>Tune this Flow</source>
+        <translation>调整此 Flow</translation>
+    </message>
+    <message>
+        <source>Undesirable content.</source>
+        <translation>不良内容。</translation>
+    </message>
+    <message>
+        <source>You currently have no notifications.</source>
+        <translation>你目前没有通知。</translation>
+    </message>
+    <message>
+        <source>You didn&apos;t stream enough in %1</source>
+        <translation>你在%1的收听量不足</translation>
+    </message>
+    <message>
+        <source>Discover</source>
+        <translation>发现</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>音乐库</translation>
+    </message>
+    <message>
+        <source>%1 left</source>
+        <translation>剩余 %1</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1/%2</translation>
+    </message>
+    <message>
+        <source>Albums, playlists and tracks you make available offline appear here.</source>
+        <translation>设为可离线播放的专辑、歌单和曲目会显示在这里。</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>全部</translation>
+    </message>
+    <message>
+        <source>Artists</source>
+        <translation>艺人</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>Clear recent searches</source>
+        <translation>清除最近搜索</translation>
+    </message>
+    <message>
+        <source>Collaborative</source>
+        <translation>协作</translation>
+    </message>
+    <message>
+        <source>Delete removes a search from the list</source>
+        <translation>按 Delete 从列表中移除搜索</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>描述</translation>
+    </message>
+    <message>
+        <source>Don't recommend this artist</source>
+        <translation>不再推荐此艺人</translation>
+    </message>
+    <message>
+        <source>Don't recommend this track</source>
+        <translation>不再推荐此曲目</translation>
+    </message>
+    <message>
+        <source>Downloading “%1”…</source>
+        <translation>正在下载“%1”…</translation>
+    </message>
+    <message>
+        <source>Downloads</source>
+        <translation>下载</translation>
+    </message>
+    <message>
+        <source>Edit details</source>
+        <translation>编辑详细信息</translation>
+    </message>
+    <message>
+        <source>Edit details…</source>
+        <translation>编辑详细信息…</translation>
+    </message>
+    <message>
+        <source>Episode speed: %1</source>
+        <translation>单集速度：%1</translation>
+    </message>
+    <message>
+        <source>Got it. We won't recommend this artist again</source>
+        <translation>知道了。我们不会再推荐此艺人</translation>
+    </message>
+    <message>
+        <source>Got it. We won't recommend this track again</source>
+        <translation>好的。我们不会再推荐此曲目</translation>
+    </message>
+    <message>
+        <source>Home holds no more pins</source>
+        <translation>首页已无法固定更多内容</translation>
+    </message>
+    <message>
+        <source>Leave the group?</source>
+        <translation>退出群组？</translation>
+    </message>
+    <message>
+        <source>Liked on %1</source>
+        <translation>%1 收藏</translation>
+    </message>
+    <message>
+        <source>Mark as played</source>
+        <translation>标记为已播放</translation>
+    </message>
+    <message>
+        <source>Mark as unplayed</source>
+        <translation>标记为未播放</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>名称</translation>
+    </message>
+    <message>
+        <source>No results</source>
+        <translation>无结果</translation>
+    </message>
+    <message>
+        <source>Nothing downloaded yet</source>
+        <translation>尚未下载任何内容</translation>
+    </message>
+    <message>
+        <source>Nothing saved yet</source>
+        <translation>还没有保存任何内容。</translation>
+    </message>
+    <message>
+        <source>Offline music</source>
+        <translation>离线音乐</translation>
+    </message>
+    <message>
+        <source>Only the music kept offline plays.</source>
+        <translation>只能播放已保存的离线音乐。</translation>
+    </message>
+    <message>
+        <source>Pin to Home</source>
+        <translation>固定到首页</translation>
+    </message>
+    <message>
+        <source>Pinned</source>
+        <translation>已固定</translation>
+    </message>
+    <message>
+        <source>Play here</source>
+        <translation>在此播放</translation>
+    </message>
+    <message>
+        <source>Played</source>
+        <translation>已播放</translation>
+    </message>
+    <message>
+        <source>Playing in another player</source>
+        <translation>正在其他播放器中播放</translation>
+    </message>
+    <message>
+        <source>Private</source>
+        <translation>私密</translation>
+    </message>
+    <message>
+        <source>Recent searches</source>
+        <translation>最近搜索</translation>
+    </message>
+    <message>
+        <source>Recently picked</source>
+        <translation>最近打开</translation>
+    </message>
+    <message>
+        <source>Remove from offline</source>
+        <translation>从离线中移除</translation>
+    </message>
+    <message>
+        <source>Remove from search history</source>
+        <translation>从搜索记录中移除</translation>
+    </message>
+    <message>
+        <source>Save as playlist</source>
+        <translation>另存为歌单</translation>
+    </message>
+    <message>
+        <source>Saved as %1</source>
+        <translation>已另存为 %1</translation>
+    </message>
+    <message>
+        <source>Saving “%1” for offline…</source>
+        <translation>正在保存“%1”以供离线播放…</translation>
+    </message>
+    <message>
+        <source>Search Deezer</source>
+        <translation>搜索 Deezer</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>显示</translation>
+    </message>
+    <message>
+        <source>Songs</source>
+        <translation>歌曲</translation>
+    </message>
+    <message>
+        <source>Track details</source>
+        <translation>曲目详细信息</translation>
+    </message>
+    <message>
+        <source>Try again later.</source>
+        <translation>请稍后再试。</translation>
+    </message>
+    <message>
+        <source>Unpin from Home</source>
+        <translation>从首页取消固定</translation>
+    </message>
+    <message>
+        <source>Waiting…</source>
+        <translation>等待中…</translation>
+    </message>
+    <message>
+        <source>Who's listening?</source>
+        <translation>谁在听？</translation>
+    </message>
+    <message>
+        <source>Could not switch to this profile. You are still in the previous one.</source>
+        <translation>无法切换到此个人资料。你仍在之前的个人资料中。</translation>
     </message>
 </context>
 <context>
@@ -1354,11 +1837,6 @@
         <translation>流媒体缓存（MB），0 = 关闭</translation>
     </message>
     <message>
-        <location filename="../src/settingsdialog.cpp" line="268"/>
-        <source>Caches decoded streams on disk to avoid re-downloading. Takes effect at the next launch.</source>
-        <translation>在磁盘上缓存已解码的音频流，避免重复下载。将在下次启动时生效。</translation>
-    </message>
-    <message>
         <location filename="../src/settingsdialog.cpp" line="336"/>
         <source>Equalizer</source>
         <translation>均衡器</translation>
@@ -1509,9 +1987,174 @@
         <translation>不上报我的播放</translation>
     </message>
     <message>
-        <location filename="../src/settingsdialog.cpp" line="316"/>
-        <source>Purple Disc plays no ads. It reports your plays to Deezer as Deezer&apos;s own player does, which credits the artists. Turning this on stops that: artists get no credit for those plays, and it breaks Deezer&apos;s terms of use. Use at your own risk.</source>
-        <translation>Purple Disc 不播放任何广告。它会像 Deezer 自己的播放器一样向 Deezer 上报你的播放，从而为艺人计入播放量。开启此项后将不再上报：这些播放不会计入艺人，并且违反 Deezer 的使用条款。风险自负。</translation>
+        <source>Listening</source>
+        <translation>收听</translation>
+    </message>
+    <message>
+        <source>Private session</source>
+        <translation>私密会话</translation>
+    </message>
+    <message>
+        <source>Keep my newest liked tracks offline</source>
+        <translation>离线保存我最新喜欢的曲目</translation>
+    </message>
+    <message>
+        <source>Scrobbling</source>
+        <translation>Scrobbling</translation>
+    </message>
+    <message>
+        <source>User token</source>
+        <translation>用户令牌</translation>
+    </message>
+    <message>
+        <source>Connected as %1</source>
+        <translation>已连接为 %1</translation>
+    </message>
+    <message>
+        <source>Disconnect</source>
+        <translation>断开连接</translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation>连接</translation>
+    </message>
+    <message>
+        <source>That user token was not accepted.</source>
+        <translation>该用户令牌未被接受。</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n track(s)</source>
+        <translation>
+            <numerusform>%n 首曲目</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Open Deezer settings</source>
+        <translation>打开 Deezer 设置</translation>
+    </message>
+    <message>
+        <source>AI-generated music is excluded from Flow, mixes, and Deezer playlists.</source>
+        <translation>AI 生成的音乐不会出现在 Flow、混音和 Deezer 歌单中。</translation>
+    </message>
+    <message>
+        <source>Hide AI-generated music from search results</source>
+        <translation>在搜索结果中隐藏 AI 生成的音乐</translation>
+    </message>
+    <message>
+        <source>Manage AI content</source>
+        <translation>管理 AI 内容</translation>
+    </message>
+    <message>
+        <source>Account</source>
+        <translation>账户</translation>
+    </message>
+    <message>
+        <source>Any age</source>
+        <translation>不限</translation>
+    </message>
+    <message>
+        <source>Cache cleared</source>
+        <translation>缓存已清除</translation>
+    </message>
+    <message>
+        <source>Cache folder</source>
+        <translation>缓存文件夹</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>选择…</translation>
+    </message>
+    <message>
+        <source>Clear cache</source>
+        <translation>清除缓存</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>深色</translation>
+    </message>
+    <message>
+        <source>Don't recommend explicit content</source>
+        <translation>不推荐露骨内容</translation>
+    </message>
+    <message>
+        <source>Downloads…</source>
+        <translation>下载…</translation>
+    </message>
+    <message>
+        <source>Explicit content</source>
+        <translation>露骨内容</translation>
+    </message>
+    <message>
+        <source>Hide explicit content</source>
+        <translation>隐藏露骨内容</translation>
+    </message>
+    <message>
+        <source>Keeps the streams you play on disk so they don't download again. A change applies at once.</source>
+        <translation>将播放过的音频流保存在磁盘上，避免重复下载。更改立即生效。</translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation>语言</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>浅色</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>离线</translation>
+    </message>
+    <message>
+        <source>Offline mode</source>
+        <translation>离线模式</translation>
+    </message>
+    <message>
+        <source>Offline music…</source>
+        <translation>离线音乐…</translation>
+    </message>
+    <message>
+        <source>One player at a time</source>
+        <translation>一次一个播放器</translation>
+    </message>
+    <message>
+        <source>Remove unplayed tracks after</source>
+        <translation>未播放的曲目保留时长</translation>
+    </message>
+    <message>
+        <source>Show explicit content</source>
+        <translation>显示露骨内容</translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation>跟随系统</translation>
+    </message>
+    <message>
+        <source>That folder can't be used for downloads. Choose another one.</source>
+        <translation>该文件夹不能用于下载。请选择其他文件夹。</translation>
+    </message>
+    <message>
+        <source>The language and theme change at the next start.</source>
+        <translation>语言和主题将在下次启动时更改。</translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation>主题</translation>
+    </message>
+    <message>
+        <source>Try again later.</source>
+        <translation>请稍后再试。</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n day(s)</source>
+        <translation>
+            <numerusform>%n 天</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n second(s)</source>
+        <translation>
+            <numerusform>%n 秒</numerusform>
+        </translation>
     </message>
 </context>
 </TS>

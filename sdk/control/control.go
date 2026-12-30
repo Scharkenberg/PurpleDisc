@@ -16,6 +16,16 @@ import (
 // account, and WebRemote serves the phone SPA at GET /remote with pairing auth.
 type Config = internalcontrol.Config
 
+// Sessions are the paired devices of a [Server]. A host that replaces its server passes the
+// same Sessions in [Config] to keep them paired.
+type Sessions = internalcontrol.Sessions
+
+// PairedDevice is an entry of [Sessions].List.
+type PairedDevice = internalcontrol.PairedDevice
+
+// NewSessions returns an empty store of paired devices.
+func NewSessions() *Sessions { return internalcontrol.NewSessions() }
+
 // Commands are the playback actions a [Server] dispatches. Set only the
 // functions your application implements; the endpoint of a nil entry answers
 // 501 Not Implemented (or 404 where the route is optional).
@@ -105,14 +115,31 @@ func (s *Server) SetClientInfo(client, device string) { s.s.SetClientInfo(client
 // [PlayerEQ] or fill the [EQ] functions yourself.
 func (s *Server) SetEQ(eq *EQ) { s.s.SetEQ(eq) }
 
+// More is the second set of callbacks: playback settings (GET/POST /settings), searches
+// of podcasts, stations and the top result (GET /find), favorite stations, lyrics, the
+// track menu's actions (POST /track/action) and saving the queue (POST /queue/save).
+type More = internalcontrol.More
+
+// SetMore wires those callbacks. Call it before Start; a nil callback's route answers 501.
+func (s *Server) SetMore(m More) { s.s.SetMore(m) }
+
 // EnablePairing mints a fresh 6-digit pairing code, activates the pairing
 // flow, and returns the code. Display it to the user; they enter it in the
 // phone web remote at http://<addr>/remote. Each call resets the code.
 func (s *Server) EnablePairing() string { return s.s.EnablePairing() }
 
-// DisablePairing clears the pairing code so no new devices can pair and revokes
-// all existing session tokens (individual sessions can be revoked via their id).
+// DeviceCode mints a 6-digit code that pairs one device within 5 minutes, without the web
+// remote. The device stays paired until [Server.RevokeSession], another account signs in or
+// the server ends (see [Config].Sessions).
+func (s *Server) DeviceCode() string { return s.s.DeviceCode() }
+
+// DisablePairing turns the web remote off: its page, its code and the sessions paired with
+// that code end. A device paired with DeviceCode's stays.
 func (s *Server) DisablePairing() { s.s.DisablePairing() }
+
+// SetRequirePairing turns [Config].RequirePairing on or off while the server runs: with
+// SameAccountOnly, a device off this machine then needs a paired session.
+func (s *Server) SetRequirePairing(on bool) { s.s.SetRequirePairing(on) }
 
 // PairingActive reports whether a pairing code is currently active.
 func (s *Server) PairingActive() bool { return s.s.PairingActive() }
@@ -123,7 +150,7 @@ func (s *Server) PairingCode() string { return s.s.PairingCode() }
 
 // RevokeSession revokes one paired web-remote session by its public id (the
 // "id" returned from a successful POST /pair) or by its session token. Use it
-// for per-device revocation; [Server.DisablePairing] revokes all sessions.
+// for per-device revocation; [Server.DisablePairing] ends the web remote's.
 func (s *Server) RevokeSession(idOrToken string) { s.s.RevokeSession(idOrToken) }
 
 // ---- Client ----
@@ -144,6 +171,18 @@ func NewClient(base, token, accountID string) *Client {
 // Whoami fetches the server's identity and auth mode. This endpoint is
 // unauthenticated and is safe to call before supplying credentials.
 func (c *Client) Whoami() (Whoami, error) { return c.c.Whoami() }
+
+// Pair trades the 6-digit code the host shows for a session token. Pass it to SetSession, and
+// store it like a password to skip pairing next time.
+func (c *Client) Pair(code string) (token string, err error) { return c.c.Pair(code) }
+
+// SetSession sends a token from an earlier Pair with every request, next to the credentials
+// given to NewClient. One the host no longer accepts (it restarted, 12 hours passed, or it was
+// revoked) is dropped, onExpired is called when not nil, and the request goes again without it.
+func (c *Client) SetSession(token string, onExpired func()) { c.c.SetSession(token, onExpired) }
+
+// NeedsPairing reports whether err, from this client, means the host takes paired devices only.
+func (c *Client) NeedsPairing(err error) bool { return c.c.NeedsPairing(err) }
 
 // Status returns the current playback snapshot.
 func (c *Client) Status() (State, error) { return c.c.Status() }

@@ -8,8 +8,13 @@ import "github.com/Scharkenberg/PurpleDisc/v4/internal/accountdata"
 // SearchQueries returns up to n recent queries, newest first.
 func SearchQueries(n int) []accountdata.Query { return accountdata.Queries(offlineUser(), n) }
 
-// AddSearchQuery records q as the newest query.
-func AddSearchQuery(q string) error { return accountdata.AddQuery(offlineUser(), q) }
+// AddSearchQuery records q as the newest query, unless the session is private.
+func AddSearchQuery(q string) error {
+	if Private() {
+		return nil
+	}
+	return accountdata.AddQuery(offlineUser(), q)
+}
 
 // RemoveSearchQuery forgets q.
 func RemoveSearchQuery(q string) error { return accountdata.RemoveQuery(offlineUser(), q) }

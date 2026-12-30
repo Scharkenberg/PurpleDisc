@@ -68,7 +68,7 @@
     <value>التنقل</value>
   </data>
   <data name="Nav_LikedSongs" xml:space="preserve">
-    <value>المقاطع المفضلة</value>
+    <value>الأغاني التي أعجبتني</value>
   </data>
   <data name="Nav_Flow" xml:space="preserve">
     <value>Flow</value>
@@ -287,7 +287,7 @@
     <value>HiFi (FLAC)</value>
   </data>
   <data name="Settings_QualityWarnFormat" xml:space="preserve">
-    <value>قد لا تتضمن خطتك ({0}) هذه الجودة. يستخدم التشغيل أفضل جودة متاحة.</value>
+    <value>قد لا تشمل خطتك ({0}) هذا. يُشغَّل الأفضل المتاح.</value>
   </data>
   <data name="Settings_OutputDevice" xml:space="preserve">
     <value>جهاز الإخراج</value>
@@ -330,12 +330,6 @@
   </data>
   <data name="Settings_VolumeNormalization" xml:space="preserve">
     <value>توحيد مستوى الصوت</value>
-  </data>
-  <data name="Settings_ReplayGainOn" xml:space="preserve">
-    <value>توحيد مستوى الصوت بين الأغاني (ReplayGain)</value>
-  </data>
-  <data name="Settings_ReplayGainOff" xml:space="preserve">
-    <value>تشغيل الأغاني بمستوى صوتها الأصلي</value>
   </data>
   <data name="Settings_BackgroundPlayback" xml:space="preserve">
     <value>التشغيل في الخلفية</value>
@@ -380,7 +374,7 @@
     <value>جارٍ تثبيت الإصدار {0}. سيُعاد تشغيل Purple Disc تلقائيًا بعد لحظات.</value>
   </data>
   <data name="Settings_UpdateInstallFail" xml:space="preserve">
-    <value>تعذّر تنزيل التحديث أو التحقق منه. نزّله من صفحة الإصدار بدلًا من ذلك.</value>
+    <value>تعذّر تنزيل التحديث. نزّله من صفحة الإصدار.</value>
   </data>
   <data name="Settings_UpdateFail" xml:space="preserve">
     <value>تعذّر التحقق من وجود تحديثات. حاول لاحقًا.</value>
@@ -542,7 +536,7 @@
     <value>لا تبلّغ عن استماعي</value>
   </data>
   <data name="Settings_DisableAdsDisclaimer" xml:space="preserve">
-    <value>يوقف إبلاغ Deezer عن استماعك. لا يُنسب هذا الاستماع إلى الفنانين، ويخالف شروط استخدام Deezer. لا يعرض Purple Disc أي إعلانات في كل الأحوال.</value>
+    <value>لا يتقاضى الفنانون مقابل هذا الاستماع. يخالف شروط Deezer.</value>
   </data>
   <data name="Nav_Recent" xml:space="preserve">
     <value>الأخيرة</value>
@@ -632,7 +626,7 @@
     <value>تعذّر تحميل libdeezercore.dll. أعد تثبيت Purple Disc.</value>
   </data>
   <data name="Error_NoAudio" xml:space="preserve">
-    <value>لم يُعثر على مخرج صوت. صِل سماعات أو مكبرات صوت، ثم حاول مرة أخرى.</value>
+    <value>لم يُعثر على مخرج صوت. وصّل مكبرات صوت أو سماعات.</value>
   </data>
   <data name="Account_Title" xml:space="preserve">
     <value>الحساب</value>
@@ -650,7 +644,7 @@
     <value>هل تريد تسجيل الخروج على هذا الكمبيوتر؟ سيتوقف التشغيل.</value>
   </data>
   <data name="Account_UnknownTier" xml:space="preserve">
-    <value>تعذّر تحميل خطتك. قد تكون خيارات التنزيل والتشغيل بلا اتصال والجودة غير صحيحة حتى يتم تحميلها.</value>
+    <value>تعذّر تحميل خطتك. قد تكون بعض الخيارات غير دقيقة حتى تُحمَّل.</value>
   </data>
   <data name="Playback_FailTitle" xml:space="preserve">
     <value>فشل التشغيل</value>
@@ -760,9 +754,6 @@
   <data name="Nav_GroupLibrary" xml:space="preserve">
     <value>المكتبة</value>
   </data>
-  <data name="Recent_ListenTimeLabel" xml:space="preserve">
-    <value>وقت الاستماع، آخر {0} يومًا</value>
-  </data>
   <data name="Search_FilterAll" xml:space="preserve">
     <value>الكل</value>
   </data>
@@ -771,6 +762,15 @@
   </data>
   <data name="Settings_GroupAbout" xml:space="preserve">
     <value>حول</value>
+  </data>
+  <data name="Settings_RequirePairing" xml:space="preserve">
+    <value>طلب الاقتران</value>
+  </data>
+  <data name="Settings_RequirePairingLine" xml:space="preserve">
+    <value>تحتاج الأجهزة الأخرى إلى رمز للتحكم في هذا الجهاز. عند إيقاف هذا الخيار، يمكن لأي شخص على شبكتك يعرف معرّف مستخدم Deezer الخاص بك التحكم فيه.</value>
+  </data>
+  <data name="Settings_PairDevice" xml:space="preserve">
+    <value>إقران جهاز</value>
   </data>
   <data name="Settings_PhoneRemote" xml:space="preserve">
     <value>التحكم من الهاتف</value>
@@ -812,7 +812,7 @@
     <value>قائمة تشغيل جديدة…</value>
   </data>
   <data name="Empty_Liked" xml:space="preserve">
-    <value>لا توجد مقاطع مفضلة بعد</value>
+    <value>لا توجد أغانٍ أعجبتك بعد</value>
   </data>
   <data name="Empty_Playlist" xml:space="preserve">
     <value>قائمة التشغيل هذه فارغة</value>
@@ -915,7 +915,7 @@
     <value>مسح ذاكرة التخزين المؤقت</value>
   </data>
   <data name="Settings_ClearCacheConfirm" xml:space="preserve">
-    <value>هل تريد إزالة المقاطع المحفوظة في ذاكرة التشغيل المؤقتة؟ تبقى الموسيقى دون اتصال ما لم تُزلها أيضًا.</value>
+    <value>مسح ذاكرة البث المؤقتة؟ تبقى الموسيقى دون اتصال.</value>
   </data>
   <data name="Btn_Clear" xml:space="preserve">
     <value>مسح</value>
@@ -1032,7 +1032,7 @@
     <value>مشغّل واحد في كل مرة</value>
   </data>
   <data name="Settings_SingleDeviceOn" xml:space="preserve">
-    <value>يتوقف مؤقتًا عندما يبدأ مشغّل آخر على حسابك؛ والتشغيل هنا يوقف المشغّلات الأخرى مؤقتًا</value>
+    <value>مشغّل واحد فقط على حسابك يعمل في كل مرة.</value>
   </data>
   <data name="Settings_SingleDeviceOff" xml:space="preserve">
     <value>يعمل بالتزامن مع المشغّلات الأخرى على حسابك</value>
@@ -1092,10 +1092,10 @@
     <value>مسح قائمة الانتظار؟</value>
   </data>
   <data name="Queue_ClearBody" xml:space="preserve">
-    <value>سيؤدي هذا إلى مسح كل المقاطع في قائمة الانتظار.</value>
+    <value>سيؤدي هذا إلى مسح كل المقاطع التالية من قائمة الانتظار.</value>
   </data>
   <data name="Queue_ClearAll" xml:space="preserve">
-    <value>مسح الكل</value>
+    <value>مسح</value>
   </data>
   <data name="Btn_Open" xml:space="preserve">
     <value>فتح</value>
@@ -1197,7 +1197,7 @@
     <value>المفضلة</value>
   </data>
   <data name="Empty_Favorites" xml:space="preserve">
-    <value>لا شيء هنا بعد. انقر على القلب في ألبوم أو فنان أو بودكاست لحفظه هنا.</value>
+    <value>لا شيء هنا بعد. استخدم القلب على ألبوم أو فنان أو بودكاست.</value>
   </data>
   <data name="Menu_AddFavorite" xml:space="preserve">
     <value>إضافة إلى المفضلة</value>
@@ -1429,5 +1429,353 @@
   </data>
   <data name="Radio_Play" xml:space="preserve">
     <value>تشغيل المحطة</value>
+  </data>
+  <data name="Private_Title" xml:space="preserve">
+    <value>جلسة خاصة</value>
+  </data>
+  <data name="Private_Desc" xml:space="preserve">
+    <value>لا يُسجَّل شيء: لا سجل ولا استماعات ولا scrobbles ولا عمليات بحث.</value>
+  </data>
+  <data name="Private_Mark" xml:space="preserve">
+    <value>جلسة خاصة: لا يُسجَّل شيء</value>
+  </data>
+  <data name="Stats_Title" xml:space="preserve">
+    <value>إحصاءات</value>
+  </data>
+  <data name="Stats_Period4w" xml:space="preserve">
+    <value>آخر 4 أسابيع</value>
+  </data>
+  <data name="Stats_Period6m" xml:space="preserve">
+    <value>آخر 6 أشهر</value>
+  </data>
+  <data name="Stats_PeriodYear" xml:space="preserve">
+    <value>هذا العام</value>
+  </data>
+  <data name="Stats_PeriodAll" xml:space="preserve">
+    <value>كل الأوقات</value>
+  </data>
+  <data name="Stats_Time" xml:space="preserve">
+    <value>وقت الاستماع</value>
+  </data>
+  <data name="Stats_TopAlbums" xml:space="preserve">
+    <value>أبرز الألبومات</value>
+  </data>
+  <data name="Stats_ByWeekday" xml:space="preserve">
+    <value>حسب يوم الأسبوع</value>
+  </data>
+  <data name="Stats_ByHour" xml:space="preserve">
+    <value>حسب ساعة اليوم</value>
+  </data>
+  <data name="Sort_Length" xml:space="preserve">
+    <value>المدة</value>
+  </data>
+  <data name="Smart_Title" xml:space="preserve">
+    <value>الاحتفاظ بأحدث المقاطع المعجَب بها دون اتصال</value>
+  </data>
+  <data name="Smart_Desc" xml:space="preserve">
+    <value>تُحفظ المقاطع المعجَب بها حديثًا دون اتصال، وتُفسح الأقدم المجال.</value>
+  </data>
+  <data name="Smart_Collection" xml:space="preserve">
+    <value>المقاطع المعجَب بها (ذكية)</value>
+  </data>
+  <data name="Exclusive_Title" xml:space="preserve">
+    <value>الوضع الحصري</value>
+  </data>
+  <data name="Exclusive_Desc" xml:space="preserve">
+    <value>تصمت التطبيقات الأخرى، ويُتجاوز مستوى صوت النظام.</value>
+  </data>
+  <data name="Format_Exclusive" xml:space="preserve">
+    <value>حصري</value>
+  </data>
+  <data name="Format_Shared" xml:space="preserve">
+    <value>مشترك</value>
+  </data>
+  <data name="Settings_GroupListening" xml:space="preserve">
+    <value>الاستماع</value>
+  </data>
+  <data name="Scrobble_Title" xml:space="preserve">
+    <value>Scrobbling</value>
+  </data>
+  <data name="Scrobble_TokenField" xml:space="preserve">
+    <value>رمز المستخدم</value>
+  </data>
+  <data name="Scrobble_Connect" xml:space="preserve">
+    <value>اتصال</value>
+  </data>
+  <data name="Scrobble_Disconnect" xml:space="preserve">
+    <value>قطع الاتصال</value>
+  </data>
+  <data name="Scrobble_ConnectedAsFormat" xml:space="preserve">
+    <value>متصل باسم {0}</value>
+  </data>
+  <data name="Quick_Normalize" xml:space="preserve">
+    <value>توحيد الصوت</value>
+  </data>
+  <data name="Recap_Title" xml:space="preserve">
+    <value>My Deezer Year</value>
+  </data>
+  <data name="Recap_Banner" xml:space="preserve">
+    <value>هل تودّ معرفة المفضّلات التي دخلت ملخّص عامك؟</value>
+  </data>
+  <data name="Recap_Open" xml:space="preserve">
+    <value>فتح</value>
+  </data>
+  <data name="Recap_EntryTitleFormat" xml:space="preserve">
+    <value>My Deezer Year {0}</value>
+  </data>
+  <data name="Recap_EntryText" xml:space="preserve">
+    <value>استكشف أبرز لحظاتك</value>
+  </data>
+  <data name="Scrobble_BadToken" xml:space="preserve">
+    <value>لم يُقبل رمز المستخدم هذا.</value>
+  </data>
+  <data name="Stats_Empty" xml:space="preserve">
+    <value>شغّل شيئًا وستظهر إحصاءاتك هنا.</value>
+  </data>
+  <data name="Exclusive_Shared" xml:space="preserve">
+    <value>الوضع الحصري غير متاح: التشغيل في الوضع المشترك.</value>
+  </data>
+  <data name="Recap_Failed" xml:space="preserve">
+    <value>تعذّر تحميل My Deezer Year.</value>
+  </data>
+  <data name="List_NoMatchFormat" xml:space="preserve">
+    <value>لا شيء يطابق "{0}".</value>
+  </data>
+  <data name="List_Clear" xml:space="preserve">
+    <value>مسح</value>
+  </data>
+  <data name="Smart_ProgressFormat" xml:space="preserve">
+    <value>{0} من {1}</value>
+  </data>
+  <data name="Scrobble_LastFMLine" xml:space="preserve">
+    <value>Last.fm: اربطه في حسابك على Deezer، وسيسجّل Deezer ما تشغّله هنا.</value>
+  </data>
+  <data name="Scrobble_OpenDeezer" xml:space="preserve">
+    <value>فتح إعدادات Deezer</value>
+  </data>
+  <data name="Month_UnlockedFormat" xml:space="preserve">
+    <value>تم فتح ملخص {0}!</value>
+  </data>
+  <data name="Month_Banner" xml:space="preserve">
+    <value>اكتشف ملخصك الكامل</value>
+  </data>
+  <data name="Inbox_Title" xml:space="preserve">
+    <value>الإشعارات</value>
+  </data>
+  <data name="Inbox_Empty" xml:space="preserve">
+    <value>ليس لديك أي إشعارات حاليًا.</value>
+  </data>
+  <data name="Inbox_NewFormat" xml:space="preserve">
+    <value>إشعارات جديدة: {0}</value>
+  </data>
+  <data name="Quiz_Title" xml:space="preserve">
+    <value>اختبارات موسيقية</value>
+  </data>
+  <data name="Quiz_Text" xml:space="preserve">
+    <value>اختبر معرفتك الموسيقية!</value>
+  </data>
+  <data name="Quiz_Playlist" xml:space="preserve">
+    <value>ابدأ اختبارًا موسيقيًا</value>
+  </data>
+  <data name="AiPlaylist_Title" xml:space="preserve">
+    <value>قائمة تشغيل بالذكاء الاصطناعي</value>
+  </data>
+  <data name="AiPlaylist_Text" xml:space="preserve">
+    <value>أنشئ قائمة تشغيل بالكلمات</value>
+  </data>
+  <data name="Web_None" xml:space="preserve">
+    <value>غير متاح حاليًا.</value>
+  </data>
+  <data name="Section_NewReleases" xml:space="preserve">
+    <value>إصدارات جديدة</value>
+  </data>
+  <data name="Section_AlbumVersions" xml:space="preserve">
+    <value>إصدارات أخرى</value>
+  </data>
+  <data name="Section_Biography" xml:space="preserve">
+    <value>السيرة الذاتية</value>
+  </data>
+  <data name="Section_Concerts" xml:space="preserve">
+    <value>الحفلات</value>
+  </data>
+  <data name="Ai_Filter" xml:space="preserve">
+    <value>إخفاء الموسيقى المولّدة بالذكاء الاصطناعي من نتائج البحث</value>
+  </data>
+  <data name="Ai_FilterText" xml:space="preserve">
+    <value>تُستبعد الموسيقى المولّدة بالذكاء الاصطناعي من Flow والمزيجات وقوائم تشغيل Deezer.</value>
+  </data>
+  <data name="Report_Title" xml:space="preserve">
+    <value>الإبلاغ عن مشكلة</value>
+  </data>
+  <data name="Report_Sent" xml:space="preserve">
+    <value>شكرًا على ملاحظاتك!</value>
+  </data>
+  <data name="Flow_Tune" xml:space="preserve">
+    <value>اضبط هذا Flow</value>
+  </data>
+  <data name="Flow_TuneTextFormat" xml:space="preserve">
+    <value>اختر الأنواع لـ Flow {0}</value>
+  </data>
+  <data name="Btn_Reset" xml:space="preserve">
+    <value>إعادة تعيين</value>
+  </data>
+  <data name="Together_Title" xml:space="preserve">
+    <value>Music Together</value>
+  </data>
+  <data name="Together_Create" xml:space="preserve">
+    <value>إنشاء مجموعة</value>
+  </data>
+  <data name="Together_Join" xml:space="preserve">
+    <value>انضم إلى المجموعة</value>
+  </data>
+  <data name="Together_JoinHint" xml:space="preserve">
+    <value>رابط مجموعة</value>
+  </data>
+  <data name="Together_Invite" xml:space="preserve">
+    <value>ادعُ الأصدقاء</value>
+  </data>
+  <data name="Together_Leave" xml:space="preserve">
+    <value>مغادرة المجموعة</value>
+  </data>
+  <data name="Together_Mix" xml:space="preserve">
+    <value>مزيج المجموعة</value>
+  </data>
+  <data name="Together_Playlist" xml:space="preserve">
+    <value>قائمة تشغيل المجموعة</value>
+  </data>
+  <data name="Together_Refresh" xml:space="preserve">
+    <value>مزيج جديد</value>
+  </data>
+  <data name="Together_Waiting" xml:space="preserve">
+    <value>يظهر مزيج المجموعة بعد انضمام صديق.</value>
+  </data>
+  <data name="Together_Empty" xml:space="preserve">
+    <value>أنشئ مجموعتك الأولى</value>
+  </data>
+  <data name="Recap_Stories" xml:space="preserve">
+    <value>ملخصاتي على Deezer</value>
+  </data>
+  <data name="Track_LikedOnFormat" xml:space="preserve">
+    <value>أُعجبت بها في {0}</value>
+  </data>
+  <data name="PhoneRemote_StartFailed" xml:space="preserve">
+    <value>تعذّر تشغيل التحكم عن بُعد من الهاتف</value>
+  </data>
+  <data name="PhoneRemote_StartFailedBody" xml:space="preserve">
+    <value>قد يكون العنوان مستخدمًا من تطبيق آخر.</value>
+  </data>
+  <data name="Search_QueryRemoved" xml:space="preserve">
+    <value>أُزيل من سجل البحث</value>
+  </data>
+  <data name="Settings_Autoplay" xml:space="preserve">
+    <value>تشغيل تلقائي</value>
+  </data>
+  <data name="Settings_AutoplayDesc" xml:space="preserve">
+    <value>عندما تنتهي موسيقاك، تستمر أغانٍ مشابهة في التشغيل</value>
+  </data>
+  <data name="Playlist_Import" xml:space="preserve">
+    <value>استيراد قائمة تشغيل</value>
+  </data>
+  <data name="Playlist_Importing" xml:space="preserve">
+    <value>جارٍ الاستيراد…</value>
+  </data>
+  <data name="Playlist_ImportMissing" xml:space="preserve">
+    <value>غير موجودة على Deezer:</value>
+  </data>
+  <data name="Playlist_ImportFailed" xml:space="preserve">
+    <value>لم يُعثر على أي شيء من هذا الملف على Deezer.</value>
+  </data>
+  <data name="Playlist_Cleanup" xml:space="preserve">
+    <value>تنظيف</value>
+  </data>
+  <data name="Playlist_CleanupNothing" xml:space="preserve">
+    <value>لا شيء لتنظيفه.</value>
+  </data>
+  <data name="History_Export" xml:space="preserve">
+    <value>تصدير السجل</value>
+  </data>
+  <data name="Playlist_Imported_Zero" xml:space="preserve">
+    <value>تم استيراد {0} أغنية</value>
+  </data>
+  <data name="Playlist_Imported_One" xml:space="preserve">
+    <value>تم استيراد أغنية واحدة</value>
+  </data>
+  <data name="Playlist_Imported_Two" xml:space="preserve">
+    <value>تم استيراد أغنيتين</value>
+  </data>
+  <data name="Playlist_Imported_Few" xml:space="preserve">
+    <value>تم استيراد {0} أغانٍ</value>
+  </data>
+  <data name="Playlist_Imported_Many" xml:space="preserve">
+    <value>تم استيراد {0} أغنية</value>
+  </data>
+  <data name="Playlist_Imported_Other" xml:space="preserve">
+    <value>تم استيراد {0} أغنية</value>
+  </data>
+  <data name="Cleanup_Duplicates_Zero" xml:space="preserve">
+    <value>{0} نسخة مكررة</value>
+  </data>
+  <data name="Cleanup_Duplicates_One" xml:space="preserve">
+    <value>نسخة مكررة واحدة</value>
+  </data>
+  <data name="Cleanup_Duplicates_Two" xml:space="preserve">
+    <value>نسختان مكررتان</value>
+  </data>
+  <data name="Cleanup_Duplicates_Few" xml:space="preserve">
+    <value>{0} نسخ مكررة</value>
+  </data>
+  <data name="Cleanup_Duplicates_Many" xml:space="preserve">
+    <value>{0} نسخة مكررة</value>
+  </data>
+  <data name="Cleanup_Duplicates_Other" xml:space="preserve">
+    <value>{0} نسخة مكررة</value>
+  </data>
+  <data name="Cleanup_Unavailable_Zero" xml:space="preserve">
+    <value>{0} أغنية لم تعد متاحة</value>
+  </data>
+  <data name="Cleanup_Unavailable_One" xml:space="preserve">
+    <value>أغنية واحدة لم تعد متاحة</value>
+  </data>
+  <data name="Cleanup_Unavailable_Two" xml:space="preserve">
+    <value>أغنيتان لم تعودا متاحتين</value>
+  </data>
+  <data name="Cleanup_Unavailable_Few" xml:space="preserve">
+    <value>{0} أغانٍ لم تعد متاحة</value>
+  </data>
+  <data name="Cleanup_Unavailable_Many" xml:space="preserve">
+    <value>{0} أغنية لم تعد متاحة</value>
+  </data>
+  <data name="Cleanup_Unavailable_Other" xml:space="preserve">
+    <value>{0} أغنية لم تعد متاحة</value>
+  </data>
+  <data name="Cleanup_Removed_Zero" xml:space="preserve">
+    <value>تمت إزالة {0} أغنية</value>
+  </data>
+  <data name="Cleanup_Removed_One" xml:space="preserve">
+    <value>تمت إزالة أغنية واحدة</value>
+  </data>
+  <data name="Cleanup_Removed_Two" xml:space="preserve">
+    <value>تمت إزالة أغنيتين</value>
+  </data>
+  <data name="Cleanup_Removed_Few" xml:space="preserve">
+    <value>تمت إزالة {0} أغانٍ</value>
+  </data>
+  <data name="Cleanup_Removed_Many" xml:space="preserve">
+    <value>تمت إزالة {0} أغنية</value>
+  </data>
+  <data name="Cleanup_Removed_Other" xml:space="preserve">
+    <value>تمت إزالة {0} أغنية</value>
+  </data>
+  <data name="Btn_Remove" xml:space="preserve">
+    <value>إزالة</value>
+  </data>
+  <data name="Profile_Who" xml:space="preserve">
+    <value>من يستمع؟</value>
+  </data>
+  <data name="Profile_Current" xml:space="preserve">
+    <value>يستمع الآن</value>
+  </data>
+  <data name="Profile_Failed" xml:space="preserve">
+    <value>تعذّر التبديل إلى هذا الملف الشخصي. ما زلت على الملف السابق.</value>
   </data>
 </root>

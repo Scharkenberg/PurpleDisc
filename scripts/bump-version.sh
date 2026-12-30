@@ -80,6 +80,14 @@ sub gui/windows/PurpleDisc.csproj "s|<Version>[0-9.]*</Version>|<Version>$NEW</V
 # ---- Android (phone + TV share the module) ----
 sub gui/android/app/build.gradle.kts "s/versionName = \"[0-9.]*\"/versionName = \"$NEW\"/"
 bumpnum gui/android/app/build.gradle.kts '(versionCode = )(\d+)'
+# F-Droid and Obtainium's "What's new": one file per F-Droid build (versionCode * 10 + 1..4, one
+# per ABI), each the release's summary in 500 characters at most; a stub until it is written.
+code="$(sed -nE 's/.*versionCode = ([0-9]+).*/\1/p' gui/android/app/build.gradle.kts | head -n1)"
+for abi in 1 2 3 4; do
+  f="fastlane/metadata/android/en-US/changelogs/${code}${abi}.txt"
+  [ -f "$f" ] || printf 'Purple Disc for Deezer %s. See the release notes on GitHub.\n' "$NEW" > "$f"
+done
+echo "  · fastlane changelogs ${code}1-${code}4 (write the summary)"
 
 # ---- iOS (project.yml; the Xcode project is generated from it) ----
 sub gui/ios/project.yml "s/MARKETING_VERSION: \"[0-9.]*\"/MARKETING_VERSION: \"$NEW\"/"

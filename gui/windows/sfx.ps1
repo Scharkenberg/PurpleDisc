@@ -8,11 +8,13 @@
 # The installer unpacks to a temp folder behind a progress window, then runs "PurpleDisc.exe --install"
 # there, which asks for the desktop app, the terminal app or both.
 #
-# Usage:  gui\windows\sfx.ps1 -Tui <purpledisc-tui.exe> [-Publish <publish folder>] [-Out <folder>]
-#   -Publish defaults to build.ps1's publish folder, -Out to dist\ at the repository root.
+# Usage:  gui\windows\sfx.ps1 -Tui <purpledisc-tui.exe> [-TuiPacked] [-Publish <publish folder>] [-Out <folder>] [-TuiOut <file>]
+#   -TuiPacked: the terminal app is packed already (the workflows' build); UPX refuses to pack it twice.
+#   -Publish defaults to build.ps1's publish folder, -Out to dist\ at the repository root; -TuiOut
+#   also keeps the packed terminal app there (the release asset).
 # UPX (https://upx.github.io) is upx.exe on PATH or the file UPX_EXE names (not UPX: upx reads that variable as options).
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Tui, [string]$Publish = '', [string]$Out = '')
+param([Parameter(Mandatory)][string]$Tui, [string]$Publish = '', [string]$Out = '', [string]$TuiOut = '', [switch]$TuiPacked)
 $ErrorActionPreference = 'Stop'
 
 $here = $PSScriptRoot
@@ -126,8 +128,13 @@ try {
   # without the icon. Unpacking costs about 0.2-0.4 s at every start.
   $packed = Join-Path $work 'purpledisc-tui.exe'
   Copy-Item $Tui $packed
-  & $upx -q --ultra-brute --lzma $packed
-  if ($LASTEXITCODE -ne 0) { throw "upx failed ($LASTEXITCODE)" }
+  if (-not $TuiPacked) {
+    & $upx -q --ultra-brute --lzma $packed
+    if ($LASTEXITCODE -ne 0) { throw "upx failed ($LASTEXITCODE)" }
+  }
+  & $upx -q -t $packed
+  if ($LASTEXITCODE -ne 0) { throw "upx -t failed ($LASTEXITCODE)" }
+  if ($TuiOut) { Copy-Item $packed $TuiOut -Force }
   $archive = Join-Path $work 'app.7z'
   # A file given by its full path is stored under its name alone, beside PurpleDisc.exe.
   & (Join-Path $sfx '7zr.exe') a -t7z -mx=9 '-m0=lzma2:d=64m:fb=273' -mf=BCJ2 -ms=on -mmt=on -bso0 -bsp0 $archive (Join-Path $Publish '*') $packed

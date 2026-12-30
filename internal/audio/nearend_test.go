@@ -25,26 +25,32 @@ func settle() { time.Sleep(150 * time.Millisecond) }
 
 func atMS(ms int64) int64 { return ms * bytesPerSec / 1000 }
 
+// jump moves the position to ms and wakes the manager, as SeekMS does.
+func jump(p *Player, ms int64) {
+	p.played.Store(atMS(ms))
+	p.state.kick()
+}
+
 // The hook runs once when the remaining time reaches the lead, not before; a
 // seek back out of the span arms it again; RearmNearEnd lets it run again
 // inside the span.
 func TestNearEndRunsOncePerSpan(t *testing.T) {
 	p, runs := nearEndPlayer(t, testSource("MP3", 100000), 30*time.Second)
-	p.played.Store(atMS(60000)) // 40 s left
+	jump(p, 60000) // 40 s left
 	settle()
 	if n := runs.Load(); n != 0 {
 		t.Fatalf("hook ran %d times with 40 s left, lead 30 s", n)
 	}
-	p.played.Store(atMS(71000)) // 29 s left
+	jump(p, 71000) // 29 s left
 	waitFor(t, "the hook", func() bool { return runs.Load() == 1 })
-	p.played.Store(atMS(80000))
+	jump(p, 80000)
 	settle()
 	if n := runs.Load(); n != 1 {
 		t.Fatalf("hook ran %d times inside one span, want 1", n)
 	}
-	p.played.Store(atMS(10000)) // seek back out
+	jump(p, 10000) // seek back out
 	settle()
-	p.played.Store(atMS(90000)) // and in again
+	jump(p, 90000) // and in again
 	waitFor(t, "the hook after a seek back", func() bool { return runs.Load() == 2 })
 	p.RearmNearEnd()
 	waitFor(t, "the hook after RearmNearEnd", func() bool { return runs.Load() == 3 })
@@ -60,7 +66,7 @@ func TestNearEndRunsOncePerSpan(t *testing.T) {
 func TestNearEndRerunsOnTransitionChange(t *testing.T) {
 	p, runs := nearEndPlayer(t, testSource("MP3", 100000), 30*time.Second)
 	p.SetGapless(false) // on by default; off before the track enters its span
-	p.played.Store(atMS(90000))
+	jump(p, 90000)
 	waitFor(t, "the hook", func() bool { return runs.Load() == 1 })
 	p.SetGapless(true)
 	waitFor(t, "the hook after gapless on", func() bool { return runs.Load() == 2 })
@@ -71,6 +77,52 @@ func TestNearEndRerunsOnTransitionChange(t *testing.T) {
 	settle()
 	if n := runs.Load(); n != 3 {
 		t.Fatalf("hook ran %d times after unchanged settings, want 3", n)
+	}
+}
+
+// Out of sight the preloader's lead is longer than any track (preload.Attach): going
+// to the background runs the hook mid-track, at once, and a track that starts there
+// runs it as it starts; in sight again, a track waits for the ordinary lead.
+func TestNearEndBackgroundRunsAtTrackStart(t *testing.T) {
+	cur := testSource("MP3", 200000)
+	p := newPlayer(&mockOutput{})
+	var runs atomic.Int32
+	p.OnNearEnd(func() time.Duration {
+		if p.Background() {
+			return 24 * time.Hour
+		}
+		return 30 * time.Second
+	}, func() { runs.Add(1) })
+	p.cur.Store(cur)
+	p.state.Store(int32(Playing))
+	go p.manage()
+	t.Cleanup(func() { p.Close(); cur.kill() })
+
+	jump(p, 10000) // 190 s left
+	settle()
+	if n := runs.Load(); n != 0 {
+		t.Fatalf("hook ran %d times in sight with 190 s left", n)
+	}
+	p.SetBackground(true)
+	waitFor(t, "the hook on going to the background", func() bool { return runs.Load() == 1 })
+	if !p.Background() {
+		t.Fatal("Background is false after SetBackground(true)")
+	}
+
+	next := testSource("MP3", 200000)
+	t.Cleanup(next.kill)
+	p.cur.Store(next)
+	jump(p, 0)
+	waitFor(t, "the hook at a track's start in the background", func() bool { return runs.Load() == 2 })
+
+	p.SetBackground(false)
+	last := testSource("MP3", 200000)
+	t.Cleanup(last.kill)
+	p.cur.Store(last)
+	jump(p, 0)
+	settle()
+	if n := runs.Load(); n != 2 {
+		t.Fatalf("hook ran %d times at a track's start in sight, want 2", n)
 	}
 }
 

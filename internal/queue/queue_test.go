@@ -398,3 +398,58 @@ func TestSearchPick(t *testing.T) {
 		}
 	}
 }
+
+// Clear queue under shuffle drops what was still to play in the shuffled cycle and keeps
+// what already played, wherever each sits in the list.
+func TestClearUpcomingUnderShuffle(t *testing.T) {
+	q := New()
+	q.Set(tracks(6), 0)
+	q.SetShuffle(true)
+	q.Next()
+	q.Next()
+	played := map[string]bool{}
+	for _, i := range q.history {
+		played[q.tracks[i].ID] = true
+	}
+	cur := curID(q)
+	upcoming := map[string]bool{}
+	for _, i := range q.Order()[1:] {
+		upcoming[q.tracks[i].ID] = true
+	}
+	q.ClearUpcoming()
+	if curID(q) != cur {
+		t.Fatalf("current %q, want %q", curID(q), cur)
+	}
+	for _, tr := range q.Tracks() {
+		if upcoming[tr.ID] {
+			t.Fatalf("upcoming %q kept", tr.ID)
+		}
+	}
+	if len(q.Tracks()) != 1+len(played) {
+		t.Fatalf("kept %d rows, want the current and %d played", len(q.Tracks()), len(played))
+	}
+	if q.Next() {
+		t.Fatal("something still plays after Clear queue")
+	}
+}
+
+// A host that sets its list and then the row it starts, under shuffle: every other row follows it
+// once, none is lost behind the cursor.
+func TestAlignAfterSetLeadsTheCycle(t *testing.T) {
+	for range 20 {
+		q := New()
+		q.SetShuffle(true)
+		q.Set(tracks(6), 0)
+		q.AlignIndex(4)
+		seen := map[int]bool{q.Index(): true}
+		for q.Next() {
+			if seen[q.Index()] {
+				t.Fatalf("row %d played twice in a cycle", q.Index())
+			}
+			seen[q.Index()] = true
+		}
+		if len(seen) != 6 {
+			t.Fatalf("%d of 6 rows played", len(seen))
+		}
+	}
+}

@@ -103,6 +103,9 @@ function BigEndian([int]$n) { $b = [BitConverter]::GetBytes($n); [Array]::Revers
 # Linux, the Windows in-app logo.
 foreach ($p in 'assets/icon.png', 'gui/windows/purpledisc.png', 'gui/gnome/data/purpledisc.png', 'gui/kde/purpledisc.png') { Save $p (Icon 256) }
 
+# Linux icon theme (hicolor) sizes, which GNOME, KDE and the Linux bundle install and KDE embeds.
+foreach ($n in 16, 22, 24, 32, 48, 64, 128, 256, 512) { Save "assets/icons/$n.png" (Icon $n) }
+
 # Windows: PNG entries, 16 to 256 px.
 $sizes = 16, 20, 24, 32, 40, 48, 64, 128, 256
 $images = $sizes | ForEach-Object { , (Png (Icon $_)) }
@@ -118,7 +121,9 @@ $images | ForEach-Object { $w.Write($_) }
 [IO.File]::WriteAllBytes((Join-Path $root 'gui/windows/purpledisc.ico'), $ico.ToArray())
 
 # macOS: the tile sits inside Apple's margin.
-$types = [ordered]@{ ic11 = 32; ic12 = 64; ic07 = 128; ic13 = 256; ic08 = 256; ic14 = 512; ic09 = 512; ic10 = 1024 }
+# Every slot, 16 pt to 512 pt at 1x and 2x: Finder's list and the menu bar take the 16 and 32 px
+# entries (the small cut at 16) rather than a larger one scaled down.
+$types = [ordered]@{ icp4 = 16; icp5 = 32; ic11 = 32; ic12 = 64; ic07 = 128; ic13 = 256; ic08 = 256; ic14 = 512; ic09 = 512; ic10 = 1024 }
 $body = [IO.MemoryStream]::new()
 foreach ($t in $types.GetEnumerator()) {
     $png = Png (Icon $t.Value 'tile' 0.098)
@@ -148,7 +153,13 @@ $state = $g.Save()
 $g.TranslateTransform(24, 60); $g.ScaleTransform(2, 2)
 Mark $g $false
 $g.Restore($state)
-$font = [Drawing.Font]::new('Inter Display SemiBold', 50, [Drawing.GraphicsUnit]::Pixel)
-Fill $g (White) { param($b) $g.DrawString('PurpleDisc', $font, $b, 272, 144) }
-$font.Dispose(); $g.Dispose()
+# Inter SemiBold from the repository (GDI+ would otherwise fall back to another font unnoticed),
+# and the app's name as the launcher shows it (app_name: "Purple Disc").
+$fonts = [Drawing.Text.PrivateFontCollection]::new()
+$fonts.AddFontFile((Join-Path $PSScriptRoot 'fonts/Inter-SemiBold.ttf'))
+if ($fonts.Families.Count -eq 0) { throw 'assets/fonts/Inter-SemiBold.ttf did not load' }
+$font = [Drawing.Font]::new($fonts.Families[0], 50, [Drawing.FontStyle]::Regular, [Drawing.GraphicsUnit]::Pixel)
+if ($font.Name -ne $fonts.Families[0].Name) { throw "the banner font fell back to $($font.Name)" }
+Fill $g (White) { param($b) $g.DrawString('Purple Disc', $font, $b, 272, 144) }
+$font.Dispose(); $fonts.Dispose(); $g.Dispose()
 Save 'gui/android/app/src/tv/res/drawable-xhdpi/tv_banner.png' $bmp

@@ -1,4 +1,4 @@
-// Window-wide keys: Ctrl+F/E search, Alt+Left and XButton1 back, Ctrl+arrows for
+// Window-wide keys: Ctrl+F a list's filter (else search), Ctrl+E search, Alt+Left and XButton1 back, Ctrl+arrows for
 // the transport and volume, Ctrl+L like, Ctrl+Shift+L lyrics, Space play/pause.
 
 using System;
@@ -34,7 +34,7 @@ internal static class Shortcuts
             return true;
         }
         root.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
-        Key(VirtualKey.F, VirtualKeyModifiers.Control, focusSearch);
+        Key(VirtualKey.F, VirtualKeyModifiers.Control, () => nav.Current?.FocusFilter() == true || focusSearch());
         Key(VirtualKey.E, VirtualKeyModifiers.Control, focusSearch);
         Key(VirtualKey.Left, VirtualKeyModifiers.Menu, nav.Back);
         Key(VirtualKey.Right, VirtualKeyModifiers.Control, () => Transport(Player.Next));
@@ -53,6 +53,8 @@ internal static class Shortcuts
                 Toast.Show(InfoBarSeverity.Informational, why, "");
             else if (!nav.IsCurrent<LyricsView>()) nav.Push<LyricsView>();
         }));
+        // Ctrl+Shift+P: the private session on or off.
+        Key(VirtualKey.P, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, () => Transport(() => PlaybackOptions.SetPrivate(!PlaybackOptions.Private)));
         // Buttons and list items handle Space first; text inputs do not mark it handled.
         root.KeyDown += (_, e) =>
         {

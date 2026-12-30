@@ -112,8 +112,8 @@ func oldApplyEQ(p *Player, b []byte) {
 			l, r = m, m
 		}
 		if cfg.enabled {
-			l = cfg.process(&p.eqZ[0], l)
-			r = cfg.process(&p.eqZ[1], r)
+			l = oldProcess(cfg, &p.eqZ[0], l)
+			r = oldProcess(cfg, &p.eqZ[1], r)
 		}
 		b[i], b[i+1] = oldS16Bytes(l)
 		b[i+2], b[i+3] = oldS16Bytes(r)
@@ -268,6 +268,21 @@ func TestAddPCMEquivalence(t *testing.T) {
 	}
 }
 
+// oldProcess is the former per-channel cascade: every band checked, one channel at a time.
+func oldProcess(c *eqConfig, z *[eqBands][2]float64, x float64) float64 {
+	for b := 0; b < eqBands; b++ {
+		if c.gainsDB[b] == 0 {
+			continue
+		}
+		co := &c.coeffs[b]
+		y := co.b0*x + z[b][0]
+		z[b][0] = co.b1*x - co.a1*y + z[b][1]
+		z[b][1] = co.b2*x - co.a2*y
+		x = y
+	}
+	return x * c.preampF
+}
+
 func TestApplyEQEquivalence(t *testing.T) {
 	rng := rand.New(rand.NewSource(42))
 	lengths := []int{0, 1, 2, 3, 4, 5, 8, 15, 16, 32, 100, 1024, 2048}
@@ -406,6 +421,42 @@ func BenchmarkApplyEQNew(b *testing.B) {
 	buf := make([]byte, 4096)
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
+		p.applyEQ(buf)
+	}
+}
+
+// The EQ over silence after sound: its filter memory decays into denormal numbers, which the
+// CPU computes slowly. Each iteration starts from that state.
+func BenchmarkApplyEQDenormal(b *testing.B) {
+	p := &Player{}
+	gains := [eqBands]float64{2.0, -1.0, 3.0, 0.0, -2.5, 1.5, -3.0, 0.5, 4.0, -5.0}
+	p.eqCfg.Store(newEQConfig(true, false, 0.0, gains, "custom"))
+	buf := make([]byte, 4096)
+	p.applyEQ(buf)
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		for c := range p.eqZ {
+			for k := range p.eqZ[c] {
+				p.eqZ[c][k] = [2]float64{1e-310, -1e-310}
+			}
+		}
+		clear(buf)
+		p.applyEQ(buf)
+	}
+}
+
+// BenchmarkApplyEQZero is the same buffer from a zero state: the denormal one stays within
+// twice it.
+func BenchmarkApplyEQZero(b *testing.B) {
+	p := &Player{}
+	gains := [eqBands]float64{2.0, -1.0, 3.0, 0.0, -2.5, 1.5, -3.0, 0.5, 4.0, -5.0}
+	p.eqCfg.Store(newEQConfig(true, false, 0.0, gains, "custom"))
+	buf := make([]byte, 4096)
+	p.applyEQ(buf)
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		p.eqZ = [channels][eqBands][2]float64{}
+		clear(buf)
 		p.applyEQ(buf)
 	}
 }

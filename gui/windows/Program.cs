@@ -13,6 +13,15 @@ namespace PurpleDisc;
 
 public static partial class Program
 {
+    // The engine DLL (packed with UPX in a release) unpacks as it loads, 0.1 to 0.3 s: started on
+    // a thread-pool thread first thing, that runs while the window comes up. The first DZ* call
+    // finds the module loaded, or waits on the loader lock until it is (docs/UPX.md).
+    private static void PreloadEngine() => ThreadPool.UnsafeQueueUserWorkItem(static _ =>
+    {
+        try { System.Runtime.InteropServices.NativeLibrary.Load(System.IO.Path.Combine(AppContext.BaseDirectory, "libdeezercore.dll")); }
+        catch (Exception) { } // missing or refused: the first DZ* call reports it as before
+    }, null);
+
     [STAThread]
     private static int Main(string[] args)
     {
@@ -27,7 +36,8 @@ public static partial class Program
         }
         LoadWindowsAppSdk();
         WinRT.ComWrappersSupport.InitializeComWrappers();
-        if (RedirectIfSecondary()) return 0;
+        if (RedirectIfSecondary()) return 0; // a second start hands over without unpacking the engine
+        PreloadEngine();
         Installer.CleanUp();
 
         Application.Start(p =>
@@ -39,7 +49,7 @@ public static partial class Program
     }
 
     // What the Windows App SDK's undocked reg-free WinRT initializer does as a module initializer,
-    // turned off in the csproj so that uninstall.exe (PurpleDisc.exe without the SDK's files) runs:
+    // turned off in the csproj so that purpledisc-setup.exe (Installer.SetupExe: PurpleDisc.exe without the SDK's files) runs:
     // the base directory for its side-by-side redirection, stamped with this process id, then
     // loading Microsoft.WindowsAppRuntime.dll (the call itself does nothing).
     private static void LoadWindowsAppSdk()

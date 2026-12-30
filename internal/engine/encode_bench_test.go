@@ -12,6 +12,7 @@ func BenchmarkNowPlayingJSON(b *testing.B) {
 	curMu.Lock()
 	curTrack = deezer.Track{ID: "3135556", Name: "Harder, Better, Faster, Stronger", Artists: []deezer.Artist{{ID: "27", Name: "Daft Punk"}}, AlbumName: "Discovery", DurationMS: 224000}
 	curMu.Unlock()
+	b.Cleanup(func() { setCurrentTrack(deezer.Track{}) })
 	b.ReportAllocs()
 	for b.Loop() {
 		_ = NowPlayingJSON()
@@ -26,6 +27,7 @@ func BenchmarkStatusJSON(b *testing.B) {
 	queueMu.Lock()
 	engineQ.Set(ts, 0)
 	queueMu.Unlock()
+	b.Cleanup(resetEngineQueue)
 	b.ReportAllocs()
 	for b.Loop() {
 		_, _ = json.Marshal(engineState())

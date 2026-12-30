@@ -108,7 +108,7 @@ func (ar *adtsReader) next() ([]byte, adtsHeader, error) {
 		// Longer than what is left (a false sync word, or a cut last frame, which the search
 		// then runs past to the end), or a sync word inside other data: no frame follows it.
 		if len(b) < h.length || len(b) >= h.length+2 && (b[h.length] != 0xff || b[h.length+1]&0xf6 != 0xf0) &&
-			!(b[h.length] == 'I' && b[h.length+1] == 'D') {
+			(b[h.length] != 'I' || b[h.length+1] != 'D') {
 			if err := ar.pass(); err != nil {
 				return nil, adtsHeader{}, err
 			}

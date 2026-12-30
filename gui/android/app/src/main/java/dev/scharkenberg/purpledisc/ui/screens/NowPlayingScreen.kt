@@ -1,5 +1,8 @@
 package dev.scharkenberg.purpledisc.ui.screens
 
+import androidx.compose.ui.focus.focusRequester
+import dev.scharkenberg.purpledisc.ui.components.BackButton
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.animation.Crossfade
 import android.media.MediaRouter2
 import android.os.Build
@@ -7,6 +10,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.filled.SpeakerGroup
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import dev.scharkenberg.purpledisc.ui.theme.Motion
 import dev.scharkenberg.purpledisc.ui.components.sharedCover
 import androidx.compose.animation.core.Animatable
@@ -81,7 +87,11 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.layout.layout
+import dev.scharkenberg.purpledisc.ui.components.AppChip
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.material3.DropdownMenu
@@ -126,6 +136,7 @@ import dev.scharkenberg.purpledisc.ui.components.CollectionSheetRequest
 import dev.scharkenberg.purpledisc.ui.components.LocalCollectionSheet
 import dev.scharkenberg.purpledisc.ui.components.LocalTrackSheet
 import dev.scharkenberg.purpledisc.ui.components.MoreButton
+import dev.scharkenberg.purpledisc.ui.components.glass
 import dev.scharkenberg.purpledisc.ui.components.SheetItem
 import dev.scharkenberg.purpledisc.ui.components.TrackSheetRequest
 import dev.scharkenberg.purpledisc.ui.components.formatDuration
@@ -137,12 +148,14 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.filterNotNull
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 
 private val PlaySize = 72.dp
 private const val MODE_TURN_MS = 350
 private const val VOLUME_STEP_MS = 33L
-private val SleepMinutes = listOf(5, 10, 20, 30, 45, 60)
-private val Speeds = listOf(0.5, 0.75, 1.0, 1.25, 1.5, 2.0)
+// The engine's choices: the sleep timer's minutes (end of track is its own row), the episode speeds.
+private val SleepMinutes by lazy { Engine.choices("sleep").filter { it > 0 }.map { it.toInt() } } // constants of the engine
+private val Speeds by lazy { Engine.choices("speed") }
 
 /** A top bar with no fill, for the pages on the backdrop. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -150,11 +163,7 @@ private val Speeds = listOf(0.5, 0.75, 1.0, 1.25, 1.5, 2.0)
 fun BackdropBar(title: @Composable () -> Unit, onBack: () -> Unit, actions: @Composable () -> Unit = {}) {
     TopAppBar(
         title = title,
-        navigationIcon = {
-            AppIconButton(onClick = onBack) {
-                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.action_back))
-            }
-        },
+        navigationIcon = { BackButton(onBack, Icons.Filled.KeyboardArrowDown) },
         actions = { actions() },
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
     )
@@ -244,11 +253,16 @@ private fun Controls(state: PlayerState, track: Track, player: PlayerController,
     var sleepSheet by remember { mutableStateOf(false) }
     var speedSheet by remember { mutableStateOf(false) }
     var sleeping by remember { mutableStateOf(Engine.sleepActive()) }
-    // The timer ends by itself: the button follows the engine's remaining time.
+    // The timer ends by itself: the button follows the engine's remaining time, while the screen
+    // is seen (no call a second in the background).
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(sleeping) {
-        while (sleeping) {
-            delay(SLEEP_CHECK_MS)
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
             sleeping = Engine.sleepActive()
+            while (sleeping) {
+                delay(SLEEP_CHECK_MS)
+                sleeping = Engine.sleepActive()
+            }
         }
     }
     val connected = state.connectedDevice.isNotBlank()
@@ -303,8 +317,14 @@ private fun Controls(state: PlayerState, track: Track, player: PlayerController,
             Icon(Icons.Filled.SkipPrevious, contentDescription = stringResource(R.string.action_previous), modifier = Modifier.size(Space.xl + Space.s))
         }
         val playPress = remember { MutableInteractionSource() }
+        // On TV the page opens on Play/Pause, not on the bar's More at the top.
+        val playFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+        if (dev.scharkenberg.purpledisc.ui.components.LocalTv.current) LaunchedEffect(Unit) {
+            androidx.compose.runtime.withFrameNanos {}
+            runCatching { playFocus.requestFocus() }
+        }
         // The button's shape morphs as it is pressed.
-        FilledIconButton(onClick = player::togglePause, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(PlaySize), interactionSource = playPress) {
+        FilledIconButton(onClick = player::togglePause, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(PlaySize).focusRequester(playFocus), interactionSource = playPress) {
             PlayPauseIcon(state.state == Engine.PLAYING, stringResource(R.string.cd_play_pause), Modifier.size(Space.xl + Space.m))
         }
         AppIconButton(onClick = player::next, enabled = state.hasNext, nudge = Move.nudge) {
@@ -314,45 +334,62 @@ private fun Controls(state: PlayerState, track: Track, player: PlayerController,
             state.repeatMode != 0 && "repeat" in can,
             { player.setRepeat((state.repeatMode + 1) % 3) },
             if (state.repeatMode == 2) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
-            stringResource(R.string.cd_repeat),
+            // Each mode its own words for TalkBack, not one "Repeat" for off, all and one.
+            stringResource(when (state.repeatMode) { 1 -> R.string.cd_repeat_all; 2 -> R.string.cd_repeat_one; else -> R.string.cd_repeat_off }),
             turn = true,
             enabled = "repeat" in can,
         )
     }
 
-    Row(Modifier.fillMaxWidth().padding(vertical = Space.s), horizontalArrangement = Arrangement.SpaceBetween) {
+    // The pages and switches as labelled chips, in one row that scrolls past the page's margins;
+    // the ones that are on are filled.
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = Space.s).bleed(Space.xl).horizontalScroll(rememberScrollState()).padding(horizontal = Space.xl),
+        horizontalArrangement = Arrangement.spacedBy(Space.s),
+    ) {
+        ActionChip(Icons.AutoMirrored.Filled.QueueMusic, stringResource(R.string.queue_title)) { onNavigate(Routes.QUEUE) }
         if (track.isEpisode) {
-            ModeButton(Engine.playbackSpeed() != 1.0, { speedSheet = true }, Icons.Filled.Speed, stringResource(R.string.cd_speed), MaterialTheme.colorScheme.onSurface)
+            ActionChip(Icons.Filled.Speed, stringResource(R.string.cd_speed), on = remember(speedSheet) { Engine.playbackSpeed() } != 1.0) { speedSheet = true }
         } else {
-            AppIconButton(onClick = { onNavigate(Routes.LYRICS) }, enabled = "lyrics" in can) {
-                Icon(Icons.Filled.Lyrics, contentDescription = stringResource(R.string.lyrics_title))
-            }
+            ActionChip(Icons.Filled.Lyrics, stringResource(R.string.lyrics_title), enabled = "lyrics" in can) { onNavigate(Routes.LYRICS) }
         }
-        ModeButton(sleeping, { sleeping = Engine.sleepActive(); sleepSheet = true }, Icons.Filled.Bedtime, stringResource(R.string.settings_sleep_timer), MaterialTheme.colorScheme.onSurface)
-        ModeButton(connected, { onCast() }, if (connected) Icons.Filled.CastConnected else Icons.Filled.Cast, stringResource(R.string.cd_connect), MaterialTheme.colorScheme.onSurface)
+        ActionChip(if (connected) Icons.Filled.CastConnected else Icons.Filled.Cast, stringResource(R.string.cd_connect), on = connected, onClick = onCast)
         // The system's own output switcher (speaker, headphones, Bluetooth), Android 14 on.
         if (Build.VERSION.SDK_INT >= 34 && !connected) {
             val ctx = LocalContext.current
-            AppIconButton(onClick = { MediaRouter2.getInstance(ctx).showSystemOutputSwitcher() }) {
-                Icon(Icons.Filled.SpeakerGroup, contentDescription = stringResource(R.string.cd_output_switcher))
-            }
+            ActionChip(Icons.Filled.SpeakerGroup, stringResource(R.string.cd_output_switcher)) { MediaRouter2.getInstance(ctx).showSystemOutputSwitcher() }
         }
-        AppIconButton(onClick = { onNavigate(Routes.QUEUE) }) {
-            Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = stringResource(R.string.queue_title))
-        }
+        ActionChip(Icons.Filled.Bedtime, stringResource(R.string.settings_sleep_timer), on = sleeping) { sleeping = Engine.sleepActive(); sleepSheet = true }
+        // The private session: filled while on (the player's mark), a tap turns it on or off.
+        val private by Engine.privateSession.collectAsStateWithLifecycle()
+        ActionChip(Icons.Filled.VisibilityOff, stringResource(R.string.private_title), on = private) { Engine.setPrivate(!private) }
     }
 
-    // A phone has its own volume keys; a Connect device is set from here.
-    if (connected) VolumeBar(state, player)
+    // The player's own volume (the phone's keys set the system's), and a Connect device's.
+    VolumeBar(state, player)
     state.queue.getOrNull(state.index + 1)?.let { next -> UpNext(next.track) { onNavigate(Routes.QUEUE) } }
     Spacer(Modifier.height(Space.l))
 
-    if (sleepSheet) SleepSheet(onDismiss = { sleepSheet = false; sleeping = Engine.sleepActive() })
+    // The sheet closes before its choice runs: the button reads the engine after the choice.
+    if (sleepSheet) SleepSheet(onDismiss = { sleepSheet = false }, onSet = { sleeping = Engine.sleepActive() })
     if (speedSheet) SpeedSheet(onDismiss = { speedSheet = false })
 }
 
+@Composable
+private fun ActionChip(icon: ImageVector, label: String, on: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    AppChip(on, onClick, { Text(label, maxLines = 1) }, enabled = enabled, leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(Size.markIcon)) })
+}
+
+// Widens the content by [edge] past both sides of its place: a scrolling row runs to the page's edges.
+private fun Modifier.bleed(edge: Dp) = layout { measurable, constraints ->
+    val e = edge.roundToPx()
+    val placeable = measurable.measure(constraints.copy(minWidth = constraints.maxWidth + 2 * e, maxWidth = constraints.maxWidth + 2 * e))
+    layout(constraints.maxWidth, placeable.height) { placeable.place(-e, 0) }
+}
+
 // A slider with a thin track and a round thumb, quieter than the default over a cover; [wavy],
-// the track waves up to the thumb (a playing track's position).
+// the track waves up to the thumb (a playing track's position). The wave stands still: a
+// moving one redraws the page at the display's full rate for as long as it is open.
 @Composable
 private fun ThinSlider(state: SliderState, onValueChange: (Float) -> Unit, modifier: Modifier = Modifier, onValueChangeFinished: (() -> Unit)? = null, wavy: Boolean = false) {
     val interaction = remember { MutableInteractionSource() }
@@ -365,7 +402,7 @@ private fun ThinSlider(state: SliderState, onValueChange: (Float) -> Unit, modif
         thumb = { SliderDefaults.Thumb(interaction, thumbSize = DpSize(Space.l, Space.l)) },
         track = {
             if (wavy) {
-                LinearWavyProgressIndicator(progress = { it.coercedValueAsFraction }, modifier = Modifier.fillMaxWidth(), stopSize = 0.dp)
+                LinearWavyProgressIndicator(progress = { it.coercedValueAsFraction }, modifier = Modifier.fillMaxWidth(), stopSize = 0.dp, waveSpeed = 0.dp)
             } else {
                 SliderDefaults.Track(sliderState = it, modifier = Modifier.height(Space.xs), drawStopIndicator = null, thumbTrackGapSize = 0.dp)
             }
@@ -414,7 +451,7 @@ private fun ModeButton(
 @Composable
 private fun UpNext(track: Track, onOpen: () -> Unit) {
     Surface(onClick = onOpen, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().padding(top = Space.m)) {
-        Row(Modifier.padding(Space.m), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.glass(MaterialTheme.shapes.medium).padding(Space.m), verticalAlignment = Alignment.CenterVertically) {
             Artwork(track.artworkUrl, Modifier.size(Size.rowArt), shown = Size.rowArt)
             Spacer(Modifier.width(Space.m))
             Column(Modifier.weight(1f)) {
@@ -473,16 +510,28 @@ private fun VolumeBar(state: PlayerState, player: PlayerController) {
             delay(VOLUME_STEP_MS)
         }
     }
+    // A double tap goes back to 100% (the curve is cubic: 80% is already -6 dB).
+    val full = Modifier.pointerInput(Unit) { detectTapGestures(onDoubleTap = { slider.value = 1f; pending.value = 1f }) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = stringResource(R.string.cd_volume), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = stringResource(R.string.cd_volume), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = full)
         Spacer(Modifier.size(Space.s))
         ThinSlider(slider, { slider.value = it; pending.value = it }, Modifier.weight(1f))
+        Spacer(Modifier.size(Space.s))
+        // The percent while dragged; its place is kept so the slider does not move. On TV, moved by
+        // the remote, it always shows, and OK on it goes back to 100%.
+        val percent = remember { java.text.NumberFormat.getPercentInstance() }
+        val tv = dev.scharkenberg.purpledisc.ui.components.LocalTv.current
+        Text(
+            percent.format(slider.value.toDouble()),
+            style = MaterialTheme.typography.labelSmall,
+            modifier = if (tv) Modifier.clickable { slider.value = 1f; pending.value = 1f } else full.alpha(if (slider.isDragging) 1f else 0f),
+        )
     }
 }
 
 // The sleep timer's choices; the state is read each time the sheet opens.
 @Composable
-private fun SleepSheet(onDismiss: () -> Unit) {
+private fun SleepSheet(onDismiss: () -> Unit, onSet: () -> Unit) {
     val active = remember { Engine.sleepActive() }
     val status = when {
         Engine.sleepEndOfTrack() -> stringResource(R.string.sleep_desc_end)
@@ -499,10 +548,10 @@ private fun SleepSheet(onDismiss: () -> Unit) {
         ) { Text(stringResource(R.string.settings_sleep_timer), style = MaterialTheme.typography.titleMedium) }
     }) { close ->
         SleepMinutes.forEach { m ->
-            SheetItem(Icons.Filled.Timer, pluralStringResource(R.plurals.pauses_in_minutes, m, m)) { close { Engine.setSleepTimer(m, endOfTrack = false) } }
+            SheetItem(Icons.Filled.Timer, pluralStringResource(R.plurals.pauses_in_minutes, m, m)) { close { Engine.setSleepTimer(m, endOfTrack = false); onSet() } }
         }
-        SheetItem(Icons.Filled.Timer, stringResource(R.string.sleep_desc_end)) { close { Engine.setSleepTimer(0, endOfTrack = true) } }
-        if (active) SheetItem(Icons.Filled.TimerOff, stringResource(R.string.sleep_turn_off)) { close { Engine.cancelSleepTimer() } }
+        SheetItem(Icons.Filled.Timer, stringResource(R.string.sleep_desc_end)) { close { Engine.setSleepTimer(0, endOfTrack = true); onSet() } }
+        if (active) SheetItem(Icons.Filled.TimerOff, stringResource(R.string.sleep_turn_off)) { close { Engine.cancelSleepTimer(); onSet() } }
     }
 }
 
@@ -515,7 +564,7 @@ private fun SpeedSheet(onDismiss: () -> Unit) {
         }
     }) { close ->
         Speeds.forEach { s ->
-            val label = "${s.toString().removeSuffix(".0")}×"
+            val label = "${java.text.NumberFormat.getInstance().apply { maximumFractionDigits = 2 }.format(s)}×"
             ListItem(
                 selected = s == current,
                 onClick = { close { Engine.setPlaybackSpeed(s) } },
@@ -555,7 +604,7 @@ private fun FormatChip(format: String, chip: String) {
                 chip,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = Space.s, vertical = 2.dp),
+                modifier = Modifier.glass(MaterialTheme.shapes.extraSmall).padding(horizontal = Space.s, vertical = 2.dp),
             )
         }
         // Facts to read, not actions: a raised panel with an outline, so it stands off the cover's

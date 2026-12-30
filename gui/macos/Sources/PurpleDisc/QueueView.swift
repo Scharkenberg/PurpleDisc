@@ -8,6 +8,8 @@ import SwiftUI
 // engine so playback stays correct.
 struct UpNextView: View {
     @EnvironmentObject var app: AppState
+    @State private var saving = false
+    @State private var saveTitle = ""
 
     // Stable, unique per-row identity — a queue can legitimately repeat a track
     // id (the same song twice), so key ForEach by position, not by track id.
@@ -39,25 +41,54 @@ struct UpNextView: View {
         }
         .frame(width: 460, height: 560)
         .background(DZ.windowBG)
+        // Here, over the sheet: under the window it would show only once the sheet closed.
+        .alert(L("Clear queue?"), isPresented: $app.confirmClearQueue) {
+            Button(L("Clear"), role: .destructive) { app.clearQueue() }
+            Button(L("Cancel"), role: .cancel) {}
+        } message: {
+            Text(L("This will clear all upcoming tracks from your queue."))
+        }
+        .alert(L("Save as playlist"), isPresented: $saving) {
+            TextField(L("Playlist name"), text: $saveTitle)
+            Button(L("Save")) { save() }
+                .disabled(saveTitle.trimmingCharacters(in: .whitespaces).isEmpty)
+            Button(L("Cancel"), role: .cancel) { saveTitle = "" }
+        }
+    }
+
+    /// The queue's songs (a station or an episode is not a playlist's) as a new playlist.
+    private func save() {
+        let title = saveTitle.trimmingCharacters(in: .whitespaces)
+        saveTitle = ""
+        let ids = app.queueTracks.filter { !$0.isLive && !$0.isEpisode }.map(\.id)
+        guard !title.isEmpty, !ids.isEmpty else { return }
+        Task {
+            let made = await Task.detached { Core.createPlaylist(title, trackIDs: ids) }.value != nil
+            app.setDownloadStatus(made ? Lf("Saved as %@", title) : L("Try again later."))
+            if made { app.loadPlaylistsQuietly() }
+        }
     }
 
     private var header: some View {
         HStack(spacing: 10) {
             Image(systemName: "list.bullet").font(.inter(size: 15)).foregroundStyle(DZ.accent)
             VStack(alignment: .leading, spacing: 1) {
-                Text(L("Up next")).font(.inter(size: 16, weight: .bold)).foregroundStyle(DZ.textPri)
+                Text(L("Up next")).font(.sectionTitle).foregroundStyle(DZ.textPri)
                 Text(Lf("%d in queue", app.queueTracks.count))
                     .font(.inter(size: 11)).foregroundStyle(DZ.textSec)
             }
             Spacer()
+            Button(L("Save as playlist")) { saving = true }
+                .buttonStyle(.plain).font(.inter(size: 12, weight: .medium)).foregroundStyle(DZ.accent)
+                .disabled(!app.queueTracks.contains { !$0.isLive && !$0.isEpisode })
             // Clear the up-next (keeps the playing track). Only meaningful when
             // more than the current track is queued.
-            Button(L("Clear")) { app.clearQueue() }
+            Button(L("Clear")) { app.confirmClearQueue = true }
                 .buttonStyle(.plain).font(.inter(size: 12, weight: .medium))
                 .foregroundStyle(app.queueTracks.count > 1 ? DZ.accent : DZ.textSec)
                 .disabled(app.queueTracks.count <= 1)
             Button(L("Done")) { app.showQueue = false }
-                .buttonStyle(.glass).tint(DZ.accent).controlSize(.small)
+                .glassButton().tint(DZ.accent).controlSize(.small)
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
     }
@@ -89,7 +120,7 @@ private struct QueueRow: View {
             ZStack {
                 if isCurrent {
                     Image(systemName: "waveform").foregroundStyle(DZ.accent)
-                        .symbolEffect(.variableColor.iterative, isActive: app.state == .playing)
+                        .symbolPlays(app.state == .playing)
                 } else if hover {
                     Image(systemName: "play.fill").foregroundStyle(DZ.textPri).font(.inter(size: 11))
                 } else {
@@ -132,6 +163,10 @@ private struct QueueRow: View {
                     in: RoundedRectangle(cornerRadius: 8))
         .contentShape(Rectangle())
         .onTapGesture { app.jumpToQueueIndex(index) }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { app.jumpToQueueIndex(index) }
+        .accessibilityAction(named: Text(L("Remove from queue"))) { if !isCurrent { app.removeFromQueue(at: index) } }
         .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hover = h } }
         .contextMenu {
             Button { app.jumpToQueueIndex(index) } label: { Label(L("Play"), systemImage: "play.fill") }
@@ -141,10 +176,15 @@ private struct QueueRow: View {
                 }
             }
             Button { app.downloadForOffline(track) } label: {
-                Label(L("Keep offline"), systemImage: "arrow.down.circle.dotted")
+                Label(L("Keep offline"), systemImage: Symbols.keepOffline)
             }
             .disabled(!app.isPremium)
             .help(app.isPremium ? L("Keep offline") : L("Requires a paid Deezer plan"))
+            if !track.isLive && !track.isEpisode {
+                Button { app.ban("track", track.id) } label: {
+                    Label(L("Don't recommend this track"), systemImage: "hand.thumbsdown")
+                }
+            }
         }
     }
 }

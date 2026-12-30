@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the widget shows in place of a cover: the app's mark on its purple, 240 dp across so
+     the layouts shrink it to their rows as they do a cover (adjustViewBounds). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="240dp" android:height="240dp">
+        <shape>
+            <solid android:color="@color/mark" />
+        </shape>
+    </item>
+    <item android:width="240dp" android:height="240dp" android:drawable="@drawable/ic_launcher_foreground" />
+</layer-list>

@@ -21,7 +21,7 @@ struct DeezerWebView: NSViewRepresentable {
         // Observe live cookie-store changes; the navigation delegate re-scans as a
         // fallback for flows that set arl without a change event we see in time.
         web.configuration.websiteDataStore.httpCookieStore.add(context.coordinator)
-        web.load(URLRequest(url: url))
+        PageTrackers.attach(web) { web.load(URLRequest(url: url)) }
         return web
     }
 
@@ -53,7 +53,7 @@ struct DeezerWebView: NSViewRepresentable {
             store.getAllCookies { [weak self] cookies in
                 guard let self else { return }
                 guard let arl = cookies.first(where: {
-                    $0.name == "arl" && $0.domain.contains("deezer.com")
+                    $0.name == "arl" && ($0.domain == "deezer.com" || $0.domain.hasSuffix(".deezer.com"))
                 }), !arl.value.isEmpty else { return }
                 self.onARL(arl.value)
             }

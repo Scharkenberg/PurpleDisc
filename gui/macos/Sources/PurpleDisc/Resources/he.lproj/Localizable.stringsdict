@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>%d songs</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@v@</string>
+        <key>v</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>d</string>
+            <key>one</key>
+            <string>%d שיר</string>
+            <key>two</key>
+            <string>%d שירים</string>
+            <key>other</key>
+            <string>%d שירים</string>
+        </dict>
+    </dict>
+    <key>%d tracks</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@v@</string>
+        <key>v</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>d</string>
+            <key>one</key>
+            <string>%d שיר</string>
+            <key>two</key>
+            <string>%d שירים</string>
+            <key>other</key>
+            <string>%d שירים</string>
+        </dict>
+    </dict>
+    <key>%d episodes</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@v@</string>
+        <key>v</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>d</string>
+            <key>one</key>
+            <string>%d פרק</string>
+            <key>two</key>
+            <string>%d פרקים</string>
+            <key>other</key>
+            <string>%d פרקים</string>
+        </dict>
+    </dict>
+    <key>%d fans</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@v@</string>
+        <key>v</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>d</string>
+            <key>one</key>
+            <string>%d מעריץ</string>
+            <key>two</key>
+            <string>%d מעריצים</string>
+            <key>other</key>
+            <string>%d מעריצים</string>
+        </dict>
+    </dict>
+    <key>Fades out and pauses after %d minutes.</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@v@</string>
+        <key>v</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>d</string>
+            <key>one</key>
+            <string>דעיכה והשהיה אחרי %d דקה.</string>
+            <key>two</key>
+            <string>דעיכה והשהיה אחרי %d דקות.</string>
+            <key>other</key>
+            <string>דעיכה והשהיה אחרי %d דקות.</string>
+        </dict>
+    </dict>
+    <key>%d plays</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@v@</string>
+        <key>v</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>d</string>
+            <key>one</key>
+            <string>%d השמעה</string>
+            <key>two</key>
+            <string>%d השמעות</string>
+            <key>other</key>
+            <string>%d השמעות</string>
+        </dict>
+    </dict>
+</dict>
+</plist>

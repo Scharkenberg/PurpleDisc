@@ -62,6 +62,7 @@ type icyReader struct {
 	left    int // audio bytes before the next block
 	started bool
 	onTitle func(string)
+	meta    [255 * 16]byte // a metadata block's bytes (one length byte counts 16), reused
 }
 
 func (ir *icyReader) Read(p []byte) (int, error) {
@@ -77,7 +78,7 @@ func (ir *icyReader) Read(p []byte) (int, error) {
 			return 0, err
 		}
 		if n := int(l[0]) * 16; n > 0 {
-			meta := make([]byte, n)
+			meta := ir.meta[:n]
 			if _, err := io.ReadFull(ir.r, meta); err != nil {
 				return 0, err
 			}
@@ -133,10 +134,18 @@ type liveState struct {
 	title        atomic.Pointer[string]
 	titleSeq     atomic.Uint64
 	reconnecting atomic.Bool
+	news         chan struct{} // a new title, a lost connection or a connect (LiveNews)
 }
 
 func newLiveState() *liveState {
-	return &liveState{buf: newPCMRing(liveBufMax), wake: make(chan struct{}, 1)}
+	return &liveState{buf: newPCMRing(liveBufMax), wake: make(chan struct{}, 1), news: make(chan struct{}, 1)}
+}
+
+func (l *liveState) tell() {
+	select {
+	case l.news <- struct{}{}:
+	default:
+	}
 }
 
 // pause disconnects and drops what was buffered; false for a file, which is not cut.
@@ -202,6 +211,7 @@ func (l *liveState) setTitle(t string) {
 	}
 	l.title.Store(&t)
 	l.titleSeq.Add(1)
+	l.tell()
 }
 
 // liveHTTP follows the redirects most stations answer with before the stream; a stream has
@@ -254,8 +264,10 @@ func (s *source) downloadLive() {
 		if time.Since(start) >= liveSteady {
 			attempt = 0
 		}
-		l.reconnecting.Store(true)
-		s.netWait.Store(true)
+		if !l.reconnecting.Swap(true) {
+			l.tell()
+		}
+		s.waitingNetwork()
 		t := time.NewTimer(liveWaits[min(attempt, len(liveWaits)-1)])
 		attempt++
 		select {
@@ -272,6 +284,7 @@ func (s *source) connected() {
 	if s.live.reconnecting.Swap(false) {
 		s.netWait.Store(false)
 	}
+	s.live.tell()
 }
 
 // liveConnect plays one connection into the buffer until it ends; the error says why.
@@ -526,6 +539,16 @@ func (p *Player) LiveTitle() (string, uint64) {
 		return "", cur.live.titleSeq.Load()
 	}
 	return *t, cur.live.titleSeq.Load()
+}
+
+// LiveNews receives when the playing station sends a new title, loses its connection or
+// connects; nil while no station plays.
+func (p *Player) LiveNews() <-chan struct{} {
+	cur := p.cur.Load()
+	if cur == nil || cur.live == nil {
+		return nil
+	}
+	return cur.live.news
 }
 
 // LiveReconnecting reports whether the playing station lost its connection and waits

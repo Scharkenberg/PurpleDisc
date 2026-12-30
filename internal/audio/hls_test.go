@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -269,18 +270,18 @@ func (st *hlsStation) serve(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprintf(w, "#EXTINF:0.2,\nseg/%d\n", i)
 		}
 	case p == "/key.bin":
-		w.Write(st.key)
+		_, _ = w.Write(st.key)
 	case p == "/init.mp4":
-		w.Write(st.initData)
+		_, _ = w.Write(st.initData)
 	case strings.HasPrefix(p, "/seg/"):
 		var i int64
-		fmt.Sscan(strings.TrimPrefix(p, "/seg/"), &i)
+		_, _ = fmt.Sscan(strings.TrimPrefix(p, "/seg/"), &i)
 		if i == st.missing || int(i) >= len(st.segs) {
 			http.NotFound(w, r)
 			return
 		}
 		st.served.Add(1)
-		w.Write(st.segs[i])
+		_, _ = w.Write(st.segs[i])
 	default:
 		http.NotFound(w, r)
 	}
@@ -424,7 +425,7 @@ func TestHLSDiscontinuity(t *testing.T) {
 	b := hlsCase{liveTestCodecs[0], formPacked, false}
 	st := newHLSStation(t, nil)
 	sa, sb := a.segments(t, st, ""), b.segments(t, st, "")
-	st.segs = append(sa[:6:6], sb[:6]...)
+	st.segs = slices.Concat(sa[:6], sb[:6])
 	st.disc = 6
 	p := hlsPlayer(t, st, "/live.m3u8", deezer.QualityHigh)
 	waitLive(t, "the second codec's segments", func() bool { return st.served.Load() >= 10 })
@@ -564,21 +565,21 @@ func FuzzPlaylist(f *testing.F) {
 	f.Add([]byte("#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\na.ts\n"))
 	f.Add([]byte("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1,CODECS=\"a,\"b\"\nx\n"))
 	base, _ := url.Parse("https://h/p.m3u8")
-	f.Fuzz(func(t *testing.T, b []byte) { parsePlaylist(b, base) })
+	f.Fuzz(func(t *testing.T, b []byte) { _, _ = parsePlaylist(b, base) })
 }
 
 func FuzzTS(f *testing.F) {
 	var m tsMux
 	f.Add(m.segment(makeMP3(5), 0x03, "A - B"))
-	f.Fuzz(func(t *testing.T, b []byte) { newTSDemux(func(string) {}).demux(b, nil) })
+	f.Fuzz(func(t *testing.T, b []byte) { _, _ = newTSDemux(func(string) {}).demux(b, nil) })
 }
 
 func FuzzMP4(f *testing.F) {
 	f.Add(fmp4Init(append([]byte{0xff, 0xf1, 0x50, 0x80, 0x01, 0x1f, 0xfc}, 0)))
 	f.Fuzz(func(t *testing.T, b []byte) {
-		fragmentSamples(nil, b)
-		mp4AAC(mp4Find(b, "moov"))
-		newProgressiveMP4(bytes.NewReader(b))
+		_, _ = fragmentSamples(nil, b)
+		_, _ = mp4AAC(mp4Find(b, "moov"))
+		_, _ = newProgressiveMP4(bytes.NewReader(b))
 		id3Title(b)
 	})
 }
@@ -588,7 +589,7 @@ func FuzzMP4(f *testing.F) {
 func BenchmarkHLSSegment(b *testing.B) {
 	var mux tsMux
 	seg := mux.segment(makeADTS(430, 2, 4), 0x0f, "")
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(seg) }))
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write(seg) }))
 	defer srv.Close()
 	ring := newPCMRing(1 << 20)
 	h := &hlsSession{ctx: context.Background(), hc: srv.Client(), onTitle: func(string) {}}

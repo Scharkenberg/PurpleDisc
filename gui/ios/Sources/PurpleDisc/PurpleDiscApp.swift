@@ -3,8 +3,14 @@ import AVFoundation
 
 @main
 struct PurpleDiscApp: App {
+    @Environment(\.scenePhase) private var scenePhase
+
     init() {
         configureAudioSession()
+        // The ListenBrainz session from the Keychain, before any sign-in; the network as the
+        // platform reports it while Smart downloads is on.
+        Engine.setScrobbleSession(KeychainStore.load(key: "scrobble") ?? "")
+        NetworkWatch.shared.follow()
     }
 
     var body: some Scene {
@@ -12,6 +18,11 @@ struct PurpleDiscApp: App {
             // Inter, the UI font (assets/fonts/InterVariable.ttf, listed in UIAppFonts; SIL OFL 1.1).
             RootView()
                 .font(.custom("Inter PD", size: 17, relativeTo: .body))
+        }
+        // In the background, where a phone mostly plays, the engine runs its goroutines on one
+        // thread (Engine.setBackground); in front again, on all.
+        .onChange(of: scenePhase) { _, phase in
+            Engine.setBackground(phase == .background)
         }
     }
 

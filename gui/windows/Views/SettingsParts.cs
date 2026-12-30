@@ -14,6 +14,7 @@ internal sealed class DeviceSetting
 {
     private readonly ComboBox _combo;
     private IReadOnlyList<AudioDevice> _devices = [];
+    private int _taken = -1; // the device the engine plays on, to go back to after a refusal
 
     public SettingsCard Root { get; }
 
@@ -32,8 +33,10 @@ internal sealed class DeviceSetting
                     if (!ok)
                     {
                         Toast.Error(Loc.S("Settings_DeviceRefused"), "");
+                        Ui.Quietly(_combo!, () => _combo!.SelectedIndex = _taken);
                         return;
                     }
+                    _taken = i;
                     App.Session.Settings.AudioDevice = id;
                     App.Session.SaveSettingsSoon();
                 });
@@ -46,20 +49,18 @@ internal sealed class DeviceSetting
     public void Set(IReadOnlyList<AudioDevice> devices, string current)
     {
         _devices = devices;
-        Ui.Quietly(_combo, () =>
+        var labels = new List<string>(devices.Count);
+        int selected = 0;
+        for (int i = 0; i < devices.Count; i++)
         {
-            _combo.Items.Clear();
-            int selected = 0;
-            for (int i = 0; i < devices.Count; i++)
-            {
-                string label = devices[i].Name.Length == 0 ? Loc.S("Settings_SystemDefault") : devices[i].Name;
-                _combo.Items.Add(devices[i].IsDefault ? Loc.Format("Settings_DeviceDefaultFormat", label) : label);
-                if (devices[i].Id == current) selected = i;
-            }
-            _combo.IsEnabled = devices.Count > 0;
-            _combo.PlaceholderText = devices.Count > 0 ? "" : Loc.S("Settings_NoOutputDevices");
-            _combo.SelectedIndex = devices.Count > 0 ? selected : -1;
-        });
+            string label = devices[i].Name.Length == 0 ? Loc.S("Settings_SystemDefault") : devices[i].Name;
+            labels.Add(devices[i].IsDefault ? Loc.Format("Settings_DeviceDefaultFormat", label) : label);
+            if (devices[i].Id == current) selected = i;
+        }
+        Ui.SetItems(_combo, labels, devices.Count > 0 ? selected : -1);
+        _taken = devices.Count > 0 ? selected : -1;
+        _combo.IsEnabled = devices.Count > 0;
+        _combo.PlaceholderText = devices.Count > 0 ? "" : Loc.S("Settings_NoOutputDevices");
     }
 }
 
@@ -250,12 +251,7 @@ internal sealed class CacheSetting
         values.AddRange(presets);
         int at = values.FindIndex(v => v > value);
         if (!values.Contains(value)) values.Insert(at < 0 ? values.Count : at, value);
-        Ui.Quietly(combo, () =>
-        {
-            combo.Items.Clear();
-            foreach (int v in values) combo.Items.Add(label(v));
-            combo.SelectedIndex = values.IndexOf(value);
-        });
+        Ui.SetItems(combo, values.ConvertAll(v => label(v)), values.IndexOf(value));
     }
 
     // After a change: what the cache holds now.

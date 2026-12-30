@@ -190,8 +190,11 @@ private fun RecentSearches(onQuery: (String) -> Unit, onPick: (SearchItem) -> Un
 @Composable
 private fun Results(q: String, filter: Filter, player: PlayerController, opened: (String, String, String?) -> Unit) {
     val (load, retry) = rememberSearch(q)
-    // Stations found go last, as a row of their own.
-    val stations by produceState(emptyList<Station>(), q) { value = Engine.searchStations(q) }
+    // Stations found go last, as a row of their own: under All only, and kept as a load of
+    // their own (no "no results" while they are read).
+    val all = filter == Filter.ALL
+    val stationsLoad = rememberLoad("stations:$q:$all") { if (all) Engine.searchStations(q) else emptyList() }.first
+    val stations = (stationsLoad as? dev.scharkenberg.purpledisc.ui.components.Load.Ready)?.value.orEmpty()
     val stationsTitle = stringResource(R.string.radio_stations)
     LoadView(load, retry, Icons.Filled.Search, stringResource(R.string.search_no_results), isEmpty = { it.results.isEmpty && stations.isEmpty() }) { page ->
         val r = page.results

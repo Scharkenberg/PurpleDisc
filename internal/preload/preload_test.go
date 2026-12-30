@@ -114,12 +114,21 @@ func TestResolveWaitsForTransitionAndKeepsFailed(t *testing.T) {
 		t.Fatalf("%d resolves with a crossfade, want 1", *n)
 	}
 
-	fail := New(func() *audio.Player { return p }, func(deezer.Track) (*deezer.StreamPlan, deezer.Track, error) {
-		return nil, deezer.Track{}, errors.New("offline")
+	failing := true
+	fail := New(func() *audio.Player { return p }, func(req deezer.Track) (*deezer.StreamPlan, deezer.Track, error) {
+		if failing {
+			return nil, deezer.Track{}, errors.New("offline")
+		}
+		return &deezer.StreamPlan{TrackID: req.ID}, req, nil
 	})
 	fail.Request("4", 0)
 	fail.Resolve()
 	if _, ok := fail.Take(); ok {
 		t.Fatal("a failed resolve armed a track")
+	}
+	failing = false // the network is back: the kept request resolves
+	fail.Resolve()
+	if got, ok := fail.Take(); !ok || got.ID != "4" {
+		t.Fatalf("after the network came back: %q armed=%v, want 4", got.ID, ok)
 	}
 }

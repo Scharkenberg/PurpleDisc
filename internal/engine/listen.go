@@ -7,6 +7,7 @@ package engine
 import (
 	"sync/atomic"
 
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/audio"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/deezer"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/history"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/listens"
@@ -18,7 +19,7 @@ var (
 			return c
 		}
 		return nil
-	})
+	}, UserID)
 
 	// listenCtx is the list the host plays from (SetListenContext).
 	listenCtx atomic.Pointer[listens.Context]
@@ -38,12 +39,27 @@ func ListenContext() (pageType, id string) {
 	return "", ""
 }
 
+// listenEnded reports what was heard of a track that stopped to the listen log and the
+// scrobble services, unless the session is private.
+func listenEnded(li audio.Listen) {
+	if Private() {
+		return
+	}
+	listenLog.Ended(li)
+	scrobbleEnded(li)
+}
+
 // learnRelease runs after each login; tests replace it, as it reaches deezer.com.
 var learnRelease = deezer.KeepWebRelease
 
-// listenStarted reports the start of the playing track to the listen log.
+// listenStarted reports the start of the playing track to the listen log and the scrobble
+// services, unless the session is private.
 func listenStarted() {
+	if Private() {
+		return
+	}
 	t, kind := currentTrackSnapshot()
+	scrobbleStarted(t, kind)
 	var ctx listens.Context
 	if c := listenCtx.Load(); c != nil {
 		ctx = *c

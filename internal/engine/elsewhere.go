@@ -51,7 +51,8 @@ var (
 	elseCur      elsewhere
 	elseStop     context.CancelFunc
 	elseAnnounce func(trackID string) bool // the watched client's AnnouncePlay; nil while no watch
-	elseVersion  atomic.Int64
+	livePending  string                    // a start to announce once the live socket opens
+	elseVersion  pollVersion
 
 	// playAlongside turns single-device playback off (SetSingleDevice).
 	playAlongside atomic.Bool
@@ -70,8 +71,102 @@ func watchElsewhere(c *deezer.Client) {
 	elseStop = cancel
 	elseAnnounce = c.AnnouncePlay
 	elseMu.Unlock()
-	go c.WatchStreams(ctx, func(s deezer.StreamStart) { noteElsewhere(ctx, c, s) })
+	go liveLoop(ctx, c)
 	go followLoop(ctx, c)
+}
+
+// liveParkAfter is how long the app stays out of sight and not playing before the live
+// socket closes: a short pause keeps it.
+var liveParkAfter = time.Minute
+
+// watchStreams runs c's live socket (tests replace it: they have no live server).
+var watchStreams = func(c *deezer.Client, ctx context.Context, onOpen func(), onStart func(deezer.StreamStart)) {
+	c.WatchStreams(ctx, onOpen, onStart)
+}
+
+// liveKick wakes liveLoop to look at the app's sight and the player's state again.
+var liveKick = make(chan struct{}, 1)
+
+func kickLive() {
+	select {
+	case liveKick <- struct{}{}:
+	default:
+	}
+}
+
+// liveWanted reports whether the live socket is worth its cost: while the app is in sight,
+// or plays (another session's start must pause it). Out of sight and not playing there is
+// nothing to pause and nothing to show, and an open socket costs a TCP probe every two
+// minutes, which the phone's kernel sends even while Android has frozen the app, each
+// waking the cellular radio for seconds.
+func liveWanted() bool {
+	if !inBackground.Load() {
+		return true
+	}
+	p := Player()
+	if p == nil {
+		return false
+	}
+	s := p.State()
+	return s == audio.Playing || s == audio.Loading
+}
+
+// liveLoop keeps c's live socket open while liveWanted, and closes it once that has been
+// false for liveParkAfter; a start (announceLocal) or the app's return opens it again, and
+// a start made meanwhile is announced as it opens (liveOpened).
+func liveLoop(ctx context.Context, c *deezer.Client) {
+	var stop context.CancelFunc
+	defer func() {
+		if stop != nil {
+			stop()
+		}
+	}()
+	park := time.NewTimer(time.Hour)
+	park.Stop()
+	parking := false
+	for {
+		if liveWanted() {
+			park.Stop()
+			parking = false
+			if stop == nil {
+				lctx, cancel := context.WithCancel(ctx)
+				stop = cancel
+				go watchStreams(c, lctx, liveOpened, func(s deezer.StreamStart) { noteElsewhere(ctx, c, s) })
+			}
+		} else if stop != nil && !parking {
+			park.Reset(liveParkAfter)
+			parking = true
+		}
+		select {
+		case <-ctx.Done():
+			park.Stop()
+			return
+		case <-liveKick:
+		case <-park.C:
+			parking = false
+			if !liveWanted() && stop != nil {
+				stop()
+				stop = nil
+				pdlog.Info("live: closed while out of sight and not playing")
+			}
+		}
+	}
+}
+
+// liveOpened announces the start made while the live socket was closed or connecting, when
+// that track still plays.
+func liveOpened() {
+	elseMu.Lock()
+	id, send := livePending, elseAnnounce
+	livePending = ""
+	elseMu.Unlock()
+	if id == "" || send == nil {
+		return
+	}
+	if t, kind := currentTrackSnapshot(); t.ID != id || kind != "" || !liveWanted() {
+		return
+	}
+	send(id)
 }
 
 // elseWake wakes followLoop when what another session plays changes.
@@ -98,6 +193,10 @@ func followLoop(ctx context.Context, c *deezer.Client) {
 		switch {
 		case cur == (elsewhere{}) || now >= cur.UntilMS:
 			// nothing to follow until the next start
+		case inBackground.Load():
+			// Out of sight nobody sees what plays elsewhere: no read every elsePoll, each a
+			// request that wakes a phone's radio. The app's return wakes the loop
+			// (SetBackground), which then reads at once if the track's end is due.
 		case now < cur.dueMS:
 			timer.Reset(time.Duration(cur.dueMS-now) * time.Millisecond)
 		default:
@@ -124,11 +223,12 @@ func stopElsewhere() {
 		elseStop = nil
 	}
 	elseAnnounce = nil
+	livePending = ""
 	had := elseCur != elsewhere{}
 	elseCur = elsewhere{}
 	elseMu.Unlock()
 	if had {
-		elseVersion.Add(1)
+		elseVersion.bump()
 	}
 }
 
@@ -161,7 +261,7 @@ func noteElsewhere(ctx context.Context, c *deezer.Client, s deezer.StreamStart) 
 	elseCur = elsewhere{Track: &bt, SinceMS: now, UntilMS: now + t.DurationMS + elseGrace.Milliseconds(),
 		session: s.Session, dueMS: now + t.DurationMS - elsePoll.Milliseconds()}
 	elseMu.Unlock()
-	elseVersion.Add(1)
+	elseVersion.bump()
 	wakeElsewhere()
 }
 
@@ -195,7 +295,7 @@ func followElsewhere(ctx context.Context, c *deezer.Client, now int64) {
 		}
 		elseCur = elsewhere{SinceMS: now, UntilMS: now + elseUnknownFor.Milliseconds(), session: cur.session, dueMS: now, lastMS: p.StartMS}
 		elseMu.Unlock()
-		elseVersion.Add(1)
+		elseVersion.bump()
 		wakeElsewhere()
 		pdlog.Info("live: another player went on past track %s", p.TrackID)
 		return
@@ -232,12 +332,24 @@ func announceLocal() {
 	send := elseAnnounce
 	had := elseCur != elsewhere{}
 	elseCur = elsewhere{}
+	// Kept until sent: a socket closed out of sight, or still connecting, announces it as it
+	// opens (liveOpened).
+	livePending = t.ID
 	elseMu.Unlock()
 	if had {
-		elseVersion.Add(1)
+		elseVersion.bump()
 	}
+	kickLive()
 	if send != nil {
-		go send(t.ID)
+		go func() {
+			if send(t.ID) {
+				elseMu.Lock()
+				if livePending == t.ID {
+					livePending = ""
+				}
+				elseMu.Unlock()
+			}
+		}()
 	}
 }
 

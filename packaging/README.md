@@ -40,7 +40,7 @@ After merging that PR, the remaining external actions are:
 [`fdroid/`](fdroid/) contains a mainline F-Droid proposal that builds the Go AAR
 and one APK per supported ABI from source. It declares the `NonFreeNet` and
 `TetheredNet` anti-features because a Deezer account and proprietary Deezer
-service are required. Canonical listing text is under
+service are required, and `Tracking` because playback is reported to Deezer. Canonical listing text is under
 `../fastlane/metadata/android/`.
 The F-Droid guide records the remaining signing, screenshot, reproducibility,
 and trademark review work.

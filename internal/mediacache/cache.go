@@ -74,8 +74,9 @@ func parseFileName(name string) (key string, seq uint64, size int64, ok bool) {
 
 // newFilePath allocates a unique path for a commit of key with size bytes (the size
 // lets a recovery check the file). It never names an existing file, so a rename onto
-// it never hits an open file.
-func (c *Cache) newFilePath(key string, size int64) string {
+// it never hits an open file. A folder that cannot be read (access denied, the drive
+// gone) fails the commit instead of trying names for ever.
+func (c *Cache) newFilePath(key string, size int64) (string, error) {
 	enc := encodeKey(key)
 	for {
 		c.mu.Lock()
@@ -83,8 +84,12 @@ func (c *Cache) newFilePath(key string, size int64) string {
 		seq := c.fileSeq
 		c.mu.Unlock()
 		p := filepath.Join(c.dir, enc+fileSep+strconv.FormatUint(seq, 16)+fileSep+strconv.FormatInt(size, 16))
-		if _, err := os.Stat(p); errors.Is(err, os.ErrNotExist) {
-			return p
+		_, err := os.Stat(p)
+		switch {
+		case errors.Is(err, os.ErrNotExist):
+			return p, nil
+		case err != nil:
+			return "", err
 		}
 		// Extremely unlikely collision with a surviving orphan from a prior
 		// run whose index was lost: bump the sequence and try again.
@@ -93,10 +98,13 @@ func (c *Cache) newFilePath(key string, size int64) string {
 
 // Cache is an on-disk LRU cache of raw stream payloads.
 type Cache struct {
-	dir     string
-	max     int64
-	lock    *os.File // the folder's lock file, held until Close
-	mu      sync.Mutex
+	dir  string
+	max  int64
+	lock *os.File // the folder's lock file, held until Close
+	mu   sync.Mutex
+	// writeMu orders the index writes (saveIndex): each takes its snapshot under mu and writes
+	// it out of mu, so a Get or a Path does not wait for the disk.
+	writeMu sync.Mutex
 	closed  bool // set by Close: nothing more is read or written
 	entries map[string]entry
 	total   int64
@@ -169,6 +177,9 @@ type StreamMeta struct {
 	DurationMS int64 // milliseconds; 0 if unknown (playback callers often supply separately)
 }
 
+// ErrInUse says that another app has the folder's cache open (one cache per folder).
+var ErrInUse = errors.New("in use by another app")
+
 // New creates or opens the cache in dir. maxBytes is the soft limit (entries
 // are evicted on Put commits to stay at or below it). dir is created if needed.
 // Partial, zero-length, and temp files are cleaned; a corrupt index is ignored.
@@ -179,8 +190,13 @@ func New(dir string, maxBytes int64) (*Cache, error) {
 	if maxBytes < 0 {
 		return nil, errors.New("mediacache: maxBytes must be >= 0")
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
+	}
+	// A folder an earlier version made is readable by every local account: what is kept
+	// says what was played. Not a link (its target is someone else's), and best-effort.
+	if fi, err := os.Lstat(dir); err == nil && fi.Mode().Type() == os.ModeDir && fi.Mode().Perm()&0o077 != 0 {
+		_ = os.Chmod(dir, fi.Mode().Perm()&0o700)
 	}
 	// One cache per folder: the lock is held until Close (or the process
 	// ends), so a second process on the same folder runs uncached instead of
@@ -191,7 +207,7 @@ func New(dir string, maxBytes int64) (*Cache, error) {
 	}
 	if err := lockExclusive(lock); err != nil {
 		_ = lock.Close()
-		return nil, fmt.Errorf("mediacache: %s is in use by another cache: %w", dir, err)
+		return nil, fmt.Errorf("mediacache: %s: %w (%w)", dir, ErrInUse, err)
 	}
 	c := &Cache{
 		dir:     dir,
@@ -209,6 +225,8 @@ func New(dir string, maxBytes int64) (*Cache, error) {
 // Put, Adopt and PutMeta refuse and an open Put commits nothing; a stream started with
 // this cache plays uncached.
 func (c *Cache) Close() {
+	c.writeMu.Lock() // a write under way ends first: none after the folder is let go
+	defer c.writeMu.Unlock()
 	c.mu.Lock()
 	if c.dirty {
 		c.saveIndexLocked()
@@ -251,7 +269,7 @@ func (c *Cache) recover() {
 		case temp:
 			_ = os.Remove(filepath.Join(c.dir, name))
 		case name != "index.json":
-			if fi, err := de.Info(); err == nil {
+			if fi, err := de.Info(); err == nil && fi.Mode().IsRegular() { // not a link out of here
 				files[name] = fi
 			}
 		}
@@ -338,8 +356,8 @@ func (c *Cache) loadIndexLocked(files map[string]os.FileInfo) (ents map[string]e
 	for k, ie := range raw.Entries {
 		// Only a data file name is taken: an entry never makes the cache
 		// delete a file that is not its own.
-		_, seq, _, ours := parseFileName(ie.File)
-		if k == "" || !ours {
+		key, seq, _, ours := parseFileName(ie.File)
+		if key != k || !ours {
 			continue
 		}
 		pth := filepath.Join(c.dir, ie.File)
@@ -451,9 +469,10 @@ func (c *Cache) writeWithinLocked(d time.Duration) {
 // of a batch of installs (a pin's fetch).
 func (c *Cache) Flush() {
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.dirty {
-		c.saveIndexLocked()
+	dirty := c.dirty
+	c.mu.Unlock()
+	if dirty {
+		c.saveIndex()
 	}
 }
 
@@ -461,16 +480,18 @@ func (c *Cache) Flush() {
 // writes index.json if anything changed since the last write.
 func (c *Cache) flushRecency() {
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	c.flush = nil
 	if c.closed {
+		c.mu.Unlock()
 		return // a timer that fired as Close ran
 	}
 	if time.Since(c.lastExpire) >= expireEvery {
 		c.expireLocked()
 	}
-	if c.dirty {
-		c.saveIndexLocked()
+	dirty := c.dirty
+	c.mu.Unlock()
+	if dirty {
+		c.saveIndex()
 	}
 }
 
@@ -478,11 +499,12 @@ func (c *Cache) flushRecency() {
 // write or hit is older than d are removed; 0 keeps entries of any age.
 func (c *Cache) SetMaxAge(d time.Duration) {
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	c.maxAge = d
 	c.expireLocked()
-	if c.dirty {
-		c.saveIndexLocked()
+	dirty := c.dirty
+	c.mu.Unlock()
+	if dirty {
+		c.saveIndex()
 	}
 }
 
@@ -527,10 +549,41 @@ func sortedPins(pins []string) []string {
 	return slices.Compact(out)
 }
 
+// saveIndex writes index.json: the snapshot under mu, the write and its fsync out of it (under
+// writeMu, in the order the snapshots were taken). A failed write leaves the index dirty.
+func (c *Cache) saveIndex() {
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
+	c.mu.Lock()
+	if c.closed {
+		c.mu.Unlock()
+		return // the folder may belong to another cache
+	}
+	d := c.snapshotLocked()
+	c.dirty = false
+	c.mu.Unlock()
+	if err := c.writeIndex(d); err != nil {
+		pdlog.Warn("mediacache: index.json not written: %v", err)
+		c.mu.Lock()
+		c.dirty = true
+		c.mu.Unlock()
+	}
+}
+
+// saveIndexLocked writes index.json under mu (Close, which lets the folder go after it).
 func (c *Cache) saveIndexLocked() {
 	if c.closed {
 		return // the folder may belong to another cache
 	}
+	if err := c.writeIndex(c.snapshotLocked()); err != nil {
+		pdlog.Warn("mediacache: index.json not written: %v", err)
+		return
+	}
+	c.dirty = false
+}
+
+// snapshotLocked is the index as the cache holds it now.
+func (c *Cache) snapshotLocked() indexData {
 	d := indexData{
 		Entries: make(map[string]indexEntry, len(c.entries)),
 		NextSeq: c.nextSeq,
@@ -543,11 +596,7 @@ func (c *Cache) saveIndexLocked() {
 	for k, m := range c.metas {
 		d.Metas[k] = m
 	}
-	if err := c.writeIndex(d); err != nil {
-		pdlog.Warn("mediacache: index.json not written: %v", err)
-		return
-	}
-	c.dirty = false
+	return d
 }
 
 // writeIndex writes d as index.json through a synced temp file.
@@ -605,11 +654,17 @@ func (c *Cache) Get(key string) (*os.File, int64, bool) {
 	c.mu.Unlock()
 
 	f, err := openShared(c.dir, filepath.Base(pth), os.O_RDONLY)
+	gone := errors.Is(err, os.ErrNotExist)
 	if err == nil {
 		if fi, serr := f.Stat(); serr != nil || fi.Size() != sz {
 			_ = f.Close()
-			err = errors.New("mediacache: entry file changed size")
+			err, gone = errors.New("mediacache: entry file changed size"), true
 		}
+	}
+	if err != nil && !gone {
+		// The folder briefly unreachable, too many open files, a sharing violation: a miss
+		// this time, and the entry (a pinned offline track too) stays.
+		return nil, 0, false
 	}
 	if err != nil {
 		// raced with delete, vanished or damaged; drop from index
@@ -684,11 +739,15 @@ func (w *putWriter) Close() error {
 	defer w.c.unmarkWriting(w.key)
 
 	name := w.tmp.Name()
-	_ = w.tmp.Close()
+	cerr := w.tmp.Close()
 
 	if w.written == 0 {
 		_ = os.Remove(name)
 		return nil
+	}
+	if cerr != nil { // a write reported late (a full disk): the file may be short
+		_ = os.Remove(name)
+		return cerr
 	}
 
 	if err := w.c.install(w.key, name, w.written, nil, nil); err != nil {
@@ -715,7 +774,10 @@ func (c *Cache) install(key, tmp string, size int64, meta *StreamMeta, pins []st
 	// Because final never names an existing file, this rename can never
 	// overwrite (and thus never fail against) a file a concurrent reader holds
 	// open.
-	final := c.newFilePath(key, size)
+	final, err := c.newFilePath(key, size)
+	if err != nil {
+		return err
+	}
 	if err := os.Rename(tmp, final); err != nil {
 		return err
 	}
@@ -772,7 +834,7 @@ func openShared(dir, name string, flag int) (*os.File, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	return root.OpenFile(name, flag, 0o600)
 }
 
@@ -838,14 +900,15 @@ func (c *Cache) unmarkWriting(key string) {
 }
 
 // evictIfNeeded removes least-recent unpinned entries (by accessSeq) until the
-// unpinned bytes are under the limit. It skips keys that are currently being
-// written and files that cannot be deleted.
-func (c *Cache) evictIfNeeded() {
+// unpinned bytes are under the limit, and reports whether it removed any. It skips keys
+// that are currently being written and files that cannot be deleted (their entries stay,
+// so the index matches the disk).
+func (c *Cache) evictIfNeeded() (evicted bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
 	if c.total-c.pinned <= c.max {
-		return
+		return false
 	}
 	// The evictable entries once, least recent first.
 	victims := make([]string, 0, len(c.entries))
@@ -867,8 +930,10 @@ func (c *Cache) evictIfNeeded() {
 			continue
 		}
 		c.forgetLocked(victim, e)
+		c.dirty, evicted = true, true
 	}
 	// the caller writes the index
+	return evicted
 }
 
 // CheckDir reports whether dir can be chosen as the folder a cache goes in:
@@ -949,14 +1014,15 @@ func removeOldCache(dir string) {
 
 // SetMax sets the limit and applies it at once: the least recent entries are
 // evicted until the cache fits; 0 removes every entry not being written.
+// The index is written only when something was evicted: the limit itself is not in it, and an
+// unchanged one (each pin change sets it again) wrote it for nothing.
 func (c *Cache) SetMax(maxBytes int64) {
 	c.mu.Lock()
 	c.max = maxBytes
 	c.mu.Unlock()
-	c.evictIfNeeded()
-	c.mu.Lock()
-	c.saveIndexLocked()
-	c.mu.Unlock()
+	if c.evictIfNeeded() {
+		c.saveIndex()
+	}
 }
 
 // Stats returns the current number of entries and total bytes stored, pinned
@@ -1005,9 +1071,32 @@ func (c *Cache) SetPins(pins map[string][]string, metas map[string]StreamMeta) {
 		return
 	}
 	c.evictIfNeeded()
+	c.saveIndex()
+}
+
+// SetEntryPins makes pins key's entry's pins, as SetPins does for one entry; the index is
+// written with the next deferred write.
+func (c *Cache) SetEntryPins(key string, pins []string) {
+	want := sortedPins(pins)
 	c.mu.Lock()
-	c.saveIndexLocked()
+	e, ok := c.entries[key]
+	if !ok || slices.Equal(e.pins, want) {
+		c.mu.Unlock()
+		return
+	}
+	if len(e.pins) > 0 {
+		c.pinned -= e.size
+	}
+	if len(want) > 0 {
+		c.pinned += e.size
+	}
+	e.pins = want
+	c.entries[key] = e
+	c.writeWithinLocked(installFlush)
 	c.mu.Unlock()
+	if len(want) == 0 {
+		c.evictIfNeeded()
+	}
 }
 
 // Path returns the file of key's entry, for a reader that opens it by name (a
@@ -1030,7 +1119,7 @@ func (c *Cache) Pinned(key string) bool {
 	return len(c.entries[key].pins) > 0
 }
 
-// copyPinned copies every pinned entry, with its meta and pins, into dst.
+// copyPinned copies every pinned entry dst does not hold yet, with its meta and pins.
 func (c *Cache) copyPinned(dst *Cache) error {
 	type item struct {
 		key  string
@@ -1045,6 +1134,16 @@ func (c *Cache) copyPinned(dst *Cache) error {
 		}
 	}
 	c.mu.Unlock()
+	dst.mu.Lock()
+	n := 0
+	for _, it := range items {
+		if _, have := dst.entries[it.key]; !have {
+			items[n] = it
+			n++
+		}
+	}
+	items = items[:n]
+	dst.mu.Unlock()
 	for _, it := range items {
 		if err := copyEntry(it.e.path, dst, it.key, it.e.size, it.meta, it.e.pins); err != nil {
 			return err
@@ -1063,7 +1162,7 @@ func copyEntry(src string, dst *Cache, key string, size int64, meta StreamMeta, 
 	if err != nil {
 		return err
 	}
-	defer in.Close()
+	defer func() { _ = in.Close() }()
 	out, err := dst.NewTemp()
 	if err != nil {
 		return err
@@ -1105,9 +1204,7 @@ func (c *Cache) ClearUnpinned() error {
 	for _, p := range paths {
 		_ = os.Remove(p)
 	}
-	c.mu.Lock()
-	c.saveIndexLocked()
-	c.mu.Unlock()
+	c.saveIndex()
 	return nil
 }
 
@@ -1138,9 +1235,7 @@ func (c *Cache) Clear() error {
 	}
 	_ = os.Remove(filepath.Join(c.dir, "index.json"))
 
-	c.mu.Lock()
-	c.saveIndexLocked()
-	c.mu.Unlock()
+	c.saveIndex()
 	return nil
 }
 
@@ -1159,8 +1254,9 @@ func (c *Cache) PutMeta(key string, m StreamMeta) error {
 		c.metas = make(map[string]StreamMeta)
 	}
 	c.metas[key] = m
-	c.saveIndexLocked()
+	c.dirty = true
 	c.mu.Unlock()
+	c.saveIndex()
 	return nil
 }
 

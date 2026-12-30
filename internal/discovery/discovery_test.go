@@ -110,6 +110,7 @@ func TestResponderRepliesToProbeOnly(t *testing.T) {
 }
 
 func TestDiscoverDeduplicates(t *testing.T) {
+	useFreePort(t)
 	r, err := Advertise(func() Info {
 		return Info{Name: "Dedup Device", Client: "tui", Version: "1.2.3"}
 	}, 7654)
@@ -123,18 +124,19 @@ func TestDiscoverDeduplicates(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	seenAddr := make(map[string]bool)
+	n := 0
 	for _, d := range devs {
 		if d.Name == "Dedup Device" {
-			if seenAddr[d.Addr] {
-				t.Errorf("duplicate device address found for Dedup Device: %s", d.Addr)
-			}
-			seenAddr[d.Addr] = true
+			n++
 		}
+	}
+	if n != 1 {
+		t.Fatalf("Dedup Device found %d times, want once: %+v", n, devs)
 	}
 }
 
 func TestDiscoverStaticPeer(t *testing.T) {
+	useFreePort(t)
 	r, err := Advertise(func() Info {
 		return Info{Name: "Static Peer Device", Client: "tui", Version: "1.2.3"}
 	}, 7659)
@@ -183,11 +185,11 @@ func TestIPsChanged(t *testing.T) {
 }
 
 func TestRebindFailureRetried(t *testing.T) {
-	origInterval := supervisorInterval
+	origRetry := supervisorRetry
 	origGetIPs := getLocalIPsList
-	supervisorInterval = 10 * time.Millisecond
+	supervisorRetry = 10 * time.Millisecond
 	defer func() {
-		supervisorInterval = origInterval
+		supervisorRetry = origRetry
 		getLocalIPsList = origGetIPs
 	}()
 
@@ -219,6 +221,7 @@ func TestRebindFailureRetried(t *testing.T) {
 	getIPsMutex.Lock()
 	ips = []string{"127.0.0.1", "192.168.1.100"}
 	getIPsMutex.Unlock()
+	AddressesChanged() // what the system's notice does; the rebind fails and is retried
 
 	time.Sleep(50 * time.Millisecond)
 
@@ -275,7 +278,7 @@ func TestRetryableReadErrors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer peer.Close()
+	defer func() { _ = peer.Close() }()
 	if _, err := peer.Write(make([]byte, 2048)); err != nil {
 		t.Fatal(err)
 	}
@@ -283,7 +286,7 @@ func TestRetryableReadErrors(t *testing.T) {
 	if _, _, err := conn.ReadFromUDP(make([]byte, 16)); err != nil && !retryableRead(err) {
 		t.Fatalf("oversized datagram: %v is not retryable", err)
 	}
-	conn.Close()
+	_ = conn.Close()
 	if _, _, err := conn.ReadFromUDP(make([]byte, 16)); err == nil || retryableRead(err) {
 		t.Fatalf("closed socket: %v, want a final error", err)
 	}

@@ -5,7 +5,7 @@ Apple **Developer ID** identity — the "Purple Disc can't be opened because App
 cannot check it for malicious software" / "is damaged" dialogs. This is the
 one-time setup that makes the `.app` open with no prompt and no quarantine.
 
-The release workflow (`.github/workflows/release.yml`, `macos-app` job) already
+`.github/workflows/build-macos.yml`, which the release runs, already
 does the signing, notarization and stapling. It only activates when the secrets
 below are present, so nothing here changes the build for forks or PRs — a
 secret-less run still produces the same unsigned zip as before.
@@ -39,7 +39,7 @@ An API key is cleaner than an Apple-ID + app-specific-password in CI.
 ## GitHub repository secrets
 
 Settings → Secrets and variables → Actions → **New repository secret**. Add all
-six (the `macos-app` job checks for `MACOS_CERTIFICATE_P12` + `APPLE_API_KEY_P8`
+six (the workflow checks for `MACOS_CERTIFICATE_P12` + `APPLE_API_KEY_P8`
 to decide whether to sign):
 
 | Secret | Value |
@@ -52,8 +52,9 @@ to decide whether to sign):
 | `APPLE_API_KEY_P8` | base64 of the key: `base64 -i AuthKey_XXXXXXXXXX.p8 \| pbcopy` |
 
 Both files are base64-encoded so the multi-line PEM/binary survives the secret
-store intact. Nothing else is required — cut the next tag and the release `.app`
-is signed, notarized and stapled automatically.
+store intact. Then run *build macOS app* once by hand with **force**: an app that did not change
+is taken from an earlier build, which was not signed yet. After that every build is signed,
+notarized and stapled automatically.
 
 ## Verifying a release
 

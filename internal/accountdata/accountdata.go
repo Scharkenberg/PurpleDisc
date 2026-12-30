@@ -24,12 +24,15 @@ import (
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/config"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/deezer"
 	pdlog "github.com/Scharkenberg/PurpleDisc/v4/internal/log"
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/scrobble"
 )
 
 // MaxQueries is how many queries an account keeps; MaxQueryLen is the longest kept, in runes.
 const (
 	MaxQueries  = 20
 	MaxQueryLen = 200
+	// MaxScrobbles is how many plays wait for ListenBrainz.
+	MaxScrobbles = 500
 )
 
 // Query is one search query.
@@ -40,14 +43,8 @@ type Query struct {
 type data struct {
 	Stations []deezer.Station `json:"stations"`
 	Queries  []Query          `json:"queries"`
-}
-
-// copyOf is d with lists of its own, so a caller cannot change the cached copy.
-func (d data) copyOf() data {
-	return data{
-		Stations: append([]deezer.Station(nil), d.Stations...),
-		Queries:  append([]Query(nil), d.Queries...),
-	}
+	// Scrobbles are the plays ListenBrainz has not taken yet, oldest first.
+	Scrobbles []scrobble.Track `json:"listens,omitempty"`
 }
 
 // cached is an account file's data as last read, with the file's time and size then.
@@ -92,8 +89,14 @@ func current(uid string) data {
 	if c != nil && (serr != nil) == !c.ok && (serr != nil || fi.ModTime().Equal(c.mod) && fi.Size() == c.size) {
 		return c.d
 	}
-	c = &cached{d: read(uid, p)}
-	if fi, err := os.Stat(p); err == nil {
+	d, rerr := read(uid, p)
+	if rerr != nil {
+		return d // a file briefly locked or unreachable: not cached, read again next time
+	}
+	// The stat taken before the read: a file replaced during it differs next time and is
+	// read again, never cached as the old contents under the new time.
+	c = &cached{d: d}
+	if serr == nil {
 		c.mod, c.size, c.ok = fi.ModTime(), fi.Size(), true
 	}
 	cache[p] = c
@@ -103,9 +106,14 @@ func current(uid string) data {
 // read reads uid's file at p. A file that does not parse is renamed aside with the time
 // (".bad-20261201T101500") and reads as none. The lists the apps kept in separate files
 // before are read when the account has no file yet.
-func read(uid, p string) data {
+func read(uid, p string) (data, error) {
 	var d data
 	b, err := os.ReadFile(p)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		// Locked by a scanner, a drive gone: not "no file", which a change would write over.
+		pdlog.Warn("account data: %v", err)
+		return data{}, err
+	}
 	if err == nil {
 		if jerr := json.Unmarshal(b, &d); jerr != nil {
 			aside := p + ".bad-" + time.Now().Format("20060102T150405")
@@ -114,15 +122,15 @@ func read(uid, p string) data {
 			} else {
 				pdlog.Warn("account data: %s could not be read (%v) nor set aside: %v", p, jerr, rerr)
 			}
-			return data{}
+			return data{}, nil
 		}
-		return d
+		return d, nil
 	}
 	if base, err := baseFn(); err == nil {
 		readOld(filepath.Join(base, "stations", safe(uid)+".json"), &d.Stations)
 		readOld(filepath.Join(base, "search-queries", safe(uid)+".json"), &d.Queries)
 	}
-	return d
+	return d, nil
 }
 
 func readOld(p string, v any) {
@@ -152,7 +160,10 @@ func change(uid string, edit func(*data) bool) error {
 	}
 	defer unlock()
 	delete(cache, p) // read what is on disk now, another app's change included
-	d := current(uid).copyOf()
+	d, err := read(uid, p)
+	if err != nil {
+		return err // never an edit of "nothing" written over a file that could not be read
+	}
 	if !edit(&d) {
 		return nil
 	}
@@ -167,32 +178,8 @@ func change(uid string, edit func(*data) bool) error {
 	return nil
 }
 
-// lockStale is how old a lock file is when its app is taken to have died holding it.
-const lockStale = 10 * time.Second
-
-// lockFile creates p exclusively, waiting while another app holds it; the returned function
-// removes it.
-func lockFile(p string) (func(), error) {
-	deadline := time.Now().Add(2 * lockStale)
-	for {
-		f, err := os.OpenFile(p, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-		if err == nil {
-			_ = f.Close()
-			return func() { _ = os.Remove(p) }, nil
-		}
-		if !errors.Is(err, fs.ErrExist) && !errors.Is(err, fs.ErrPermission) {
-			return nil, err
-		}
-		if fi, serr := os.Stat(p); serr == nil && time.Since(fi.ModTime()) > lockStale {
-			_ = os.Remove(p)
-			continue
-		}
-		if time.Now().After(deadline) {
-			return nil, errors.New("account data: another app holds " + filepath.Base(p))
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-}
+// lockFile is config.LockFile: one edit of a shared file at a time across the apps.
+var lockFile = config.LockFile
 
 // write writes d whole through a temporary file and a rename; the rename is tried again while
 // another app has the file open for a moment (Windows refuses a rename over an open file).
@@ -337,4 +324,25 @@ func withoutQuery(list []Query, k string) []Query {
 		}
 	}
 	return out
+}
+
+// ---- scrobbles waiting ----
+
+// Scrobbles is the plays waiting for ListenBrainz, oldest first.
+func Scrobbles(uid string) []scrobble.Track {
+	mu.Lock()
+	defer mu.Unlock()
+	return append([]scrobble.Track(nil), current(uid).Scrobbles...)
+}
+
+// SetScrobbles makes ts, at most its newest MaxScrobbles, the plays waiting for ListenBrainz.
+func SetScrobbles(uid string, ts []scrobble.Track) error {
+	ts = ts[max(0, len(ts)-MaxScrobbles):]
+	return change(uid, func(d *data) bool {
+		if len(ts) == 0 && len(d.Scrobbles) == 0 {
+			return false
+		}
+		d.Scrobbles = ts
+		return true
+	})
 }

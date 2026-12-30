@@ -1,0 +1,15 @@
+name: build Android TV app
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  tv:
+    uses: ./.github/workflows/android-apk.yml
+    with:
+      flavor: tv
+    secrets: inherit

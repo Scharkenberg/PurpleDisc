@@ -1,6 +1,6 @@
 package dev.scharkenberg.purpledisc.ui.screens
 
-import dev.scharkenberg.purpledisc.ui.components.GradientButton
+import dev.scharkenberg.purpledisc.ui.components.AppButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -29,7 +29,7 @@ import dev.scharkenberg.purpledisc.ui.theme.Space
  * credentials so a recovered connection lands the user straight back in the app.
  */
 @Composable
-fun NoInternetScreen(busy: Boolean, onRetry: () -> Unit) {
+fun NoInternetScreen(busy: Boolean, onRetry: () -> Unit, message: String? = null) {
     Column(
         Modifier.fillMaxSize().padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -43,11 +43,12 @@ fun NoInternetScreen(busy: Boolean, onRetry: () -> Unit) {
         )
         Spacer(Modifier.height(Space.l))
         Text(
-            stringResource(R.string.no_internet_title),
+            message ?: stringResource(R.string.no_internet_title),
             style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(Space.s))
-        Text(
+        if (message == null) Text(
             stringResource(R.string.no_internet_body),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -57,7 +58,7 @@ fun NoInternetScreen(busy: Boolean, onRetry: () -> Unit) {
         if (busy) {
             CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
         } else {
-            GradientButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
+            AppButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
         }
     }
 }

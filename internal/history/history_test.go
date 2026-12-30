@@ -109,10 +109,11 @@ func TestTopTracksAndArtists(t *testing.T) {
 	}
 	since := time.Unix(now-1000, 0)
 
-	tracks, err := s.TopTracks(since, 10)
+	st, err := s.Stats(since)
 	if err != nil {
-		t.Fatalf("TopTracks: %v", err)
+		t.Fatalf("Stats: %v", err)
 	}
+	tracks := st.Tracks
 	if len(tracks) != 3 {
 		t.Fatalf("TopTracks = %+v, want 3", tracks)
 	}
@@ -124,10 +125,7 @@ func TestTopTracksAndArtists(t *testing.T) {
 		t.Errorf("order = %v %v", tracks[1].TrackID, tracks[2].TrackID)
 	}
 
-	artists, err := s.TopArtists(since, 10)
-	if err != nil {
-		t.Fatalf("TopArtists: %v", err)
-	}
+	artists := st.Artists
 	if len(artists) != 2 {
 		t.Fatalf("TopArtists = %+v, want 2", artists)
 	}
@@ -135,18 +133,12 @@ func TestTopTracksAndArtists(t *testing.T) {
 		t.Errorf("top artist = %+v, want Ann 3 plays 500s", artists[0])
 	}
 
-	total, err := s.TotalListenedSec(since)
-	if err != nil || total != 1500 {
-		t.Errorf("TotalListenedSec(since) = %d err %v, want 1500", total, err)
+	if st.Seconds != 1500 {
+		t.Errorf("Stats(since).Seconds = %d, want 1500", st.Seconds)
 	}
-	all, err := s.TotalListenedSec(time.Time{})
-	if err != nil || all != 2499 {
-		t.Errorf("TotalListenedSec(zero) = %d err %v, want 2499", all, err)
-	}
-
-	top1, _ := s.TopTracks(since, 1)
-	if len(top1) != 1 {
-		t.Errorf("TopTracks(n=1) = %+v", top1)
+	all, err := s.Stats(time.Time{})
+	if err != nil || all.Seconds != 2499 {
+		t.Errorf("Stats(zero).Seconds = %d err %v, want 2499", all.Seconds, err)
 	}
 }
 
@@ -254,10 +246,11 @@ func TestKindRoundTripsAndExcludesEpisodesFromMusicStats(t *testing.T) {
 	}
 
 	// Music stats exclude the episode entirely.
-	tracks, err := s2.TopTracks(time.Time{}, 10)
+	st, err := s2.Stats(time.Time{})
 	if err != nil {
-		t.Fatalf("TopTracks: %v", err)
+		t.Fatalf("Stats: %v", err)
 	}
+	tracks := st.Tracks
 	for _, ts := range tracks {
 		if ts.TrackID == "e1" {
 			t.Fatalf("episode leaked into TopTracks: %+v", tracks)
@@ -266,19 +259,14 @@ func TestKindRoundTripsAndExcludesEpisodesFromMusicStats(t *testing.T) {
 	if len(tracks) != 2 { // the song + the legacy song
 		t.Fatalf("TopTracks = %+v, want 2 songs", tracks)
 	}
-	artists, err := s2.TopArtists(time.Time{}, 10)
-	if err != nil {
-		t.Fatalf("TopArtists: %v", err)
-	}
-	for _, a := range artists {
+	for _, a := range st.Artists {
 		if a.Artist == "The Show" {
-			t.Fatalf("episode's show leaked into TopArtists: %+v", artists)
+			t.Fatalf("episode's show leaked into TopArtists: %+v", st.Artists)
 		}
 	}
 	// But total listening time still counts the episode's 900s.
-	total, err := s2.TotalListenedSec(time.Time{})
-	if err != nil || total != 100+900+50 {
-		t.Fatalf("TotalListenedSec = %d err %v, want %d (all media)", total, err, 100+900+50)
+	if st.Seconds != 100+900+50 {
+		t.Fatalf("Stats.Seconds = %d, want %d (all media)", st.Seconds, 100+900+50)
 	}
 }
 
@@ -417,9 +405,7 @@ func TestConcurrentWriterAndReaders(t *testing.T) {
 				default:
 				}
 				_, _ = s.Recent(5)
-				_, _ = s.TopTracks(time.Time{}, 3)
-				_, _ = s.TopArtists(time.Time{}, 3)
-				_, _ = s.TotalListenedSec(time.Time{})
+				_, _ = s.Stats(time.Time{})
 			}
 		}()
 	}
@@ -478,5 +464,95 @@ func TestRecordAfterTornLine(t *testing.T) {
 	}
 	if len(got) != 2 || got[0].TrackID != "3" {
 		t.Fatalf("got %+v, want 3 then 1", got)
+	}
+}
+
+// A fixed history gives the expected numbers: stations and episodes count toward the time
+// only; weekday (Monday first) and hour by the local start time; albums by name and artist.
+func TestStatsFixedHistory(t *testing.T) {
+	s := testStore(t)
+	mon10 := time.Date(2026, 11, 30, 10, 15, 0, 0, time.Local).Unix() // a Monday
+	sun23 := time.Date(2026, 12, 6, 23, 5, 0, 0, time.Local).Unix()   // a Sunday
+	for _, e := range []Entry{
+		{TrackID: "1", Title: "A", Artist: "X", Album: "Al", AlbumID: "9", StartedAt: mon10, DurationPlayedSec: 100},
+		{TrackID: "1", Title: "A", Artist: "X", Album: "Al", AlbumID: "9", StartedAt: mon10 + 200, DurationPlayedSec: 100},
+		{TrackID: "2", Title: "B", Artist: "Y", Album: "Bl", StartedAt: sun23, DurationPlayedSec: 50},
+		{TrackID: "e", Title: "Ep", Artist: "Show", Kind: KindEpisode, StartedAt: sun23, DurationPlayedSec: 600},
+		{TrackID: "s", Title: "Station", Kind: KindLive, StartedAt: sun23, DurationPlayedSec: 400},
+	} {
+		if err := s.Record(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	st, err := s.Stats(time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Seconds != 1250 {
+		t.Errorf("seconds %d, want 1250", st.Seconds)
+	}
+	if len(st.Tracks) != 2 || st.Tracks[0].TrackID != "1" || st.Tracks[0].Plays != 2 || st.Tracks[0].AlbumID != "9" {
+		t.Errorf("tracks %+v", st.Tracks)
+	}
+	if len(st.Artists) != 2 || st.Artists[0].Artist != "X" || st.Artists[0].TotalSec != 200 {
+		t.Errorf("artists %+v", st.Artists)
+	}
+	if len(st.Albums) != 2 || st.Albums[0].Album != "Al" || st.Albums[0].AlbumID != "9" || st.Albums[1].Album != "Bl" {
+		t.Errorf("albums %+v", st.Albums)
+	}
+	if st.Weekdays != [7]int{2, 0, 0, 0, 0, 0, 1} || st.Hours[10] != 2 || st.Hours[23] != 1 {
+		t.Errorf("weekdays %v, hours 10 %d, 23 %d", st.Weekdays, st.Hours[10], st.Hours[23])
+	}
+	if since, _ := s.Stats(time.Unix(sun23, 0)); since.Seconds != 1050 || len(since.Tracks) != 1 {
+		t.Errorf("since Sunday: %d s, %d tracks; want 1050, 1", since.Seconds, len(since.Tracks))
+	}
+	// The tops stop at 20 tracks.
+	for i := range 25 {
+		if err := s.Record(entry(fmt.Sprint("t", i), "T", fmt.Sprint("A", i), sun23, 1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if st, _ := s.Stats(time.Time{}); len(st.Tracks) != 20 || len(st.Artists) != 20 || len(st.Albums) != 2 {
+		t.Errorf("tops %d tracks %d artists %d albums, want 20, 20, 2", len(st.Tracks), len(st.Artists), len(st.Albums))
+	}
+}
+
+// One pass over a full history (50,000 lines).
+func BenchmarkStats50k(b *testing.B) {
+	s := New(filepath.Join(b.TempDir(), "history.jsonl"))
+	var sb strings.Builder
+	for i := range 50000 {
+		fmt.Fprintf(&sb, `{"trackId":"%d","title":"Song %d","artist":"Artist %d","album":"Album %d","startedAt":%d,"durationPlayedSec":180,"cover":"cover/%032d"}`+"\n",
+			i%3000, i%3000, i%400, i%600, 1764000000+int64(i)*600, i%600)
+	}
+	if err := os.WriteFile(s.Path(), []byte(sb.String()), 0o600); err != nil {
+		b.Fatal(err)
+	}
+	b.ResetTimer()
+	for b.Loop() {
+		if _, err := s.Stats(time.Time{}); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+// Recent's first read of a full history (50,000 lines).
+func BenchmarkRecentCold50k(b *testing.B) {
+	s := New(filepath.Join(b.TempDir(), "history.jsonl"))
+	var sb strings.Builder
+	for i := range 50000 {
+		fmt.Fprintf(&sb, `{"trackId":"%d","title":"Song %d","artist":"Artist %d","album":"Album %d","startedAt":%d,"durationPlayedSec":180,"cover":"cover/%032d"}`+"\n",
+			i%3000, i%3000, i%400, i%600, 1764000000+int64(i)*600, i%600)
+	}
+	if err := os.WriteFile(s.Path(), []byte(sb.String()), 0o600); err != nil {
+		b.Fatal(err)
+	}
+	for b.Loop() {
+		s.mu.Lock()
+		s.loaded = false
+		s.mu.Unlock()
+		if es, err := s.Recent(50); err != nil || len(es) != 50 || es[0].TrackID != "2999" && es[0].TrackID != fmt.Sprint(49999%3000) {
+			b.Fatal(err, len(es))
+		}
 	}
 }

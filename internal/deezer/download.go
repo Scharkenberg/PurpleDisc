@@ -222,7 +222,8 @@ func (r Resume) Run(ctx context.Context) (consumed, total int64, err error) {
 			return consumed, total, context.Cause(ctx)
 		}
 		startOff := consumed
-		resp, oerr := OpenStream(ctx, url, consumed, validator)
+		var trace connTrace
+		resp, oerr := OpenStream(trace.with(ctx), url, consumed, validator)
 		if oerr != nil {
 			if ctx.Err() != nil {
 				return consumed, total, context.Cause(ctx)
@@ -308,7 +309,9 @@ func (r Resume) Run(ctx context.Context) (consumed, total int64, err error) {
 		// with an error: a dropped connection, resumed below (the transport only bounds
 		// setup and headers).
 		stall := time.AfterFunc(StallTimeout, func() { resp.Body.Close() })
-		completed, rerr := r.Pump(StallReader{resp.Body, stall, StallTimeout}, buf, &consumed, skip)
+		body, lowWaterOff := newLowWaterBody(StallReader{resp.Body, stall, StallTimeout}, trace.conn(), resp.ContentLength)
+		completed, rerr := r.Pump(body, buf, &consumed, skip)
+		lowWaterOff()
 		stall.Stop()
 		resp.Body.Close()
 		// A body that ends under the declared length is a dropped connection.
@@ -505,7 +508,7 @@ func (c *Client) SaveTrack(ctx context.Context, trackID, dir string) (string, er
 	if !c.Account().Premium {
 		return "", ErrPremiumRequired
 	}
-	plan, err := c.PrepareStream(trackID)
+	plan, err := c.PrepareStreamAtCtx(ctx, trackID, c.Quality()) // a cancel stops the resolve too
 	if err != nil {
 		return "", err
 	}
@@ -520,7 +523,7 @@ func (c *Client) SaveTrack(ctx context.Context, trackID, dir string) (string, er
 func (c *Client) saveTrack(ctx context.Context, t Track, dir string, plan *StreamPlan, fetch ArtworkFetcher) (string, error) {
 	if plan == nil {
 		var err error
-		plan, err = c.PrepareStream(t.ID)
+		plan, err = c.PrepareStreamAtCtx(ctx, t.ID, c.Quality())
 		if err != nil {
 			return "", err
 		}
@@ -543,13 +546,15 @@ func (c *Client) saveTrack(ctx context.Context, t Track, dir string, plan *Strea
 
 	// Write to a unique temp file (os.CreateTemp, O_EXCL) in the target dir, so concurrent
 	// downloads of one track never share a .part and the final rename is atomic. On error
-	// only this temp file is removed.
+	// only this temp file is removed. It keeps the audio's extension ("name.part-123.mp3"):
+	// Android lets an app create in Music/ only files whose extension is audio, and refused
+	// "name-123.part" (measured on Android 17), so a download to the shared Music folder failed.
 	targetDir := dir
 	if targetDir == "" {
 		targetDir = "."
 	}
 	stem := strings.TrimSuffix(name, "."+ext)
-	pattern := stem + "-*.part"
+	pattern := stem + ".part-*." + ext
 	var f *os.File
 	var err error
 	if testCreateTemp != nil {
@@ -561,6 +566,22 @@ func (c *Client) saveTrack(ctx context.Context, t Track, dir string, plan *Strea
 		return "", err
 	}
 	tmp := f.Name()
+	// The cover comes beside the audio, not after it.
+	au := upgradeArtworkURL(t.ArtworkURL)
+	if fetch == nil {
+		fetch = defaultArtworkFetcher
+	}
+	type cover struct {
+		b   []byte
+		err error
+	}
+	art := make(chan cover, 1)
+	if au != "" {
+		go func() {
+			b, err := fetch(ctx, au)
+			art <- cover{b, err}
+		}()
+	}
 	_, _, derr := downloadToWriter(ctx, plan, f)
 	if derr != nil {
 		_ = f.Close()
@@ -574,8 +595,8 @@ func (c *Client) saveTrack(ctx context.Context, t Track, dir string, plan *Strea
 
 	// Tag the temp file before it gets its final name; a tag failure never fails the
 	// download.
-	au := upgradeArtworkURL(t.ArtworkURL)
-	if tagErr := tagFile(ctx, tmp, ext, t, au, t.TrackNumber, t.Year, fetch); tagErr != nil {
+	fetched := func(context.Context, string) ([]byte, error) { c := <-art; return c.b, c.err }
+	if tagErr := tagFile(ctx, tmp, ext, t, au, t.TrackNumber, t.Year, fetched); tagErr != nil {
 		pdlog.Warn("download: tagging %s failed (non-fatal, file left as raw audio): %v", path, tagErr)
 	}
 	if err := os.Rename(tmp, path); err != nil {
@@ -737,7 +758,7 @@ func (c *Client) saveBatch(ctx context.Context, tracks []Track, dir string, opts
 
 	getPlan := opts.planResolver
 	if getPlan == nil {
-		getPlan = c.PrepareStream
+		getPlan = func(id string) (*StreamPlan, error) { return c.PrepareStreamAtCtx(ctx, id, c.Quality()) }
 	}
 
 	conc := opts.Concurrency

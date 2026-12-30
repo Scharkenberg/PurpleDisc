@@ -12,6 +12,23 @@ struct ChartsView: View {
             VStack(spacing: 0) {
                 HeroHeader()
 
+                if !app.chartGenres.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(app.chartGenres) { g in
+                                Button(g.id == "0" ? L("All genres") : g.name) { app.loadCharts(genre: g.id) }
+                                    .buttonStyle(.plain)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .background(g.id == app.chartGenre ? DZ.accent.opacity(0.25) : Color.secondary.opacity(0.12),
+                                                in: Capsule())
+                            }
+                        }
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 8)
+                    }
+                }
+
                 if !app.tracks.isEmpty {
                     TrackTable(tracks: app.tracks)
                 }
@@ -56,7 +73,7 @@ struct ChartsView: View {
     }
 
     private func railHeader(_ t: String) -> some View {
-        Text(t).font(.inter(size: 20, weight: .bold)).foregroundStyle(DZ.textPri)
+        Text(t).font(.sectionTitle).foregroundStyle(DZ.textPri)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 24).padding(.top, 22).padding(.bottom, 8)
     }

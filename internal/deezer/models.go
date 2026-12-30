@@ -1,6 +1,9 @@
 package deezer
 
-import "strings"
+import (
+	"sort"
+	"strings"
+)
 
 // Artist is a track/album credit.
 type Artist struct {
@@ -24,6 +27,14 @@ type Track struct {
 	// Live marks a radio station as a queue row: ID is the station's, Name its name,
 	// ArtworkURL its logo.
 	Live bool
+	// Episode marks a podcast episode (Episode.AsTrack): it plays from its own stream.
+	Episode bool
+	// CtxType and CtxID are the list a queue row was played from (its listen context:
+	// "playlist_page" and the playlist's id, ...); "" keeps the last one set.
+	CtxType, CtxID string
+	// AddedAt is when the track was liked or added to the playlist (unix s, gw DATE_FAVORITE
+	// or DATE_ADD), 0 when the list does not say.
+	AddedAt int64
 
 	// TrackNumber is the 1-based position in the album (track_position), 0 when unknown;
 	// the tagger then skips TRCK / TRACKNUMBER.
@@ -35,9 +46,15 @@ type Track struct {
 }
 
 // ArtistLine joins artist names: "Artist A, Artist B".
-func (t Track) ArtistLine() string {
-	names := make([]string, len(t.Artists))
-	for i, a := range t.Artists {
+func (t Track) ArtistLine() string { return ArtistNames(t.Artists) }
+
+// ArtistNames joins the artists' names as every list shows them: "Artist A, Artist B".
+func ArtistNames(as []Artist) string {
+	if len(as) == 1 {
+		return as[0].Name
+	}
+	names := make([]string, len(as))
+	for i, a := range as {
 		names[i] = a.Name
 	}
 	return strings.Join(names, ", ")
@@ -76,16 +93,27 @@ type LyricLine struct {
 	TimeMS     int64
 	Text       string
 	Translated string // the line in the account's language, "" when Deezer has none
+	Latin      string // the line spelled in Latin letters, "" when it is in them already
 }
 
 // Lyrics holds a track's plain text plus, when available, time-synced lines.
 type Lyrics struct {
 	Plain  string
 	Synced []LyricLine
+	Source string // where they come from: "" Deezer, "lrclib"
+	// PlainLatin is each line of Plain (split at "\n") spelled in Latin letters, "" for a
+	// line in them already; nil when no line needs it.
+	PlainLatin []string
 }
 
 // IsSynced reports whether time-synced lyrics are present.
 func (l Lyrics) IsSynced() bool { return len(l.Synced) > 0 }
+
+// Active is the index of the synced line sung at posMS: the last one started, -1 before the
+// first (and for plain lyrics).
+func (l Lyrics) Active(posMS int64) int {
+	return sort.Search(len(l.Synced), func(i int) bool { return l.Synced[i].TimeMS > posMS }) - 1
+}
 
 // Chart is the global/genre top lists from the public REST /chart endpoint.
 type Chart struct {
@@ -125,6 +153,7 @@ func (e Episode) AsTrack() Track {
 		Artists:    []Artist{{Name: e.PodcastName}},
 		AlbumName:  e.PodcastName,
 		ArtworkURL: e.ArtworkURL,
+		Episode:    true,
 	}
 }
 

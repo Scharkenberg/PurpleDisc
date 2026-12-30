@@ -23,13 +23,13 @@ struct AddToPlaylistSheet: View {
             Artwork(url: app.addTarget?.artworkUrl ?? "", size: 40, radius: 5)
             VStack(alignment: .leading, spacing: 2) {
                 Text(L("Add to playlist"))
-                    .font(.inter(size: 16, weight: .bold)).foregroundStyle(DZ.textPri)
+                    .font(.sectionTitle).foregroundStyle(DZ.textPri)
                 Text(app.addTarget?.name ?? "")
                     .font(.inter(size: 12)).foregroundStyle(DZ.textSec).lineLimit(1)
             }
             Spacer()
             Button(L("Cancel")) { app.showAddToPlaylist = false }
-                .buttonStyle(.glass).tint(DZ.accent)
+                .glassButton().tint(DZ.accent)
         }
         .padding(16)
     }
@@ -54,7 +54,7 @@ struct AddToPlaylistSheet: View {
                                 .textFieldStyle(.roundedBorder)
                                 .onSubmit(commitCreate)
                             Button(L("Create"), action: commitCreate)
-                                .buttonStyle(.glassProminent).tint(DZ.accent)
+                                .glassButton(prominent: true).tint(DZ.accent)
                                 .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
                         }
                         .listRowBackground(Color.clear)

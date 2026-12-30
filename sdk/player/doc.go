@@ -1,13 +1,14 @@
 // Package player provides in-process Deezer audio playback via [Player].
 //
-// The audio backend is chosen at build time:
-//   - default: miniaudio via [github.com/gen2brain/malgo] (adds output-device
-//     selection, works on macOS, Linux and Windows)
-//   - build tag "otosink": [github.com/ebitengine/oto/v3] (used for the
-//     macOS GUI where malgo's CoreAudio callback is unreliable in a c-archive)
+// The audio output follows the target OS:
+//   - Linux and Windows: miniaudio via [github.com/gen2brain/malgo], with
+//     output-device selection
+//   - macOS: [github.com/ebitengine/oto/v3] (AudioToolbox), since malgo's
+//     CoreAudio callback plays choppy there; it plays on the system's output
 //
-// Both backends require cgo. If you only need API access, search, or
-// download/decrypt without local playback, skip this package and use
+// The decoders (minimp3, dr_flac, FAAD2) are C, so the package needs cgo on every
+// OS: built with CGO_ENABLED=0 it does not compile. If you only need API access,
+// search, or download/decrypt without local playback, skip this package and use
 // [sdk/deezer] alone.
 //
 // # Basic playback

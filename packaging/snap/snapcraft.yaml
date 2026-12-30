@@ -65,10 +65,10 @@ parts:
       set -eux
       case "$CRAFT_ARCH_BUILD_FOR" in
         amd64)
-          GO_SHA256=7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840
+          GO_SHA256=174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91
           ;;
         arm64)
-          GO_SHA256=3392582988a273a87ab5043ee1b2c9c17a2c3c00580bf9326c47a2e0aaaeac92
+          GO_SHA256=6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb
           ;;
         *)
           echo "unsupported Snap build architecture: $CRAFT_ARCH_BUILD_FOR" >&2
@@ -77,7 +77,7 @@ parts:
       esac
       mkdir -p "$CRAFT_PART_SRC"
       curl --fail --location --retry 3 \
-        "https://go.dev/dl/go1.27.4.linux-${CRAFT_ARCH_BUILD_FOR}.tar.gz" \
+        "https://go.dev/dl/go1.27.5.linux-${CRAFT_ARCH_BUILD_FOR}.tar.gz" \
         --output "$CRAFT_PART_SRC/go.tar.gz"
       echo "$GO_SHA256  $CRAFT_PART_SRC/go.tar.gz" | sha256sum --check --strict
     override-build: |
@@ -117,7 +117,7 @@ parts:
       set -eux
       cd "$CRAFT_PART_SRC"
       export PATH="$CRAFT_STAGE/go/bin:$PATH"
-      test "$(go env GOVERSION)" = go1.27.4
+      test "$(go env GOVERSION)" = go1.27.5
 
       mkdir -p gui/gnome/lib
       CGO_ENABLED=1 go build \

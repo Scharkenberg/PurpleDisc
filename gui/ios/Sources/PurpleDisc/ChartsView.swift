@@ -4,9 +4,33 @@ struct ChartsView: View {
     @State private var charts: ChartsResponse?
     @State private var isLoading = true
     @State private var errorText: String?
+    @State private var genres: [Genre] = []
+    @State private var genre = "0"
 
     var body: some View {
         ScrollView {
+            if genres.count > 1 {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(genres) { g in
+                            Button {
+                                genre = g.id
+                            } label: {
+                                Text(g.id == "0" ? String(localized: "All genres") : g.name)
+                                    .font(.inter(.subheadline))
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 7)
+                                    .background(g.id == genre ? Color.accentColor.opacity(0.25) : Color.secondary.opacity(0.12),
+                                                in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(g.id == genre ? .isSelected : [])
+                        }
+                    }
+                    .padding(.horizontal)
+                }
+                .padding(.top, 8)
+            }
             if isLoading {
                 ProgressView().padding(.top, 60)
             } else if let error = errorText {
@@ -46,16 +70,22 @@ struct ChartsView: View {
             }
         }
         .navigationTitle("Charts")
-        .task { await load() }
+        // A chip read replaces the last one's: a slow earlier genre never shows under the chip chosen.
+        .task(id: genre) { await load() }
         .refreshable { await load() }
     }
 
     private func load() async {
+        let g = genre
         isLoading = charts == nil
         do {
-            charts = try await Engine.charts()
+            let c = try await Engine.charts(genre: g)
+            guard !Task.isCancelled, g == genre else { return }
+            charts = c
+            if genres.isEmpty { genres = await Engine.genres() }
             errorText = nil
         } catch {
+            guard !Task.isCancelled, g == genre else { return }
             if charts == nil { errorText = error.localizedDescription }
         }
         isLoading = false

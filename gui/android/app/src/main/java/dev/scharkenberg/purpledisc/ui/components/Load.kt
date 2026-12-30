@@ -43,7 +43,10 @@ sealed interface Load<out T> {
 @Composable
 fun <T : Any> rememberLoad(key: String, fetch: suspend () -> T?): Pair<Load<T>, () -> Unit> {
     var attempt by remember(key) { mutableIntStateOf(0) }
-    val load by produceState<Load<T>>(Load.Loading, key, attempt, Library.drops) {
+    // A kept reply is there in the first frame: a list that starts empty would lose its place on
+    // the way back to its page.
+    val first = remember(key) { (Library.peek(key) as T?)?.let { Load.Ready(it) } ?: Load.Loading }
+    val load by produceState(first, key, attempt, Library.dropsOf(key), Library.cleared) {
         val kept = Library.peek(key) as T?
         value = kept?.let { Load.Ready(it) } ?: Load.Loading
         if (kept != null && attempt == 0 && Library.isFresh(key)) return@produceState

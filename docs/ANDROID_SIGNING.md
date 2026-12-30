@@ -6,37 +6,30 @@ build must be signed with a **stable release keystore** you keep forever. Unlike
 macOS/Windows there is no CA or notarization — you self-sign; the keystore *is*
 the identity.
 
-The `android` job in `.github/workflows/release.yml` builds **release-signed**
-universal and per-ABI APKs. It fails closed when any signing secret is absent,
-so a tagged release can never accidentally publish a debug-signed APK.
+`.github/workflows/android-apk.yml` (called by `build-android.yml` for the phone and
+`build-android-tv.yml` for the TV) builds **release-signed** universal and per-ABI
+APKs. On a version tag it fails when any signing secret is absent, so a release never
+publishes an APK signed with another key. A run by hand without the secrets signs with a
+key made for that run: that APK installs, but not over a release.
 
 ## The keystore
 
-A stable PKCS12 keystore (alias `purpledisc`) is configured in the repository's
-GitHub Actions secrets. GitHub secrets are write-only deployment copies and do
-**not** count as a recoverable backup.
+Make it once, on your own computer, and choose a password when `keytool` asks (PowerShell, any JDK):
 
-> ⚠️ **Never lose this keystore.** If it's gone you can never ship a compatible
-> update — every existing install would have to be uninstalled and reinstalled
-> (losing its data). Keep at least two encrypted, tested copies in separate
-> locations, with one offline, and store the password separately. Never commit
-> the keystore or its password. Periodically confirm that a backup can be opened
-> and that its certificate SHA-256 is
-> `e5c114ba5ef3482b5a441485923835c510c724013f4116c9a44808b347dfa230`.
-
-To regenerate an equivalent keystore (only if starting fresh — a new key breaks
-upgrades for existing users):
-
-```sh
-# JDK keytool:
-keytool -genkeypair -v -keystore purpledisc-release.p12 -storetype PKCS12 \
-  -alias purpledisc -keyalg RSA -keysize 4096 -validity 12000 \
-  -dname "CN=Youssef Chabb, O=PurpleDisc, C=FR"
-# or, without a working JVM, openssl:
-openssl req -x509 -newkey rsa:4096 -keyout k.pem -out c.pem -days 12000 -nodes \
-  -subj "/CN=Youssef Chabb/O=PurpleDisc/C=FR"
-openssl pkcs12 -export -inkey k.pem -in c.pem -name purpledisc -out purpledisc-release.p12
+```powershell
+keytool -genkeypair -v -keystore purpledisc-release.p12 -storetype PKCS12 -alias purpledisc -keyalg RSA -keysize 4096 -validity 12000 -dname "CN=Purple Disc"
 ```
+
+Its certificate's fingerprint, the line `SHA256:`, is the variable below:
+
+```powershell
+keytool -list -v -keystore purpledisc-release.p12 -alias purpledisc
+```
+
+> ⚠️ **Never lose this keystore.** Without it there is no update for existing installs: each
+> would have to be uninstalled and installed again, losing its data. Keep two copies in separate
+> places, one offline, and the password apart from them. Never commit either. GitHub's secrets
+> cannot be read back, so they are no backup.
 
 ## F-Droid APK
 
@@ -65,14 +58,19 @@ contain `SHA256SUMS.txt`.
 
 ## GitHub repository secrets
 
-The job requires and checks all four values before it starts the release build.
+Settings → Secrets and variables → Actions. On a version tag the workflow needs all four secrets.
 
 | Secret | Value |
 | --- | --- |
-| `ANDROID_KEYSTORE_BASE64` | base64 of the `.p12`: `base64 -i purpledisc-release.p12` |
+| `ANDROID_KEYSTORE_BASE64` | the file as text; this copies it: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\purpledisc-release.p12")) \| Set-Clipboard` |
 | `ANDROID_KEYSTORE_PASSWORD` | the keystore password |
 | `ANDROID_KEY_ALIAS` | `purpledisc` |
-| `ANDROID_KEY_PASSWORD` | same password (PKCS12 uses one password for store + key) |
+| `ANDROID_KEY_PASSWORD` | the same password (PKCS12 has one for both) |
+
+On the *Variables* tab, `ANDROID_EXPECTED_CERT_SHA256` holds the fingerprint; the workflows then
+refuse an APK signed with any other key. The F-Droid workflow needs it, and
+`AllowedAPKSigningKeys` in `packaging/fdroid/fdroiddata/dev.scharkenberg.purpledisc.yml` must name
+the same one (lower case, no colons).
 
 `gui/android/app/build.gradle.kts` reads these via environment variables set by
 the workflow. CI produces a universal APK plus `armeabi-v7a`, `arm64-v8a`, `x86`

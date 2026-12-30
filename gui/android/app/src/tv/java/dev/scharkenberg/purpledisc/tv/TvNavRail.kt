@@ -46,11 +46,17 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.scharkenberg.purpledisc.R
 import dev.scharkenberg.purpledisc.Routes
 import dev.scharkenberg.purpledisc.ui.components.LogoMark
 import dev.scharkenberg.purpledisc.ui.theme.DeezerPurple
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
 
 /** The destinations shown in the left rail, each a navigation route of its own. */
 enum class TvNav(@StringRes val labelRes: Int, val icon: ImageVector, val route: String) {
@@ -127,6 +133,7 @@ private fun TvNavItem(
     focusRequester: FocusRequester,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val label = stringResource(item.labelRes)
     val fg = when {
         focused -> Color.White
         selected -> DeezerPurple
@@ -141,6 +148,8 @@ private fun TvNavItem(
             .background(if (focused) TvPalette.Highest else Color.Transparent)
             .focusRequester(focusRequester)
             .onFocusChanged { focused = it.isFocused }
+            // The tab's name (the text shows only while the rail is open) and whether it is the page's.
+            .semantics(mergeDescendants = true) { contentDescription = label; this.selected = selected; role = Role.Tab }
             .clickable(interactionSource = null, indication = null, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -152,7 +161,7 @@ private fun TvNavItem(
                 .background(if (selected) DeezerPurple else Color.Transparent),
         )
         Spacer(Modifier.width(11.dp))
-        Icon(item.icon, contentDescription = stringResource(item.labelRes), tint = fg, modifier = Modifier.size(28.dp))
+        Icon(item.icon, contentDescription = null, tint = fg, modifier = Modifier.size(28.dp))
         AnimatedVisibility(
             visible = expanded,
             enter = fadeIn() + expandHorizontally(),
@@ -163,6 +172,7 @@ private fun TvNavItem(
                 style = MaterialTheme.typography.titleMedium,
                 color = if (focused) Color.White else if (selected) TvPalette.Text else TvPalette.TextDim,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 16.dp, end = 12.dp),
             )
         }

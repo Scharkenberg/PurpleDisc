@@ -7,11 +7,17 @@ final class LibraryStore: ObservableObject {
     static let shared = LibraryStore()
 
     @Published private(set) var favorites: [Track] = []
-    @Published private(set) var favoriteIDs: Set<String> = []
+    @Published private(set) var favoriteIDs: Set<String> = [] {
+        didSet { if favoriteIDs != oldValue { WidgetPublisher.refresh() } } // the widget's heart
+    }
     @Published private(set) var playlists: [Playlist] = []
+    /// The account's own playlists (the ones it may edit and add to).
+    @Published private(set) var ownPlaylists: [Playlist] = []
     /// Favorite albums, artists, others' playlists and podcasts, as "kind:id".
     @Published private(set) var favoriteKeys: Set<String> = []
     @Published private(set) var isLoading = false
+    /// What the account pinned to Home, in its order.
+    @Published private(set) var pinned: [SearchItem] = []
 
     private init() {}
 
@@ -19,9 +25,50 @@ final class LibraryStore: ObservableObject {
         isLoading = true
         async let f: Void = refreshFavorites()
         async let p: Void = refreshPlaylists()
-        _ = await (f, p)
+        async let h: Void = refreshPinned()
+        _ = await (f, p, h)
         isLoading = false
     }
+
+    func refreshPinned() async {
+        if let p = await Engine.pinned() { pinned = p }
+    }
+
+    /// Pinned to Home (type "Album", "Artist", "Playlist", "Podcast", "Track").
+    func isPinned(_ type: String, _ id: String) -> Bool { pinned.contains { $0.type == type && $0.id == id } }
+
+    func togglePin(_ type: String, _ id: String) {
+        let on = !isPinned(type, id)
+        Task {
+            switch await Engine.setPinned(type, id, on) {
+            case 1: await refreshPinned()
+            case 2: DownloadStore.shared.setStatus(String(localized: "Home holds no more pins"))
+            default: DownloadStore.shared.setStatus(String(localized: "Try again later."))
+            }
+        }
+    }
+
+    /// Keeps a track out of the recommendations, and says so.
+    static func ban(_ trackID: String) {
+        Task {
+            let ok = await Engine.setRecommendationBan("track", trackID, true)
+            DownloadStore.shared.setStatus(ok ? String(localized: "Got it. We won't recommend this track again") : String(localized: "Try again later."))
+        }
+    }
+
+    /// At sign-out: nothing of this account shows for the next one.
+    func reset() {
+        favorites = []
+        favoriteIDs = []
+        playlists = []
+        ownPlaylists = []
+        pinned = []
+        favoriteKeys = []
+        favoritesVersion = -1
+    }
+
+    /// Whether a playlist is the account's own (not one it follows).
+    func isOwn(_ playlistID: String) -> Bool { favoriteKeys.contains("own:" + playlistID) }
 
     func refreshFavorites() async {
         if let tracks = try? await Engine.favorites() {
@@ -33,8 +80,7 @@ final class LibraryStore: ObservableObject {
 
     /// Takes the engine's set when its version moved (the player's tick): liked tracks into
     /// favoriteIDs, the rest ("album:<id>", ..., "own:<id>") into favoriteKeys.
-    func followFavorites() {
-        let v = Engine.favoritesVersion()
+    func followFavorites(version v: Int64) {
         guard v != favoritesVersion else { return }
         favoritesVersion = v
         let keys = Engine.favoriteKeys() ?? []
@@ -47,6 +93,7 @@ final class LibraryStore: ObservableObject {
             playlists = lists
             Spotlight.index(lists)
         }
+        if let own = await Engine.ownPlaylists() { ownPlaylists = own }
     }
 
     func isFavorite(_ id: String) -> Bool { favoriteIDs.contains(id) }
@@ -69,7 +116,7 @@ final class LibraryStore: ObservableObject {
     /// What a heart likes: a track itself; a playing station's song as a Deezer track (nil while
     /// the engine knows none). A station's own favorite is in its menu.
     func heartKey(_ track: Track) -> String? {
-        let key = PdmobileHeartKey(track.kind, track.id)
+        let key = Engine.heartKey(track.kind, track.id)
         return key.isEmpty ? nil : key
     }
 
@@ -110,13 +157,6 @@ final class LibraryStore: ObservableObject {
         let id = try? await Engine.createPlaylist(title)
         await refreshPlaylists()
         return id
-    }
-
-    @discardableResult
-    func renamePlaylist(_ id: String, title: String) async -> Bool {
-        let renamed = await Engine.renamePlaylist(id, title: title)
-        if renamed { await refreshPlaylists() }
-        return renamed
     }
 
     @discardableResult

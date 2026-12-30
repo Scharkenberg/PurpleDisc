@@ -1,0 +1,1649 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Nav_Home" xml:space="preserve">
+    <value>בית</value>
+  </data>
+  <data name="Nav_Back" xml:space="preserve">
+    <value>חזרה</value>
+  </data>
+  <data name="Nav_Pane" xml:space="preserve">
+    <value>ניווט</value>
+  </data>
+  <data name="Nav_LikedSongs" xml:space="preserve">
+    <value>שירים שאהבתי</value>
+  </data>
+  <data name="Nav_Flow" xml:space="preserve">
+    <value>Flow</value>
+  </data>
+  <data name="Nav_Charts" xml:space="preserve">
+    <value>מצעדים</value>
+  </data>
+  <data name="Nav_Podcasts" xml:space="preserve">
+    <value>פודקאסטים</value>
+  </data>
+  <data name="Nav_Search" xml:space="preserve">
+    <value>חיפוש</value>
+  </data>
+  <data name="Nav_Settings" xml:space="preserve">
+    <value>הגדרות</value>
+  </data>
+  <data name="Nav_Artist" xml:space="preserve">
+    <value>אמן</value>
+  </data>
+  <data name="Btn_Download" xml:space="preserve">
+    <value>הורדה</value>
+  </data>
+  <data name="Btn_NewPlaylist" xml:space="preserve">
+    <value>פלייליסט חדש…</value>
+  </data>
+  <data name="Btn_Cancel" xml:space="preserve">
+    <value>ביטול</value>
+  </data>
+  <data name="Btn_OK" xml:space="preserve">
+    <value>אישור</value>
+  </data>
+  <data name="Btn_Delete" xml:space="preserve">
+    <value>מחיקה</value>
+  </data>
+  <data name="Btn_LogInWithDeezer" xml:space="preserve">
+    <value>המשך עם Deezer</value>
+  </data>
+  <data name="Btn_EnterArlManually" xml:space="preserve">
+    <value>שימוש באסימון ARL</value>
+  </data>
+  <data name="Section_TopTracks" xml:space="preserve">
+    <value>שירים מובילים</value>
+  </data>
+  <data name="Section_Albums" xml:space="preserve">
+    <value>אלבומים</value>
+  </data>
+  <data name="Section_Artists" xml:space="preserve">
+    <value>אמנים</value>
+  </data>
+  <data name="Section_Playlists" xml:space="preserve">
+    <value>פלייליסטים</value>
+  </data>
+  <data name="Section_YourPlaylists" xml:space="preserve">
+    <value>הפלייליסטים שלך</value>
+  </data>
+  <data name="Section_RelatedArtists" xml:space="preserve">
+    <value>אמנים קשורים</value>
+  </data>
+  <data name="Search_Placeholder" xml:space="preserve">
+    <value>חיפוש ב-Deezer…</value>
+  </data>
+  <data name="Search_TracksHeader" xml:space="preserve">
+    <value>שירים</value>
+  </data>
+  <data name="Greeting_Morning" xml:space="preserve">
+    <value>בוקר טוב</value>
+  </data>
+  <data name="Greeting_Afternoon" xml:space="preserve">
+    <value>צהריים טובים</value>
+  </data>
+  <data name="Greeting_Evening" xml:space="preserve">
+    <value>ערב טוב</value>
+  </data>
+  <data name="Tooltip_Shuffle" xml:space="preserve">
+    <value>ערבוב</value>
+  </data>
+  <data name="Tooltip_Previous" xml:space="preserve">
+    <value>הקודם</value>
+  </data>
+  <data name="Tooltip_Next" xml:space="preserve">
+    <value>הבא</value>
+  </data>
+  <data name="Tooltip_RepeatOff" xml:space="preserve">
+    <value>חזרה כבויה</value>
+  </data>
+  <data name="Tooltip_RepeatAll" xml:space="preserve">
+    <value>חזרה על הכול</value>
+  </data>
+  <data name="Tooltip_RepeatOne" xml:space="preserve">
+    <value>חזרה על שיר אחד</value>
+  </data>
+  <data name="Tooltip_Lyrics" xml:space="preserve">
+    <value>מילים</value>
+  </data>
+  <data name="Tooltip_Connect" xml:space="preserve">
+    <value>חיבור למכשיר</value>
+  </data>
+  <data name="Tooltip_Explicit" xml:space="preserve">
+    <value>תוכן בוטה</value>
+  </data>
+  <data name="Menu_Like" xml:space="preserve">
+    <value>לייק</value>
+  </data>
+  <data name="Menu_AddToPlaylist" xml:space="preserve">
+    <value>הוספה לפלייליסט</value>
+  </data>
+  <data name="Menu_Delete" xml:space="preserve">
+    <value>מחיקה…</value>
+  </data>
+  <data name="Status_LoggingIn" xml:space="preserve">
+    <value>מתחבר…</value>
+  </data>
+  <data name="Connect_Title" xml:space="preserve">
+    <value>חיבור למכשיר</value>
+  </data>
+  <data name="Connect_Searching" xml:space="preserve">
+    <value>מחפש מכשירים…</value>
+  </data>
+  <data name="Connect_ThisComputer" xml:space="preserve">
+    <value>המחשב הזה</value>
+  </data>
+  <data name="Connect_LocalPlayback" xml:space="preserve">
+    <value>השמעה מקומית</value>
+  </data>
+  <data name="Connect_NoDevices" xml:space="preserve">
+    <value>לא נמצאו מכשירים אחרים ברשת שלך.</value>
+  </data>
+  <data name="Connect_VersionFormat" xml:space="preserve">
+    <value>{0} · Purple Disc {1}</value>
+  </data>
+  <data name="Connect_PlayingOnFormat" xml:space="preserve">
+    <value>מתנגן ב-{0}</value>
+  </data>
+  <data name="ConnectType_Terminal" xml:space="preserve">
+    <value>מסוף</value>
+  </data>
+  <data name="ConnectType_Device" xml:space="preserve">
+    <value>מכשיר</value>
+  </data>
+  <data name="Lyrics_PlayPrompt" xml:space="preserve">
+    <value>יש להשמיע שיר כדי לראות את המילים שלו.</value>
+  </data>
+  <data name="Lyrics_None" xml:space="preserve">
+    <value>אין מילים זמינות.</value>
+  </data>
+  <data name="Dialog_SignInTitle" xml:space="preserve">
+    <value>התחברות ל-Purple Disc</value>
+  </data>
+  <data name="Dialog_PasteArlPlaceholder" xml:space="preserve">
+    <value>הדבקת ה-ARL של Deezer</value>
+  </data>
+  <data name="Dialog_NewPlaylistTitle" xml:space="preserve">
+    <value>פלייליסט חדש</value>
+  </data>
+  <data name="Dialog_PlaylistNamePlaceholder" xml:space="preserve">
+    <value>שם הפלייליסט</value>
+  </data>
+  <data name="Dialog_DeletePlaylistTitle" xml:space="preserve">
+    <value>מחיקת פלייליסט</value>
+  </data>
+  <data name="Dialog_DeletePlaylistBodyFormat" xml:space="preserve">
+    <value>למחוק את “{0}”? אי אפשר לבטל את הפעולה.</value>
+  </data>
+  <data name="Dialog_CreateFailTitle" xml:space="preserve">
+    <value>לא ניתן ליצור פלייליסט</value>
+  </data>
+  <data name="Dialog_CreateFailBody" xml:space="preserve">
+    <value>Deezer לא יצר את הפלייליסט. יש לנסות שוב</value>
+  </data>
+  <data name="Dialog_AddFailTitle" xml:space="preserve">
+    <value>לא ניתן להוסיף לפלייליסט</value>
+  </data>
+  <data name="Dialog_AddFailBody" xml:space="preserve">
+    <value>Deezer לא הוסיף את השיר. יש לנסות שוב</value>
+  </data>
+  <data name="Dialog_DeleteFailTitle" xml:space="preserve">
+    <value>לא ניתן למחוק</value>
+  </data>
+  <data name="Dialog_DeleteFailBody" xml:space="preserve">
+    <value>Deezer לא מחק את הפלייליסט. יש לנסות שוב</value>
+  </data>
+  <data name="Dialog_ConnectFailTitle" xml:space="preserve">
+    <value>לא ניתן להתחבר</value>
+  </data>
+  <data name="Dialog_ConnectFailBody" xml:space="preserve">
+    <value>המכשיר לא הגיב. יש לוודא שהוא מחובר לאותה רשת</value>
+  </data>
+  <data name="NoInternet_Title" xml:space="preserve">
+    <value>אין חיבור לאינטרנט</value>
+  </data>
+  <data name="NoInternet_Body" xml:space="preserve">
+    <value>יש לבדוק את החיבור ולנסות שוב.</value>
+  </data>
+  <data name="Action_Retry" xml:space="preserve">
+    <value>ניסיון חוזר</value>
+  </data>
+  <data name="Tray_Open" xml:space="preserve">
+    <value>הצגת Purple Disc</value>
+  </data>
+  <data name="Tray_Quit" xml:space="preserve">
+    <value>יציאה</value>
+  </data>
+  <data name="Settings_Title" xml:space="preserve">
+    <value>הגדרות</value>
+  </data>
+  <data name="Settings_AudioQuality" xml:space="preserve">
+    <value>איכות שמע</value>
+  </data>
+  <data name="Quality_Normal" xml:space="preserve">
+    <value>רגילה (MP3, 128 kbps)</value>
+  </data>
+  <data name="Quality_High" xml:space="preserve">
+    <value>גבוהה (MP3, 320 kbps)</value>
+  </data>
+  <data name="Quality_HiFi" xml:space="preserve">
+    <value>HiFi (FLAC)</value>
+  </data>
+  <data name="Settings_QualityWarnFormat" xml:space="preserve">
+    <value>ייתכן שהתוכנית ({0}) לא כוללת זאת. יושמע הטוב ביותר הזמין.</value>
+  </data>
+  <data name="Settings_OutputDevice" xml:space="preserve">
+    <value>התקן פלט</value>
+  </data>
+  <data name="Settings_SystemDefault" xml:space="preserve">
+    <value>ברירת המחדל של המערכת</value>
+  </data>
+  <data name="Settings_DeviceDefaultFormat" xml:space="preserve">
+    <value>{0} (ברירת מחדל)</value>
+  </data>
+  <data name="Settings_NoOutputDevices" xml:space="preserve">
+    <value>אין התקני פלט</value>
+  </data>
+  <data name="Settings_GaplessPlayback" xml:space="preserve">
+    <value>השמעה ללא הפסקות</value>
+  </data>
+  <data name="Settings_GaplessOn" xml:space="preserve">
+    <value>השמעת שירים רצופים ללא שקט</value>
+  </data>
+  <data name="Settings_GaplessOff" xml:space="preserve">
+    <value>הפסקה קצרה בין שירים</value>
+  </data>
+  <data name="Settings_Crossfade" xml:space="preserve">
+    <value>מעבר הדרגתי</value>
+  </data>
+  <data name="Common_Off" xml:space="preserve">
+    <value>כבוי</value>
+  </data>
+  <data name="Settings_Equalizer" xml:space="preserve">
+    <value>אקולייזר</value>
+  </data>
+  <data name="Settings_EqualizerDesc" xml:space="preserve">
+    <value>אקולייזר 10 פסים, הגברה מוקדמת ושמע מונו.</value>
+  </data>
+  <data name="Settings_SleepTimer" xml:space="preserve">
+    <value>טיימר שינה</value>
+  </data>
+  <data name="Settings_EndOfTrack" xml:space="preserve">
+    <value>סוף השיר</value>
+  </data>
+  <data name="Settings_VolumeNormalization" xml:space="preserve">
+    <value>נרמול עוצמת שמע</value>
+  </data>
+  <data name="Settings_BackgroundPlayback" xml:space="preserve">
+    <value>השמעה ברקע</value>
+  </data>
+  <data name="Settings_TrayOn" xml:space="preserve">
+    <value>סגירת החלון ממשיכה לנגן במגש המערכת</value>
+  </data>
+  <data name="Settings_TrayOff" xml:space="preserve">
+    <value>סגירת החלון יוצאת מ-Purple Disc</value>
+  </data>
+  <data name="Settings_RemoteControl" xml:space="preserve">
+    <value>שליטה מרחוק</value>
+  </data>
+  <data name="Settings_RemoteDesc" xml:space="preserve">
+    <value>שליטה בהשמעה ממכשיר אחר ברשת שלך.</value>
+  </data>
+  <data name="Settings_RemoteLanOn" xml:space="preserve">
+    <value>נגיש ברשת המקומית</value>
+  </data>
+  <data name="Settings_AccessToken" xml:space="preserve">
+    <value>אסימון גישה (אופציונלי)</value>
+  </data>
+  <data name="Settings_UpdateCheckDesc" xml:space="preserve">
+    <value>בדיקה ב-GitHub אם יש גרסה חדשה יותר.</value>
+  </data>
+  <data name="Settings_CheckForUpdates" xml:space="preserve">
+    <value>בדיקת עדכונים</value>
+  </data>
+  <data name="Settings_Checking" xml:space="preserve">
+    <value>בודק…</value>
+  </data>
+  <data name="Settings_UpdateAvailFormat" xml:space="preserve">
+    <value>גרסה {0} זמינה. הגרסה שלך: {1}.</value>
+  </data>
+  <data name="Settings_UpdateNow" xml:space="preserve">
+    <value>עדכון עכשיו</value>
+  </data>
+  <data name="Settings_UpdateDownloadingFormat" xml:space="preserve">
+    <value>מוריד את גרסה {0}… {1}%</value>
+  </data>
+  <data name="Settings_UpdateInstallingFormat" xml:space="preserve">
+    <value>מתקין את גרסה {0}. Purple Disc יופעל מחדש מעצמו בעוד רגע.</value>
+  </data>
+  <data name="Settings_UpdateInstallFail" xml:space="preserve">
+    <value>לא ניתן להוריד את העדכון. הורידו אותו מדף הגרסה.</value>
+  </data>
+  <data name="Settings_UpdateFail" xml:space="preserve">
+    <value>לא ניתן לבדוק עדכונים. יש לנסות שוב מאוחר יותר.</value>
+  </data>
+  <data name="Settings_UpToDateFormat" xml:space="preserve">
+    <value>הכול מעודכן ({0}).</value>
+  </data>
+  <data name="Settings_Language" xml:space="preserve">
+    <value>שפה</value>
+  </data>
+  <data name="Settings_LanguageSystem" xml:space="preserve">
+    <value>ברירת המחדל של המערכת</value>
+  </data>
+  <data name="Settings_LanguageRestart" xml:space="preserve">
+    <value>יש להפעיל מחדש את Purple Disc כדי להחיל את השפה החדשה</value>
+  </data>
+  <data name="EQ_Preset" xml:space="preserve">
+    <value>הגדרה קבועה</value>
+  </data>
+  <data name="EQ_Custom" xml:space="preserve">
+    <value>מותאם אישית</value>
+  </data>
+  <data name="EQ_Preamp" xml:space="preserve">
+    <value>הגברה מוקדמת</value>
+  </data>
+  <data name="EQ_MonoAudio" xml:space="preserve">
+    <value>שמע מונו</value>
+  </data>
+  <data name="PhoneRemote_Instructions" xml:space="preserve">
+    <value>יש לסרוק בטלפון (אותה רשת Wi-Fi) ואז להזין את הקוד.</value>
+  </data>
+  <data name="About_Title" xml:space="preserve">
+    <value>אודות Purple Disc</value>
+  </data>
+  <data name="About_Tagline" xml:space="preserve">
+    <value>לקוח קוד פתוח לא רשמי ל-Deezer.</value>
+  </data>
+  <data name="About_Credits" xml:space="preserve">
+    <value>מאת Scharkenberg, מבוסס על OpenDeezer מאת Cycl0o0. ברישיון AGPL-3.0.</value>
+  </data>
+  <data name="Tracks_One" xml:space="preserve">
+    <value>{0} שיר</value>
+  </data>
+  <data name="Tracks_Other" xml:space="preserve">
+    <value>{0} שירים</value>
+  </data>
+  <data name="Episodes_One" xml:space="preserve">
+    <value>{0} פרק</value>
+  </data>
+  <data name="Episodes_Other" xml:space="preserve">
+    <value>{0} פרקים</value>
+  </data>
+  <data name="Fans_One" xml:space="preserve">
+    <value>{0} מעריץ</value>
+  </data>
+  <data name="Fans_Other" xml:space="preserve">
+    <value>{0} מעריצים</value>
+  </data>
+  <data name="Minutes_One" xml:space="preserve">
+    <value>{0} דקה</value>
+  </data>
+  <data name="Minutes_Other" xml:space="preserve">
+    <value>{0} דקות</value>
+  </data>
+  <data name="Seconds_One" xml:space="preserve">
+    <value>{0} שנייה</value>
+  </data>
+  <data name="Seconds_Other" xml:space="preserve">
+    <value>{0} שניות</value>
+  </data>
+  <data name="Menu_Download" xml:space="preserve">
+    <value>הורדה</value>
+  </data>
+  <data name="Menu_DownloadRequiresPremium" xml:space="preserve">
+    <value>דורש מינוי Deezer בתשלום</value>
+  </data>
+  <data name="Settings_DownloadFolder" xml:space="preserve">
+    <value>תיקיית הורדות</value>
+  </data>
+  <data name="Btn_Browse" xml:space="preserve">
+    <value>עיון…</value>
+  </data>
+  <data name="Dialog_DownloadDoneTitle" xml:space="preserve">
+    <value>ההורדה הושלמה</value>
+  </data>
+  <data name="Dialog_DownloadDoneBodyFormat" xml:space="preserve">
+    <value>נשמר ב-{0}</value>
+  </data>
+  <data name="Dialog_DownloadFailTitle" xml:space="preserve">
+    <value>ההורדה נכשלה</value>
+  </data>
+  <data name="Dialog_DownloadFailBody" xml:space="preserve">
+    <value>ההורדה לא הסתיימה. יש לנסות שוב</value>
+  </data>
+  <data name="Preview_Badge" xml:space="preserve">
+    <value>תצוגה מקדימה</value>
+  </data>
+  <data name="Settings_DisableAds" xml:space="preserve">
+    <value>לא לדווח על ההשמעות שלי</value>
+  </data>
+  <data name="Settings_DisableAdsDisclaimer" xml:space="preserve">
+    <value>האמנים לא מקבלים תשלום על ההשמעות. מפר את תנאי Deezer.</value>
+  </data>
+  <data name="Nav_Recent" xml:space="preserve">
+    <value>אחרונים</value>
+  </data>
+  <data name="Menu_StartRadio" xml:space="preserve">
+    <value>הפעלת רדיו</value>
+  </data>
+  <data name="Radio_SongHeader" xml:space="preserve">
+    <value>רדיו שיר</value>
+  </data>
+  <data name="Radio_ArtistHeader" xml:space="preserve">
+    <value>רדיו אמן</value>
+  </data>
+  <data name="Dialog_RadioFailTitle" xml:space="preserve">
+    <value>לא ניתן להפעיל רדיו</value>
+  </data>
+  <data name="Dialog_RadioFailBody" xml:space="preserve">
+    <value>ל-Deezer אין רדיו עבור זה. אפשר לנסות שיר או אמן אחר</value>
+  </data>
+  <data name="Section_RecentlyPlayed" xml:space="preserve">
+    <value>הושמעו לאחרונה</value>
+  </data>
+  <data name="Section_TopArtists" xml:space="preserve">
+    <value>אמנים מובילים</value>
+  </data>
+  <data name="Plays_One" xml:space="preserve">
+    <value>{0} השמעה</value>
+  </data>
+  <data name="Plays_Other" xml:space="preserve">
+    <value>{0} השמעות</value>
+  </data>
+  <data name="Dialog_DownloadBatchDoneFormat" xml:space="preserve">
+    <value>{0} נשמרו, {1} נכשלו. נשמרו ב-{2}</value>
+  </data>
+  <data name="Settings_StreamCache" xml:space="preserve">
+    <value>מטמון סטרימינג</value>
+  </data>
+  <data name="Tooltip_Queue" xml:space="preserve">
+    <value>תור</value>
+  </data>
+  <data name="Queue_Title" xml:space="preserve">
+    <value>תור</value>
+  </data>
+  <data name="Queue_Clear" xml:space="preserve">
+    <value>ניקוי…</value>
+  </data>
+  <data name="Queue_Remove" xml:space="preserve">
+    <value>הסרה מהתור</value>
+  </data>
+  <data name="Menu_PlayNext" xml:space="preserve">
+    <value>השמעה כשיר הבא</value>
+  </data>
+  <data name="Menu_AddToQueue" xml:space="preserve">
+    <value>הוספה לתור</value>
+  </data>
+  <data name="Btn_Play" xml:space="preserve">
+    <value>השמעה</value>
+  </data>
+  <data name="Btn_ShufflePlay" xml:space="preserve">
+    <value>ערבוב</value>
+  </data>
+  <data name="Connect_ConnectingFormat" xml:space="preserve">
+    <value>מתחבר אל {0}…</value>
+  </data>
+  <data name="Page_Error" xml:space="preserve">
+    <value>לא ניתן לטעון את הדף הזה.</value>
+  </data>
+  <data name="Search_NoResultsFormat" xml:space="preserve">
+    <value>אין תוצאות עבור “{0}”.</value>
+  </data>
+  <data name="Login_Expired" xml:space="preserve">
+    <value>הסשן שלך פג תוקף. יש להתחבר שוב.</value>
+  </data>
+  <data name="Login_ErrorTitle" xml:space="preserve">
+    <value>לא ניתן להתחבר</value>
+  </data>
+  <data name="Login_ErrorBody" xml:space="preserve">
+    <value>Deezer לא קיבל את ההתחברות. יש לנסות שוב.</value>
+  </data>
+  <data name="Login_ArlInvalid" xml:space="preserve">
+    <value>זה לא אסימון ARL תקין.</value>
+  </data>
+  <data name="Login_WebView2Missing" xml:space="preserve">
+    <value>התחברות דרך הדפדפן דורשת את Microsoft Edge WebView2 Runtime. יש להתקין אותו או להשתמש באסימון ARL.</value>
+  </data>
+  <data name="Error_EngineMissing" xml:space="preserve">
+    <value>לא ניתן היה לטעון את libdeezercore.dll. יש להתקין מחדש את Purple Disc.</value>
+  </data>
+  <data name="Error_NoAudio" xml:space="preserve">
+    <value>לא נמצא פלט שמע. חברו רמקולים או אוזניות.</value>
+  </data>
+  <data name="Account_Title" xml:space="preserve">
+    <value>חשבון</value>
+  </data>
+  <data name="Account_Switch" xml:space="preserve">
+    <value>החלפת חשבון</value>
+  </data>
+  <data name="Account_SignOut" xml:space="preserve">
+    <value>התנתקות…</value>
+  </data>
+  <data name="Dialog_SignOutTitle" xml:space="preserve">
+    <value>התנתקות</value>
+  </data>
+  <data name="Account_SignOutConfirm" xml:space="preserve">
+    <value>להתנתק במחשב הזה? ההשמעה תיפסק.</value>
+  </data>
+  <data name="Account_UnknownTier" xml:space="preserve">
+    <value>לא ניתן לטעון את התוכנית. ייתכן שחלק מהאפשרויות לא מדויקות בינתיים.</value>
+  </data>
+  <data name="Playback_FailTitle" xml:space="preserve">
+    <value>ההשמעה נכשלה</value>
+  </data>
+  <data name="Playback_FailBody" xml:space="preserve">
+    <value>לא ניתן היה להשמיע את השיר הזה.</value>
+  </data>
+  <data name="Playback_Skipping" xml:space="preserve">
+    <value>מדלג לשיר הבא</value>
+  </data>
+  <data name="Playback_StoppedBody" xml:space="preserve">
+    <value>כמה שירים ברצף לא הושמעו. ההשמעה הופסקה</value>
+  </data>
+  <data name="Like_FailTitle" xml:space="preserve">
+    <value>לא ניתן לעדכן את הספרייה שלך</value>
+  </data>
+  <data name="Like_FailBody" xml:space="preserve">
+    <value>Deezer לא קיבל את השינוי. יש לנסות שוב מאוחר יותר</value>
+  </data>
+  <data name="Menu_Unlike" xml:space="preserve">
+    <value>ביטול לייק</value>
+  </data>
+  <data name="Tooltip_More" xml:space="preserve">
+    <value>עוד</value>
+  </data>
+  <data name="Tooltip_Volume" xml:space="preserve">
+    <value>עוצמת שמע</value>
+  </data>
+  <data name="Tooltip_Seek" xml:space="preserve">
+    <value>דילוג למיקום</value>
+  </data>
+  <data name="Settings_GroupPlayback" xml:space="preserve">
+    <value>השמעה</value>
+  </data>
+  <data name="Settings_GroupApp" xml:space="preserve">
+    <value>אפליקציה</value>
+  </data>
+  <data name="Btn_RestartNow" xml:space="preserve">
+    <value>הפעלה מחדש עכשיו</value>
+  </data>
+  <data name="Btn_Generate" xml:space="preserve">
+    <value>יצירה</value>
+  </data>
+  <data name="Settings_RemoteLanCaption" xml:space="preserve">
+    <value>בלי אסימון, כל מכשיר שמחובר לחשבון Deezer שלך יכול לשלוט בהשמעה.</value>
+  </data>
+  <data name="Tray_HintTitle" xml:space="preserve">
+    <value>Purple Disc עדיין פועל</value>
+  </data>
+  <data name="Tray_HintBody" xml:space="preserve">
+    <value>המוזיקה ממשיכה להתנגן. אפשר לפתוח את Purple Disc או לצאת ממנו דרך הסמל במגש המערכת.</value>
+  </data>
+  <data name="Sleep_RemainingFormat" xml:space="preserve">
+    <value>השהיה בעוד {0}</value>
+  </data>
+  <data name="Sleep_EndOfTrackActive" xml:space="preserve">
+    <value>השהיה בסוף השיר הזה</value>
+  </data>
+  <data name="Sleep_Inactive" xml:space="preserve">
+    <value>טיימר השינה כבוי.</value>
+  </data>
+  <data name="Error_Unhandled" xml:space="preserve">
+    <value>משהו השתבש</value>
+  </data>
+  <data name="Search_ShowAllFormat" xml:space="preserve">
+    <value>הצגת הכול ({0})</value>
+  </data>
+  <data name="Duration_HoursMinutesFormat" xml:space="preserve">
+    <value>{0} ש׳ {1} דק׳</value>
+  </data>
+  <data name="Tooltip_NowPlaying" xml:space="preserve">
+    <value>מתנגן עכשיו</value>
+  </data>
+  <data name="Menu_GoToArtist" xml:space="preserve">
+    <value>מעבר לאמן</value>
+  </data>
+  <data name="Menu_RemoveFromPlaylist" xml:space="preserve">
+    <value>הסרה מהפלייליסט הזה</value>
+  </data>
+  <data name="Playlist_RemoveFailBody" xml:space="preserve">
+    <value>Deezer לא הסיר את השיר. יש לנסות שוב</value>
+  </data>
+  <data name="Login_Busy" xml:space="preserve">
+    <value>התחברות כבר מתבצעת</value>
+  </data>
+  <data name="Account_FreePlan" xml:space="preserve">
+    <value>Free · 128 kbps</value>
+  </data>
+  <data name="Btn_SignIn" xml:space="preserve">
+    <value>התחברות</value>
+  </data>
+  <data name="EQ_Reset" xml:space="preserve">
+    <value>איפוס</value>
+  </data>
+  <data name="Kind_Album" xml:space="preserve">
+    <value>אלבום</value>
+  </data>
+  <data name="Kind_Playlist" xml:space="preserve">
+    <value>פלייליסט</value>
+  </data>
+  <data name="Kind_Podcast" xml:space="preserve">
+    <value>פודקאסט</value>
+  </data>
+  <data name="Nav_GroupDiscover" xml:space="preserve">
+    <value>גילוי</value>
+  </data>
+  <data name="Nav_GroupLibrary" xml:space="preserve">
+    <value>ספרייה</value>
+  </data>
+  <data name="Search_FilterAll" xml:space="preserve">
+    <value>הכול</value>
+  </data>
+  <data name="Search_TitleFormat" xml:space="preserve">
+    <value>תוצאות עבור “{0}”</value>
+  </data>
+  <data name="Settings_GroupAbout" xml:space="preserve">
+    <value>אודות</value>
+  </data>
+  <data name="Settings_RequirePairing" xml:space="preserve">
+    <value>דרישת צימוד</value>
+  </data>
+  <data name="Settings_RequirePairingLine" xml:space="preserve">
+    <value>מכשירים אחרים צריכים קוד כדי לשלוט במכשיר הזה. כשהאפשרות כבויה, כל מי שברשת שלכם ויודע את מזהה המשתמש שלכם ב-Deezer יכול לשלוט בו.</value>
+  </data>
+  <data name="Settings_PairDevice" xml:space="preserve">
+    <value>צימוד מכשיר</value>
+  </data>
+  <data name="Settings_PhoneRemote" xml:space="preserve">
+    <value>שלט מהטלפון</value>
+  </data>
+  <data name="Tooltip_Mute" xml:space="preserve">
+    <value>השתקה</value>
+  </data>
+  <data name="Tooltip_Unmute" xml:space="preserve">
+    <value>ביטול השתקה</value>
+  </data>
+  <data name="Tooltip_Play" xml:space="preserve">
+    <value>השמעה</value>
+  </data>
+  <data name="Tooltip_Pause" xml:space="preserve">
+    <value>השהיה</value>
+  </data>
+  <data name="Tooltip_ShuffleOn" xml:space="preserve">
+    <value>ערבוב פעיל</value>
+  </data>
+  <data name="Tooltip_ShuffleOff" xml:space="preserve">
+    <value>ערבוב כבוי</value>
+  </data>
+  <data name="Action_ShowAll" xml:space="preserve">
+    <value>הצגת הכול</value>
+  </data>
+  <data name="Column_Title" xml:space="preserve">
+    <value>כותרת</value>
+  </data>
+  <data name="Column_Album" xml:space="preserve">
+    <value>אלבום</value>
+  </data>
+  <data name="Column_Duration" xml:space="preserve">
+    <value>משך</value>
+  </data>
+  <data name="Section_Popular" xml:space="preserve">
+    <value>פופולרי</value>
+  </data>
+  <data name="Menu_NewPlaylist" xml:space="preserve">
+    <value>פלייליסט חדש…</value>
+  </data>
+  <data name="Empty_Liked" xml:space="preserve">
+    <value>עדיין אין שירים שאהבת</value>
+  </data>
+  <data name="Empty_Playlist" xml:space="preserve">
+    <value>הפלייליסט הזה ריק</value>
+  </data>
+  <data name="Empty_Playlists" xml:space="preserve">
+    <value>עדיין אין פלייליסטים</value>
+  </data>
+  <data name="Empty_Recent" xml:space="preserve">
+    <value>עדיין לא הושמע דבר</value>
+  </data>
+  <data name="Empty_Queue" xml:space="preserve">
+    <value>אין כלום בתור</value>
+  </data>
+  <data name="Empty_Tracks" xml:space="preserve">
+    <value>אין כאן שירים</value>
+  </data>
+  <data name="Empty_Home" xml:space="preserve">
+    <value>עדיין אין מה להציג</value>
+  </data>
+  <data name="Empty_Charts" xml:space="preserve">
+    <value>המצעדים לא זמינים כרגע</value>
+  </data>
+  <data name="Empty_Artist" xml:space="preserve">
+    <value>לא נמצא דבר עבור האמן הזה</value>
+  </data>
+  <data name="Queue_LeftFormat" xml:space="preserve">
+    <value>נותרו {0}</value>
+    <comment>Queue header: time left from the playing track to the end, e.g. 47 min left.</comment>
+  </data>
+  <data name="Nav_Track" xml:space="preserve">
+    <value>שיר</value>
+  </data>
+  <data name="Section_Details" xml:space="preserve">
+    <value>פרטים</value>
+  </data>
+  <data name="Section_Credits" xml:space="preserve">
+    <value>קרדיטים</value>
+  </data>
+  <data name="Track_Artists" xml:space="preserve">
+    <value>אמנים</value>
+  </data>
+  <data name="Track_Album" xml:space="preserve">
+    <value>אלבום</value>
+  </data>
+  <data name="Track_Released" xml:space="preserve">
+    <value>יצא לאור</value>
+  </data>
+  <data name="Track_Number" xml:space="preserve">
+    <value>שיר</value>
+  </data>
+  <data name="Track_NumberFormat" xml:space="preserve">
+    <value>{0} מתוך {1}</value>
+  </data>
+  <data name="Track_Disc" xml:space="preserve">
+    <value>דיסק</value>
+  </data>
+  <data name="Track_Length" xml:space="preserve">
+    <value>אורך</value>
+  </data>
+  <data name="Track_Genre" xml:space="preserve">
+    <value>ז׳אנר</value>
+  </data>
+  <data name="Track_Label" xml:space="preserve">
+    <value>לייבל</value>
+  </data>
+  <data name="Track_Bpm" xml:space="preserve">
+    <value>BPM</value>
+  </data>
+  <data name="Track_Isrc" xml:space="preserve">
+    <value>ISRC</value>
+  </data>
+  <data name="Track_Copyright" xml:space="preserve">
+    <value>זכויות יוצרים</value>
+  </data>
+  <data name="Menu_TrackDetails" xml:space="preserve">
+    <value>פרטי השיר</value>
+  </data>
+  <data name="Bar_NothingPlaying" xml:space="preserve">
+    <value>שום דבר לא מתנגן</value>
+  </data>
+  <data name="Tooltip_PlayHere" xml:space="preserve">
+    <value>השמעה כאן</value>
+  </data>
+  <data name="Tooltip_PlayingElsewhere" xml:space="preserve">
+    <value>מתנגן בנגן אחר</value>
+  </data>
+  <data name="Settings_GroupStorage" xml:space="preserve">
+    <value>אחסון</value>
+  </data>
+  <data name="Settings_CacheFolder" xml:space="preserve">
+    <value>תיקיית מטמון</value>
+  </data>
+  <data name="Settings_ClearCache" xml:space="preserve">
+    <value>ניקוי המטמון</value>
+  </data>
+  <data name="Settings_ClearCacheConfirm" xml:space="preserve">
+    <value>לנקות את מטמון ההזרמה? המוזיקה הלא מקוונת נשארת.</value>
+  </data>
+  <data name="Btn_Clear" xml:space="preserve">
+    <value>ניקוי</value>
+  </data>
+  <data name="Settings_ClearCacheOffline" xml:space="preserve">
+    <value>הסרה גם של המוזיקה האופליין</value>
+  </data>
+  <data name="Settings_CacheUsedFormat" xml:space="preserve">
+    <value>{0} בשימוש</value>
+  </data>
+  <data name="Settings_CacheUsedOfflineFormat" xml:space="preserve">
+    <value>{0} בשימוש, {1} אופליין</value>
+  </data>
+  <data name="Size_MbFormat" xml:space="preserve">
+    <value>{0} MB</value>
+  </data>
+  <data name="Size_GbFormat" xml:space="preserve">
+    <value>{0} GB</value>
+  </data>
+  <data name="Settings_CacheAge" xml:space="preserve">
+    <value>שמירת שירים שלא הושמעו</value>
+  </data>
+  <data name="Settings_CacheAgeDesc" xml:space="preserve">
+    <value>שירים במטמון שלא הושמעו זמן כזה יוסרו. המוזיקה האופליין נשארת.</value>
+  </data>
+  <data name="Settings_CacheAge_0" xml:space="preserve">
+    <value>לתמיד</value>
+  </data>
+  <data name="Settings_CacheAge_7" xml:space="preserve">
+    <value>שבוע</value>
+  </data>
+  <data name="Settings_CacheAge_30" xml:space="preserve">
+    <value>חודש</value>
+  </data>
+  <data name="Settings_CacheAge_90" xml:space="preserve">
+    <value>3 חודשים</value>
+  </data>
+  <data name="Settings_CacheAge_180" xml:space="preserve">
+    <value>6 חודשים</value>
+  </data>
+  <data name="Settings_CacheAge_365" xml:space="preserve">
+    <value>שנה</value>
+  </data>
+  <data name="Days_One" xml:space="preserve">
+    <value>{0} יום</value>
+  </data>
+  <data name="Days_Other" xml:space="preserve">
+    <value>{0} ימים</value>
+  </data>
+  <data name="Error_FolderRefused" xml:space="preserve">
+    <value>לא ניתן להשתמש בתיקייה הזו. יש לבחור תיקייה אחרת</value>
+  </data>
+  <data name="Error_StorageFailed" xml:space="preserve">
+    <value>הפעולה נכשלה. יש לנסות שוב</value>
+  </data>
+  <data name="Settings_CacheFolderConfirm" xml:space="preserve">
+    <value>שירים שנשמרו במטמון בתיקייה הישנה יוסרו.</value>
+  </data>
+  <data name="Btn_Change" xml:space="preserve">
+    <value>שינוי</value>
+  </data>
+  <data name="Nav_Offline" xml:space="preserve">
+    <value>אופליין</value>
+  </data>
+  <data name="Offline_Available" xml:space="preserve">
+    <value>זמין אופליין</value>
+  </data>
+  <data name="Offline_ProgressFormat" xml:space="preserve">
+    <value>{0} מתוך {1}</value>
+  </data>
+  <data name="Offline_Songs" xml:space="preserve">
+    <value>שירים</value>
+  </data>
+  <data name="Offline_Mode" xml:space="preserve">
+    <value>מצב אופליין</value>
+  </data>
+  <data name="Offline_YoureOffline" xml:space="preserve">
+    <value>אין חיבור לרשת</value>
+  </data>
+  <data name="Offline_YoureOfflineBody" xml:space="preserve">
+    <value>המוזיקה האופליין שלך מתנגנת. אפשר לנסות להתחבר שוב כשהחיבור יחזור.</value>
+  </data>
+  <data name="Offline_Empty" xml:space="preserve">
+    <value>אלבומים, פלייליסטים ושירים שהפכת לזמינים אופליין יופיעו כאן.</value>
+  </data>
+  <data name="Offline_Remove" xml:space="preserve">
+    <value>הסרה מאופליין</value>
+  </data>
+  <data name="Offline_FetchStopped" xml:space="preserve">
+    <value>לא ניתן לקבל את המוזיקה האופליין</value>
+  </data>
+  <data name="Offline_FailTitle" xml:space="preserve">
+    <value>לא ניתן לשנות את המוזיקה האופליין</value>
+  </data>
+  <data name="Settings_SingleDevice" xml:space="preserve">
+    <value>נגן אחד בכל פעם</value>
+  </data>
+  <data name="Settings_SingleDeviceOn" xml:space="preserve">
+    <value>רק נגן אחד בחשבון שלך מנגן בכל פעם.</value>
+  </data>
+  <data name="Settings_SingleDeviceOff" xml:space="preserve">
+    <value>מתנגן לצד הנגנים האחרים בחשבון שלך</value>
+  </data>
+  <data name="Settings_AfterSearch" xml:space="preserve">
+    <value>אחרי שיר מהחיפוש</value>
+  </data>
+  <data name="Settings_AfterSearchDesc" xml:space="preserve">
+    <value>מה יושמע כשמסתיים שיר שנבחר מתוצאות החיפוש</value>
+  </data>
+  <data name="Settings_AfterSearchResults" xml:space="preserve">
+    <value>התוצאות הבאות</value>
+  </data>
+  <data name="Settings_AfterSearchNone" xml:space="preserve">
+    <value>כלום</value>
+  </data>
+  <data name="Settings_AfterSearchRadio" xml:space="preserve">
+    <value>רדיו מהשיר הזה</value>
+  </data>
+  <data name="Login_ExpiredTitle" xml:space="preserve">
+    <value>פג תוקף הסשן</value>
+  </data>
+  <data name="Login_SignInAgain" xml:space="preserve">
+    <value>התחברות מחדש</value>
+  </data>
+  <data name="Offline_ExpiredBody" xml:space="preserve">
+    <value>Deezer סיים את הסשן שלך. המוזיקה האופליין עדיין מתנגנת; לשאר יש להתחבר שוב.</value>
+  </data>
+  <data name="Queue_TrackAdded" xml:space="preserve">
+    <value>השיר נוסף לתור</value>
+  </data>
+  <data name="Queue_TrackNext" xml:space="preserve">
+    <value>השיר הזה יושמע בהמשך</value>
+  </data>
+  <data name="Queue_AlbumAdded" xml:space="preserve">
+    <value>האלבום נוסף לתור</value>
+  </data>
+  <data name="Queue_AlbumNext" xml:space="preserve">
+    <value>האלבום הזה יושמע בהמשך</value>
+  </data>
+  <data name="Queue_PlaylistAdded" xml:space="preserve">
+    <value>הפלייליסט נוסף לתור</value>
+  </data>
+  <data name="Queue_PlaylistNext" xml:space="preserve">
+    <value>הפלייליסט הזה יושמע בהמשך</value>
+  </data>
+  <data name="Queue_PodcastNext" xml:space="preserve">
+    <value>הפודקאסט הזה יושמע בהמשך</value>
+  </data>
+  <data name="Queue_PodcastAdded" xml:space="preserve">
+    <value>הפודקאסט נוסף לתור</value>
+  </data>
+  <data name="Queue_AddFailed" xml:space="preserve">
+    <value>לא ניתן להוסיף לתור</value>
+  </data>
+  <data name="Queue_ClearTitle" xml:space="preserve">
+    <value>לנקות את התור?</value>
+  </data>
+  <data name="Queue_ClearBody" xml:space="preserve">
+    <value>פעולה זו תנקה את כל השירים הבאים מהתור.</value>
+  </data>
+  <data name="Queue_ClearAll" xml:space="preserve">
+    <value>ניקוי</value>
+  </data>
+  <data name="Btn_Open" xml:space="preserve">
+    <value>פתיחה</value>
+  </data>
+  <data name="Btn_OpenQueue" xml:space="preserve">
+    <value>פתיחת התור</value>
+  </data>
+  <data name="Btn_Close" xml:space="preserve">
+    <value>סגירה</value>
+  </data>
+  <data name="Episode_MarkPlayed" xml:space="preserve">
+    <value>סימון כהושמע</value>
+  </data>
+  <data name="Episode_MarkUnplayed" xml:space="preserve">
+    <value>סימון כלא הושמע</value>
+  </data>
+  <data name="Episode_LearnMore" xml:space="preserve">
+    <value>מידע נוסף…</value>
+  </data>
+  <data name="Episode_MarkFailTitle" xml:space="preserve">
+    <value>לא ניתן להחליף את הפרק</value>
+  </data>
+  <data name="Episode_MarkFailBody" xml:space="preserve">
+    <value>Deezer לא קיבל את השינוי. יש לנסות שוב</value>
+  </data>
+  <data name="Menu_CopyLink" xml:space="preserve">
+    <value>העתקת קישור</value>
+  </data>
+  <data name="Tooltip_Speed" xml:space="preserve">
+    <value>מהירות השמעה</value>
+  </data>
+  <data name="Tooltip_SpeedFormat" xml:space="preserve">
+    <value>מהירות השמעה: {0}</value>
+  </data>
+  <data name="Sleep_Set" xml:space="preserve">
+    <value>הטיימר הוגדר</value>
+  </data>
+  <data name="Sleep_Off" xml:space="preserve">
+    <value>הטיימר כבוי</value>
+  </data>
+  <data name="Sleep_EndOfEpisode" xml:space="preserve">
+    <value>סוף הפרק</value>
+  </data>
+  <data name="Sleep_TurnOff" xml:space="preserve">
+    <value>כיבוי</value>
+  </data>
+  <data name="Offline_Shuffle" xml:space="preserve">
+    <value>ערבוב המוזיקה האופליין</value>
+  </data>
+  <data name="Offline_StorageFormat" xml:space="preserve">
+    <value>{0} במחשב הזה</value>
+  </data>
+  <data name="Offline_StorageUnknown" xml:space="preserve">
+    <value>… MB</value>
+  </data>
+  <data name="Offline_FailedFormat" xml:space="preserve">
+    <value>{0} לא זמין במלואו אופליין</value>
+  </data>
+  <data name="Offline_FailedTracksFormat" xml:space="preserve">
+    <value>שירים שלא זמינים אופליין: {0}</value>
+  </data>
+  <data name="List_Sort" xml:space="preserve">
+    <value>מיון</value>
+  </data>
+  <data name="List_Search" xml:space="preserve">
+    <value>חיפוש ברשימה הזו</value>
+  </data>
+  <data name="List_NoMatch" xml:space="preserve">
+    <value>אין התאמות לחיפוש שלך.</value>
+  </data>
+  <data name="Sort_Default" xml:space="preserve">
+    <value>סדר ברירת מחדל</value>
+  </data>
+  <data name="Sort_Added" xml:space="preserve">
+    <value>נוספו לאחרונה</value>
+  </data>
+  <data name="Sort_TitleAz" xml:space="preserve">
+    <value>כותרת א–ת</value>
+  </data>
+  <data name="Sort_ArtistAz" xml:space="preserve">
+    <value>אמן א–ת</value>
+  </data>
+  <data name="Sort_AlbumAz" xml:space="preserve">
+    <value>אלבום א–ת</value>
+  </data>
+  <data name="Sort_NameAz" xml:space="preserve">
+    <value>שם א–ת</value>
+  </data>
+  <data name="Filter_All" xml:space="preserve">
+    <value>הכול</value>
+  </data>
+  <data name="Filter_ByYou" xml:space="preserve">
+    <value>שלך</value>
+  </data>
+  <data name="Filter_ByOthers" xml:space="preserve">
+    <value>של אחרים</value>
+  </data>
+  <data name="Nav_Favorites" xml:space="preserve">
+    <value>מועדפים</value>
+  </data>
+  <data name="Empty_Favorites" xml:space="preserve">
+    <value>עדיין אין כאן כלום. השתמשו בלב באלבום, אמן או פודקאסט.</value>
+  </data>
+  <data name="Menu_AddFavorite" xml:space="preserve">
+    <value>הוספה למועדפים</value>
+  </data>
+  <data name="Menu_RemoveFavorite" xml:space="preserve">
+    <value>הסרה מהמועדפים</value>
+  </data>
+  <data name="Menu_SaveAsPlaylist" xml:space="preserve">
+    <value>שמירה כפלייליסט…</value>
+  </data>
+  <data name="Playlist_Edit" xml:space="preserve">
+    <value>עריכת פלייליסט…</value>
+  </data>
+  <data name="Playlist_EditFailTitle" xml:space="preserve">
+    <value>לא ניתן לערוך את הפלייליסט</value>
+  </data>
+  <data name="Dialog_EditPlaylistTitle" xml:space="preserve">
+    <value>עריכת פלייליסט</value>
+  </data>
+  <data name="Playlist_Title" xml:space="preserve">
+    <value>כותרת</value>
+  </data>
+  <data name="Playlist_Description" xml:space="preserve">
+    <value>תיאור</value>
+  </data>
+  <data name="Playlist_Private" xml:space="preserve">
+    <value>פרטי</value>
+  </data>
+  <data name="Playlist_Collaborative" xml:space="preserve">
+    <value>שיתופי</value>
+  </data>
+  <data name="Btn_Save" xml:space="preserve">
+    <value>שמירה</value>
+  </data>
+  <data name="Dialog_SaveAsPlaylistTitle" xml:space="preserve">
+    <value>שמירה כפלייליסט</value>
+  </data>
+  <data name="Dialog_SavedAsPlaylistFormat" xml:space="preserve">
+    <value>נשמר בשם “{0}”</value>
+  </data>
+  <data name="Error_Generic" xml:space="preserve">
+    <value>אירעה שגיאה</value>
+  </data>
+  <data name="Link_Copied_track" xml:space="preserve">
+    <value>הקישור לשיר הזה הועתק</value>
+  </data>
+  <data name="Link_Copied_album" xml:space="preserve">
+    <value>הקישור לאלבום הזה הועתק</value>
+  </data>
+  <data name="Link_Copied_playlist" xml:space="preserve">
+    <value>הקישור לפלייליסט הזה הועתק</value>
+  </data>
+  <data name="Link_Copied_artist" xml:space="preserve">
+    <value>הקישור לאמן הזה הועתק</value>
+  </data>
+  <data name="Link_Copied_show" xml:space="preserve">
+    <value>הקישור לפודקאסט הזה הועתק</value>
+  </data>
+  <data name="Link_Copied_episode" xml:space="preserve">
+    <value>הקישור לפרק הזה הועתק</value>
+  </data>
+  <data name="Ban_Track" xml:space="preserve">
+    <value>בלי המלצות על השיר הזה</value>
+  </data>
+  <data name="Ban_Artist" xml:space="preserve">
+    <value>בלי המלצות על האמן הזה</value>
+  </data>
+  <data name="Ban_Done_track" xml:space="preserve">
+    <value>הבנו. לא נמליץ שוב על השיר הזה</value>
+  </data>
+  <data name="Ban_Done_artist" xml:space="preserve">
+    <value>הבנו. לא נמליץ שוב על האמן הזה</value>
+  </data>
+  <data name="Credit_Author" xml:space="preserve">
+    <value>יוצר</value>
+  </data>
+  <data name="Credit_Composer" xml:space="preserve">
+    <value>מלחין</value>
+  </data>
+  <data name="Credit_Other" xml:space="preserve">
+    <value>תורמים נוספים</value>
+  </data>
+  <data name="Search_TopResult" xml:space="preserve">
+    <value>התוצאה המובילה</value>
+  </data>
+  <data name="Kind_Track" xml:space="preserve">
+    <value>שיר</value>
+  </data>
+  <data name="Kind_Artist" xml:space="preserve">
+    <value>אמן</value>
+  </data>
+  <data name="Kind_Episode" xml:space="preserve">
+    <value>פרק</value>
+  </data>
+  <data name="Search_ClearRecent" xml:space="preserve">
+    <value>ניקוי חיפושים אחרונים…</value>
+  </data>
+  <data name="Dialog_ClearRecentTitle" xml:space="preserve">
+    <value>ניקוי חיפושים אחרונים</value>
+  </data>
+  <data name="Search_ClearRecentBody" xml:space="preserve">
+    <value>החיפושים האחרונים שלך ינוקו.</value>
+  </data>
+  <data name="Search_RecentCleared" xml:space="preserve">
+    <value>החיפושים האחרונים נוקו</value>
+  </data>
+  <data name="Account_ManagePlan" xml:space="preserve">
+    <value>ניהול המינוי שלי</value>
+  </data>
+  <data name="Settings_Explicit" xml:space="preserve">
+    <value>תוכן בוטה</value>
+  </data>
+  <data name="Explicit_Display" xml:space="preserve">
+    <value>הצגת תוכן בוטה</value>
+  </data>
+  <data name="Explicit_NoRecommendation" xml:space="preserve">
+    <value>בלי המלצות על תוכן בוטה</value>
+  </data>
+  <data name="Explicit_Hide" xml:space="preserve">
+    <value>הסתרת תוכן בוטה</value>
+  </data>
+  <data name="Settings_Theme" xml:space="preserve">
+    <value>ערכת נושא</value>
+  </data>
+  <data name="Settings_ThemeSystem" xml:space="preserve">
+    <value>כמו ב-Windows</value>
+  </data>
+  <data name="Settings_ThemeLight" xml:space="preserve">
+    <value>בהיר</value>
+  </data>
+  <data name="Settings_ThemeDark" xml:space="preserve">
+    <value>כהה</value>
+  </data>
+  <data name="Lyrics_Translation" xml:space="preserve">
+    <value>תרגום</value>
+  </data>
+  <data name="EQ_Refused" xml:space="preserve">
+    <value>האקולייזר לא קיבל את השינוי</value>
+  </data>
+  <data name="Settings_DeviceRefused" xml:space="preserve">
+    <value>לא ניתן היה להשתמש בהתקן הפלט הזה</value>
+  </data>
+  <data name="Section_TopAlbums" xml:space="preserve">
+    <value>אלבומים מובילים</value>
+  </data>
+  <data name="Section_Pinned" xml:space="preserve">
+    <value>מוצמד</value>
+  </data>
+  <data name="Pin_Add" xml:space="preserve">
+    <value>הצמדה לדף הבית</value>
+  </data>
+  <data name="Pin_Remove" xml:space="preserve">
+    <value>ביטול ההצמדה לדף הבית</value>
+  </data>
+  <data name="Pin_Added" xml:space="preserve">
+    <value>הוצמד לדף הבית</value>
+  </data>
+  <data name="Pin_Removed" xml:space="preserve">
+    <value>ההצמדה לדף הבית בוטלה</value>
+  </data>
+  <data name="Pin_Full" xml:space="preserve">
+    <value>דף הבית מלא. יש לבטל הצמדה של משהו קודם</value>
+  </data>
+  <data name="Track_Unavailable" xml:space="preserve">
+    <value>לא זמין ב-Deezer</value>
+  </data>
+  <data name="Menu_GoToAlbum" xml:space="preserve">
+    <value>מעבר לאלבום</value>
+  </data>
+  <data name="Charts_AllGenres" xml:space="preserve">
+    <value>כל הז׳אנרים</value>
+  </data>
+  <data name="Charts_Genre" xml:space="preserve">
+    <value>ז׳אנר</value>
+  </data>
+  <data name="Menu_On" xml:space="preserve">
+    <value>פעיל</value>
+  </data>
+  <data name="Menu_Off" xml:space="preserve">
+    <value>כבוי</value>
+  </data>
+  <data name="Downloads_Header" xml:space="preserve">
+    <value>הורדה לתיקייה</value>
+  </data>
+  <data name="Download_Waiting" xml:space="preserve">
+    <value>ממתין…</value>
+  </data>
+  <data name="Download_Running" xml:space="preserve">
+    <value>מוריד…</value>
+  </data>
+  <data name="Download_CanceledFormat" xml:space="preserve">
+    <value>ההורדה של {0} בוטלה</value>
+  </data>
+  <data name="Menu_Share" xml:space="preserve">
+    <value>שיתוף…</value>
+  </data>
+  <data name="Settings_SystemAccent" xml:space="preserve">
+    <value>צבע הדגשה</value>
+  </data>
+  <data name="Settings_SystemAccentOn" xml:space="preserve">
+    <value>צבע ההדגשה של Windows (מההפעלה הבאה)</value>
+  </data>
+  <data name="Settings_SystemAccentOff" xml:space="preserve">
+    <value>סגול Purple Disc</value>
+  </data>
+  <data name="Nav_Radio" xml:space="preserve">
+    <value>רדיו חי</value>
+  </data>
+  <data name="Radio_Live" xml:space="preserve">
+    <value>LIVE</value>
+  </data>
+  <data name="Radio_Reconnecting" xml:space="preserve">
+    <value>מתחבר מחדש…</value>
+  </data>
+  <data name="Radio_Favorites" xml:space="preserve">
+    <value>תחנות מועדפות</value>
+  </data>
+  <data name="Section_Stations" xml:space="preserve">
+    <value>תחנות</value>
+  </data>
+  <data name="Empty_Radio" xml:space="preserve">
+    <value>אין כאן תחנות כרגע.</value>
+  </data>
+  <data name="Radio_Unplayable" xml:space="preserve">
+    <value>אי אפשר להשמיע את התחנה הזו.</value>
+  </data>
+  <data name="Link_Copied_livestream" xml:space="preserve">
+    <value>הקישור לתחנה הועתק.</value>
+  </data>
+  <data name="Radio_Play" xml:space="preserve">
+    <value>השמעת התחנה</value>
+  </data>
+  <data name="Private_Title" xml:space="preserve">
+    <value>סשן פרטי</value>
+  </data>
+  <data name="Private_Desc" xml:space="preserve">
+    <value>שום דבר לא נשמר: אין היסטוריה, האזנות, scrobbles או חיפושים.</value>
+  </data>
+  <data name="Private_Mark" xml:space="preserve">
+    <value>סשן פרטי: שום דבר לא נרשם</value>
+  </data>
+  <data name="Stats_Title" xml:space="preserve">
+    <value>נתונים</value>
+  </data>
+  <data name="Stats_Period4w" xml:space="preserve">
+    <value>4 השבועות האחרונים</value>
+  </data>
+  <data name="Stats_Period6m" xml:space="preserve">
+    <value>6 החודשים האחרונים</value>
+  </data>
+  <data name="Stats_PeriodYear" xml:space="preserve">
+    <value>השנה</value>
+  </data>
+  <data name="Stats_PeriodAll" xml:space="preserve">
+    <value>כל הזמנים</value>
+  </data>
+  <data name="Stats_Time" xml:space="preserve">
+    <value>זמן האזנה</value>
+  </data>
+  <data name="Stats_TopAlbums" xml:space="preserve">
+    <value>אלבומים מובילים</value>
+  </data>
+  <data name="Stats_ByWeekday" xml:space="preserve">
+    <value>לפי יום בשבוע</value>
+  </data>
+  <data name="Stats_ByHour" xml:space="preserve">
+    <value>לפי שעה ביום</value>
+  </data>
+  <data name="Sort_Length" xml:space="preserve">
+    <value>אורך</value>
+  </data>
+  <data name="Smart_Title" xml:space="preserve">
+    <value>שמירת השירים האחרונים שאהבתי אופליין</value>
+  </data>
+  <data name="Smart_Desc" xml:space="preserve">
+    <value>שירים שאהבת לאחרונה נשמרים אופליין; הישנים ביותר מפנים להם מקום.</value>
+  </data>
+  <data name="Smart_Collection" xml:space="preserve">
+    <value>שירים שאהבתי (חכם)</value>
+  </data>
+  <data name="Exclusive_Title" xml:space="preserve">
+    <value>מצב בלעדי</value>
+  </data>
+  <data name="Exclusive_Desc" xml:space="preserve">
+    <value>אפליקציות אחרות מושתקות; עוצמת השמע של המערכת נעקפת.</value>
+  </data>
+  <data name="Format_Exclusive" xml:space="preserve">
+    <value>בלעדי</value>
+  </data>
+  <data name="Format_Shared" xml:space="preserve">
+    <value>משותף</value>
+  </data>
+  <data name="Settings_GroupListening" xml:space="preserve">
+    <value>האזנה</value>
+  </data>
+  <data name="Scrobble_Title" xml:space="preserve">
+    <value>Scrobbling</value>
+  </data>
+  <data name="Scrobble_TokenField" xml:space="preserve">
+    <value>אסימון משתמש</value>
+  </data>
+  <data name="Scrobble_Connect" xml:space="preserve">
+    <value>חיבור</value>
+  </data>
+  <data name="Scrobble_Disconnect" xml:space="preserve">
+    <value>התנתקות</value>
+  </data>
+  <data name="Scrobble_ConnectedAsFormat" xml:space="preserve">
+    <value>מחובר בתור {0}</value>
+  </data>
+  <data name="Quick_Normalize" xml:space="preserve">
+    <value>נרמול</value>
+  </data>
+  <data name="Recap_Title" xml:space="preserve">
+    <value>My Deezer Year</value>
+  </data>
+  <data name="Recap_Banner" xml:space="preserve">
+    <value>רוצה לדעת אילו מהמועדפים שלך נכנסו לסיכום?</value>
+  </data>
+  <data name="Recap_Open" xml:space="preserve">
+    <value>פתיחה</value>
+  </data>
+  <data name="Recap_EntryTitleFormat" xml:space="preserve">
+    <value>My Deezer Year {0}</value>
+  </data>
+  <data name="Recap_EntryText" xml:space="preserve">
+    <value>צלילה לרגעים הבולטים שלך</value>
+  </data>
+  <data name="Scrobble_BadToken" xml:space="preserve">
+    <value>אסימון המשתמש הזה לא התקבל.</value>
+  </data>
+  <data name="Stats_Empty" xml:space="preserve">
+    <value>אחרי השמעה של משהו, הנתונים שלך יופיעו כאן.</value>
+  </data>
+  <data name="Exclusive_Shared" xml:space="preserve">
+    <value>מצב בלעדי לא זמין: מנגן במצב משותף.</value>
+  </data>
+  <data name="Recap_Failed" xml:space="preserve">
+    <value>לא ניתן לטעון את My Deezer Year.</value>
+  </data>
+  <data name="List_NoMatchFormat" xml:space="preserve">
+    <value>אין התאמות ל-"{0}".</value>
+  </data>
+  <data name="List_Clear" xml:space="preserve">
+    <value>ניקוי</value>
+  </data>
+  <data name="Smart_ProgressFormat" xml:space="preserve">
+    <value>{0} מתוך {1}</value>
+  </data>
+  <data name="Scrobble_LastFMLine" xml:space="preserve">
+    <value>Last.fm: יש לחבר אותו בחשבון Deezer, ו-Deezer ירשום בו את מה שמושמע כאן.</value>
+  </data>
+  <data name="Scrobble_OpenDeezer" xml:space="preserve">
+    <value>פתיחת ההגדרות של Deezer</value>
+  </data>
+  <data name="Month_UnlockedFormat" xml:space="preserve">
+    <value>הסיכום של {0} נפתח!</value>
+  </data>
+  <data name="Month_Banner" xml:space="preserve">
+    <value>צללו לסיכום המלא שלכם</value>
+  </data>
+  <data name="Inbox_Title" xml:space="preserve">
+    <value>התראות</value>
+  </data>
+  <data name="Inbox_Empty" xml:space="preserve">
+    <value>אין לכם התראות כרגע.</value>
+  </data>
+  <data name="Inbox_NewFormat" xml:space="preserve">
+    <value>התראות חדשות: {0}</value>
+  </data>
+  <data name="Quiz_Title" xml:space="preserve">
+    <value>חידוני מוזיקה</value>
+  </data>
+  <data name="Quiz_Text" xml:space="preserve">
+    <value>בחנו את הידע המוזיקלי שלכם!</value>
+  </data>
+  <data name="Quiz_Playlist" xml:space="preserve">
+    <value>הפעלת חידון מוזיקה</value>
+  </data>
+  <data name="AiPlaylist_Title" xml:space="preserve">
+    <value>פלייליסט עם AI</value>
+  </data>
+  <data name="AiPlaylist_Text" xml:space="preserve">
+    <value>צרו פלייליסט ממילים</value>
+  </data>
+  <data name="Web_None" xml:space="preserve">
+    <value>לא זמין כרגע.</value>
+  </data>
+  <data name="Section_NewReleases" xml:space="preserve">
+    <value>יציאות חדשות</value>
+  </data>
+  <data name="Section_AlbumVersions" xml:space="preserve">
+    <value>גרסאות נוספות</value>
+  </data>
+  <data name="Section_Biography" xml:space="preserve">
+    <value>ביוגרפיה</value>
+  </data>
+  <data name="Section_Concerts" xml:space="preserve">
+    <value>הופעות</value>
+  </data>
+  <data name="Ai_Filter" xml:space="preserve">
+    <value>הסתרת מוזיקה שנוצרה ב-AI מתוצאות החיפוש</value>
+  </data>
+  <data name="Ai_FilterText" xml:space="preserve">
+    <value>מוזיקה שנוצרה ב-AI לא נכללת ב-Flow, במיקסים ובפלייליסטים של Deezer.</value>
+  </data>
+  <data name="Report_Title" xml:space="preserve">
+    <value>דיווח על בעיה</value>
+  </data>
+  <data name="Report_Sent" xml:space="preserve">
+    <value>תודה על המשוב!</value>
+  </data>
+  <data name="Flow_Tune" xml:space="preserve">
+    <value>כוונון ה-Flow הזה</value>
+  </data>
+  <data name="Flow_TuneTextFormat" xml:space="preserve">
+    <value>בחרו ז'אנרים ל-Flow {0}</value>
+  </data>
+  <data name="Btn_Reset" xml:space="preserve">
+    <value>איפוס</value>
+  </data>
+  <data name="Together_Title" xml:space="preserve">
+    <value>Music Together</value>
+  </data>
+  <data name="Together_Create" xml:space="preserve">
+    <value>יצירת קבוצה</value>
+  </data>
+  <data name="Together_Join" xml:space="preserve">
+    <value>הצטרפות לקבוצה</value>
+  </data>
+  <data name="Together_JoinHint" xml:space="preserve">
+    <value>קישור לקבוצה</value>
+  </data>
+  <data name="Together_Invite" xml:space="preserve">
+    <value>הזמנת חברים</value>
+  </data>
+  <data name="Together_Leave" xml:space="preserve">
+    <value>יציאה מהקבוצה</value>
+  </data>
+  <data name="Together_Mix" xml:space="preserve">
+    <value>מיקס הקבוצה</value>
+  </data>
+  <data name="Together_Playlist" xml:space="preserve">
+    <value>פלייליסט הקבוצה</value>
+  </data>
+  <data name="Together_Refresh" xml:space="preserve">
+    <value>מיקס חדש</value>
+  </data>
+  <data name="Together_Waiting" xml:space="preserve">
+    <value>מיקס הקבוצה יגיע כשחבר יצטרף.</value>
+  </data>
+  <data name="Together_Empty" xml:space="preserve">
+    <value>צרו את הקבוצה הראשונה שלכם</value>
+  </data>
+  <data name="Recap_Stories" xml:space="preserve">
+    <value>הסיכומים שלי ב-Deezer</value>
+  </data>
+  <data name="Track_LikedOnFormat" xml:space="preserve">
+    <value>סומן בלייק ב-{0}</value>
+  </data>
+  <data name="PhoneRemote_StartFailed" xml:space="preserve">
+    <value>לא ניתן להפעיל את השלט מהטלפון</value>
+  </data>
+  <data name="PhoneRemote_StartFailedBody" xml:space="preserve">
+    <value>ייתכן שהכתובת בשימוש של אפליקציה אחרת.</value>
+  </data>
+  <data name="Search_QueryRemoved" xml:space="preserve">
+    <value>הוסר מהיסטוריית החיפוש</value>
+  </data>
+  <data name="Settings_Autoplay" xml:space="preserve">
+    <value>ניגון אוטומטי</value>
+  </data>
+  <data name="Settings_AutoplayDesc" xml:space="preserve">
+    <value>כשהמוזיקה שלך נגמרת, שירים דומים ממשיכים להתנגן</value>
+  </data>
+  <data name="Playlist_Import" xml:space="preserve">
+    <value>ייבוא פלייליסט</value>
+  </data>
+  <data name="Playlist_Importing" xml:space="preserve">
+    <value>מייבא…</value>
+  </data>
+  <data name="Playlist_ImportMissing" xml:space="preserve">
+    <value>לא נמצאו ב-Deezer:</value>
+  </data>
+  <data name="Playlist_ImportFailed" xml:space="preserve">
+    <value>שום דבר מהקובץ הזה לא נמצא ב-Deezer.</value>
+  </data>
+  <data name="Playlist_Cleanup" xml:space="preserve">
+    <value>ניקוי</value>
+  </data>
+  <data name="Playlist_CleanupNothing" xml:space="preserve">
+    <value>אין מה לנקות.</value>
+  </data>
+  <data name="History_Export" xml:space="preserve">
+    <value>ייצוא ההיסטוריה</value>
+  </data>
+  <data name="Playlist_Imported_One" xml:space="preserve">
+    <value>שיר אחד יובא</value>
+  </data>
+  <data name="Playlist_Imported_Other" xml:space="preserve">
+    <value>{0} שירים יובאו</value>
+  </data>
+  <data name="Cleanup_Duplicates_One" xml:space="preserve">
+    <value>כפילות אחת</value>
+  </data>
+  <data name="Cleanup_Duplicates_Other" xml:space="preserve">
+    <value>{0} כפילויות</value>
+  </data>
+  <data name="Cleanup_Unavailable_One" xml:space="preserve">
+    <value>שיר אחד כבר לא זמין</value>
+  </data>
+  <data name="Cleanup_Unavailable_Other" xml:space="preserve">
+    <value>{0} שירים כבר לא זמינים</value>
+  </data>
+  <data name="Cleanup_Removed_One" xml:space="preserve">
+    <value>שיר אחד הוסר</value>
+  </data>
+  <data name="Cleanup_Removed_Other" xml:space="preserve">
+    <value>{0} שירים הוסרו</value>
+  </data>
+  <data name="Btn_Remove" xml:space="preserve">
+    <value>הסרה</value>
+  </data>
+  <data name="Profile_Who" xml:space="preserve">
+    <value>מי מקשיב?</value>
+  </data>
+  <data name="Profile_Current" xml:space="preserve">
+    <value>מקשיב עכשיו</value>
+  </data>
+  <data name="Profile_Failed" xml:space="preserve">
+    <value>לא ניתן לעבור לפרופיל הזה. נשארת בפרופיל הקודם.</value>
+  </data>
+</root>

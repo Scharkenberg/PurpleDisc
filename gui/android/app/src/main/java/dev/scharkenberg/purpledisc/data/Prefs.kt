@@ -205,6 +205,16 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_LAUNCH_MARK, true)
         set(value) { sp.edit().putBoolean(KEY_LAUNCH_MARK, value).apply() }
 
+    /** The ListenBrainz session (the engine's ScrobbleSession), encrypted as the ARL is. */
+    var scrobbleSession: String
+        get() = synchronized(CREDENTIAL_LOCK) {
+            secrets.getString(KEY_SCROBBLE, null)?.let { runCatching { decryptArl(it) }.getOrNull() }.orEmpty()
+        }
+        set(value) = synchronized(CREDENTIAL_LOCK) {
+            runCatching { encryptArl(value) }.onSuccess { secrets.edit().putString(KEY_SCROBBLE, it).commit() }
+            Unit
+        }
+
     fun clear(): Boolean = synchronized(CREDENTIAL_LOCK) {
         var secretsCleared = false
         var legacyCleared = false
@@ -272,6 +282,7 @@ class Prefs(context: Context) {
         private val CREDENTIAL_LOCK = Any()
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
         private const val KEYSTORE_ALIAS = "purpledisc.arl"
+        private const val KEY_SCROBBLE = "scrobble_sessions"
         private const val CIPHER_TRANSFORMATION = "AES/GCM/NoPadding"
         private const val GCM_TAG_BITS = 128
         private const val PAYLOAD_VERSION: Byte = 1

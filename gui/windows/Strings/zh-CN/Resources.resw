@@ -287,7 +287,7 @@
     <value>HiFi（FLAC）</value>
   </data>
   <data name="Settings_QualityWarnFormat" xml:space="preserve">
-    <value>你的方案（{0}）可能不包含此音质。播放将使用可用的最佳音质。</value>
+    <value>你的套餐（{0}）可能不含此项，将播放可用的最佳音质。</value>
   </data>
   <data name="Settings_OutputDevice" xml:space="preserve">
     <value>输出设备</value>
@@ -330,12 +330,6 @@
   </data>
   <data name="Settings_VolumeNormalization" xml:space="preserve">
     <value>音量标准化</value>
-  </data>
-  <data name="Settings_ReplayGainOn" xml:space="preserve">
-    <value>统一各歌曲的响度（ReplayGain）</value>
-  </data>
-  <data name="Settings_ReplayGainOff" xml:space="preserve">
-    <value>以歌曲原始响度播放</value>
   </data>
   <data name="Settings_BackgroundPlayback" xml:space="preserve">
     <value>后台播放</value>
@@ -380,7 +374,7 @@
     <value>正在安装版本 {0}。Purple Disc 稍后会自动重新启动。</value>
   </data>
   <data name="Settings_UpdateInstallFail" xml:space="preserve">
-    <value>无法下载或验证更新。请改为从发布页面下载。</value>
+    <value>无法下载更新。请从发布页面获取。</value>
   </data>
   <data name="Settings_UpdateFail" xml:space="preserve">
     <value>无法检查更新。稍后再试。</value>
@@ -467,7 +461,7 @@
     <value>不上报我的播放</value>
   </data>
   <data name="Settings_DisableAdsDisclaimer" xml:space="preserve">
-    <value>不再向 Deezer 上报你的播放。这些播放不会计入艺人，并且违反 Deezer 的使用条款。无论如何，Purple Disc 都不播放广告。</value>
+    <value>艺人不会因这些播放获得报酬。违反 Deezer 条款。</value>
   </data>
   <data name="Nav_Recent" xml:space="preserve">
     <value>最近</value>
@@ -492,9 +486,6 @@
   </data>
   <data name="Section_TopArtists" xml:space="preserve">
     <value>热门艺人</value>
-  </data>
-  <data name="Plays_One" xml:space="preserve">
-    <value>{0} 次播放</value>
   </data>
   <data name="Plays_Other" xml:space="preserve">
     <value>{0} 次播放</value>
@@ -557,7 +548,7 @@
     <value>无法加载 libdeezercore.dll。重新安装 Purple Disc。</value>
   </data>
   <data name="Error_NoAudio" xml:space="preserve">
-    <value>未找到音频输出设备。请连接扬声器或耳机，然后重试。</value>
+    <value>未找到音频输出。请连接扬声器或耳机。</value>
   </data>
   <data name="Account_Title" xml:space="preserve">
     <value>账户</value>
@@ -575,7 +566,7 @@
     <value>要在此电脑上退出登录吗？播放将停止。</value>
   </data>
   <data name="Account_UnknownTier" xml:space="preserve">
-    <value>无法加载你的订阅方案。加载完成前，下载、离线和音质选项可能不准确。</value>
+    <value>无法加载你的套餐。部分选项可能暂时不准确。</value>
   </data>
   <data name="Playback_FailTitle" xml:space="preserve">
     <value>播放失败</value>
@@ -685,9 +676,6 @@
   <data name="Nav_GroupLibrary" xml:space="preserve">
     <value>音乐库</value>
   </data>
-  <data name="Recent_ListenTimeLabel" xml:space="preserve">
-    <value>收听时长（最近 {0} 天）</value>
-  </data>
   <data name="Search_FilterAll" xml:space="preserve">
     <value>全部</value>
   </data>
@@ -696,6 +684,15 @@
   </data>
   <data name="Settings_GroupAbout" xml:space="preserve">
     <value>关于</value>
+  </data>
+  <data name="Settings_RequirePairing" xml:space="preserve">
+    <value>要求配对</value>
+  </data>
+  <data name="Settings_RequirePairingLine" xml:space="preserve">
+    <value>其他设备需要配对码才能控制此设备。关闭时，您网络中知道您 Deezer 用户 ID 的任何人都可以控制它。</value>
+  </data>
+  <data name="Settings_PairDevice" xml:space="preserve">
+    <value>配对设备</value>
   </data>
   <data name="Settings_PhoneRemote" xml:space="preserve">
     <value>手机遥控</value>
@@ -828,7 +825,7 @@
     <value>清除缓存</value>
   </data>
   <data name="Settings_ClearCacheConfirm" xml:space="preserve">
-    <value>要移除播放缓存中保存的曲目吗？除非一并移除，离线音乐会保留。</value>
+    <value>清除流媒体缓存？离线音乐会保留。</value>
   </data>
   <data name="Btn_Clear" xml:space="preserve">
     <value>清除</value>
@@ -930,7 +927,7 @@
     <value>一次一个播放器</value>
   </data>
   <data name="Settings_SingleDeviceOn" xml:space="preserve">
-    <value>账号的其他播放器开始播放时暂停；在此播放会暂停其他播放器</value>
+    <value>你的账号同一时间只有一个播放器在播放。</value>
   </data>
   <data name="Settings_SingleDeviceOff" xml:space="preserve">
     <value>与账号的其他播放器同时播放</value>
@@ -990,10 +987,10 @@
     <value>清空队列？</value>
   </data>
   <data name="Queue_ClearBody" xml:space="preserve">
-    <value>这将清除队列中的所有曲目。</value>
+    <value>这将清除队列中所有即将播放的曲目。</value>
   </data>
   <data name="Queue_ClearAll" xml:space="preserve">
-    <value>全部清除</value>
+    <value>清空</value>
   </data>
   <data name="Btn_Open" xml:space="preserve">
     <value>打开</value>
@@ -1095,7 +1092,7 @@
     <value>收藏</value>
   </data>
   <data name="Empty_Favorites" xml:space="preserve">
-    <value>这里还没有内容。点击专辑、艺人或播客上的爱心即可收藏到这里。</value>
+    <value>这里还没有内容。在专辑、艺人或播客上点心形。</value>
   </data>
   <data name="Menu_AddFavorite" xml:space="preserve">
     <value>添加到收藏</value>
@@ -1327,5 +1324,293 @@
   </data>
   <data name="Radio_Play" xml:space="preserve">
     <value>播放电台</value>
+  </data>
+  <data name="Private_Title" xml:space="preserve">
+    <value>私密会话</value>
+  </data>
+  <data name="Private_Desc" xml:space="preserve">
+    <value>不记录任何内容：无历史、播放记录、scrobble 或搜索。</value>
+  </data>
+  <data name="Private_Mark" xml:space="preserve">
+    <value>私密会话：不记录任何内容</value>
+  </data>
+  <data name="Stats_Title" xml:space="preserve">
+    <value>统计</value>
+  </data>
+  <data name="Stats_Period4w" xml:space="preserve">
+    <value>最近 4 周</value>
+  </data>
+  <data name="Stats_Period6m" xml:space="preserve">
+    <value>最近 6 个月</value>
+  </data>
+  <data name="Stats_PeriodYear" xml:space="preserve">
+    <value>今年</value>
+  </data>
+  <data name="Stats_PeriodAll" xml:space="preserve">
+    <value>全部时间</value>
+  </data>
+  <data name="Stats_Time" xml:space="preserve">
+    <value>收听时长</value>
+  </data>
+  <data name="Stats_TopAlbums" xml:space="preserve">
+    <value>热门专辑</value>
+  </data>
+  <data name="Stats_ByWeekday" xml:space="preserve">
+    <value>按星期</value>
+  </data>
+  <data name="Stats_ByHour" xml:space="preserve">
+    <value>按小时</value>
+  </data>
+  <data name="Sort_Length" xml:space="preserve">
+    <value>时长</value>
+  </data>
+  <data name="Smart_Title" xml:space="preserve">
+    <value>离线保存我最新喜欢的曲目</value>
+  </data>
+  <data name="Smart_Desc" xml:space="preserve">
+    <value>新喜欢的曲目会离线保存，最旧的会腾出空间。</value>
+  </data>
+  <data name="Smart_Collection" xml:space="preserve">
+    <value>喜欢的曲目（智能）</value>
+  </data>
+  <data name="Exclusive_Title" xml:space="preserve">
+    <value>独占模式</value>
+  </data>
+  <data name="Exclusive_Desc" xml:space="preserve">
+    <value>其他应用静音；绕过系统音量。</value>
+  </data>
+  <data name="Format_Exclusive" xml:space="preserve">
+    <value>独占</value>
+  </data>
+  <data name="Format_Shared" xml:space="preserve">
+    <value>共享</value>
+  </data>
+  <data name="Settings_GroupListening" xml:space="preserve">
+    <value>收听</value>
+  </data>
+  <data name="Scrobble_Title" xml:space="preserve">
+    <value>Scrobbling</value>
+  </data>
+  <data name="Scrobble_TokenField" xml:space="preserve">
+    <value>用户令牌</value>
+  </data>
+  <data name="Scrobble_Connect" xml:space="preserve">
+    <value>连接</value>
+  </data>
+  <data name="Scrobble_Disconnect" xml:space="preserve">
+    <value>断开连接</value>
+  </data>
+  <data name="Scrobble_ConnectedAsFormat" xml:space="preserve">
+    <value>已连接为 {0}</value>
+  </data>
+  <data name="Quick_Normalize" xml:space="preserve">
+    <value>音量均衡</value>
+  </data>
+  <data name="Recap_Title" xml:space="preserve">
+    <value>My Deezer Year</value>
+  </data>
+  <data name="Recap_Banner" xml:space="preserve">
+    <value>想知道哪些最爱进入了你的年度回顾吗？</value>
+  </data>
+  <data name="Recap_Open" xml:space="preserve">
+    <value>打开</value>
+  </data>
+  <data name="Recap_EntryTitleFormat" xml:space="preserve">
+    <value>My Deezer Year {0}</value>
+  </data>
+  <data name="Recap_EntryText" xml:space="preserve">
+    <value>回顾你的精彩时刻</value>
+  </data>
+  <data name="Scrobble_BadToken" xml:space="preserve">
+    <value>该用户令牌未被接受。</value>
+  </data>
+  <data name="Stats_Empty" xml:space="preserve">
+    <value>播放一些内容，你的统计数据就会显示在这里。</value>
+  </data>
+  <data name="Exclusive_Shared" xml:space="preserve">
+    <value>独占模式不可用：以共享模式播放。</value>
+  </data>
+  <data name="Recap_Failed" xml:space="preserve">
+    <value>无法加载 My Deezer Year。</value>
+  </data>
+  <data name="List_NoMatchFormat" xml:space="preserve">
+    <value>没有与“{0}”匹配的内容。</value>
+  </data>
+  <data name="List_Clear" xml:space="preserve">
+    <value>清除</value>
+  </data>
+  <data name="Smart_ProgressFormat" xml:space="preserve">
+    <value>{0} / {1}</value>
+  </data>
+  <data name="Scrobble_LastFMLine" xml:space="preserve">
+    <value>Last.fm：请在你的 Deezer 账户中连接；Deezer 会把你在这里播放的内容记录到 Last.fm。</value>
+  </data>
+  <data name="Scrobble_OpenDeezer" xml:space="preserve">
+    <value>打开 Deezer 设置</value>
+  </data>
+  <data name="Month_UnlockedFormat" xml:space="preserve">
+    <value>{0} 回顾已解锁！</value>
+  </data>
+  <data name="Month_Banner" xml:space="preserve">
+    <value>查看你的完整回顾</value>
+  </data>
+  <data name="Inbox_Title" xml:space="preserve">
+    <value>通知</value>
+  </data>
+  <data name="Inbox_Empty" xml:space="preserve">
+    <value>你目前没有通知。</value>
+  </data>
+  <data name="Inbox_NewFormat" xml:space="preserve">
+    <value>新通知：{0}</value>
+  </data>
+  <data name="Quiz_Title" xml:space="preserve">
+    <value>音乐竞猜</value>
+  </data>
+  <data name="Quiz_Text" xml:space="preserve">
+    <value>测测你的音乐知识！</value>
+  </data>
+  <data name="Quiz_Playlist" xml:space="preserve">
+    <value>开始音乐竞猜</value>
+  </data>
+  <data name="AiPlaylist_Title" xml:space="preserve">
+    <value>AI 歌单</value>
+  </data>
+  <data name="AiPlaylist_Text" xml:space="preserve">
+    <value>用文字生成歌单</value>
+  </data>
+  <data name="Web_None" xml:space="preserve">
+    <value>暂时不可用。</value>
+  </data>
+  <data name="Section_NewReleases" xml:space="preserve">
+    <value>新发行</value>
+  </data>
+  <data name="Section_AlbumVersions" xml:space="preserve">
+    <value>其他版本</value>
+  </data>
+  <data name="Section_Biography" xml:space="preserve">
+    <value>简介</value>
+  </data>
+  <data name="Section_Concerts" xml:space="preserve">
+    <value>演唱会</value>
+  </data>
+  <data name="Ai_Filter" xml:space="preserve">
+    <value>在搜索结果中隐藏 AI 生成的音乐</value>
+  </data>
+  <data name="Ai_FilterText" xml:space="preserve">
+    <value>AI 生成的音乐不会出现在 Flow、混音和 Deezer 歌单中。</value>
+  </data>
+  <data name="Report_Title" xml:space="preserve">
+    <value>报告问题</value>
+  </data>
+  <data name="Report_Sent" xml:space="preserve">
+    <value>感谢你的反馈！</value>
+  </data>
+  <data name="Flow_Tune" xml:space="preserve">
+    <value>调整此 Flow</value>
+  </data>
+  <data name="Flow_TuneTextFormat" xml:space="preserve">
+    <value>为 Flow {0} 选择曲风</value>
+  </data>
+  <data name="Btn_Reset" xml:space="preserve">
+    <value>重置</value>
+  </data>
+  <data name="Together_Title" xml:space="preserve">
+    <value>Music Together</value>
+  </data>
+  <data name="Together_Create" xml:space="preserve">
+    <value>创建群组</value>
+  </data>
+  <data name="Together_Join" xml:space="preserve">
+    <value>加入群组</value>
+  </data>
+  <data name="Together_JoinHint" xml:space="preserve">
+    <value>群组链接</value>
+  </data>
+  <data name="Together_Invite" xml:space="preserve">
+    <value>邀请好友</value>
+  </data>
+  <data name="Together_Leave" xml:space="preserve">
+    <value>退出群组</value>
+  </data>
+  <data name="Together_Mix" xml:space="preserve">
+    <value>群组混音</value>
+  </data>
+  <data name="Together_Playlist" xml:space="preserve">
+    <value>群组歌单</value>
+  </data>
+  <data name="Together_Refresh" xml:space="preserve">
+    <value>新混音</value>
+  </data>
+  <data name="Together_Waiting" xml:space="preserve">
+    <value>好友加入后即可生成群组混音。</value>
+  </data>
+  <data name="Together_Empty" xml:space="preserve">
+    <value>创建你的第一个群组</value>
+  </data>
+  <data name="Recap_Stories" xml:space="preserve">
+    <value>我的 Deezer 回顾</value>
+  </data>
+  <data name="Track_LikedOnFormat" xml:space="preserve">
+    <value>{0} 收藏</value>
+  </data>
+  <data name="PhoneRemote_StartFailed" xml:space="preserve">
+    <value>无法启动手机遥控</value>
+  </data>
+  <data name="PhoneRemote_StartFailedBody" xml:space="preserve">
+    <value>该地址可能正被其他应用使用。</value>
+  </data>
+  <data name="Search_QueryRemoved" xml:space="preserve">
+    <value>已从搜索记录中移除</value>
+  </data>
+  <data name="Settings_Autoplay" xml:space="preserve">
+    <value>自动播放</value>
+  </data>
+  <data name="Settings_AutoplayDesc" xml:space="preserve">
+    <value>音乐播完后继续播放相似歌曲</value>
+  </data>
+  <data name="Playlist_Import" xml:space="preserve">
+    <value>导入歌单</value>
+  </data>
+  <data name="Playlist_Importing" xml:space="preserve">
+    <value>正在导入…</value>
+  </data>
+  <data name="Playlist_ImportMissing" xml:space="preserve">
+    <value>在 Deezer 上未找到：</value>
+  </data>
+  <data name="Playlist_ImportFailed" xml:space="preserve">
+    <value>此文件中的内容在 Deezer 上均未找到。</value>
+  </data>
+  <data name="Playlist_Cleanup" xml:space="preserve">
+    <value>整理</value>
+  </data>
+  <data name="Playlist_CleanupNothing" xml:space="preserve">
+    <value>没有需要整理的内容。</value>
+  </data>
+  <data name="History_Export" xml:space="preserve">
+    <value>导出播放记录</value>
+  </data>
+  <data name="Playlist_Imported_Other" xml:space="preserve">
+    <value>已导入 {0} 首歌曲</value>
+  </data>
+  <data name="Cleanup_Duplicates_Other" xml:space="preserve">
+    <value>{0} 首重复</value>
+  </data>
+  <data name="Cleanup_Unavailable_Other" xml:space="preserve">
+    <value>{0} 首歌曲已不可用</value>
+  </data>
+  <data name="Cleanup_Removed_Other" xml:space="preserve">
+    <value>已移除 {0} 首歌曲</value>
+  </data>
+  <data name="Btn_Remove" xml:space="preserve">
+    <value>移除</value>
+  </data>
+  <data name="Profile_Who" xml:space="preserve">
+    <value>谁在听？</value>
+  </data>
+  <data name="Profile_Current" xml:space="preserve">
+    <value>正在收听</value>
+  </data>
+  <data name="Profile_Failed" xml:space="preserve">
+    <value>无法切换到此个人资料。你仍在之前的个人资料中。</value>
   </data>
 </root>

@@ -14,7 +14,7 @@ decode, ALSA playback) is the Go core compiled to a C static archive
   prev/play-pause/next, a seek scrubber, position/duration, and a volume slider.
 - **Search** lives in the content header bar — press Enter to search Deezer.
 - **Theme:** Deezer "Electric Violet" `#A238FF` accent via a `GtkCssProvider`
-  (libadwaita 1.6 accent variables with a pre-1.6 named-color fallback), forced
+  (named accent colors), on libadwaita 1.5 or later (1.6's widgets when present), forced
   dark color scheme.
 - **About** (menu button, top-left) credits **Scharkenberg** (based on OpenDeezer by Cycl0o0), AGPL-3.0.
 
@@ -38,7 +38,7 @@ the app and the engine never drift.
 
 ```sh
 sudo apt install \
-  golang gcc pkg-config meson ninja-build \
+  golang gcc pkg-config meson ninja-build gettext \
   libgtk-4-dev libadwaita-1-dev libjson-glib-dev libasound2-dev \
   libwebkitgtk-6.0-dev
 ```

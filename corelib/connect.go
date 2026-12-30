@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/engine"
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/pagetrackers"
 )
 
 // DZSetClientInfo overrides the client id and device label this instance reports over
@@ -87,3 +88,83 @@ func DZDisconnectDevice() { engine.DisconnectDevice() }
 //
 //export DZConnectedDevice
 func DZConnectedDevice() *C.char { return C.CString(engine.ConnectedDevice()) }
+
+// DZProfilesJSON lists the Family plan's members this sign-in may enter, as
+// [{"userId","name","picture","isKid","isAdmin","current"}]; "[]" without a Family plan.
+// Free the result with DZFree.
+//
+//export DZProfilesJSON
+func DZProfilesJSON() *C.char { return C.CString(engine.ProfilesJSON()) }
+
+// DZTrackerBlocked is 1 when url, asked for by one of Deezer's pages in the app (mainFrame 0: not
+// navigated to), goes to an advertising, analytics, A/B testing or survey service.
+//
+//export DZTrackerBlocked
+func DZTrackerBlocked(url *C.char, mainFrame C.int) C.int {
+	return cBool(pagetrackers.Blocked(C.GoString(url), mainFrame != 0))
+}
+
+// DZTrackerFiltersJSON is the requests worth asking DZTrackerBlocked about, as wildcard URL
+// filters (a JSON array of strings).
+//
+//export DZTrackerFiltersJSON
+func DZTrackerFiltersJSON() *C.char { return jsonStr(pagetrackers.URLPatterns(), nil) }
+
+// DZTrackerRulesJSON is the same list as WebKit content-blocker rules.
+//
+//export DZTrackerRulesJSON
+func DZTrackerRulesJSON() *C.char { return C.CString(pagetrackers.ContentRules()) }
+
+// DZSwitchProfile signs in again as the Family profile userID ("" = the account's own) and
+// keeps the choice; 1 on success, 0 when it failed (the session before it is back).
+//
+//export DZSwitchProfile
+func DZSwitchProfile(userID *C.char) C.int {
+	if engine.SwitchProfile(C.GoString(userID)) {
+		return 1
+	}
+	return 0
+}
+
+// DZConnectNeedsPairing is 1 when the last DZConnectDevice failed because that device
+// requires pairing: ask for its 6-digit code and call DZPairDevice.
+//
+//export DZConnectNeedsPairing
+func DZConnectNeedsPairing() C.int { return cBool(engine.ConnectNeedsPairing()) }
+
+// DZPairDevice trades the 6-digit code the device at addr (host:port) shows for a session
+// kept for later DZConnectDevice calls; 1 when paired. Blocks for the request: call it off
+// the UI thread.
+//
+//export DZPairDevice
+func DZPairDevice(addr, code *C.char) C.int {
+	return cBool(engine.PairDevice(C.GoString(addr), C.GoString(code)))
+}
+
+// DZPairingHostJSON makes a new code that lets one other device control this one and returns
+// {"text","forget"} in the language of locale: text is all a dialog titled DZText("pairDevice")
+// shows, forget the label of a button for DZForgetPairedDevices ("" with none paired). Free it
+// with DZFree.
+//
+//export DZPairingHostJSON
+func DZPairingHostJSON(locale *C.char) *C.char {
+	return C.CString(engine.PairingHostJSON(C.GoString(locale)))
+}
+
+// DZForgetPairedDevices ends every pairing with this device, the web remote's too.
+//
+//export DZForgetPairedDevices
+func DZForgetPairedDevices() { engine.ForgetPairedDevices() }
+
+// DZRequirePairing is 1 when other machines must pair with a code (or send the control
+// token) before they control this one. Off by default.
+//
+//export DZRequirePairing
+func DZRequirePairing() C.int { return cBool(engine.RequirePairing()) }
+
+// DZSetRequirePairing keeps that setting and applies it to the running server; 1 when
+// saved. While off, a device on the network that knows the Deezer account id controls
+// this one.
+//
+//export DZSetRequirePairing
+func DZSetRequirePairing(on C.int) C.int { return cBool(engine.SetRequirePairing(on != 0)) }

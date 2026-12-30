@@ -11,9 +11,6 @@ import (
 	"sync"
 )
 
-// flowMoodIDs are the Flow moods of the web player, by flowConfig id.
-var flowMoodIDs = []string{"chill", "motivation", "focus", "party", "melancholy", "you_and_me"}
-
 // Flow returns a batch of the account's Flow, or of one of its moods (a
 // FlowMoods id; "" for Flow itself).
 func (c *Client) Flow(mood string) ([]Track, error) {
@@ -55,31 +52,37 @@ func (c *Client) Flow(mood string) ([]Track, error) {
 	return parseGwTrackList(resp)
 }
 
-// FlowMood is one of Flow's moods: its id (Flow's mood argument) and its title.
+// FlowMood is one of the account's Flows: its id (Flow's mood argument), its title and the
+// wheel it is on ("Moods", "Genres", as Deezer words them).
 type FlowMood struct {
 	ID    string `json:"id"`
 	Title string `json:"title"`
+	Group string `json:"group,omitempty"`
 }
 
-// FlowMoods lists Flow's moods with their titles, in one Pipe query
-// (one flowConfig per mood).
+// FlowMoods lists the account's Flows, moods then genres, as the app's Flow wheels show them.
 func (c *Client) FlowMoods() ([]FlowMood, error) {
-	var q strings.Builder
-	q.WriteString("query FlowMoods {")
-	for i, id := range flowMoodIDs {
-		fmt.Fprintf(&q, ` m%d: flowConfig(flowConfigId: %q) { id title }`, i, id)
+	var r struct {
+		Me struct {
+			FlowWheels struct {
+				Wheels []struct {
+					Title       string `json:"title"`
+					FlowConfigs []struct {
+						ID    string `json:"id"`
+						Title string `json:"title"`
+					} `json:"flowConfigs"`
+				} `json:"wheels"`
+			} `json:"flowWheels"`
+		} `json:"me"`
 	}
-	q.WriteString(" }")
-	var r map[string]struct {
-		Title string `json:"title"`
-	}
-	if err := c.pipe("FlowMoods", q.String(), nil, &r); err != nil {
+	if err := c.pipe("GetMyFlowWheels", `query GetMyFlowWheels { me { id flowWheels { wheels { id title flowConfigs { id title } } } } }`, nil, &r); err != nil {
 		return nil, err
 	}
-	out := make([]FlowMood, len(flowMoodIDs))
-	for i, id := range flowMoodIDs {
-		m := r[fmt.Sprintf("m%d", i)]
-		out[i] = FlowMood{ID: id, Title: m.Title}
+	var out []FlowMood
+	for _, w := range r.Me.FlowWheels.Wheels {
+		for _, f := range w.FlowConfigs {
+			out = append(out, FlowMood{ID: f.ID, Title: f.Title, Group: w.Title})
+		}
 	}
 	return out, nil
 }

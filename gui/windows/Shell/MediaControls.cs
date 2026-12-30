@@ -136,8 +136,9 @@ internal sealed class MediaControls
         try
         {
             RandomAccessStreamReference? thumb = null;
+            // Through the engine (its pictures cache, its offline rule), not fetched by Windows.
             if (Uri.TryCreate(t.ArtworkUrl, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
-                thumb = RandomAccessStreamReference.CreateFromUri(uri);
+                thumb = await Ui.PictureStream(uri.AbsoluteUri) is { } s ? RandomAccessStreamReference.CreateFromStream(s) : null;
             else if (Path.IsPathRooted(t.ArtworkUrl))
                 thumb = RandomAccessStreamReference.CreateFromFile(await StorageFile.GetFileFromPathAsync(t.ArtworkUrl));
             if (thumb == null || (Player.Current != t && Player.LiveNow != t)) return;
@@ -177,6 +178,8 @@ internal sealed class MediaControls
         _timelineTick = Environment.TickCount64;
         // An item the engine refuses a seek (a station): an empty timeline.
         if (Player.Refuses("seek")) posMs = durMs = 0;
+        // An episode's speed, so the overlay's time keeps pace between updates.
+        _smtc.PlaybackRate = Player.Current is { IsEpisode: true } ? Episodes.Speed : 1;
         var end = TimeSpan.FromMilliseconds(Math.Max(0, durMs));
         _smtc.UpdateTimelineProperties(new SystemMediaTransportControlsTimelineProperties
         {

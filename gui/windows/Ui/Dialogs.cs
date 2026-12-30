@@ -1,10 +1,13 @@
-// The modal dialogs: confirm, a form, a message and a one-line prompt.
+// The modal dialogs: confirm, a form, a message, a one-line prompt and a code.
 
 using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 
 namespace PurpleDisc;
 
@@ -73,7 +76,42 @@ internal static class Dialogs
         return await Show(dlg) == ContentDialogResult.Primary ? box.Text.Trim() : "";
     }
 
-    private static async Task<ContentDialogResult> Show(ContentDialog dlg)
+    // A short code to type: accept takes it, and a refused one keeps the dialog open with `wrong`
+    // under the field. False when canceled.
+    public static async Task<bool> Code(string title, string body, string okText, string wrong, Func<string, Task<bool>> accept)
+    {
+        var box = new TextBox { InputScope = new InputScope { Names = { new InputScopeName(InputScopeNameValue.Number) } } };
+        AutomationProperties.SetName(box, body);
+        var error = Ui.Text("", TextKind.SecondaryCaption, wrap: true);
+        var dlg = new ContentDialog
+        {
+            Title = title,
+            Content = Ui.Stack(Space.S, Ui.Text(body, TextKind.Body, wrap: true), box, error),
+            PrimaryButtonText = okText,
+            CloseButtonText = Loc.S("Btn_Cancel"),
+            DefaultButton = ContentDialogButton.Primary,
+            IsPrimaryButtonEnabled = false,
+        };
+        AutomationProperties.SetLiveSetting(error, AutomationLiveSetting.Assertive);
+        box.TextChanged += (_, _) => dlg.IsPrimaryButtonEnabled = box.Text.Trim().Length > 0;
+        dlg.PrimaryButtonClick += async (_, e) =>
+        {
+            var wait = e.GetDeferral();
+            dlg.IsPrimaryButtonEnabled = false;
+            error.Text = "";
+            e.Cancel = !await accept(box.Text.Trim());
+            if (e.Cancel)
+            {
+                error.Text = wrong;
+                dlg.IsPrimaryButtonEnabled = true;
+                box.SelectAll();
+            }
+            wait.Complete();
+        };
+        return await Show(dlg) == ContentDialogResult.Primary;
+    }
+
+    internal static async Task<ContentDialogResult> Show(ContentDialog dlg)
     {
         dlg.XamlRoot = Root;
         dlg.FlowDirection = Loc.FlowDirection;

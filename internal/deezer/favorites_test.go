@@ -155,9 +155,8 @@ func TestSetExplicitLevel(t *testing.T) {
 	}
 }
 
-// Playlist edits and the favorite state send the web player's calls: Pipe
-// UpdatePlaylist with only the fields changed, gw playlist.updateOrder, and an
-// item query by kind; a best result is read whatever its kind.
+// Playlist edits send the web player's calls: Pipe UpdatePlaylist with only the fields
+// changed, gw playlist.updateOrder; a best result is read whatever its kind.
 func TestPlaylistEditsAndBestResult(t *testing.T) {
 	var gwSent string
 	f := &pipeFake{ttl: time.Hour,
@@ -165,8 +164,6 @@ func TestPlaylistEditsAndBestResult(t *testing.T) {
 			switch op {
 			case "BestResult":
 				return `{"data":{"instantSearch":{"bestResult":{"__typename":"InstantSearchArtistBestResult","artist":{"__typename":"Artist","id":"27","name":"Daft Punk","picture":{"small":["p"]}}}}}}`
-			case "IsFavorite":
-				return `{"data":{"item":{"id":"5","isFavorite":true}}}`
 			}
 			return `{"data":{}}`
 		},
@@ -189,9 +186,6 @@ func TestPlaylistEditsAndBestResult(t *testing.T) {
 	}
 	if err := c.ReorderPlaylist("9", []string{"3", "1"}); err != nil || gwSent != `playlist.updateOrder {"order":["3","1"],"playlist_id":"9","position":"0"}` {
 		t.Fatalf("%v %s", err, gwSent)
-	}
-	if fav, err := c.IsFavorite(FavAlbum, "5"); err != nil || !fav || f.vars[1]["id"] != "5" {
-		t.Fatalf("%v %v %v", fav, err, f.vars[1])
 	}
 	best, err := c.BestResult("daft punk")
 	if err != nil || best == nil || *best != (SearchHistoryItem{Type: "Artist", ID: "27", Title: "Daft Punk", Picture: "p"}) {

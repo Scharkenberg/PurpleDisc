@@ -115,17 +115,17 @@ gui/windows/
                                 Settings parts (SettingsParts, RemoteControl, AboutSettings)
   Ui/                           Tokens, Icons, Ui factories, Recycler, StateView, Toast, Section, Hero,
                                 TrackRow/TrackList, MediaTile/TileGrid/Rail, Menus, Dialogs, Converters, Fmt
-  Services/                     Player (+ .Queue, .Poll), Library, Session, Config, Collection
+  Services/                     Player (+ .Queue, .Poll), Library, Session, Config, Collection, Downloads,
+                                Episodes, Offline, PlaybackOptions
   Engine/                       wire DTOs + JsonSerializerContext, Engine.Post, LatestValuePump
   DeezerCore.cs                 [LibraryImport] bridge to libdeezercore.dll (DZ* exports)
   Interop.cs                    Win32 tray (Shell_NotifyIcon), DPI, single-instance wait
   Loc.cs                        MRT Core string lookup (cached), plurals, RTL
   PurpleDisc.csproj             unpackaged, self-contained C# WinUI 3 (.NET 11) project
   app.manifest                  per-monitor-v2 DPI awareness, asInvoker ($VERSION$ stamped from <Version> at build)
-  EngineQueueMirror.cs          engine queue mirror over IEngineQueue (no XAML; unit-tested)
-  EngineQueueNative.cs          IEngineQueue -> DeezerCore
   Track.cs                      track model (shared with the tests)
-  ../windows.tests/             xunit tests for EngineQueueMirror (dotnet test)
+  ../windows.tests/             xunit tests for Track and Signature, linked from here (dotnet test)
+  ../windows.harness/           off-screen measurements of the app's controls (run.ps1)
   build.ps1                     Go DLL -> dotnet publish -> copy DLL
   go-env.ps1                    per-shell Go + cgo setup (VS clang or MinGW), used by build.ps1
   lib/                          generated libdeezercore.dll (git-ignored)
@@ -138,13 +138,13 @@ the `DispatcherQueueSynchronizationContext`), the code after each `await` resume
 back on the UI thread. Engine state is read on a background loop (250 ms while
 playing with the window visible, 1 s otherwise, 5 s after repeated failures) into an
 immutable snapshot; the UI thread applies only what changed. Every engine queue
-mutation runs on one ordered chain, and remote edits are pulled back via
-`DZQueueVersion`. Errors are logged to `%APPDATA%\purpledisc\windows.log`, which moves to
+mutation runs on one ordered chain, and remote edits are pulled back when the
+poll's queue version moves. Errors are logged to `%APPDATA%\purpledisc\windows.log`, which moves to
 `windows.log.old` at 512 KB.
 
 Char\* results from the engine are UTF-8 and freed with `DZFree` (see
-`DeezerCore.TakeJson`). Artwork is loaded by XAML straight from the CDN URL,
-decoded at display size.
+`DeezerCore.TakeJson`). Artwork comes through the engine's picture cache
+(`PageReads.Picture`, `Ui.PictureStream`), decoded at display size.
 
 ## License
 

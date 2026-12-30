@@ -56,7 +56,7 @@ infrastructure.
   section. The upstream reproducible workflow therefore builds at F-Droid's
   canonical `/home/vagrant/build/dev.scharkenberg.purpledisc` path. Keep that path and
   the source commit identical when comparing the four binaries.
-- The tagged release currently requires Go 1.27.4. The recipe builds it from
+- The tagged release currently requires Go 1.27.5. The recipe builds it from
   F-Droid's `go` srclib, using Debian's Go only as a bootstrap compiler. This is
   slower than a conventional Android build and has not yet been exercised on an
   official F-Droid worker.
@@ -72,10 +72,6 @@ infrastructure.
 - The candidate uses upstream reproducible binaries and pins the upstream
   signing certificate through `AllowedAPKSigningKeys`. Do not publish or change
   those binaries after F-Droid has reviewed them.
-- The v3.1.3 tag stores its ARL session credential in plain SharedPreferences.
-  The current source encrypts it with Android Keystore and excludes the
-  preference file from backup/device transfer; publish those fixes in a new tag
-  before submitting the recipe.
 
 IzzyOnDroid is a separate third-party repository that indexes upstream APKs. It
 requires an explicit onboarding request and policy review; publishing a GitHub

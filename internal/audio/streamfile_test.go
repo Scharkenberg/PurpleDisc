@@ -304,15 +304,8 @@ func TestRemoveTempFiles(t *testing.T) {
 	b := newStreamFile(nil)
 	_ = b.write([]byte("left by a crash"))
 	_ = b.f.Close() // the process died: nobody closes the stream
-	spill, err := os.CreateTemp("", "opdeezer-podcast-*.tmp")
-	if err != nil {
-		t.Fatal(err)
-	}
-	_ = spill.Close()
 	RemoveTempFiles()
-	for _, p := range []string{b.f.Name(), spill.Name()} {
-		if _, err := os.Stat(p); !os.IsNotExist(err) {
-			t.Fatalf("%s after RemoveTempFiles: %v", p, err)
-		}
+	if _, err := os.Stat(b.f.Name()); !os.IsNotExist(err) {
+		t.Fatalf("%s after RemoveTempFiles: %v", b.f.Name(), err)
 	}
 }

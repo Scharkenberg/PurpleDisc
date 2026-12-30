@@ -73,6 +73,15 @@ func (c *Client) CreatePlaylist(title string, trackIDs []string) (string, error)
 		return "", err
 	}
 	s := strings.Trim(strings.TrimSpace(string(r.Results)), `"`)
+	if strings.HasPrefix(s, "{") {
+		var o struct {
+			ID json.Number `json:"PLAYLIST_ID"`
+		}
+		if json.Unmarshal(r.Results, &o) != nil {
+			return "", fmt.Errorf("playlist.create: unreadable id")
+		}
+		s = o.ID.String()
+	}
 	if s == "" || s == "null" {
 		return "", fmt.Errorf("playlist.create: no id returned")
 	}

@@ -11,10 +11,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import dev.scharkenberg.purpledisc.data.Library
 import dev.scharkenberg.purpledisc.data.Prefs
 import dev.scharkenberg.purpledisc.engine.Account
 import dev.scharkenberg.purpledisc.engine.Engine
 import dev.scharkenberg.purpledisc.engine.UpdateInfo
+import dev.scharkenberg.purpledisc.player.PlayerWidget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -40,6 +42,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var loginError by mutableStateOf<String?>(null)
         private set
+    /** The last sign-in found no audio output (the stage then shows Retry with that text). */
+    var noAudio by mutableStateOf(false)
+        private set
     var busy by mutableStateOf(false)
         private set
 
@@ -64,7 +69,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val connectivity = app.getSystemService(ConnectivityManager::class.java)
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
-            viewModelScope.launch(Dispatchers.Main) { if (stage == AuthStage.NO_INTERNET || offline) retry() }
+            viewModelScope.launch(Dispatchers.Main) {
+                when {
+                    stage == AuthStage.NO_INTERNET -> retry()
+                    offline && stage == AuthStage.READY -> reconnect()
+                }
+            }
         }
     }
 
@@ -102,6 +112,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         player.forgetQueue()
         clearStoredArl()
         Engine.logout()
+        Library.clear()
         account = null
         loginError = getApplication<Application>().getString(R.string.session_expired)
         stage = AuthStage.NEEDS_LOGIN
@@ -133,6 +144,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         stage = AuthStage.LOADING
         viewModelScope.launch {
             // A play key may have signed the saved token in already, with music playing: keep that.
+            noAudio = false
             val ok = (!persist && Engine.userId().isNotEmpty()) || Engine.init(arl)
             if (!ok) {
                 val failureKind = Engine.loginErrorKind()
@@ -140,8 +152,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 // reports no internet (kind 2), keep the saved credentials and
                 // show the No-Internet screen (with Retry) instead of wiping
                 // prefs and bouncing the user back to sign-in.
+                // No audio output (kind 4): the sign-in is fine, the device is not; its own text and Retry.
+                if (failureKind == 4) {
+                    busy = false
+                    noAudio = true
+                    stage = AuthStage.NO_INTERNET
+                    return@launch
+                }
                 if (failureKind == 2) {
                     busy = false
+                    noAudio = false
                     // Music kept offline plays without a network; the engine is in offline mode.
                     if (Engine.offlineCollections()?.isNotEmpty() == true) {
                         offline = true
@@ -194,6 +214,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 stage = AuthStage.NEEDS_LOGIN
                 return@launch
             }
+            Library.forAccount(acct.userId)
             account = acct
             offline = false
             offlineMode = Engine.offlineMode()
@@ -232,9 +253,77 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // The network came back in a session started offline: sign in again in place, the app as it is
+    // (the page shown, what plays); a failed sign-in leaves it offline.
+    private var reconnecting = false
+    private fun reconnect() {
+        if (reconnecting) return
+        reconnecting = true
+        viewModelScope.launch {
+            try {
+                val arl = withContext(Dispatchers.IO) { prefs.loadArl() } ?: return@launch
+                if (!Engine.init(arl)) return@launch
+                val acct = Engine.account()?.takeIf { it.loggedIn } ?: return@launch
+                Library.forAccount(acct.userId)
+                account = acct
+                player.premium = acct.premium
+                offline = false
+                offlineMode = Engine.offlineMode()
+                prefs.applyToEngine() // the Connect host and phone remote, off since the offline start
+            } finally {
+                reconnecting = false
+            }
+        }
+    }
+
+    /**
+     * Signs another account in with its ARL. When Deezer refuses it, the account before signs in
+     * again and the app stays as it was; true when the switch happened.
+     */
+    suspend fun switchAccount(arl: String): Boolean {
+        val old = withContext(Dispatchers.IO) { prefs.loadArl() }
+        val ok = Engine.init(arl.trim()) && Engine.account()?.loggedIn == true
+        if (!ok) {
+            if (!old.isNullOrBlank()) Engine.init(old)
+            return false
+        }
+        val acct = Engine.account() ?: return false
+        withContext(Dispatchers.IO) { prefs.saveArl(arl.trim()) }
+        player.stop()
+        player.forgetQueue()
+        Library.forAccount(acct.userId)
+        account = acct
+        player.premium = acct.premium
+        offline = false
+        offlineMode = Engine.offlineMode()
+        player.start()
+        player.restore(Engine.userId())
+        prefs.applyToEngine()
+        return true
+    }
+
+    /**
+     * Signs in again as another member of the account's Family plan (Engine.switchProfile); the
+     * app then follows the new member as it follows another account. True when it switched.
+     */
+    suspend fun switchProfile(userId: String): Boolean {
+        val ok = Engine.switchProfile(userId)
+        val acct = Engine.account() ?: return false
+        player.stop()
+        player.forgetQueue()
+        Library.forAccount(acct.userId)
+        account = acct
+        player.premium = acct.premium
+        player.start()
+        player.restore(Engine.userId())
+        prefs.applyToEngine()
+        return ok
+    }
+
     fun logout() {
         player.stop()
         player.forgetQueue()
+        Library.clear()
         busy = true
         stage = AuthStage.LOADING
         viewModelScope.launch {
@@ -257,6 +346,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     // before exposing the WebView or it can re-capture the
                     // signed-out ARL.
                     clearWebLoginData(force = true)
+                    // The widget forgets the account's last track and asks for a sign-in.
+                    withContext(Dispatchers.IO) { PlayerWidget.signedOut(getApplication()) }
                 }
             } finally {
                 // Never strand the UI even if an unexpected cleanup error escapes.

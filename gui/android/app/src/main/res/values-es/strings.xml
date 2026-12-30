@@ -24,7 +24,6 @@
     <string name="cd_like">Me gusta</string>
     <string name="cd_play_pause">Reproducir/Pausa</string>
     <string name="cd_shuffle">Aleatorio</string>
-    <string name="cd_repeat">Repetir</string>
     <string name="cd_volume">Volumen</string>
     <string name="cd_connected">Conectado</string>
     <string name="cd_now_playing">Reproduciendo</string>
@@ -33,12 +32,11 @@
     <string name="cd_qr_code">Código QR</string>
     <string name="cd_remote_qr">QR del control remoto</string>
 
-
     <string name="login_error_empty_arl">ARL vacío</string>
     <string name="login_error_failed">Error de inicio de sesión — comprueba tu ARL y tu conexión.</string>
     <string name="login_error_account">No se pudo cargar la cuenta.</string>
-    <string name="login_error_secure_storage">No se pudo guardar el inicio de sesión de forma segura. Comprueba los ajustes de seguridad del dispositivo e inténtalo de nuevo.</string>
-    <string name="login_error_secure_clear">No se pudo eliminar el inicio de sesión guardado. Para evitar el inicio de sesión automático tras reiniciar, borra el almacenamiento de Purple Disc en los ajustes de Android.</string>
+    <string name="login_error_secure_storage">No se pudo guardar el inicio de sesión de forma segura. Revisa la seguridad del dispositivo.</string>
+    <string name="login_error_secure_clear">No se pudo quitar el inicio de sesión guardado. Borra el almacenamiento de la app en Ajustes de Android.</string>
 
     <!-- No internet (retry reuses action_retry) -->
     <string name="no_internet_title">Sin conexión a Internet</string>
@@ -68,7 +66,6 @@
     <string name="quality_desc_flac">FLAC · sin pérdida</string>
     <string name="quality_desc_high">MP3 · 320 kbps</string>
     <string name="quality_desc_normal">MP3 · 128 kbps</string>
-    <string name="setting_replaygain_sub">Normalizar el volumen entre canciones</string>
     <string name="setting_gapless_title">Reproducción sin pausas</string>
     <string name="setting_gapless_sub">Sin silencio entre canciones</string>
     <string name="setting_after_search_title">Después de una canción de la búsqueda</string>
@@ -115,8 +112,6 @@
 
     <string name="queue_empty">La cola está vacía.</string>
 
-    <string name="lyrics_none">No hay letra disponible.</string>
-
     <string name="charts_unavailable">Éxitos no disponibles.</string>
 
     <string name="episodes_none">No hay episodios.</string>
@@ -133,7 +128,6 @@
 
     <string name="podcasts_no_results">No se encontraron programas.</string>
 
-
     <string name="search_hint">Canciones, álbumes, artistas, playlists</string>
     <string name="search_empty_prompt">Busca en el catálogo de Deezer.</string>
     <string name="search_no_results">Sin resultados.</string>
@@ -146,7 +140,7 @@
     <string name="tracklist_empty">Aún no hay nada aquí.</string>
 
     <string name="section_related_artists">Artistas similares</string>
-    <string name="artist_load_error">Couldn\'t load this artist — check your connection.</string>
+    <string name="artist_load_error">No se pudo cargar este artista: revisa tu conexión.</string>
 
     <string name="update_release_notes">Notas de la versión</string>
 
@@ -168,7 +162,7 @@
     <string name="tv_login_paste_instead">Pegar ARL en su lugar</string>
     <string name="tv_login_signing_in">Iniciando sesión…</string>
     <string name="tv_login_use_web">Usar inicio de sesión web</string>
-    <string name="tv_login_manual_help">El inicio de sesión web lee el ARL automáticamente — pégalo aquí solo si ya tienes el token.</string>
+    <string name="tv_login_manual_help">El inicio de sesión web encuentra tu ARL. Pégalo aquí solo si ya lo tienes.</string>
 
     <string name="tv_section_audio">Audio</string>
     <string name="tv_quality">Calidad</string>
@@ -253,29 +247,29 @@
     <string name="preview_chip">Vista previa</string>
     <string name="account_free_hint">Cuenta gratuita · calidad estándar (128 kbps)</string>
     <string name="setting_disable_ads_title">No informar de mis reproducciones</string>
-    <string name="setting_disable_ads_disclaimer">Purple Disc no reproduce anuncios. Informa a Deezer de tus reproducciones como lo hace el reproductor de Deezer, lo que acredita a los artistas. Si activas esto, deja de hacerlo: los artistas no reciben crédito por esas reproducciones y se incumplen las condiciones de uso de Deezer. Bajo tu propia responsabilidad.</string>
-
-    <!-- v2.2 features (English placeholders) -->
-    <string name="action_start_radio">Start radio</string>
-    <string name="action_download_album">Download album</string>
-    <string name="action_download_playlist">Download playlist</string>
-    <string name="cd_more">More options</string>
-    <string name="cd_decrease">Decrease</string>
-    <string name="cd_increase">Increase</string>
-    <string name="download_batch_saved">Downloaded %1$d tracks</string>
-    <string name="download_batch_partial">Downloaded %1$d tracks, %2$d failed</string>
-    <string name="history_title">Recently played</string>
-    <string name="history_empty">No listening history yet.</string>
-    <string name="history_stats_section">Last 30 days</string>
+    <string name="action_start_radio">Iniciar radio</string>
+    <string name="action_download_album">Descargar álbum</string>
+    <string name="action_download_playlist">Descargar lista</string>
+    <string name="cd_more">Más opciones</string>
+    <string name="cd_decrease">Disminuir</string>
+    <string name="cd_increase">Aumentar</string>
+    <plurals name="download_batch_saved">
+        <item quantity="one">%1$d canción descargada</item>
+        <item quantity="many">%1$d de canciones descargadas</item>
+        <item quantity="other">%1$d canciones descargadas</item>
+    </plurals>
+    <string name="download_batch_partial">Descargadas: %1$d, fallidas: %2$d</string>
+    <string name="history_title">Escuchado recientemente</string>
+    <string name="history_empty">Aún no hay historial de escucha.</string>
     <string name="history_top_artists">Artistas más escuchados</string>
-    <string name="history_total">%1$s listened</string>
-    <string name="dur_hm">%1$dh %2$dm</string>
-    <string name="dur_m">%1$dm</string>
-    <string name="settings_stream_cache">Stream cache</string>
+    <string name="dur_hm">%1$d h %2$d min</string>
+    <string name="dur_m">%1$d min</string>
+    <string name="settings_stream_cache">Caché de streaming</string>
     <string name="stream_cache_mb">%1$d MB</string>
     <plurals name="n_plays">
-        <item quantity="one">%1$d play</item>
-        <item quantity="other">%1$d plays</item>
+        <item quantity="one">%1$d reproducción</item>
+        <item quantity="many">%1$d de reproducciones</item>
+        <item quantity="other">%1$d reproducciones</item>
     </plurals>
     <!-- Editor de cola + descarga sin conexión -->
     <string name="action_play_next">Reproducir a continuación</string>
@@ -341,10 +335,7 @@
     <string name="cache_used">%1$s usados</string>
     <string name="cache_used_offline">%1$s usados, %2$s sin conexión</string>
     <string name="settings_single_device">Un reproductor a la vez</string>
-    <string name="single_device_on">Se pausa cuando otro reproductor de tu cuenta empieza; reproducir aquí pausa los demás</string>
-    <string name="single_device_off">Reproduce a la vez que los otros reproductores de tu cuenta</string>
     <string name="offline_mode">Modo sin conexión</string>
-    <string name="offline_mode_hint">Reproduce solo lo guardado en este dispositivo, sin conexión.</string>
     <string name="offline_empty">Aquí aparecen los álbumes, listas y canciones que hagas disponibles sin conexión.</string>
     <string name="offline_progress">%1$s de %2$s</string>
     <string name="cd_speed">Velocidad de reproducción</string>
@@ -362,7 +353,26 @@
     <string name="list_no_match">Nada coincide con tu búsqueda.</string>
     <string name="menu_go_to_album">Ir al álbum</string>
     <string name="charts_all_genres">Todos los géneros</string>
-    <string name="widget_description">La canción en reproducción con Anterior, Reproducir/Pausa y Siguiente</string>
+    <string name="widget_description">Lo que suena, con sus controles, del tamaño que quieras</string>
+    <string name="widget_sign_in">Iniciar sesión</string>
+    <string name="widget_settings_title">Widget</string>
+    <string name="widget_text_size">Tamaño del texto</string>
+    <string name="widget_text_small">Pequeño</string>
+    <string name="widget_text_default">Predeterminado</string>
+    <string name="widget_text_large">Grande</string>
+    <string name="widget_text_largest">El más grande</string>
+    <string name="widget_show">Mostrar</string>
+    <string name="widget_show_cover">Portada</string>
+    <string name="widget_show_artist">Artista</string>
+    <string name="widget_show_wash">Color de la portada</string>
+    <string name="widget_show_heart">Me gusta</string>
+    <string name="widget_show_steps">Anterior y siguiente</string>
+    <string name="widget_show_shuffle">Aleatorio</string>
+    <string name="widget_show_repeat">Repetir</string>
+    <string name="widget_show_ban">No recomendar</string>
+    <string name="widget_show_radio">Radio de la canción</string>
+    <string name="widget_show_hint">Reproducir/Pausa y el título siempre se quedan; el resto ocupa el sitio de lo que ocultes. Los cambios se ven en la pantalla de inicio al instante.</string>
+    <string name="widget_reset">Restablecer</string>
     <string name="cd_output_switcher">Salida de audio</string>
     <string name="no_playable_tracks">No hay pistas reproducibles.</string>
     <string name="radio_title">Radio en directo</string>
@@ -376,4 +386,157 @@
     <string name="radio_remove_fav">Quitar de favoritos</string>
     <string name="radio_play">Reproducir emisora</string>
     <string name="format_setting">Ajuste de calidad: %1$s</string>
+    <string name="private_title">Sesión privada</string>
+    <string name="private_mark">Sesión privada: no se registra nada</string>
+    <string name="stats_title">Estadísticas</string>
+    <string name="stats_period_4w">Últimas 4 semanas</string>
+    <string name="stats_period_6m">Últimos 6 meses</string>
+    <string name="stats_period_year">Este año</string>
+    <string name="stats_period_all">Desde siempre</string>
+    <string name="stats_time">Tiempo de escucha</string>
+    <string name="stats_top_albums">Álbumes principales</string>
+    <string name="stats_by_weekday">Por día de la semana</string>
+    <string name="stats_by_hour">Por hora del día</string>
+    <string name="sort_length">Duración</string>
+    <string name="smart_title">Guardar sin conexión mis últimas canciones favoritas</string>
+    <string name="smart_wifi_only">Solo con Wi-Fi</string>
+    <string name="smart_wifi_only_sub">Descargarlas solo en una red sin límite de datos</string>
+    <string name="smart_collection">Canciones favoritas (inteligente)</string>
+    <string name="settings_group_listening">Escucha</string>
+    <string name="scrobble_title">Scrobbling</string>
+    <string name="scrobble_token_field">Token de usuario</string>
+    <string name="scrobble_connect">Conectar</string>
+    <string name="scrobble_disconnect">Desconectar</string>
+    <string name="scrobble_connected_as">Conectado como %1$s</string>
+    <string name="recap_title">My Deezer Year</string>
+    <string name="recap_banner">¿Quieres saber qué favoritos están en tu resumen?</string>
+    <string name="recap_entry_title">My Deezer Year %1$s</string>
+    <string name="recap_entry_text">Descubre tus momentos destacados</string>
+    <string name="clear_queue_title">¿Vaciar la cola?</string>
+    <string name="clear_queue_body">Se quitarán de la cola todas las canciones siguientes.</string>
+    <string name="scrobble_bad_token">Ese token de usuario no se aceptó.</string>
+    <string name="stats_empty">Reproduce algo y tus estadísticas aparecerán aquí.</string>
+    <string name="smart_progress">%1$d de %2$d</string>
+    <string name="list_no_match_format">Nada coincide con \"%1$s\".</string>
+    <string name="clear_queue_confirm">Vaciar</string>
+    <string name="scrobble_open_deezer">Abrir los ajustes de Deezer</string>
+    <string name="recap_unavailable">No disponible en este momento.</string>
+    <string name="month_title">My Deezer Month</string>
+    <string name="month_unlocked">¡Resumen de %1$s desbloqueado!</string>
+    <string name="month_banner">Descubre tu resumen completo</string>
+    <string name="inbox_title">Notificaciones</string>
+    <string name="inbox_empty">Ahora mismo no tienes notificaciones.</string>
+    <string name="inbox_new">Notificaciones nuevas: %1$d</string>
+    <string name="quiz_title">Quizzes musicales</string>
+    <string name="quiz_text">¡Pon a prueba tus conocimientos musicales!</string>
+    <string name="quiz_playlist">Iniciar un quiz musical</string>
+    <string name="ai_playlist_title">Playlist con IA</string>
+    <string name="ai_playlist_text">Genera una playlist con palabras</string>
+    <string name="web_none">No disponible en este momento.</string>
+    <string name="new_releases">Novedades</string>
+    <string name="album_versions">Otras versiones</string>
+    <string name="artist_bio">Biografía</string>
+    <string name="artist_concerts">Conciertos</string>
+    <string name="ai_filter">Ocultar la música generada por IA en los resultados de búsqueda</string>
+    <string name="ai_filter_text">La música generada por IA queda fuera de Flow, los mixes y las playlists de Deezer.</string>
+    <string name="report_title">Informar de un problema</string>
+    <string name="report_sent">¡Gracias por tus comentarios!</string>
+    <string name="flow_tune">Ajustar este Flow</string>
+    <string name="flow_tune_text">Elige géneros para Flow %1$s</string>
+    <string name="action_reset">Restablecer</string>
+    <string name="together_title">Music Together</string>
+    <string name="together_create">Crear un grupo</string>
+    <string name="together_join">Unirse al grupo</string>
+    <string name="together_join_hint">Enlace de un grupo</string>
+    <string name="together_invite">Invitar a amigos</string>
+    <string name="together_leave">Salir del grupo</string>
+    <string name="together_mix">Mix del grupo</string>
+    <string name="together_playlist">Playlist del grupo</string>
+    <string name="together_refresh">Nuevo mix</string>
+    <string name="together_waiting">El mix del grupo llega cuando se une un amigo.</string>
+    <string name="together_empty">Crea tu primer grupo</string>
+    <string name="recaps_title">Mis resúmenes de Deezer</string>
+    <string name="library_your_music">Tu música</string>
+    <string name="library_more">Descubrir</string>
+    <string name="liked_on">Te gustó el %1$s</string>
+    <string name="switch_account">Cambiar de cuenta</string>
+    <string name="switch_account_line">Inicia sesión con el ARL de otra cuenta</string>
+    <string name="switch_account_action">Cambiar</string>
+    <string name="switch_account_refused">Deezer rechazó este ARL. Sigues con la sesión de antes.</string>
+    <string name="profile_who">¿Quién escucha?</string>
+    <string name="profile_current">Escuchando ahora</string>
+    <string name="profile_failed">No se pudo cambiar a este perfil. Sigues en el perfil de antes.</string>
+    <string name="cd_repeat_off">Repetir: no</string>
+    <string name="cd_repeat_all">Repetir: todo</string>
+    <string name="cd_repeat_one">Repetir: una</string>
+    <string name="cd_flow_playing">Sonando, toca para pausar</string>
+    <string name="cd_flow_play">No suena</string>
+    <string name="phone_remote_failed">No se pudo iniciar el control remoto del teléfono. Puede que otra app esté usando la dirección.</string>
+    <string name="control_api_title">API de control</string>
+    <string name="control_api_sub">Permite que otras apps de este dispositivo controlen la reproducción</string>
+    <string name="cache_age_title">Quitar canciones no reproducidas tras</string>
+    <string name="cache_age_any">Sin límite</string>
+    <string name="download_folder_phone">Este teléfono</string>
+    <string name="download_folder_card">Tarjeta de memoria</string>
+    <plurals name="n_days">
+        <item quantity="one">%1$d día</item>
+        <item quantity="many">%1$d días</item>
+        <item quantity="other">%1$d días</item>
+    </plurals>
+    <string name="login_other_sites">Continuar con Google o Apple abre el navegador y no puede iniciar sesión aquí: pega tu ARL en su lugar.</string>
+    <string name="track_details">Detalles de la canción</string>
+    <string name="td_artists">Artistas</string>
+    <string name="td_album">Álbum</string>
+    <string name="td_released">Publicado</string>
+    <string name="td_number">Pista</string>
+    <string name="td_length">Duración</string>
+    <string name="td_copyright">Copyright</string>
+    <string name="credit_author">Autor</string>
+    <string name="credit_composer">Compositor</string>
+    <string name="credit_other">Otros colaboradores</string>
+    <string name="td_credits">Créditos</string>
+    <string name="playlist_reorder">Cambiar el orden</string>
+    <string name="move_up">Subir %1$s</string>
+    <string name="move_down">Bajar %1$s</string>
+    <string name="settings_language">Idioma</string>
+    <string name="search_query_remove">Quitar del historial de búsqueda</string>
+    <string name="setting_autoplay_title">Reproducción automática</string>
+    <string name="setting_autoplay_sub">Cuando tu música termina, siguen sonando canciones parecidas</string>
+    <string name="playlist_import">Importar playlist</string>
+    <string name="playlist_importing">Importando…</string>
+    <string name="playlist_import_missing">No encontradas en Deezer:</string>
+    <string name="playlist_import_failed">No se encontró nada de este archivo en Deezer.</string>
+    <string name="playlist_cleanup">Limpiar</string>
+    <string name="playlist_cleanup_nothing">No hay nada que limpiar.</string>
+    <string name="storage_line">%1$s usados · %2$s libres en este dispositivo</string>
+    <string name="storage_low">Menos de 1 GB libre en este dispositivo</string>
+    <string name="history_export">Exportar historial</string>
+    <string name="share_card">Compartir como imagen</string>
+    <string name="voice_search">Búsqueda por voz</string>
+    <string name="alarm_title">Alarma</string>
+    <string name="alarm_sub">Despierta con tu música</string>
+    <string name="alarm_every_day">Todos los días</string>
+    <string name="alarm_wake_to">Despertar con</string>
+    <string name="alarm_turn_off">Desactivar</string>
+    <string name="alarm_set">Poner alarma</string>
+    <plurals name="playlist_imported">
+        <item quantity="one">%1$d canción importada</item>
+        <item quantity="many">%1$d de canciones importadas</item>
+        <item quantity="other">%1$d canciones importadas</item>
+    </plurals>
+    <plurals name="playlist_cleanup_duplicates">
+        <item quantity="one">%1$d duplicado</item>
+        <item quantity="many">%1$d de duplicados</item>
+        <item quantity="other">%1$d duplicados</item>
+    </plurals>
+    <plurals name="playlist_cleanup_unavailable">
+        <item quantity="one">%1$d canción ya no disponible</item>
+        <item quantity="many">%1$d de canciones ya no disponibles</item>
+        <item quantity="other">%1$d canciones ya no disponibles</item>
+    </plurals>
+    <plurals name="playlist_cleanup_removed">
+        <item quantity="one">%1$d canción quitada</item>
+        <item quantity="many">%1$d de canciones quitadas</item>
+        <item quantity="other">%1$d canciones quitadas</item>
+    </plurals>
 </resources>

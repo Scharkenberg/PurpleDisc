@@ -1,0 +1,46 @@
+name: build GNOME app
+
+# GTK 4 / libadwaita. An app executable, so not packed with UPX (docs/UPX.md).
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: GNOME ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04,     arch: x86_64 }
+          - { runner: ubuntu-24.04-arm, arch: aarch64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5"
+      - name: Install deps
+        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libadwaita-1-dev libjson-glib-dev libwebkitgtk-6.0-dev libsoup-3.0-dev libasound2-dev meson ninja-build gettext
+      - name: Build
+        run: gui/gnome/build.sh
+      - name: Package
+        # The app reads Inter from fonts/ and its catalogs from locale/ beside the executable.
+        run: |
+          mkdir -p stage/fonts stage/locale
+          strip -o stage/purpledisc-gnome gui/gnome/purpledisc-gnome
+          cp -r gui/gnome/build/po/*/ stage/locale/
+          find stage/locale -type f ! -name '*.mo' -delete
+          cp assets/fonts/InterVariable.ttf assets/fonts/Inter-OFL.txt assets/symbols/Symbols-LICENSE.txt stage/fonts/
+          cp internal/audio/cdec/faad2/COPYING stage/fonts/FAAD2-COPYING.txt
+          cp internal/audio/cdec/faac/COPYING stage/fonts/FAAC-COPYING.txt
+          tar -czf PurpleDisc-gnome-${{ matrix.arch }}.tar.gz -C stage .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PurpleDisc-gnome-${{ matrix.arch }}
+          path: PurpleDisc-gnome-${{ matrix.arch }}.tar.gz
+          compression-level: 0
+          if-no-files-found: error

@@ -35,7 +35,7 @@ func TestFetchStoresResumedBody(t *testing.T) {
 				t.Fatal("the fetched body is not in the cache")
 			}
 			got, _ := io.ReadAll(rc)
-			rc.Close()
+			_ = rc.Close()
 			if size != int64(len(fx.cipher)) || !bytes.Equal(got, fx.cipher) {
 				t.Fatalf("cached %d bytes, want the served %d", len(got), len(fx.cipher))
 			}

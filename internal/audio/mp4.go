@@ -4,12 +4,12 @@ import (
 	"encoding/binary"
 	"errors"
 	"io"
+	"sort"
 )
 
 // MP4 audio, as far as stations and episodes need it: AAC in an fMP4 HLS segment (EXT-X-MAP
-// init plus moof/mdat fragments) and AAC in a progressive MP4/M4A file. Each access unit is
-// handed on as an ADTS frame built from the AudioSpecificConfig, so every AAC form goes
-// through the one ADTS decoder path.
+// init plus moof/mdat fragments) and AAC in a progressive MP4/M4A file. The decoder is opened
+// with the track's AudioSpecificConfig and given each access unit as it is.
 
 var errMP4 = errors.New("mp4: no AAC track")
 
@@ -313,11 +313,14 @@ func (r *bitReader) bits(n int) int {
 type progressiveMP4 struct {
 	r       io.ReadSeeker
 	asc     audioSpecificConfig
-	offsets []int64
+	offsets []int64  // each sample's offset; nil with a fixed size (offset computes it from runs)
 	sizes   []uint32 // nil when every sample has the size fixed
 	fixed   uint32
-	length  int64  // the file's bytes, 0 while unknown
-	buf     []byte // the access unit read, reused
+	n       int      // the samples
+	chunks  []int64  // the chunks' offsets (stco or co64)
+	runs    []mp4Run // the chunks' sample counts, entry by entry
+	length  int64    // the file's bytes, 0 while unknown
+	buf     []byte   // the access unit read, reused
 }
 
 // newProgressiveMP4 reads the file's moov wherever it is (before or after mdat).
@@ -384,6 +387,13 @@ const mp4MaxSamples = 1 << 24
 // maxAUSize bounds one AAC access unit: 6144 bits per channel for 8 channels is 6 KB.
 const maxAUSize = 0x2000
 
+// mp4Run is a sample-to-chunk entry: chunks [first, last) hold per samples each, the first of
+// them sample base.
+type mp4Run struct {
+	first, last, per int
+	base             int64
+}
+
 // table reads the sample offsets and sizes. A sample-to-chunk entry must name a chunk the file
 // has, in order; the samples are as many as both the size table and the chunks hold, so a
 // count no file holds allocates nothing.
@@ -418,8 +428,7 @@ func (m *progressiveMP4) table(stbl []byte) error {
 	}
 	// The chunks' sample counts, entry by entry.
 	entries := int(u32(stsc[4:]))
-	type run struct{ first, last, per int }
-	var runs []run
+	var runs []mp4Run
 	held := int64(0)
 	for e := 0; e < entries && 8+12*e+12 <= len(stsc); e++ {
 		first := int64(u32(stsc[8+12*e:])) - 1
@@ -431,20 +440,25 @@ func (m *progressiveMP4) table(stbl []byte) error {
 		if first < 0 || first >= int64(len(chunks)) || last <= first || last > int64(len(chunks)) {
 			return errMP4
 		}
-		runs = append(runs, run{int(first), int(last), int(min(per, count))})
+		runs = append(runs, mp4Run{int(first), int(last), int(min(per, count)), held})
 		held += (last - first) * min(per, count)
 		if held >= count {
 			break
 		}
 	}
 	count = min(count, held)
+	m.n, m.chunks, m.runs = int(count), chunks, runs
+	if m.fixed != 0 {
+		// A fixed size: each offset is computed when read (offset), so a count the bytes
+		// received cannot hold (a download of unknown size) allocates nothing.
+		return nil
+	}
+	// Sizes of their own: as many as the size table holds, an offset each.
 	m.offsets = make([]int64, 0, count)
-	if m.fixed == 0 {
-		m.sizes = make([]uint32, count)
-		for i := range m.sizes {
-			if m.sizes[i] = u32(stsz[12+4*i:]); m.sizes[i] > maxAUSize {
-				return errMP4
-			}
+	m.sizes = make([]uint32, count)
+	for i := range m.sizes {
+		if m.sizes[i] = u32(stsz[12+4*i:]); m.sizes[i] > maxAUSize {
+			return errMP4
 		}
 	}
 	for _, r := range runs {
@@ -459,7 +473,19 @@ func (m *progressiveMP4) table(stbl []byte) error {
 	return nil
 }
 
-func (m *progressiveMP4) count() int { return len(m.offsets) }
+func (m *progressiveMP4) count() int { return m.n }
+
+// offset is where sample i starts: from the table, or with a fixed size from its run (the run
+// holding it, then its chunk and its place in the chunk).
+func (m *progressiveMP4) offset(i int) int64 {
+	if m.offsets != nil {
+		return m.offsets[i]
+	}
+	j := sort.Search(len(m.runs), func(j int) bool { return m.runs[j].base > int64(i) }) - 1
+	r := m.runs[j]
+	rel := int64(i) - r.base
+	return m.chunks[r.first+int(rel/int64(r.per))] + rel%int64(r.per)*int64(m.fixed)
+}
 
 func (m *progressiveMP4) size(i int) uint32 {
 	if m.sizes == nil {
@@ -470,10 +496,10 @@ func (m *progressiveMP4) size(i int) uint32 {
 
 // sample reads access unit i; the bytes are valid until the next call.
 func (m *progressiveMP4) sample(i int) ([]byte, error) {
-	if i >= len(m.offsets) {
+	if i >= m.n {
 		return nil, io.EOF
 	}
-	if _, err := m.r.Seek(m.offsets[i], io.SeekStart); err != nil {
+	if _, err := m.r.Seek(m.offset(i), io.SeekStart); err != nil {
 		return nil, err
 	}
 	m.buf = growBytes(m.buf, int(m.size(i)))

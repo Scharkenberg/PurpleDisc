@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 
 	pdlog "github.com/Scharkenberg/PurpleDisc/v4/internal/log"
 )
@@ -39,14 +40,24 @@ func (c *Client) SearchPodcasts(query string) ([]Podcast, error) {
 	return out, nil
 }
 
-// PodcastEpisodes lists a show's episodes (public REST), paging with index/limit until a
-// short page or no "next", bounded by maxTracks.
+// PodcastEpisodes lists a show's episodes (public REST): the first page gives the total, the
+// rest come four at a time (listPages), bounded by maxTracks; the show itself is read beside
+// the first page, for the picture episodes without one show.
 func (c *Client) PodcastEpisodes(podcastID string) ([]Episode, error) {
-	var out []Episode
-	for index := 0; index < maxTracks; index += albumPageSize {
-		b, err := c.restGet(fmt.Sprintf("/podcast/%s/episodes?limit=%d&index=%d", podcastID, albumPageSize, index))
+	var show struct {
+		Title         string `json:"title"`
+		PictureMedium string `json:"picture_medium"`
+	}
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		if b, err := c.restGet("/podcast/" + url.PathEscape(podcastID)); err == nil {
+			_ = json.Unmarshal(b, &show)
+		}
+	})
+	out, _, err := listPages(func(index, nb int) ([]Episode, int, error) {
+		b, err := c.restGet(fmt.Sprintf("/podcast/%s/episodes?limit=%d&index=%d", url.PathEscape(podcastID), nb, index))
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		var r struct {
 			Data []struct {
@@ -57,38 +68,31 @@ func (c *Client) PodcastEpisodes(podcastID string) ([]Episode, error) {
 				Duration      json.Number `json:"duration"`
 				PictureMedium string      `json:"picture_medium"`
 			} `json:"data"`
-			Next string `json:"next"`
+			Total int `json:"total"`
 		}
 		if err := json.Unmarshal(b, &r); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
+		page := make([]Episode, 0, len(r.Data))
 		for _, e := range r.Data {
 			dur, _ := e.Duration.Int64()
-			out = append(out, Episode{
+			page = append(page, Episode{
 				ID: e.ID.String(), Title: e.Title, Description: e.Description,
 				ReleaseDate: e.ReleaseDate, DurationMS: dur * 1000, ArtworkURL: e.PictureMedium,
 			})
 		}
-		if len(r.Data) < albumPageSize || r.Next == "" {
-			break
-		}
+		return page, r.Total, nil
+	}, albumPageSize, maxTracks, true)
+	wg.Wait()
+	if err != nil {
+		return nil, err
 	}
 	// The listing leaves many episodes without a picture: those show the show's.
 	for i := range out {
-		if out[i].ArtworkURL != "" {
-			continue
+		if out[i].ArtworkURL == "" {
+			out[i].ArtworkURL = show.PictureMedium
 		}
-		var show struct {
-			PictureMedium string `json:"picture_medium"`
-		}
-		if b, err := c.restGet("/podcast/" + podcastID); err == nil && json.Unmarshal(b, &show) == nil {
-			for j := range out {
-				if out[j].ArtworkURL == "" {
-					out[j].ArtworkURL = show.PictureMedium
-				}
-			}
-		}
-		break
+		out[i].PodcastName = show.Title
 	}
 	return out, nil
 }
@@ -96,7 +100,7 @@ func (c *Client) PodcastEpisodes(podcastID string) ([]Episode, error) {
 // EpisodeMeta fetches an episode's title, podcast name and artwork via REST
 // /episode/{id}, to fill in the playing track after DZPlayEpisode.
 func (c *Client) EpisodeMeta(id string) (Episode, error) {
-	b, err := c.restGet("/episode/" + id)
+	b, err := c.restGet("/episode/" + url.PathEscape(id))
 	if err != nil {
 		return Episode{}, err
 	}
@@ -168,7 +172,10 @@ func (c *Client) PodcastEpisodeStream(episodeID string) (*StreamPlan, error) {
 func findStreamURL(results map[string]json.RawMessage) (string, string) {
 	var bestURL, bestKey string
 	bestScore := 0
-	for k, raw := range results {
+	// Sorted keys: a tie never depends on map order. An audio file's own extension wins
+	// a tie over a page link.
+	for _, k := range slices.Sorted(maps.Keys(results)) {
+		raw := results[k]
 		var v string
 		if json.Unmarshal(raw, &v) != nil || !strings.HasPrefix(v, "http") {
 			continue
@@ -181,12 +188,15 @@ func findStreamURL(results map[string]json.RawMessage) (string, string) {
 		if strings.HasSuffix(lv, ".jpg") || strings.HasSuffix(lv, ".jpeg") || strings.HasSuffix(lv, ".png") || strings.HasSuffix(lv, ".gif") {
 			continue
 		}
-		score := 1
+		score := 2
 		switch {
 		case strings.Contains(ku, "STREAM"):
-			score = 3
+			score = 6
 		case strings.Contains(ku, "MEDIA") || strings.Contains(ku, "URL"):
-			score = 2
+			score = 4
+		}
+		if p := strings.SplitN(lv, "?", 2)[0]; strings.HasSuffix(p, ".mp3") || strings.HasSuffix(p, ".m4a") || strings.HasSuffix(p, ".aac") {
+			score++
 		}
 		if score > bestScore {
 			bestScore, bestURL, bestKey = score, v, k

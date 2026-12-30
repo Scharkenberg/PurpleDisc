@@ -432,9 +432,9 @@ func TestEventsFinishedNotify(t *testing.T) {
 	}
 }
 
-// With nobody listening the event loop does not wake; the first subscriber still
-// gets a change that sent no notify from the fallback tick.
-func TestEventsIdleWithoutSubscriber(t *testing.T) {
+// The event loop has no timer: with or without a subscriber it wakes only for a notice,
+// and a subscriber gets the change a notice announces.
+func TestEventsWakeOnlyOnNotice(t *testing.T) {
 	var stateMu sync.RWMutex
 	state := State{State: "paused"}
 	snapshot := func() State {
@@ -443,47 +443,21 @@ func TestEventsIdleWithoutSubscriber(t *testing.T) {
 		return state
 	}
 	s, base := newTestServer(t, Config{}, snapshot, Commands{})
-	time.Sleep(2500 * time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+	defer cancel()
+	resp, scanner := openEventStream(t, ctx, base+"/events", nil)
+	defer resp.Body.Close()
+	_ = nextSSEState(t, scanner)
+	time.Sleep(1500 * time.Millisecond) // longer than the old fallback tick
 	if n := s.eventSignals.Load(); n != 0 {
-		t.Fatalf("%d subscriber signals in 2.5 s with no subscriber", n)
+		t.Fatalf("%d subscriber signals with no notice", n)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
-	defer cancel()
-	resp, scanner := openEventStream(t, ctx, base+"/events", nil)
-	defer resp.Body.Close()
-	_ = nextSSEState(t, scanner)
 	stateMu.Lock()
 	state.State = "playing"
 	stateMu.Unlock()
-	start := time.Now()
-	if changed := nextSSEState(t, scanner); changed.State != "playing" || time.Since(start) > 1500*time.Millisecond {
-		t.Fatalf("state %+v after %v", changed, time.Since(start))
-	}
-}
-
-func TestEventsFallbackDetectsSnapshotChange(t *testing.T) {
-	var stateMu sync.RWMutex
-	state := State{State: "paused"}
-	snapshot := func() State {
-		stateMu.RLock()
-		defer stateMu.RUnlock()
-		return state
-	}
-	_, base := newTestServer(t, Config{}, snapshot, Commands{})
-
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
-	defer cancel()
-	resp, scanner := openEventStream(t, ctx, base+"/events", nil)
-	defer resp.Body.Close()
-	_ = nextSSEState(t, scanner)
-
-	stateMu.Lock()
-	state.State = "playing"
-	state.PositionMS = 99
-	stateMu.Unlock()
-	changed := nextSSEState(t, scanner)
-	if changed.State != "playing" || changed.PositionMS != 99 {
-		t.Fatalf("fallback SSE state = %+v", changed)
+	s.NotifyStateChanged()
+	if changed := nextSSEState(t, scanner); changed.State != "playing" {
+		t.Fatalf("state %+v", changed)
 	}
 }
 
@@ -567,8 +541,8 @@ func TestEventsSlowSubscriberDoesNotBlockAnother(t *testing.T) {
 	s.startEventLoop()
 	defer s.stopEventLoop()
 
-	slow := s.subscribeEvents()
-	fast := s.subscribeEvents()
+	slow := s.subscribeEvents("test")
+	fast := s.subscribeEvents("test")
 	defer s.unsubscribeEvents(slow)
 	defer s.unsubscribeEvents(fast)
 	slow.state <- struct{}{} // occupy the slow subscriber's state buffer slot
@@ -634,8 +608,8 @@ func TestStateEventPayloadUsesStatusSince(t *testing.T) {
 
 func TestFinishedSlowSubscriberDoesNotBlockAnother(t *testing.T) {
 	s := New(Config{}, func() State { return State{} }, nil, Commands{}, nil)
-	slow := s.subscribeEvents()
-	fast := s.subscribeEvents()
+	slow := s.subscribeEvents("test")
+	fast := s.subscribeEvents("test")
 	defer s.unsubscribeEvents(slow)
 	defer s.unsubscribeEvents(fast)
 	for range finishedSubscriberBuffer {
@@ -1531,27 +1505,6 @@ func TestClientSetQueue(t *testing.T) {
 	}
 }
 
-func TestWebRemoteQueueCapabilityGating(t *testing.T) {
-	html := string(remoteHTML)
-	for _, required := range []string{
-		"queueCapabilities = {jump: null, remove: null}",
-		"QUEUE_PROBE_INDEX = 2147483647",
-		"probeQueueCapability('/queue/jump?i=' + QUEUE_PROBE_INDEX)",
-		"probeQueueCapability('/queue/remove?i=' + QUEUE_PROBE_INDEX)",
-		"if (err && (err.status === 404 || err.status === 501)) return false;",
-		"return null; // transient/unknown failure: retry without hiding support",
-		"queueProbeInFlight || queueProbeRetryTimer",
-		"queueProbeRetryTimer = setTimeout(function()",
-		"queueCapabilities.jump === null || queueCapabilities.remove === null",
-		"runQueueAction('/queue/jump?i=' + index, 'jump')",
-		"runQueueAction('/queue/remove?i=' + index, 'remove')",
-	} {
-		if !strings.Contains(html, required) {
-			t.Fatalf("web remote queue capability logic missing %q", required)
-		}
-	}
-}
-
 // The page carries its icon inline (no extra route) and uses only the two embedded Inter weights.
 func TestWebRemotePage(t *testing.T) {
 	html := string(remoteHTML)
@@ -2205,7 +2158,8 @@ func TestPairingFlow(t *testing.T) {
 	if pairCode == wrongCode {
 		wrongCode = "000002"
 	}
-	req, _ := http.NewRequest(http.MethodPost, base+"/pair?code="+wrongCode, nil)
+	wrongBody, _ := json.Marshal(map[string]string{"code": wrongCode})
+	req, _ := http.NewRequest(http.MethodPost, base+"/pair", bytes.NewReader(wrongBody))
 	req.Header.Set("Content-Type", "application/json")
 	resp, err = http.DefaultClient.Do(req)
 	if err != nil {
@@ -2214,6 +2168,20 @@ func TestPairingFlow(t *testing.T) {
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("wrong code = %d, want 401", resp.StatusCode)
+	}
+	// The right code in the query string (where logs keep it) is not accepted: the body only.
+	req, _ = http.NewRequest(http.MethodPost, base+"/pair?code="+pairCode, nil)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusUnauthorized && resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("code in the query string = %d, want it refused", resp.StatusCode)
+	}
+	if !s.PairingActive() {
+		t.Fatal("a refused query-string code ended pairing")
 	}
 
 	// 6. Correct code → 200 + token.
@@ -2317,13 +2285,14 @@ func TestPairingFlow(t *testing.T) {
 
 	// 13. Rate limiting: re-enable and hammer with wrong codes.
 	_ = s.EnablePairing()
+	badBody, _ := json.Marshal(map[string]string{"code": "000000"})
 	for i := 0; i < 5; i++ {
-		req, _ := http.NewRequest(http.MethodPost, base+"/pair?code=000000", nil)
+		req, _ := http.NewRequest(http.MethodPost, base+"/pair", bytes.NewReader(badBody))
 		req.Header.Set("Content-Type", "application/json")
 		resp, _ := http.DefaultClient.Do(req)
 		resp.Body.Close()
 	}
-	req, _ = http.NewRequest(http.MethodPost, base+"/pair?code=000000", nil)
+	req, _ = http.NewRequest(http.MethodPost, base+"/pair", bytes.NewReader(badBody))
 	req.Header.Set("Content-Type", "application/json")
 	resp, err = http.DefaultClient.Do(req)
 	if err != nil {
@@ -2373,6 +2342,170 @@ func TestSameAccountAcceptsAccountIdOnNonLoopback(t *testing.T) {
 	// Valid session grants access (no need for account header).
 	if code := serveLAN(s, http.MethodGet, "/status", map[string]string{"X-PurpleDisc-Session": sessTok}, nil).Code; code != http.StatusOK {
 		t.Fatalf("session on nonloop sameacct = %d, want 200", code)
+	}
+}
+
+// A stranger on the LAN does not learn the account name from /whoami.
+func TestWhoamiHidesNameFromLAN(t *testing.T) {
+	s := New(Config{Addr: "0.0.0.0:0", SameAccountOnly: true},
+		func() State { return State{} },
+		func() Account { return Account{UserID: "42", Name: "me"} },
+		Commands{}, nil)
+	name := func(h map[string]string) string {
+		var w Whoami
+		if err := json.NewDecoder(serveLAN(s, http.MethodGet, "/whoami", h, nil).Body).Decode(&w); err != nil {
+			t.Fatal(err)
+		}
+		return w.Name
+	}
+	if n := name(nil); n != "" {
+		t.Fatalf("unauthenticated LAN /whoami name = %q, want none", n)
+	}
+	if n := name(map[string]string{"X-PurpleDisc-Account": "42"}); n != "me" {
+		t.Fatalf("authenticated LAN /whoami name = %q, want me", n)
+	}
+}
+
+// An expired pairing code is refused and the host is given a new one; pairing stays on.
+func TestExpiredPairCodeIsRenewed(t *testing.T) {
+	s := New(Config{Addr: "0.0.0.0:0"}, func() State { return State{} }, func() Account { return Account{UserID: "42"} }, Commands{}, nil)
+	old := s.EnablePairing()
+	s.pairMu.Lock()
+	s.pairCodeExpiry = time.Now().Add(-time.Second)
+	s.pairMu.Unlock()
+	body, _ := json.Marshal(map[string]string{"code": old})
+	if c := serveLAN(s, http.MethodPost, "/pair", map[string]string{"Content-Type": "application/json"}, body).Code; c != http.StatusUnauthorized {
+		t.Fatalf("expired code = %d, want 401", c)
+	}
+	if !s.PairingActive() {
+		t.Fatal("pairing turned off by an expired code")
+	}
+	fresh := s.PairingCode()
+	if fresh == "" || fresh == old && s.pairCodeExpiry.Before(time.Now()) {
+		t.Fatalf("no fresh code: %q", fresh)
+	}
+	body, _ = json.Marshal(map[string]string{"code": fresh})
+	if c := serveLAN(s, http.MethodPost, "/pair", map[string]string{"Content-Type": "application/json"}, body).Code; c != http.StatusOK {
+		t.Fatalf("fresh code = %d, want 200", c)
+	}
+}
+
+// POST /eq checks every parameter before it applies any; GET reads the state.
+func TestEQRoute(t *testing.T) {
+	newServer := func(eq *EQ) *Server {
+		s := New(Config{Addr: "0.0.0.0:0", SameAccountOnly: true},
+			func() State { return State{} }, func() Account { return Account{UserID: "42"} }, Commands{}, nil)
+		if eq != nil {
+			s.SetEQ(eq)
+		}
+		return s
+	}
+	var st EQState
+	st.Presets, st.Preset = []string{"flat", "rock"}, "flat"
+	changes := 0
+	eq := &EQ{
+		State:      func() EQState { return st },
+		SetEnabled: func(on bool) { st.Enabled = on; changes++ },
+		SetMono:    func(on bool) { st.Mono = on; changes++ },
+		SetPreamp:  func(db float64) { st.PreampDB = db; changes++ },
+		SetPreset:  func(n string) error { st.Preset = n; changes++; return nil },
+		SetBand:    func(b int, db float64) error { changes++; return nil },
+	}
+	s := newServer(eq)
+	h := map[string]string{"X-PurpleDisc-Account": "42"}
+	for _, c := range []struct {
+		q    string
+		code int
+	}{
+		{"on=1&preset=jazz", 400}, // unknown preset: on is not applied either
+		{"on=yes", 400},           // not a bool
+		{"band=1&db=40", 400},     // out of range
+		{"preamp=x", 400},         //
+		{"band=1&db=NaN", 400},    // not a number, though it parses
+		{"preamp=nan", 400},       //
+		{"", 400},                 // nothing to do
+		{"preset=rock&on=1&mono=0&preamp=-3&band=2&db=4", 200},
+	} {
+		before := changes
+		if got := serveLAN(s, http.MethodPost, "/eq?"+c.q, h, nil).Code; got != c.code {
+			t.Errorf("POST /eq?%s = %d, want %d", c.q, got, c.code)
+		}
+		if c.code != 200 && changes != before {
+			t.Errorf("POST /eq?%s changed the equalizer", c.q)
+		}
+	}
+	if !st.Enabled || st.Preset != "rock" || st.PreampDB != -3 {
+		t.Errorf("state after the good request = %+v", st)
+	}
+	if code := serveLAN(s, http.MethodGet, "/eq", h, nil).Code; code != 200 {
+		t.Errorf("GET /eq = %d", code)
+	}
+	if code := serveLAN(s, http.MethodGet, "/eq", nil, nil).Code; code != 401 {
+		t.Errorf("GET /eq without auth = %d, want 401", code)
+	}
+	if code := serveLAN(newServer(nil), http.MethodGet, "/eq", h, nil).Code; code != 404 {
+		t.Errorf("GET /eq without an equalizer = %d, want 404", code)
+	}
+}
+
+// A queue edit that names its row's track is refused when another track is there now.
+func TestQueueEditChecksTheRow(t *testing.T) {
+	removed := -1
+	s := New(Config{Addr: "0.0.0.0:0", SameAccountOnly: true},
+		func() State { return State{Queue: []Track{{ID: "a"}, {ID: "b"}}} },
+		func() Account { return Account{UserID: "42"} },
+		Commands{QueueRemove: func(i int) error { removed = i; return nil }}, nil)
+	h := map[string]string{"X-PurpleDisc-Account": "42"}
+	if c := serveLAN(s, http.MethodPost, "/queue/remove?i=1&id=a", h, nil).Code; c != http.StatusConflict || removed != -1 {
+		t.Fatalf("a moved row = %d (removed %d), want 409 and nothing removed", c, removed)
+	}
+	if c := serveLAN(s, http.MethodPost, "/queue/remove?i=1&id=b", h, nil).Code; c != http.StatusOK || removed != 1 {
+		t.Fatalf("the row as shown = %d (removed %d), want 200 and row 1", c, removed)
+	}
+}
+
+// The settings and track-menu routes validate before they call the host.
+func TestMoreRoutes(t *testing.T) {
+	s := New(Config{Addr: "0.0.0.0:0", Token: "secret"},
+		func() State { return State{} },
+		func() Account { return Account{UserID: "42"} },
+		Commands{}, nil)
+	set := map[string]string{}
+	var acted []string
+	s.SetMore(More{
+		Settings: func() map[string]any { return map[string]any{"gapless": set["gapless"] == "true"} },
+		SetSetting: func(k string, v json.RawMessage) error {
+			if k != "gapless" {
+				return errors.New("unknown setting")
+			}
+			set[k] = string(v)
+			return nil
+		},
+		TrackAction: func(a, id, arg string) error { acted = append(acted, a+id+arg); return nil },
+		SaveQueue:   func(title string) (string, error) { return "7", nil },
+	})
+	h := map[string]string{"X-PurpleDisc-Token": "secret"}
+	if c := serveLAN(s, http.MethodPost, "/settings", h, []byte(`{"gapless":true}`)).Code; c != 200 || set["gapless"] != "true" {
+		t.Fatalf("POST /settings = %d, set %v", c, set)
+	}
+	if c := serveLAN(s, http.MethodPost, "/settings", h, []byte(`{"bogus":1}`)).Code; c != 400 {
+		t.Fatalf("unknown setting = %d, want 400", c)
+	}
+	if c := serveLAN(s, http.MethodGet, "/settings", nil, nil).Code; c != 401 {
+		t.Fatalf("unauthenticated /settings = %d, want 401", c)
+	}
+	if c := serveLAN(s, http.MethodPost, "/track/action?do=report&id=5", h, nil).Code; c != 400 {
+		t.Fatalf("report without a problem = %d, want 400", c)
+	}
+	if c := serveLAN(s, http.MethodPost, "/track/action?do=addToPlaylist&id=5&arg=9", h, nil).Code; c != 200 || len(acted) != 1 || acted[0] != "addToPlaylist59" {
+		t.Fatalf("addToPlaylist = %d, %v", c, acted)
+	}
+	if c := serveLAN(s, http.MethodGet, "/find?kind=podcasts&q=x", h, nil).Code; c != 501 {
+		t.Fatalf("find without a callback = %d, want 501", c)
+	}
+	rr := serveLAN(s, http.MethodPost, "/queue/save?title=Mine", h, nil)
+	if rr.Code != 200 || !strings.Contains(rr.Body.String(), `"7"`) {
+		t.Fatalf("queue/save = %d %s", rr.Code, rr.Body)
 	}
 }
 
@@ -2642,9 +2775,20 @@ func TestLike(t *testing.T) {
 
 // A device without a play command answers that it cannot (501), not that it played: a
 // station sent to a Connect device that has no station command fails where it is asked.
+// A play that cannot start answers 409 with its reason, not 200.
+func TestFailedPlayAnswersConflict(t *testing.T) {
+	fail := func(string) error { return errors.New("not available") }
+	_, base := newTestServer(t, Config{}, func() State { return State{} }, Commands{PlayTrack: fail, PlayPlaylist: fail, PlayStation: fail})
+	for _, path := range []string{"/play/track?id=7", "/play/playlist?id=7", "/play/station?id=7"} {
+		if code := postWith(t, base+path, nil); code != http.StatusConflict {
+			t.Errorf("%s = %d, want 409", path, code)
+		}
+	}
+}
+
 func TestPlayCommandMissingAnswersNotImplemented(t *testing.T) {
 	var played string
-	_, base := newTestServer(t, Config{}, func() State { return State{} }, Commands{PlayTrack: func(id string) { played = id }})
+	_, base := newTestServer(t, Config{}, func() State { return State{} }, Commands{PlayTrack: func(id string) error { played = id; return nil }})
 	for path, want := range map[string]int{"/play/station?id=7": http.StatusNotImplemented,
 		"/play/playlist?id=7": http.StatusNotImplemented, "/play/track?id=7": http.StatusOK} {
 		resp, err := http.Post(base+path, "", nil)

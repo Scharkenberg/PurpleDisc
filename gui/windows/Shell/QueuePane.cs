@@ -58,7 +58,7 @@ internal sealed class QueuePane
         _list.SetItems(Player.Queue);
         RenderState();
         Player.QueueChanged += Apply;
-        App.Offline.Changed += RenderState; // Save as playlist follows offline mode
+        App.Offline.ModeChanged += RenderState; // Save as playlist follows offline mode
     }
 
     public bool IsOpen
@@ -80,6 +80,7 @@ internal sealed class QueuePane
     private void Apply(QueueChange change)
     {
         if (change.Kind == QueueChangeKind.Move && !_list.Shows(Player.Queue)) _list.Move(change.Index, change.To);
+        else if (change.Kind == QueueChangeKind.Cursor && _list.Shows(Player.Queue)) _list.RefreshMarks();
         else _list.Update(Player.Queue);
         RenderState();
     }

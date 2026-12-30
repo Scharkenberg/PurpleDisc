@@ -8,7 +8,7 @@ using Microsoft.UI.Dispatching;
 
 namespace PurpleDisc;
 
-// Values match DZState.
+// Values match the engine's player states.
 internal enum PlayState { Stopped, Loading, Playing, Paused, Error }
 
 // Values match DZSetRepeat.
@@ -104,32 +104,26 @@ internal sealed partial class Player
 
     private bool IsStoppedOrErrored => State is PlayState.Stopped or PlayState.Error;
 
-    public async Task StartAsync()
+    public Task StartAsync()
     {
-        var (finished, queueVersion) = await Task.Run(() => (DeezerCore.DZFinishedCount(), DeezerCore.DZQueueVersion()));
-        _lastFinished = finished;
-        _mirror.SetKnownVersion(queueVersion);
         Volume = _settings.Volume;
         VolumeChanged?.Invoke();
         StartPolling();
+        return Task.CompletedTask;
     }
 
     public void Reset()
     {
-        bool casting = IsCasting;
-        // In order on the mirror's chain: leave the device, then empty the engine queue.
-        if (casting) _mirror.Run(_ => DeezerCore.DZDisconnectDevice());
-        _mirror.Set([], -1, mirrored: false);
+        // The engine empties its queue at sign-out (it keeps the account's for the next sign-in).
+        if (IsCasting) Chain(DeezerCore.DZDisconnectDevice);
         StopPlayback();
         _queue = new();
-        _natural = null;
+        _rows = new();
         _queueIndex = -1;
-        _queueSynced = false;
-        _mirror.Forget();
+        _queueVersion = -1;
+        _engineIndex = -1;
         _engineNowId = "";
         _sessionExpired = false;
-        _queueOwner = "";
-        _saveTimer?.Stop();
         _resumeTrack = null;
         _resumeMs = 0;
         Current = null;
@@ -149,10 +143,16 @@ internal sealed partial class Player
         catch (AggregateException ex) { AppLog.Write("play chain: " + ex.GetBaseException().Message); }
     }
 
+    // The account's queue is the engine's, kept by it: a sign-in shows it from the first poll.
+    public Task Restore(string userId)
+    {
+        _queueVersion = -2;
+        Wake();
+        return Task.CompletedTask;
+    }
+
     public void Shutdown()
     {
-        _saveTimer?.Stop();
-        SaveQueue(wait: true);
         bool started = _pollCts != null;
         StopPolling();
         if (!started) return;
@@ -203,17 +203,11 @@ internal sealed partial class Player
     public void SetRepeat(RepeatMode mode)
     {
         Repeat = mode;
-        // On the play chain: DZSetRepeat drops the engine's preload before UpdatePreload re-arms it.
         SendTransport(() => DeezerCore.DZSetRepeat((int)mode));
-        UpdatePreload();
         StateChanged?.Invoke();
     }
 
-    public void SetGapless(bool on)
-    {
-        Engine.Post(() => DeezerCore.DZSetGapless(on ? 1 : 0));
-        if (on) UpdatePreload();
-    }
+    public void SetGapless(bool on) => Engine.Post(() => DeezerCore.DZSetGapless(on ? 1 : 0));
 
     // What a heart likes: a track itself; for a playing station, the song it plays now as the
     // Deezer track the engine found for it (null while there is none). The station's own
@@ -249,14 +243,20 @@ internal sealed partial class Player
         return devices;
     }
 
-    // Can block for up to about 15 s. False when the device refused.
-    public async Task<bool> ConnectAsync(ConnectDevice device)
+    // Can block for up to about 15 s. False when the device refused, needsPairing when it takes
+    // paired devices only.
+    public async Task<(bool Ok, bool NeedsPairing)> ConnectAsync(ConnectDevice device)
     {
-        var (ok, connected) = await Task.Run(() => (DeezerCore.DZConnectDevice(device.Addr) != 0, DeezerCore.ConnectedDevice()));
+        var (ok, pair, connected) = await Task.Run(() =>
+            (DeezerCore.DZConnectDevice(device.Addr) != 0, DeezerCore.DZConnectNeedsPairing() != 0, DeezerCore.ConnectedDevice()));
         SetCast(connected, ok ? device.Name : "");
         Wake();
-        return ok;
+        return (ok, pair);
     }
+
+    // Trades the code the device shows for a session ConnectAsync uses; false for a wrong one.
+    public static Task<bool> PairAsync(ConnectDevice device, string code) =>
+        Task.Run(() => DeezerCore.DZPairDevice(device.Addr, code) != 0);
 
     public async void Disconnect()
     {

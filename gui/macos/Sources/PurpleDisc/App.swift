@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import AppKit
 import CoreText
 
@@ -6,6 +7,7 @@ import CoreText
 struct PurpleDiscApp: App {
     @StateObject private var app = AppState()
     @NSApplicationDelegateAdaptor(DockMenu.self) private var dockMenu
+    @AppStorage("theme") private var theme = AppTheme.system.rawValue
 
     init() {
         // Inter, the UI font, bundled with its license (SIL OFL 1.1) under Resources/Fonts.
@@ -25,7 +27,7 @@ struct PurpleDiscApp: App {
                 .font(.custom("Inter PD", size: NSFont.systemFontSize, relativeTo: .body))
                 .frame(minWidth: 940, minHeight: 600)
                 .tint(DZ.accent)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(AppTheme(rawValue: theme)?.scheme)
                 .onAppear {
                     app.start()
                     DockMenu.app = app
@@ -54,8 +56,13 @@ struct PurpleDiscApp: App {
             // keyboard focus into its field even when Search is already open.
             CommandGroup(after: .textEditing) {
                 Button(L("Search")) {
-                    app.section = .search
-                    app.searchFocusRequest &+= 1
+                    // A track list or the history: its own filter; elsewhere Search.
+                    if app.hasListFilter {
+                        app.listFilterRequest &+= 1
+                    } else {
+                        app.section = .search
+                        app.searchFocusRequest &+= 1
+                    }
                 }
                 .keyboardShortcut("f", modifiers: .command)
                 .disabled(!app.loggedIn)
@@ -75,6 +82,31 @@ struct PurpleDiscApp: App {
                     .keyboardShortcut("l", modifiers: [.command, .shift])
                     .disabled(!app.loggedIn || app.current == nil || app.playingEpisode
                               || !Core.allows(app.current?.kind ?? "track", "lyrics"))
+                Toggle(L("Private session"), isOn: Binding(get: { app.isPrivate }, set: { app.setPrivate($0) }))
+                    .keyboardShortcut("p", modifiers: [.command, .shift])
+                Button(L("Clear queue")) { app.confirmClearQueue = true }
+                    .disabled(!app.loggedIn)
+                Button(L("My Deezer Year")) { app.web = WebPage(kind: "recap") }
+                    .disabled(!app.loggedIn)
+            }
+            // Playback from the keyboard, without media keys.
+            CommandMenu(L("Controls")) {
+                // Space plays and pauses too (RootView), unless a field, a button or a list takes it.
+                Button(app.state == .playing ? L("Pause") : L("Play")) { app.togglePause() }
+                    .disabled(!app.loggedIn || app.current == nil)
+                Button(L("Next")) { app.next() }
+                    .keyboardShortcut(.rightArrow, modifiers: .command)
+                    .disabled(!app.loggedIn || !app.canGoNext)
+                Button(L("Previous")) { app.prev() }
+                    .keyboardShortcut(.leftArrow, modifiers: .command)
+                    .disabled(!app.loggedIn || app.current == nil)
+                Divider()
+                Button(L("Volume up")) { app.setVolume(min(1, app.volume + 0.1)) }
+                    .keyboardShortcut(.upArrow, modifiers: .command)
+                    .disabled(!app.loggedIn)
+                Button(L("Volume down")) { app.setVolume(max(0, app.volume - 0.1)) }
+                    .keyboardShortcut(.downArrow, modifiers: .command)
+                    .disabled(!app.loggedIn)
             }
         }
     }
@@ -106,9 +138,12 @@ struct RootView: View {
             if app.showUpdateBanner, let info = app.updateInfo {
                 UpdateBanner(info: info)
                     .transition(.move(edge: .top).combined(with: .opacity))
+            } else if app.loggedIn && app.offline {
+                OfflineBanner()
             }
         }
         .animation(.easeOut(duration: 0.2), value: app.showUpdateBanner)
+        .onAppear { SpaceKey.install(app) }
         // Download status toast, above the floating player bar. Auto-dismisses;
         // tap to dismiss early.
         .overlay(alignment: .bottom) {
@@ -122,11 +157,39 @@ struct RootView: View {
         .sheet(isPresented: $app.showLoginWeb) { DeezerLoginSheet() }
         .sheet(isPresented: $app.showCredits) { CreditsView() }
         .sheet(isPresented: $app.showSettings) { SettingsView() }
-        .sheet(isPresented: $app.showLyrics) { LyricsView() }
+        .sheet(isPresented: $app.showLyrics) { LyricsView(clock: app.clock) }
         .sheet(isPresented: $app.showArtist) { ArtistView() }
         .sheet(isPresented: $app.showAddToPlaylist) { AddToPlaylistSheet() }
         .sheet(isPresented: $app.showDevicePicker) { DevicePickerView() }
         .sheet(isPresented: $app.showQueue) { UpNextView() }
+        .sheet(item: $app.web) { WebSheet(page: $0) }
+        .alert(app.notice ?? "", isPresented: Binding(get: { app.notice != nil }, set: { if !$0 { app.notice = nil } })) {
+            Button(L("Done"), role: .cancel) {}
+        }
+        .alert(L("Clear queue?"), isPresented: $app.confirmClearQueue) {
+            Button(L("Clear"), role: .destructive) { app.clearQueue() }
+            Button(L("Cancel"), role: .cancel) {}
+        } message: {
+            Text(L("This will clear all upcoming tracks from your queue."))
+        }
+    }
+}
+
+/// Space plays and pauses, as in the other apps, when no text field, button or list has the
+/// keyboard (they keep their own Space).
+@MainActor enum SpaceKey {
+    private static var installed = false
+    static func install(_ app: AppState) {
+        guard !installed else { return }
+        installed = true
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak app] e in
+            guard let app, e.keyCode == 49, e.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty,
+                  app.loggedIn, app.current != nil else { return e }
+            let r = NSApp.keyWindow?.firstResponder
+            if r is NSText || r is NSButton || r is NSTableView || r is NSOutlineView { return e }
+            app.togglePause()
+            return nil
+        }
     }
 }
 
@@ -153,7 +216,7 @@ struct UpdateBanner: View {
                     .buttonStyle(.plain).font(.inter(.caption)).foregroundStyle(DZ.textSec)
                 }
                 Button(L("Download")) { app.openUpdateURL() }
-                    .buttonStyle(.glassProminent).tint(DZ.accent).controlSize(.small)
+                    .glassButton(prominent: true).tint(DZ.accent).controlSize(.small)
                 Button(L("Later")) { app.dismissUpdateBanner() }
                     .buttonStyle(.plain).font(.inter(.caption)).foregroundStyle(DZ.textSec)
             }
@@ -167,7 +230,7 @@ struct UpdateBanner: View {
         }
         .padding(12)
         .frame(maxWidth: 520)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 8))
+        .glassSurface(in: RoundedRectangle(cornerRadius: 8))
         .shadow(radius: 12, y: 4)
         .padding(.top, 8)
     }
@@ -189,7 +252,7 @@ struct DownloadToast: View {
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
         .frame(maxWidth: 420)
-        .glassEffect(.regular, in: Capsule())
+        .glassSurface(in: Capsule())
         .shadow(radius: 10, y: 3)
         .contentShape(Capsule())
         .onTapGesture { app.dismissDownloadStatus() }
@@ -204,7 +267,7 @@ struct LoginGate: View {
         VStack(spacing: 16) {
             Image(systemName: "heart.fill")
                 .font(.inter(size: 56)).foregroundStyle(DZ.accent)
-            Text("Purple Disc").font(.inter(size: 34, weight: .bold)).foregroundStyle(DZ.textPri)
+            Text("Purple Disc").font(.pageTitle).foregroundStyle(DZ.textPri)
 
             if app.busy {
                 ProgressView(L("Logging in…")).tint(DZ.accent)
@@ -215,7 +278,7 @@ struct LoginGate: View {
                     Label(L("Log in with Deezer"), systemImage: "person.crop.circle")
                         .frame(maxWidth: 260)
                 }
-                .buttonStyle(.glassProminent).tint(DZ.accent).controlSize(.large)
+                .glassButton(prominent: true).tint(DZ.accent).controlSize(.large)
 
                 // Fallback: paste an ARL by hand.
                 Button(showManual ? L("Hide manual ARL") : L("Enter ARL manually")) {
@@ -229,7 +292,7 @@ struct LoginGate: View {
                             .textFieldStyle(.roundedBorder).frame(maxWidth: 320)
                             .onSubmit { app.loginWithManualARL() }
                         Button(L("Sign in")) { app.loginWithManualARL() }
-                            .buttonStyle(.glass).tint(DZ.accent)
+                            .glassButton().tint(DZ.accent)
                             .disabled(app.manualARL.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                     .transition(.opacity)
@@ -261,7 +324,7 @@ struct NoInternetView: View {
             Text("Purple Disc").font(.inter(size: 22, weight: .bold)).foregroundStyle(DZ.textPri)
 
             Text(L("No Internet Connection"))
-                .font(.inter(size: 26, weight: .bold)).foregroundStyle(DZ.textPri)
+                .font(.pageTitle).foregroundStyle(DZ.textPri)
                 .multilineTextAlignment(.center)
 
             Text(L("Check your connection and try again."))
@@ -278,7 +341,7 @@ struct NoInternetView: View {
                     Label(L("Retry"), systemImage: "arrow.clockwise").frame(minWidth: 140)
                 }
             }
-            .buttonStyle(.glassProminent).tint(DZ.accent).controlSize(.large)
+            .glassButton(prominent: true).tint(DZ.accent).controlSize(.large)
             .disabled(app.busy)
             .padding(.top, 6)
         }
@@ -320,25 +383,31 @@ struct Sidebar: View {
                     case .flow: app.loadFlow()
                     case .history: app.loadHistory()
                     case .radio: app.loadRadio()
-                    case .search, .podcasts: break
+                    case .search, .podcasts, .months, .inbox, .together, .albums, .artists, .offline: break
                     }
                 })) {
+                // Home · Library (what the account keeps) · Discover (what Deezer offers), as on Windows.
                 SidebarLabel(L("Home"), "house.fill", .home)
                 SidebarLabel(L("Search"), "magnifyingglass", .search)
+                SidebarLabel(L("Notifications"), "bell.fill", .inbox).badge(app.unseen)
+
+                SwiftUI.Section {
+                    SidebarLabel(L("Liked Songs"), "heart.fill", .liked)
+                    SidebarLabel(L("Playlists"), "music.note.list", .playlists)
+                    SidebarLabel(L("Albums"), "square.stack.fill", .albums)
+                    SidebarLabel(L("Artists"), "music.mic", .artists)
+                    SidebarLabel(L("Podcasts"), "mic.fill", .podcasts)
+                    SidebarLabel(L("Offline"), "arrow.down.circle.fill", .offline)
+                    SidebarLabel(L("Recently played"), "clock.arrow.circlepath", .history)
+                    SidebarLabel(Core.text("recapsTitle"), "sparkles", .months)
+                } header: { SidebarHeader(L("Library")) }
 
                 SwiftUI.Section {
                     SidebarLabel("Flow", "infinity", .flow)
-                    SidebarLabel(L("Liked Songs"), "heart.fill", .liked)
-                    SidebarLabel(L("Playlists"), "music.note.list", .playlists)
                     SidebarLabel(L("Charts"), "chart.bar.fill", .charts)
-                    SidebarLabel(L("Recently played"), "clock.arrow.circlepath", .history)
-                    SidebarLabel(L("Podcasts"), "mic.fill", .podcasts)
                     SidebarLabel(L("Live radio"), "antenna.radiowaves.left.and.right", .radio)
-                } header: {
-                    Text(L("Library"))
-                        .font(.inter(size: 11, weight: .bold)).textCase(.uppercase)
-                        .foregroundStyle(DZ.textSec)
-                }
+                    SidebarLabel(L("Music Together"), "person.3.fill", .together)
+                } header: { SidebarHeader(L("Discover")) }
             }
             .listStyle(.sidebar)
             .scrollContentBackground(.hidden)
@@ -348,6 +417,15 @@ struct Sidebar: View {
         }
         .background(DZ.sidebarBG)
         .navigationSplitViewColumnWidth(min: 210, ideal: 234, max: 280)
+    }
+}
+
+struct SidebarHeader: View {
+    let title: String
+    init(_ t: String) { title = t }
+    var body: some View {
+        Text(title).font(.inter(size: 11, weight: .bold)).textCase(.uppercase).foregroundStyle(DZ.textSec)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -403,14 +481,17 @@ struct AccountRow: View {
                 Image(systemName: "person.crop.circle.badge.plus").foregroundStyle(DZ.textSec)
             }
             .buttonStyle(.plain).help(L("Log in / Switch account…"))
+            .accessibilityLabel(L("Log in / Switch account…"))
             Button { app.showSettings = true } label: {
                 Image(systemName: "gearshape").foregroundStyle(DZ.textSec)
             }
             .buttonStyle(.plain).help(L("Settings"))
+            .accessibilityLabel(L("Settings"))
             Button { app.showCredits = true } label: {
                 Image(systemName: "info.circle").foregroundStyle(DZ.textSec)
             }
             .buttonStyle(.plain).help(L("About Purple Disc"))
+            .accessibilityLabel(L("About Purple Disc"))
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
         .overlay(Divider().overlay(DZ.hairline), alignment: .top)
@@ -429,7 +510,7 @@ struct CreditsView: View {
         VStack(spacing: 14) {
             Image(systemName: "heart.fill")
                 .font(.inter(size: 52)).foregroundStyle(DZ.accent)
-            Text("Purple Disc for Deezer").font(.inter(size: 26, weight: .bold)).foregroundStyle(DZ.textPri)
+            Text("Purple Disc for Deezer").font(.pageTitle).foregroundStyle(DZ.textPri)
             Text(Lf("v%@ · Unofficial open-source client for Deezer", version))
                 .font(.inter(.callout)).foregroundStyle(DZ.textSec)
             Text(L("by Scharkenberg, based on OpenDeezer by Cycl0o0")).font(.inter(.body)).foregroundStyle(DZ.accent)
@@ -460,7 +541,7 @@ struct CreditsView: View {
                     Label(app.checkingUpdate ? L("Checking…") : L("Check for updates"),
                           systemImage: "arrow.triangle.2.circlepath")
                 }
-                .buttonStyle(.glass).tint(DZ.accent)
+                .glassButton().tint(DZ.accent)
                 .disabled(app.checkingUpdate)
 
                 if let status = app.updateCheckStatus {
@@ -474,7 +555,7 @@ struct CreditsView: View {
             .padding(.top, 2)
 
             Button(L("Done")) { app.showCredits = false }
-                .buttonStyle(.glassProminent).tint(DZ.accent).controlSize(.large)
+                .glassButton(prominent: true).tint(DZ.accent).controlSize(.large)
                 .padding(.top, 4)
         }
         .padding(28)
@@ -496,9 +577,19 @@ struct DetailView: View {
                 TrackListScreen()
             case .charts:
                 ChartsView()
+            case .albums:
+                FavoriteListView(kind: "album")
+            case .artists:
+                FavoriteListView(kind: "artist")
+            case .offline:
+                OfflineView()
             case .playlists:
-                if app.tracks.isEmpty {
-                    PlaylistGrid(playlists: app.playlists) { app.openPlaylist($0) }
+                if !app.listOpen {
+                    VStack(spacing: 0) {
+                        RecapBanner().padding(.horizontal, 24).padding(.top, 12)
+                        MonthBanner().padding(.horizontal, 24).padding(.top, 12)
+                        PlaylistGrid(playlists: app.playlists) { app.openPlaylist($0) }
+                    }
                 } else {
                     TrackListScreen()
                 }
@@ -510,6 +601,12 @@ struct DetailView: View {
                 RadioView()
             case .history:
                 RecentlyPlayedView()
+            case .months:
+                MonthsView()
+            case .inbox:
+                InboxView()
+            case .together:
+                GroupsView()
             }
         }
         .background(DZ.windowBG)
@@ -525,17 +622,81 @@ struct DetailView: View {
 
 struct TrackListScreen: View {
     @EnvironmentObject var app: AppState
+    // The list's filter and sort (the engine's, over the list as it last fetched it); nil shows
+    // the list as it came. Cmd+F reaches the field.
+    @State private var query = ""
+    @State private var sort = ""
+    @State private var shown: [Track]?
 
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
                 HeroHeader()
-                TrackTable(tracks: app.tracks)
-                    .padding(.bottom, 96) // clear the floating player bar
+                if let shown, shown.isEmpty, !query.isEmpty {
+                    NoMatch(text: query) { query = "" }
+                } else {
+                    TrackTable(tracks: shown ?? app.tracks)
+                }
+                // An album's other versions (deluxe, live, ...), under its tracks.
+                if app.listDownloadKind == .album { AlbumVersions(albumID: app.listDownloadID).padding(.top, 12) }
             }
+            .padding(.bottom, 96) // clear the floating player bar
         }
         .scrollContentBackground(.hidden)
         .background(DZ.windowBG)
+        .modifier(ListArrange(enabled: !app.listKey.isEmpty, query: $query, sort: $sort, focusRequest: app.listFilterRequest))
+        // Each list starts unfiltered, in the sort it was left with (the engine keeps it for every host).
+        .onAppear { sort = app.listKey.isEmpty ? "" : Core.listSort(app.listKey) }
+        .onChanged(of: app.listKey) { _, _ in query = ""; sort = app.listKey.isEmpty ? "" : Core.listSort(app.listKey); shown = nil }
+        .onChanged(of: sort) { _, new in if !app.listKey.isEmpty { Core.setListSort(app.listKey, new) } }
+        // The rows' count and first id too: an unlike or a refresh filters again.
+        .task(id: app.listKey + "\u{1}" + query + "\u{1}" + sort + "\u{1}\(app.tracks.count)\u{1}" + (app.tracks.first?.id ?? "")) {
+            let (list, text, by) = (app.listKey, query.trimmingCharacters(in: .whitespaces), sort)
+            guard !list.isEmpty, !(text.isEmpty && by.isEmpty) else { shown = nil; return }
+            let ids = await Task.detached { Core.filterIds(list, text, by) }.value
+            guard !Task.isCancelled else { return } // typed on since: that read shows
+            shown = Core.inOrder(app.tracks, ids) { $0.id }
+        }
+    }
+}
+
+/// A filter that kept nothing: what was typed, and a way back to the whole list.
+struct NoMatch: View {
+    let text: String
+    let clear: () -> Void
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Text(String(format: L("Nothing matches \"%@\"."), text)).foregroundStyle(DZ.textSec)
+            Button(L("Clear"), action: clear)
+        }
+        .frame(maxWidth: .infinity).padding(.top, 40)
+    }
+}
+
+/// A list's search field and sort menu (the engine's sort keys, in its order).
+struct ListArrange: ViewModifier {
+    let enabled: Bool
+    @Binding var query: String
+    @Binding var sort: String
+    // Cmd+F on the list (AppState.listFilterRequest): the field takes the keyboard.
+    let focusRequest: Int
+    static let sorts: [(String, String)] = [("", L("Default order")), ("title", L("Title A–Z")), ("artist", L("Artist A–Z")),
+                                            ("album", L("Album A–Z")), ("added", L("Recently added")), ("length", L("Length"))]
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .searchable(text: $query, placement: .toolbar, prompt: L("Search in this list"))
+                .searchFocus(on: focusRequest)
+                .toolbar {
+                    Picker(L("Sort"), selection: $sort) {
+                        ForEach(Self.sorts, id: \.0) { Text(verbatim: $0.1).tag($0.0) }
+                    }
+                }
+        } else {
+            content
+        }
     }
 }
 
@@ -543,6 +704,7 @@ struct HeroHeader: View {
     @EnvironmentObject var app: AppState
     // The list cover's dominant color, laid over its blurred artwork.
     @State private var wash: Color?
+    @State private var editing = false
 
     private var subtitle: String {
         app.listIsLiked ? Lp("%d songs", app.tracks.count) : app.listSubtitle
@@ -550,31 +712,34 @@ struct HeroHeader: View {
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            // Ambient backdrop: blurred artwork (playlist/album) or brand gradient (liked).
+            // Ambient backdrop: blurred artwork (playlist/album) or the accent (liked), into the page.
             Group {
                 if app.listIsLiked || app.listArtwork.isEmpty {
-                    LinearGradient(colors: [DZ.accentMag, DZ.accent, DZ.windowBG],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                    LinearGradient(colors: [DZ.accent.opacity(0.6), DZ.windowBG], startPoint: .top, endPoint: .bottom)
                 } else {
-                    AsyncImage(url: URL(string: app.listArtwork)) { img in
-                        img.resizable().scaledToFill()
-                    } placeholder: { DZ.accent }
+                    CoverFill(url: app.listArtwork, px: 250) { DZ.accent } // blurred: a small one does
                     .blur(radius: 60)
                     .overlay(LinearGradient(
-                        colors: [wash ?? DZ.accentMag.opacity(0.30), .clear, DZ.windowBG],
+                        colors: [wash ?? DZ.accent.opacity(0.30), .clear, DZ.windowBG],
                         startPoint: .top, endPoint: .bottom))
                     .animation(.easeInOut(duration: Motion.cover), value: wash)
                 }
             }
             .frame(height: 280).clipped()
             // Let the ambient artwork bleed up under the Liquid Glass toolbar.
-            .backgroundExtensionEffect()
+            .extendsUnderToolbar()
 
+            if app.section == .playlists && app.listOpen {
+                Button { app.loadPlaylists() } label: { Label(L("Playlists"), systemImage: "chevron.left") }
+                    .glassButton()
+                    .padding(16)
+                    .frame(maxHeight: .infinity, alignment: .topLeading)
+            }
             HStack(alignment: .bottom, spacing: 22) {
                 heroArt
                 VStack(alignment: .leading, spacing: 8) {
                     Text(app.listTitle)
-                        .font(.inter(size: 34, weight: .bold)).foregroundStyle(DZ.textPri)
+                        .font(.pageTitle).foregroundStyle(DZ.textPri)
                         .lineLimit(2)
                     Text(subtitle)
                         .font(.inter(.title3)).foregroundStyle(DZ.textPri.opacity(0.9))
@@ -582,11 +747,29 @@ struct HeroHeader: View {
                         Button { app.playAll() } label: {
                             Label(L("Play"), systemImage: "play.fill")
                         }
-                        .buttonStyle(.glassProminent).tint(DZ.accent)
+                        .glassButton(prominent: true).tint(DZ.accent)
+                        // The page's own menu, between Play and Shuffle: play next, add to queue,
+                        // add to a playlist, a quiz on a playlist.
+                        if let kind = app.listDownloadKind {
+                            Menu {
+                                ItemMenu(kind: kind == .album ? "album" : "playlist", id: app.listDownloadID,
+                                         name: app.listTitle, artworkUrl: app.listArtwork)
+                            } label: {
+                                Image(systemName: "ellipsis")
+                            }
+                            .menuIndicator(.hidden)
+                            .glassButton()
+                            .help(L("More"))
+                            .accessibilityLabel(L("More"))
+                        }
                         Button { app.shuffleAll() } label: {
                             Label(L("Shuffle"), systemImage: "shuffle")
                         }
-                        .buttonStyle(.glass)
+                        .glassButton()
+                        if app.listIsOwn, app.listDownloadKind == .playlist {
+                            Button { editing = true } label: { Label(L("Edit details"), systemImage: "pencil") }
+                                .glassButton()
+                        }
                         // Download the whole album / playlist (premium-only, gated
                         // like the single-track download). Shown only on a
                         // downloadable list (album / playlist), not Liked / Flow.
@@ -595,10 +778,10 @@ struct HeroHeader: View {
                             if !app.listIsOwn {
                                 Button { app.toggleFavorite(fav, app.listDownloadID) } label: {
                                     Image(systemName: app.isFavorite(fav, app.listDownloadID) ? "heart.fill" : "heart")
-                                        .contentTransition(.symbolEffect(.replace))
-                                        .symbolEffect(.bounce, value: app.isFavorite(fav, app.listDownloadID))
+                                        .symbolReplaces()
+                                        .symbolBounces(app.isFavorite(fav, app.listDownloadID))
                                 }
-                                .buttonStyle(.glass)
+                                .glassButton()
                                 .tint(app.isFavorite(fav, app.listDownloadID) ? DZ.accent : nil)
                                 .help(app.isFavorite(fav, app.listDownloadID) ? L("Remove from favorites") : L("Add to favorites"))
                             }
@@ -606,7 +789,7 @@ struct HeroHeader: View {
                                 Label(kind == .album ? L("Download album") : L("Download playlist"),
                                       systemImage: "arrow.down.circle")
                             }
-                            .buttonStyle(.glass)
+                            .glassButton()
                             .disabled(!app.isPremium)
                             .help(app.isPremium ? L("Download")
                                                 : L("Requires a paid Deezer plan"))
@@ -614,18 +797,8 @@ struct HeroHeader: View {
                                 ShareLink(item: link, subject: Text(app.listTitle)) {
                                     Label(L("Share…"), systemImage: "square.and.arrow.up")
                                 }
-                                .buttonStyle(.glass)
+                                .glassButton()
                             }
-                            // The page's own menu: play next, add to queue, add to a playlist.
-                            Menu {
-                                ItemMenu(kind: kind == .album ? "album" : "playlist", id: app.listDownloadID,
-                                         name: app.listTitle, artworkUrl: app.listArtwork)
-                            } label: {
-                                Image(systemName: "ellipsis")
-                            }
-                            .menuIndicator(.hidden)
-                            .buttonStyle(.glass)
-                            .help(L("More"))
                         }
                     }
                     .controlSize(.large)
@@ -635,19 +808,23 @@ struct HeroHeader: View {
             }
             .padding(24)
         }
-        .task(id: app.listArtwork) { wash = await coverWash(app.listArtwork) }
+        .task(id: app.listArtwork) {
+            let w = await coverWash(app.listArtwork)
+            guard !Task.isCancelled else { return } // another list's cover since
+            wash = w
+        }
+        .sheet(isPresented: $editing) { PlaylistEditSheet(playlistID: app.listDownloadID) }
     }
 
     @ViewBuilder private var heroArt: some View {
         if app.listIsLiked || app.listArtwork.isEmpty {
             RoundedRectangle(cornerRadius: 6)
-                .fill(LinearGradient(colors: [DZ.accent, DZ.accentMag],
-                                     startPoint: .top, endPoint: .bottom))
+                .fill(DZ.accent)
                 .frame(width: 168, height: 168)
                 .overlay(Image(systemName: app.listHeroSymbol).font(.inter(size: 56)).foregroundStyle(.white))
                 .shadow(radius: 18, y: 8)
         } else {
-            Artwork(url: app.listArtwork, size: 168, radius: 10)
+            Artwork(url: app.listArtwork, size: 168, radius: 6)
                 .shadow(radius: 18, y: 8)
         }
     }
@@ -671,7 +848,7 @@ struct TrackTable: View {
             .padding(.horizontal, 24).padding(.vertical, 6)
             Divider().overlay(DZ.hairline)
 
-            ForEach(Array(tracks.enumerated()), id: \.element.id) { idx, t in
+            ForEach(Array(tracks.enumerated()), id: \.offset) { idx, t in // a track twice is two rows
                 TrackRowView(index: idx, track: t,
                              isCurrent: app.current?.id == t.id) {
                     app.play(t, in: tracks, at: idx)
@@ -689,13 +866,14 @@ struct TrackRowView: View {
     let isCurrent: Bool
     let onPlay: () -> Void
     @State private var hover = false
+    @State private var details = false
 
     var body: some View {
         HStack(spacing: 12) {
             ZStack {
                 if isCurrent {
                     Image(systemName: "waveform").foregroundStyle(DZ.accent)
-                        .symbolEffect(.variableColor.iterative, isActive: app.state == .playing)
+                        .symbolPlays(app.state == .playing)
                 } else if hover {
                     Image(systemName: "play.fill").foregroundStyle(DZ.textPri)
                 } else {
@@ -714,6 +892,10 @@ struct TrackRowView: View {
                     if app.isOffline(track) { OfflineBadge() }
                 }
                 Text(track.artistLine).font(.inter(.caption)).foregroundStyle(DZ.textSec).lineLimit(1)
+                if app.listKey == "liked", let at = track.addedAt, at > 0 {
+                    Text(Lf("Liked on %@", Date(timeIntervalSince1970: TimeInterval(at)).formatted(date: .abbreviated, time: .omitted)))
+                        .font(.inter(.caption2)).foregroundStyle(DZ.textSec).lineLimit(1)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -729,7 +911,14 @@ struct TrackRowView: View {
         .background(isCurrent ? DZ.nowTint : (hover ? Color.white.opacity(0.05) : .clear))
         .contentShape(Rectangle())
         .onTapGesture(perform: onPlay)
+        // VoiceOver and the keyboard start it too: a button, Return when focused.
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { onPlay() }
+        .focusable()
+        .onKey(.enter) { onPlay() }
         .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hover = h } }
+        .sheet(isPresented: $details) { TrackDetailsSheet(trackID: track.id) }
         .contextMenu {
             Button { onPlay() } label: { Label(L("Play"), systemImage: "play.fill") }
             // Up-Next edits: splice after the playing row, or append to the end.
@@ -742,6 +931,17 @@ struct TrackRowView: View {
             Divider()
             Button { app.beginAddToPlaylist(track) } label: {
                 Label(L("Add to playlist…"), systemImage: "text.badge.plus")
+            }
+            // On the account's own playlist, its rows can leave it (as iOS).
+            if app.listIsOwn, app.listKey.hasPrefix("playlist:") {
+                Button { app.removeFromOpenPlaylist(track) } label: {
+                    Label(L("Remove from playlist"), systemImage: "minus.circle")
+                }
+                // Reorder: one place up or down, sent to Deezer as the playlist's new order.
+                Button { app.moveInOpenPlaylist(track, by: -1) } label: { Label(L("Move up"), systemImage: "arrow.up") }
+                    .disabled(app.tracks.first?.id == track.id)
+                Button { app.moveInOpenPlaylist(track, by: 1) } label: { Label(L("Move down"), systemImage: "arrow.down") }
+                    .disabled(app.tracks.last?.id == track.id)
             }
             Button { app.toggleLike(track) } label: {
                 Label(app.isLiked(track) ? L("Unlike") : L("Like"),
@@ -757,13 +957,23 @@ struct TrackRowView: View {
             .help(app.isPremium ? L("Download") : L("Requires a paid Deezer plan"))
             // Cache the track for zero-network playback (premium-only, same gate).
             Button { app.downloadForOffline(track) } label: {
-                Label(L("Keep offline"), systemImage: "arrow.down.circle.dotted")
+                Label(L("Keep offline"), systemImage: Symbols.keepOffline)
             }
             .disabled(!app.isPremium)
             .help(app.isPremium ? L("Keep offline") : L("Requires a paid Deezer plan"))
             Divider()
             if let link = deezerLink("track", track.id) {
                 ShareLink(item: link, subject: Text(track.name)) { Label(L("Share…"), systemImage: "square.and.arrow.up") }
+                CopyLinkButton(link: link)
+            }
+            if !track.isLive && !track.isEpisode {
+                Button { details = true } label: { Label(L("Track details"), systemImage: "info.circle") }
+                Button { app.togglePin("Track", track.id) } label: {
+                    Label(app.isPinned("Track", track.id) ? L("Unpin from Home") : L("Pin to Home"), systemImage: "pin")
+                }
+                Button { app.ban("track", track.id) } label: {
+                    Label(L("Don't recommend this track"), systemImage: "hand.thumbsdown")
+                }
             }
             // Start a "song radio" mix seeded from this track (loads + plays it
             // through the same code path Flow uses).
@@ -775,6 +985,14 @@ struct TrackRowView: View {
                     Label(L("Go to artist"), systemImage: "music.mic")
                 }
             }
+            if let alb = track.albumId, !alb.isEmpty, app.listKey != "album:" + alb {
+                Button {
+                    app.goToAlbum(Album(id: alb, name: track.albumName, artists: track.artists, artworkUrl: track.artworkUrl))
+                } label: {
+                    Label(L("Go to album"), systemImage: "square.stack")
+                }
+            }
+            if !track.isLive { ReportMenu(trackID: track.id) }
         }
     }
 }
@@ -794,13 +1012,21 @@ struct PlaylistGrid: View {
     var body: some View {
         ScrollView {
             HStack {
-                Text(L("Playlists")).font(.inter(size: 26, weight: .bold))
+                Text(L("Playlists")).font(.pageTitle)
                     .foregroundStyle(DZ.textPri)
                 Spacer()
                 Button { createText = ""; app.showCreatePlaylist = true } label: {
                     Label(L("New playlist"), systemImage: "plus")
                 }
-                .buttonStyle(.glass).tint(DZ.accent)
+                .glassButton().tint(DZ.accent)
+                Button {
+                    let panel = NSOpenPanel()
+                    panel.allowedContentTypes = [.commaSeparatedText]
+                    if panel.runModal() == .OK, let u = panel.url { app.importPlaylist(u) }
+                } label: {
+                    Label(Core.text("importPlaylist"), systemImage: "square.and.arrow.down")
+                }
+                .glassButton()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 24).padding(.top, 20)
@@ -833,7 +1059,7 @@ struct PlaylistGrid: View {
             .disabled(renameText.trimmingCharacters(in: .whitespaces).isEmpty)
             Button(L("Cancel"), role: .cancel) { app.renameTarget = nil }
         } message: { Text(L("Enter a new name.")) }
-        .onChange(of: app.renameTarget) { _, p in renameText = p?.name ?? "" }
+        .onChanged(of: app.renameTarget) { _, p in renameText = p?.name ?? "" }
         // Delete (confirm)
         .confirmationDialog(
             Lf("Delete “%@”?", app.deleteTarget?.name ?? ""),
@@ -846,6 +1072,18 @@ struct PlaylistGrid: View {
             }
             Button(L("Cancel"), role: .cancel) { app.deleteTarget = nil }
         } message: { Text(L("This can't be undone.")) }
+        // Clean up (confirm): the engine's question.
+        .confirmationDialog(
+            app.cleanupAsk?.playlist.name ?? "",
+            isPresented: Binding(get: { app.cleanupAsk != nil },
+                                 set: { if !$0 { app.cleanupAsk = nil } }),
+            titleVisibility: .visible) {
+            Button(Core.text("cleanUp"), role: .destructive) {
+                if let a = app.cleanupAsk { app.cleanUp(a) }
+                app.cleanupAsk = nil
+            }
+            Button(L("Cancel"), role: .cancel) { app.cleanupAsk = nil }
+        } message: { Text(app.cleanupAsk?.found.question ?? "") }
     }
 }
 
@@ -879,9 +1117,13 @@ struct PlaylistCard: View {
         .contextMenu {
             Button { onOpen() } label: { Label(L("Open"), systemImage: "play.fill") }
             ItemMenu(kind: "playlist", id: playlist.id, name: playlist.name, artworkUrl: playlist.artworkUrl)
-            Button { app.beginRename(playlist) } label: { Label(L("Rename…"), systemImage: "pencil") }
-            Button(role: .destructive) { app.deleteTarget = playlist } label: {
-                Label(L("Delete…"), systemImage: "trash")
+            // Only the account's own: Deezer refuses to change a followed playlist.
+            if app.favoriteKeys.contains("own:" + playlist.id) {
+                Button { app.beginRename(playlist) } label: { Label(L("Rename…"), systemImage: "pencil") }
+                Button { app.beginCleanup(playlist) } label: { Label(Core.text("cleanUp"), systemImage: "sparkles") }
+                Button(role: .destructive) { app.deleteTarget = playlist } label: {
+                    Label(L("Delete…"), systemImage: "trash")
+                }
             }
         }
     }
@@ -892,6 +1134,12 @@ struct PlaylistCard: View {
 struct SearchView: View {
     @EnvironmentObject var app: AppState
     @FocusState private var searchFocused: Bool
+    /// The kind of results shown: all, or one ("track", "artist", "album", "station", "playlist").
+    @State private var only = ""
+
+    private func shows(_ kind: String) -> Bool { only.isEmpty || only == kind }
+    /// A result opened: the account's search history keeps it.
+    private func picked(_ type: String, _ id: String) { Core.addSearchHistory(type, id) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -903,18 +1151,33 @@ struct SearchView: View {
                     .onSubmit { app.runSearch() }
             }
             .padding(12)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
+            .glassSurface(in: RoundedRectangle(cornerRadius: 12))
             .padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 10)
 
+            if app.query.trimmingCharacters(in: .whitespaces).isEmpty {
+                ScrollView { SearchHistoryView() }
+            } else {
+            Picker(L("Filter"), selection: $only) {
+                Text(L("All")).tag("")
+                Text(L("Tracks")).tag("track")
+                Text(L("Artists")).tag("artist")
+                Text(L("Albums")).tag("album")
+                Text(L("Stations")).tag("station")
+                Text(L("Playlists")).tag("playlist")
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .padding(.horizontal, 24).padding(.bottom, 6)
             List {
-                if let best = app.searchBest {
+                if let best = app.searchBest, only.isEmpty {
                     searchSection(L("Top result")) { topResult(best) }
                 }
-                if !app.searchTracks.isEmpty {
+                if !app.searchTracks.isEmpty && shows("track") {
                     searchSection(L("Tracks")) {
                         ForEach(Array(app.searchTracks.enumerated()), id: \.element.id) { i, t in
                             TrackRowView(index: i, track: t,
                                          isCurrent: app.current?.id == t.id) {
+                                picked("Track", t.id)
                                 app.playFromSearch(t, in: app.searchTracks, at: i)
                             }
                             .listRowInsets(EdgeInsets())
@@ -922,27 +1185,29 @@ struct SearchView: View {
                         }
                     }
                 }
-                if !app.searchArtists.isEmpty {
+                if !app.searchArtists.isEmpty && shows("artist") {
                     searchSection(L("Artists")) {
                         ForEach(app.searchArtists) { ar in
                             CompactRow(url: ar.artworkUrl, title: ar.name,
                                        sub: ar.nbFans > 0 ? Lp("%d fans", ar.nbFans) : L("Artist"),
                                        favorite: ("artist", ar.id), menu: ("artist", ar.id)) {
+                                picked("Artist", ar.id)
                                 app.openArtist(ar.id)
                             }
                         }
                     }
                 }
-                if !app.searchAlbums.isEmpty {
+                if !app.searchAlbums.isEmpty && shows("album") {
                     searchSection(L("Albums")) {
                         ForEach(app.searchAlbums) { a in
                             CompactRow(url: a.artworkUrl, title: a.name, sub: a.artistLine, favorite: ("album", a.id), menu: ("album", a.id)) {
+                                picked("Album", a.id)
                                 app.openAlbum(a)
                             }
                         }
                     }
                 }
-                if !app.searchStations.isEmpty {
+                if !app.searchStations.isEmpty && shows("station") {
                     searchSection(L("Stations")) {
                         ForEach(app.searchStations) { s in
                             CompactRow(url: s.picture ?? "", title: s.name,
@@ -953,12 +1218,13 @@ struct SearchView: View {
                         }
                     }
                 }
-                if !app.searchPlaylists.isEmpty {
+                if !app.searchPlaylists.isEmpty && shows("playlist") {
                     searchSection(L("Playlists")) {
                         ForEach(app.searchPlaylists) { p in
                             CompactRow(url: p.artworkUrl, title: p.name, sub: Lp("%d tracks", p.trackCount),
                                        favorite: app.favoriteKeys.contains("own:" + p.id) ? nil : ("playlist", p.id),
                                        menu: ("playlist", p.id)) {
+                                picked("Playlist", p.id)
                                 app.openPlaylist(p)
                             }
                         }
@@ -967,10 +1233,11 @@ struct SearchView: View {
             }
             .listStyle(.inset)
             .scrollContentBackground(.hidden)
+            }
         }
         .background(DZ.windowBG)
         .onAppear { searchFocused = true }
-        .onChange(of: app.searchFocusRequest) { searchFocused = true }
+        .onChanged(of: app.searchFocusRequest) { _, _ in searchFocused = true }
     }
 
     private func searchSection<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
@@ -1072,19 +1339,50 @@ struct ItemMenu: View {
                 Label(L("Add to playlist…"), systemImage: "text.badge.plus")
             }
         }
+        if kind == "playlist" {
+            Button { app.web = WebPage(kind: "quiz", item: id) } label: {
+                Label(L("Launch a music quiz"), systemImage: "questionmark.bubble")
+            }
+        }
         if !(kind == "playlist" && app.favoriteKeys.contains("own:" + id)) {
             Button { app.toggleFavorite(kind, id) } label: {
                 Label(app.isFavorite(kind, id) ? L("Remove from favorites") : L("Add to favorites"),
                       systemImage: app.isFavorite(kind, id) ? "heart.fill" : "heart")
             }
         }
+        let pinType = kind.prefix(1).uppercased() + kind.dropFirst()
+        Button { app.togglePin(pinType, id) } label: {
+            Label(app.isPinned(pinType, id) ? L("Unpin from Home") : L("Pin to Home"),
+                  systemImage: app.isPinned(pinType, id) ? "pin.slash" : "pin")
+        }
+        if kind == "album" || kind == "playlist" {
+            Button { app.keepOffline(kind, id, name) } label: {
+                Label(L("Keep offline"), systemImage: Symbols.keepOffline)
+            }
+            .disabled(!app.isPremium)
+        }
+        if kind == "artist" {
+            Button { app.ban("artist", id) } label: { Label(L("Don't recommend this artist"), systemImage: "hand.thumbsdown") }
+        }
         Divider()
         if let link = deezerLink(kind, id) {
             ShareLink(item: link, subject: Text(name)) { Label(L("Share…"), systemImage: "square.and.arrow.up") }
+            CopyLinkButton(link: link)
         }
         if !artistID.isEmpty {
             Button { app.openArtist(artistID) } label: { Label(L("Go to artist"), systemImage: "music.mic") }
         }
+    }
+}
+
+/// Copy link: an item's deezer.com address on the pasteboard.
+struct CopyLinkButton: View {
+    let link: URL
+    var body: some View {
+        Button {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(link.absoluteString, forType: .string)
+        } label: { Label(L("Copy link"), systemImage: "link") }
     }
 }
 
@@ -1096,8 +1394,8 @@ struct HeartButton: View {
         Button(action: toggle) {
             Image(systemName: on ? "heart.fill" : "heart")
                 .foregroundStyle(on ? DZ.accent : DZ.textSec)
-                .contentTransition(.symbolEffect(.replace))
-                .symbolEffect(.bounce, value: on)
+                .symbolReplaces()
+                .symbolBounces(on)
         }
         .buttonStyle(.plain)
         .help(on ? L("Unlike") : L("Like"))
@@ -1108,20 +1406,51 @@ struct HeartButton: View {
 
 // MARK: - Artwork
 
+/// A cover at size points, through the engine (Covers): its cache, its offline rule, the CDN size.
 struct Artwork: View {
     let url: String
     let size: CGFloat
     var radius: CGFloat = 4
+    @State private var image: NSImage?
+    @Environment(\.displayScale) private var scale
     var body: some View {
-        AsyncImage(url: URL(string: url)) { phase in
-            switch phase {
-            case .success(let img): img.resizable().scaledToFill()
-            default:
+        Group {
+            if let image {
+                Image(nsImage: image).resizable().scaledToFill()
+            } else {
                 Rectangle().fill(DZ.panelBG)
                     .overlay(Image(systemName: "music.note").foregroundStyle(DZ.textSec))
             }
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: radius))
+        .task(id: url) {
+            // A cached cover shows at once; only one still to fetch shows the placeholder meanwhile.
+            if let hit = Covers.cached(url, px: size * scale) { image = hit; return }
+            image = nil
+            let img = await Covers.image(url, px: size * scale)
+            guard !Task.isCancelled else { return } // the row shows another cover since
+            image = img
+        }
+    }
+}
+
+/// A cover filling its frame (the list's blurred hero), through the engine; placeholder until it loads.
+struct CoverFill<Placeholder: View>: View {
+    let url: String
+    let px: CGFloat
+    @ViewBuilder let placeholder: () -> Placeholder
+    @State private var image: NSImage?
+    var body: some View {
+        Group {
+            if let image { Image(nsImage: image).resizable().scaledToFill() } else { placeholder() }
+        }
+        .task(id: url) {
+            if let hit = Covers.cached(url, px: px) { image = hit; return }
+            image = nil
+            let img = await Covers.image(url, px: px)
+            guard !Task.isCancelled else { return }
+            image = img
+        }
     }
 }

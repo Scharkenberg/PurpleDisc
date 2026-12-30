@@ -2,6 +2,7 @@ package deezer
 
 import (
 	"context"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"net"
@@ -48,6 +49,9 @@ func TestClassifyNetTagsTransportErrors(t *testing.T) {
 		fmt.Errorf("deezer gw deezer.getUserData: %s", "QUOTA"),
 		fmt.Errorf("deezer rest /user/me: HTTP 403"),
 		errors.New("not logged in"),
+		// A certificate a captive portal or a wrong clock fails, and a canceled call.
+		&url.Error{Op: "Post", URL: gwURL, Err: x509.UnknownAuthorityError{}},
+		&url.Error{Op: "Get", URL: restURL, Err: context.Canceled},
 	}
 	for _, e := range app {
 		if got := classifyNet(e); IsNoNetwork(got) {
@@ -55,6 +59,10 @@ func TestClassifyNetTagsTransportErrors(t *testing.T) {
 		}
 	}
 
+	// The cause stays reachable through the tag.
+	if got := classifyNet(&url.Error{Op: "Post", URL: gwURL, Err: context.DeadlineExceeded}); !errors.Is(got, context.DeadlineExceeded) {
+		t.Errorf("the timeout is lost behind ErrNoNetwork: %v", got)
+	}
 	if classifyNet(nil) != nil {
 		t.Error("classifyNet(nil) must stay nil")
 	}

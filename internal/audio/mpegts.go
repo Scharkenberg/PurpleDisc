@@ -37,17 +37,18 @@ func isTS(b []byte) bool {
 // demux appends the segment's audio payload to out.
 func (d *tsDemux) demux(seg []byte, out []byte) ([]byte, error) {
 	for len(seg) >= tsPacket {
-		p := seg[:tsPacket]
-		seg = seg[tsPacket:]
-		if p[0] != 0x47 {
-			// Lost sync: find the next sync byte that repeats a packet later.
+		if seg[0] != 0x47 {
+			// Lost sync: find the next sync byte that repeats a packet later, from the byte
+			// right after the bad one (a good packet may start there).
 			i := 1
-			for i < len(seg) && !(seg[i] == 0x47 && (i+tsPacket >= len(seg) || seg[i+tsPacket] == 0x47)) {
+			for i < len(seg) && (seg[i] != 0x47 || i+tsPacket < len(seg) && seg[i+tsPacket] != 0x47) {
 				i++
 			}
-			seg = seg[min(i, len(seg)):]
+			seg = seg[i:]
 			continue
 		}
+		p := seg[:tsPacket]
+		seg = seg[tsPacket:]
 		start := p[1]&0x40 != 0
 		pid := int(p[1]&0x1f)<<8 | int(p[2])
 		afc := p[3] >> 4 & 3

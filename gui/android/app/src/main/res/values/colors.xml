@@ -4,4 +4,8 @@
     <color name="window_background">#FFF7FE</color>
     <!-- The circle of the app's mark (MarkPurple in Tokens.kt). -->
     <color name="mark">#9A45FF</color>
+    <!-- The home-screen widget: the app's surface and text colors (Theme.kt), light here. -->
+    <color name="widget_surface">#F6EFFC</color>
+    <color name="widget_text">#1C1623</color>
+    <color name="widget_text_secondary">#4B4058</color>
 </resources>

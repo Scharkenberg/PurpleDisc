@@ -44,7 +44,6 @@ internal sealed class SearchView : View
 
     public string Query => _query;
 
-    public override FrameworkElement Root => _scroller;
     public override ScrollViewer? Scroller => _scroller;
 
     public SearchView()
@@ -167,14 +166,9 @@ internal sealed class SearchView : View
     // Opens a search history entry or a best result where the app shows its kind.
     public static void OpenItem(SearchItem item)
     {
-        switch (item.Type)
-        {
-            case "Track": TrackView.Open(new Track { Id = item.Id, Name = item.Title, ArtistLine = item.Subtitle, ArtworkUrl = item.Picture }); break;
-            case "Album": CollectionView.Open(new Collection(CollectionKind.Album, item.Id, item.Title, item.Subtitle, item.Picture)); break;
-            case "Playlist": CollectionView.Open(new Collection(CollectionKind.Playlist, item.Id, item.Title, item.Subtitle, item.Picture) { OwnerId = App.Library.OwnerOf(item.Id) }); break;
-            case "Podcast": CollectionView.Open(new Collection(CollectionKind.Podcast, item.Id, item.Title, "", item.Picture)); break;
-            case "Artist": ArtistView.Open(item.Id); break;
-        }
+        if (item.AsCollection() is { } c) CollectionView.Open(c);
+        else if (item.Type == "Track") TrackView.Open(item.AsTrack());
+        else if (item.Type == "Artist") ArtistView.Open(item.Id);
     }
 
     internal async void ApplyFilter()
@@ -205,7 +199,7 @@ internal sealed class SearchView : View
         };
         if (shown >= 0)
         {
-            _state.ShowResult(shown == 0, r.Error, () => Run(_query, force: true), Icons.Search, Loc.Format("Search_NoResultsFormat", _query));
+            _state.ShowResult(shown == 0, r.Error, () => Run(_query, force: true), Icons.Search, Loc.Format("Search_NoResultsFormat", _query), r.Kind);
             return;
         }
         string q = _query;
@@ -217,6 +211,6 @@ internal sealed class SearchView : View
             _podcastResult = reply;
         }
         _podcasts.SetItems(_podcastResult.Podcasts);
-        _state.ShowResult(_podcastResult.Podcasts.Count == 0, _podcastResult.Error, () => Run(_query, force: true), Icons.Podcast, Loc.Format("Search_NoResultsFormat", _query));
+        _state.ShowResult(_podcastResult.Podcasts.Count == 0, _podcastResult.Error, () => Run(_query, force: true), Icons.Podcast, Loc.Format("Search_NoResultsFormat", _query), _podcastResult.Kind);
     }
 }

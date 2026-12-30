@@ -9,7 +9,7 @@
 project('purpledisc-gnome', 'c',
   version: '4.0.0',
   meson_version: '>=0.59.0',
-  default_options: ['c_std=c11', 'warning_level=1'])
+  default_options: ['buildtype=release', 'c_std=c11', 'warning_level=1'])
 
 # Localization (GNU gettext). GETTEXT_PACKAGE names the message catalog
 # (purpledisc-gnome.mo); LOCALEDIR is where the installed .mo files live and is
@@ -25,10 +25,10 @@ add_project_arguments(
 deps = [
   # gtk_picture_set_content_fit is 4.8+; CSS string loader guarded for 4.12.
   dependency('gtk4', version: '>=4.10'),
-  # AdwNavigationSplitView/AdwToolbarView are 1.4; AdwAboutDialog/AdwSwitchRow
-  # are 1.5; AdwPreferencesDialog is 1.5 (older falls back to the window).
+  # AdwDialog, AdwAboutDialog and AdwPreferencesDialog are 1.5 (Ubuntu 24.04 has it). Widgets of
+  # later versions are looked up at run time (newer_adw_widget in main.c).
   dependency('libadwaita-1', version: '>=1.5'),
-  dependency('json-glib-1.0'),
+  dependency('json-glib-1.0', version: '>=1.6'), # json_object_get_*_member_with_default
   # GDBus (MPRIS) ships in gio; pulled in transitively by gtk4 but make explicit.
   dependency('gio-2.0'),
   # Embedded Deezer login: the GTK4 WebKit port (header webkit/webkit.h).
@@ -43,10 +43,10 @@ deps = [
 # Translations: builds + installs the per-locale message catalogs from po/.
 subdir('po')
 
-# Embedded resources (app icon) compiled into the binary.
+# Embedded resources (app icon, symbols) compiled into the binary.
 gnome = import('gnome')
 resources = gnome.compile_resources('purpledisc-resources',
-  'data/purpledisc.gresource.xml', source_dir: 'data')
+  'data/purpledisc.gresource.xml', source_dir: ['data', '../../assets/symbols'])
 
 # Prebuilt Go engine archive + its generated header.
 core_archive = meson.current_source_dir() / 'lib' / 'libdeezercore.a'
@@ -81,6 +81,7 @@ i18n.merge_file(
 # licenses (FAAD2's and FAAC's) beside it.
 install_data('../../assets/fonts/InterVariable.ttf',
   '../../assets/fonts/Inter-OFL.txt',
+  '../../assets/symbols/Symbols-LICENSE.txt',
   install_dir: get_option('datadir') / 'purpledisc' / 'fonts')
 install_data('../../internal/audio/cdec/faad2/COPYING',
   rename: 'FAAD2-COPYING.txt',
@@ -89,7 +90,10 @@ install_data('../../internal/audio/cdec/faac/COPYING',
   rename: 'FAAC-COPYING.txt',
   install_dir: get_option('datadir') / 'purpledisc' / 'fonts')
 
-# App icon (matches the .desktop Icon= name so the shell + window pick it up).
-install_data('data/purpledisc.png',
-  install_dir: get_option('datadir') / 'icons/hicolor/512x512/apps',
-  rename: 'dev.scharkenberg.PurpleDisc.png')
+# App icon (matches the .desktop Icon= name so the shell + window pick it up): every hicolor size
+# of the set (assets/make-icons.ps1), the small cut at 24 px and below.
+foreach size : ['16', '22', '24', '32', '48', '64', '128', '256', '512']
+  install_data('../../assets/icons' / size + '.png',
+    install_dir: get_option('datadir') / 'icons/hicolor' / size + 'x' + size / 'apps',
+    rename: 'dev.scharkenberg.PurpleDisc.png')
+endforeach

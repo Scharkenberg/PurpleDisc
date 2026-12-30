@@ -12,10 +12,12 @@
  */
 #define _GNU_SOURCE
 #include <dlfcn.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <unistd.h>
 
 typedef int (*run_fn)(int, char **);
 
@@ -37,6 +39,26 @@ static int prefers_qt(void) {
     return 0;
 }
 
+#define PRELOADED "PURPLEDISC_PRELOADED"
+static int preloaded; /* restarted already */
+
+/* musl takes the engine's thread-local storage only from a library loaded as the program starts,
+ * so start over with this one preloaded. Returns when that is impossible or was tried. */
+static void restart_preloaded(const char *lib, char **argv) {
+    char exe[PATH_MAX], preload[PATH_MAX + 64];
+    ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
+    if (n <= 0 || preloaded)
+        return;
+    exe[n] = 0;
+    snprintf(preload, sizeof preload, "%.*s/%s",
+             (int)(strrchr(exe, '/') - exe), exe, lib);
+    setenv("LD_PRELOAD", preload, 1);
+    setenv(PRELOADED, "1", 1);
+    execv(exe, argv);
+    unsetenv("LD_PRELOAD");
+    unsetenv(PRELOADED);
+}
+
 static int try_backend(const char *lib, int argc, char **argv,
                        char *error, size_t error_size) {
     void *h = dlopen(lib, RTLD_NOW | RTLD_LOCAL);
@@ -44,6 +66,8 @@ static int try_backend(const char *lib, int argc, char **argv,
         const char *loader_error = dlerror();
         snprintf(error, error_size, "%s",
                  loader_error ? loader_error : "unknown loader error");
+        if (strstr(error, "initial-exec TLS")) /* its libraries are all there */
+            restart_preloaded(lib, argv);
         return -1; /* toolkit libs missing — caller tries the fallback */
     }
     dlerror(); /* clear any stale loader error before dlsym */
@@ -64,6 +88,11 @@ int main(int argc, char **argv) {
     const int qt_first = prefers_qt();
     const char *first = qt_first ? qt : gtk;
     const char *second = qt_first ? gtk : qt;
+    preloaded = getenv(PRELOADED) != NULL;
+    if (preloaded) { /* not for the processes the app starts */
+        unsetenv("LD_PRELOAD");
+        unsetenv(PRELOADED);
+    }
     char first_error[512] = "unknown loader error";
     char second_error[512] = "unknown loader error";
 

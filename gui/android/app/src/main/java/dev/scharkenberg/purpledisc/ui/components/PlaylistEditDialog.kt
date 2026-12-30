@@ -81,6 +81,7 @@ fun PlaylistEditDialog(id: String, scope: CoroutineScope, onDismiss: () -> Unit)
                 scope.launch {
                     if (Engine.updatePlaylist(id, t, d, p, c)) {
                         Library.drop("playlists")
+                        Library.drop("ownPlaylists")
                         Library.drop("playlist:$id")
                     } else {
                         Toast.makeText(context, context.getString(R.string.load_failed), Toast.LENGTH_SHORT).show()

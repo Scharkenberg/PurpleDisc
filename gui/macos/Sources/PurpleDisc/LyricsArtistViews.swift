@@ -3,25 +3,16 @@ import SwiftUI
 // MARK: - Lyrics
 
 // LyricsView — a Liquid Glass sheet showing the now-playing track's lyrics.
-// Synced lyrics highlight the active line and auto-scroll, driven by the same
-// periodic UI tick that advances the progress bar (AppState.positionMs).
+// Synced lyrics highlight the active line and auto-scroll; only SyncedLines follows the
+// position (AppState.clock), so the header and plain lyrics do not redraw each tick.
 struct LyricsView: View {
     @EnvironmentObject var app: AppState
+    let clock: PlaybackClock
 
     private var synced: [LyricLine] { app.currentLyrics?.synced ?? [] }
     private var isSynced: Bool { (app.currentLyrics?.isSynced ?? false) && !synced.isEmpty }
     private var plain: String { app.currentLyrics?.plain ?? "" }
-
-    // The active line is the last one whose timestamp has been reached.
-    private var activeIndex: Int? {
-        guard isSynced else { return nil }
-        let pos = app.positionMs
-        var idx: Int?
-        for (i, line) in synced.enumerated() {
-            if line.timeMs <= pos { idx = i } else { break }
-        }
-        return idx
-    }
+    private var plainLatin: [String] { app.currentLyrics?.plainLatin ?? [] }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -33,7 +24,7 @@ struct LyricsView: View {
         .background(DZ.windowBG)
         .onAppear { app.loadLyricsIfNeeded() }
         // Refetch when the track changes while the sheet is open.
-        .onChange(of: app.current?.id) { _, _ in app.loadLyricsIfNeeded() }
+        .onChanged(of: app.current?.id) { _, _ in app.loadLyricsIfNeeded() }
     }
 
     private var header: some View {
@@ -43,7 +34,7 @@ struct LyricsView: View {
                 HStack(spacing: 5) {
                     if app.current?.explicit == true { ExplicitBadge() }
                     Text(app.current?.name ?? L("Lyrics"))
-                        .font(.inter(size: 16, weight: .bold)).foregroundStyle(DZ.textPri)
+                        .font(.sectionTitle).foregroundStyle(DZ.textPri)
                         .lineLimit(1)
                 }
                 Text(app.current?.artistLine ?? "")
@@ -51,7 +42,7 @@ struct LyricsView: View {
             }
             Spacer()
             Button(L("Done")) { app.showLyrics = false }
-                .buttonStyle(.glass).tint(DZ.accent)
+                .glassButton().tint(DZ.accent)
         }
         .padding(16)
     }
@@ -60,59 +51,115 @@ struct LyricsView: View {
         if app.lyricsLoading {
             centered { ProgressView().controlSize(.large).tint(DZ.accent) }
         } else if isSynced {
-            syncedBody
+            SyncedLines(clock: clock, lines: synced)
         } else if !plain.isEmpty {
             ScrollView {
-                Text(plain)
-                    .font(.inter(size: 15)).foregroundStyle(DZ.textPri)
+                Group {
+                    if plainLatin.isEmpty {
+                        Text(plain)
+                            .font(.inter(size: 15))
+                    } else {
+                        // Line by line, each one in another script followed by its Latin spelling, smaller.
+                        VStack(alignment: .leading, spacing: 1) {
+                            ForEach(Array(plain.components(separatedBy: "\n").enumerated()), id: \.offset) { i, text in
+                                Text(text.isEmpty ? " " : text)
+                                    .font(.inter(size: 15))
+                                if i < plainLatin.count, !plainLatin[i].isEmpty {
+                                    Text(plainLatin[i])
+                                        .font(.inter(size: 13)).foregroundStyle(DZ.textSec)
+                                }
+                            }
+                        }
+                    }
+                }
+                    .foregroundStyle(DZ.textPri)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)
                     .padding(24)
             }
             .scrollContentBackground(.hidden)
         } else {
+            // None for the track, none in the offer, or a failure: the engine's sentence.
+            let kind = app.currentLyrics?.kind ?? ""
             centered {
                 VStack(spacing: 8) {
                     Image(systemName: "quote.bubble")
                         .font(.inter(size: 32)).foregroundStyle(DZ.textSec)
-                    Text(L("No lyrics available"))
+                    Text(kind.isEmpty ? Core.text("lyricsNone") : Core.lyricsNote(kind))
                         .font(.inter(size: 14)).foregroundStyle(DZ.textSec)
+                        .multilineTextAlignment(.center)
                 }
             }
         }
-    }
-
-    private var syncedBody: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 14) {
-                    ForEach(Array(synced.enumerated()), id: \.offset) { i, line in
-                        Text(line.text.isEmpty ? "♪" : line.text)
-                            .font(.inter(size: i == activeIndex ? 19 : 16,
-                                         weight: i == activeIndex ? .bold : .regular))
-                            .foregroundStyle(i == activeIndex ? DZ.textPri : DZ.textSec)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
-                            .onTapGesture { app.seek(toMs: line.timeMs) } // click to seek
-                            .id(i)
-                    }
-                }
-                .padding(.horizontal, 24).padding(.vertical, 28)
-            }
-            .scrollContentBackground(.hidden)
-            .animation(.easeOut(duration: 0.2), value: activeIndex)
-            .onChange(of: activeIndex) { _, idx in
-                guard let idx else { return }
-                withAnimation(.easeOut(duration: 0.35)) {
-                    proxy.scrollTo(idx, anchor: .center)
-                }
-            }
+        if app.currentLyrics?.source == "lrclib" {
+            Text(Core.text("lyricsSource"))
+                .font(.inter(size: 11)).foregroundStyle(DZ.textSec)
+                .padding(8)
         }
     }
 
     @ViewBuilder private func centered<C: View>(@ViewBuilder _ c: () -> C) -> some View {
         VStack { Spacer(); c(); Spacer() }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// The synced lines: the one part of the lyrics sheet that follows the position.
+private struct SyncedLines: View {
+    @EnvironmentObject var app: AppState
+    @ObservedObject var clock: PlaybackClock
+    let lines: [LyricLine]
+
+    // The active line is the last one whose timestamp has been reached: a binary search over the
+    // line times, once per tick (the rows read it from body, not each again).
+    private var activeIndex: Int? {
+        let pos = clock.positionMs
+        var lo = 0, hi = lines.count
+        while lo < hi {
+            let mid = (lo + hi) / 2
+            if lines[mid].timeMs <= pos { lo = mid + 1 } else { hi = mid }
+        }
+        return lo > 0 ? lo - 1 : nil
+    }
+
+    var body: some View {
+        let active = activeIndex // once per tick
+        return ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 14) {
+                    ForEach(lines.indices, id: \.self) { i in
+                        let line = lines[i]
+                        // The line in Latin letters under it, smaller, when it is in another script.
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(line.text.isEmpty ? "♪" : line.text)
+                                .font(.inter(size: i == active ? 19 : 16,
+                                             weight: i == active ? .bold : .regular))
+                            if let latin = line.latin, !latin.isEmpty {
+                                Text(latin)
+                                    .font(.inter(size: i == active ? 15 : 13,
+                                                 weight: i == active ? .semibold : .regular))
+                            }
+                        }
+                            .foregroundStyle(i == active ? DZ.textPri : DZ.textSec)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                            .onTapGesture { app.seek(toMs: line.timeMs) } // click to seek
+                            .accessibilityAddTraits(i == active ? [.isButton, .isSelected] : .isButton)
+                            .accessibilityAction { app.seek(toMs: line.timeMs) }
+                            .id(i)
+                    }
+                }
+                .padding(.horizontal, 24).padding(.vertical, 28)
+            }
+            .scrollContentBackground(.hidden)
+            .animation(.easeOut(duration: 0.2), value: active)
+            .onChanged(of: active) { _, idx in
+                guard let idx else { return }
+                withAnimation(.easeOut(duration: 0.35)) {
+                    proxy.scrollTo(idx, anchor: .center)
+                }
+            }
+        }
     }
 }
 
@@ -150,7 +197,7 @@ struct ArtistView: View {
         HStack {
             Spacer()
             Button(L("Done")) { app.showArtist = false }
-                .buttonStyle(.glass).tint(DZ.accent)
+                .glassButton().tint(DZ.accent)
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
     }
@@ -196,6 +243,8 @@ struct ArtistView: View {
                         .padding(.horizontal, 24)
                     }
                 }
+
+                ArtistAboutSection(artistID: p.artist.id)
             }
             .padding(.bottom, 28)
         }
@@ -209,7 +258,7 @@ struct ArtistView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(L("Artist")).font(.inter(size: 11, weight: .bold)).textCase(.uppercase)
                     .foregroundStyle(DZ.textSec)
-                Text(a.name).font(.inter(size: 34, weight: .bold))
+                Text(a.name).font(.pageTitle)
                     .foregroundStyle(DZ.textPri).lineLimit(2)
                 if a.nbFans > 0 {
                     Text(Lp("%d fans", a.nbFans))
@@ -221,7 +270,7 @@ struct ArtistView: View {
                 Button { app.startArtistRadio(id: a.id, name: a.name) } label: {
                     Label(L("Start radio"), systemImage: "dot.radiowaves.left.and.right")
                 }
-                .buttonStyle(.glassProminent).tint(DZ.accent).controlSize(.large)
+                .glassButton(prominent: true).tint(DZ.accent).controlSize(.large)
                 .padding(.top, 4)
             }
             Spacer()
@@ -230,7 +279,7 @@ struct ArtistView: View {
     }
 
     private func sectionHeader(_ t: String) -> some View {
-        Text(t).font(.inter(size: 20, weight: .bold)).foregroundStyle(DZ.textPri)
+        Text(t).font(.sectionTitle).foregroundStyle(DZ.textPri)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 24)
     }

@@ -1,6 +1,7 @@
 package dev.scharkenberg.purpledisc.data
 
 import dev.scharkenberg.purpledisc.engine.Engine
+import dev.scharkenberg.purpledisc.engine.Track
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -42,6 +43,15 @@ object Favorites {
         _liked.value = all.mapNotNullTo(HashSet()) { it.removePrefix("track:").takeIf { s -> s.length < it.length } }
     }
 
+    // A toggle changes the shown sets by its one key, not by rebuilding them from every key.
+    private fun show(k: String, on: Boolean) {
+        _ids.value = if (on) _ids.value + k else _ids.value - k
+        if (k.startsWith("track:")) {
+            val id = k.removePrefix("track:")
+            _liked.value = if (on) _liked.value + id else _liked.value - id
+        }
+    }
+
     /** Reads the engine's set when its version moved. */
     suspend fun follow() {
         val v = Engine.favoritesVersion()
@@ -61,7 +71,7 @@ object Favorites {
         val k = key(kind, id)
         val on = k !in _ids.value
         toggling[k] = on
-        publish()
+        show(k, on)
         val ok = if (kind == "track") {
             if (on) Engine.addFavorite(id) else Engine.removeFavorite(id)
         } else {
@@ -70,11 +80,13 @@ object Favorites {
         toggling.remove(k)
         if (ok) {
             read = if (on) read + k else read - k
-            // The library's kept list of this kind is stale once it took.
-            Library.drop(if (kind == "track") "liked:" else if (kind == "playlist") "playlists" else "library:$kind")
+            // The library's kept list of this kind: an unliked track leaves it at once; otherwise it
+            // stays shown and is read again behind (no spinner, no list fetched before it shows).
+            if (kind == "track" && !on) Library.edit<Track>("liked:") { l -> l.filter { it.id != id } }
+            else Library.stale(if (kind == "track") "liked:" else if (kind == "playlist") "playlists" else "library:$kind")
         } else {
+            show(k, !on)
             _failures.tryEmit(Unit)
         }
-        publish()
     }
 }

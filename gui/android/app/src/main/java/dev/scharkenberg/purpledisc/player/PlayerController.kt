@@ -112,7 +112,7 @@ fun eventMessage(context: Context, event: PlayerEvent): String = when (event) {
         event.saved == 0 && event.error.isNotBlank() -> context.getString(R.string.download_failed, event.error)
         event.saved == 0 -> context.getString(R.string.download_failed_generic)
         event.failed > 0 -> context.getString(R.string.download_batch_partial, event.saved, event.failed)
-        else -> context.getString(R.string.download_batch_saved, event.saved)
+        else -> context.resources.getQuantityString(R.plurals.download_batch_saved, event.saved, event.saved)
     }
     is PlayerEvent.PlayFailed -> {
         val reason = event.reason.ifBlank { context.getString(R.string.playback_failed) }
@@ -156,17 +156,20 @@ class PlayerController(private val scope: CoroutineScope) {
 
     private val local get() = snap.connectedDevice.isBlank()
 
+    /** Playback is this phone's (no Connect device chosen). */
+    val playsHere get() = local
+
+    // The engine's queue in play order (the shuffled cycle from the playing row while shuffle is
+    // on), each row with its place in the engine queue; read again when its version or cursor moves.
     private var queue: List<QueueEntry> = emptyList()
-    // The queue in play order while shuffle is on, so turning it off restores it.
-    private var natural: List<QueueEntry>? = null
+    private var rows: List<Int> = emptyList()
     private var index: Int = -1
     private var nextUid = 0L
-    private var lastFinished: Int = Engine.finishedCount()
     private var pollJob: Job? = null
     private var ticks = 0
     private var repeatMode: Int = 0
     private var shuffleEnabled: Boolean = false
-    // While a start is in flight the poll must not advance on the previous track's finish.
+    // While a start is in flight the poll shows it loading.
     private var startGen: Int = 0
     private var startInFlight: Boolean = false
     // The start that began playing, and the one whose error was handled, so an error is
@@ -174,19 +177,12 @@ class PlayerController(private val scope: CoroutineScope) {
     private var playOkGen = -1
     private var errHandledGen = -1
     private var playFailures = 0
-    // A row stopped by a lost network starts again where it was.
+    // A row stopped by a lost network, or restored, starts again where it was.
     private var resumeUid = -1L
     private var resumeMs = 0L
-    // The next row armed engine-side with Engine.preload for a gapless swap, null when none.
-    private var preloadedId: String? = null
-
-    // Engine queue mirror: edits run one at a time, in order; while any is in flight the
-    // poll does not take the engine's queue for a remote's edit.
-    private val engineEdits = Mutex()
-    private var engineEditsInFlight = 0
-    private var mirrored = false
-    @Volatile private var lastEngineQueueVersion: Long = Engine.queueVersion()
-    private var syncedIndex = Int.MIN_VALUE
+    // The engine queue's version and cursor the rows were read at.
+    @Volatile private var readQueueVersion = -1L
+    @Volatile private var readQueueIndex = Int.MIN_VALUE
 
     // >0 while a local repeat or shuffle change travels to the engine, so the poll does not
     // take the engine's old value meanwhile.
@@ -195,12 +191,9 @@ class PlayerController(private val scope: CoroutineScope) {
     // Liked track ids, so hearts render without a lookup per track.
     val likedIds: StateFlow<Set<String>> = Favorites.liked
 
-    // A failed Like toggle was reverted.
-
     // Tracks the account can play offline, from the engine.
     private val _offlineIds = MutableStateFlow<Set<String>>(emptySet())
     val offlineIds: StateFlow<Set<String>> = _offlineIds.asStateFlow()
-    private var offlineWatch: Job? = null
 
     // The last ElsewhereJSON read, and the ElsewhereVersion it was read at.
     private var elsewhereVersion = -1L
@@ -208,8 +201,9 @@ class PlayerController(private val scope: CoroutineScope) {
 
     fun start() {
         if (pollJob?.isActive == true) return
-        lastFinished = Engine.finishedCount()
         _sessionExpired.value = false
+        readSettingsVersion = -1L // a new session: its settings are read at the first poll
+        readQueueVersion = -1L
         refreshOfflineIds()
         pollJob = scope.launch {
             // A Connect route or host switched on wakes a sleeping poll.
@@ -218,14 +212,24 @@ class PlayerController(private val scope: CoroutineScope) {
             var woke = true
             while (isActive) {
                 val prev = snap
-                val takeQueue = mirrored && engineEditsInFlight == 0
+                val hidden = !visible()
+                if (hidden != background) {
+                    background = hidden
+                    withContext(Dispatchers.Default) { Engine.setBackground(hidden) }
+                }
                 val slow = woke || ticks++ % SLOW_EVERY == 0 || pollDelay() == POLL_IDLE_MS
                 val gen = opGen
-                snap = withContext(Dispatchers.Default) { read(slow, prev, takeQueue, gen) }
+                snap = withContext(Dispatchers.Default) { read(prev, gen) }
                 poll(snap)
                 if (slow) Favorites.follow()
                 woke = if (canSleep()) {
                     wake.receive()
+                    true
+                } else if (!startInFlight && !(visible() && (snap.state == Engine.PLAYING || snap.state == Engine.LOADING))) {
+                    // No position moves on screen: the engine says when something changed (its
+                    // state, the favorites, offline music, downloads, a Connect device), no timed reads.
+                    changeGen = withContext(Dispatchers.IO) { Engine.waitChange(changeGen, CHANGE_WAIT_MS) }
+                    wake.tryReceive()
                     true
                 } else {
                     withTimeoutOrNull(pollDelay()) { wake.receive() } != null
@@ -241,41 +245,29 @@ class PlayerController(private val scope: CoroutineScope) {
 
     // ---- queue ----
 
-    // The list each track was queued from, for Deezer's listen log. A track without one
-    // (the engine added it, e.g. to keep Flow going) takes the list the queue was played from.
-    private val trackContexts = java.util.WeakHashMap<Track, ListenContext>()
-    private var queueContext = ListenContext.NONE
+    // The list a row was played from, for Deezer's listen log: the engine keeps it with the row.
+    private fun withContext(tracks: List<Track>, context: ListenContext): List<Track> =
+        tracks.map { if (it.ctxType.isNotEmpty() || context.type.isEmpty()) it else it.copy(ctxType = context.type, ctxId = context.id) }
 
-    private fun entries(tracks: List<Track>) = tracks.map { QueueEntry(nextUid++, it) }
-
-    /** Plays [tracks] from [startIndex]; [shuffle] also sets the mode, sent with the queue once. */
+    /** Plays [tracks] from [startIndex]; [shuffle] also sets the mode first. */
     fun playQueue(tracks: List<Track>, startIndex: Int, context: ListenContext, startMs: Long = 0L, shuffle: Boolean? = null) {
         if (tracks.isEmpty()) return
         if (shuffle != null && shuffle != shuffleEnabled) {
             shuffleEnabled = shuffle
             sendMode { Engine.setShuffle(if (shuffle) 1 else 0) }
         }
-        queueContext = context
-        tracks.forEach { trackContexts[it] = context }
-        val list = entries(tracks)
+        val list = withContext(tracks, context)
         val start = startIndex.coerceIn(0, list.lastIndex)
-        // A row of stations keeps its order: the engine refuses a station shuffle.
-        if (shuffleEnabled && !Engine.refuses(list[start].track.kind, "shuffle")) {
-            natural = list
-            queue = shuffledWithFirst(list, list[start])
-            index = 0
-        } else {
-            natural = null
-            queue = list
-            index = start
-        }
+        // Shown at once; the engine's own order (shuffled, a station alone) comes with the next read.
+        queue = list.map { QueueEntry(nextUid++, it) }
+        rows = list.indices.toList()
+        index = start
         playFailures = 0
         if (startMs > 0) {
             resumeUid = queue[index].uid
             resumeMs = startMs
         }
-        syncEngineQueue()
-        startCurrent()
+        startRow(queue[index]) { Engine.queuePlay(queueJson(list), start) }
     }
 
     fun playSingle(track: Track, context: ListenContext) = playQueue(listOf(track), 0, context)
@@ -293,64 +285,46 @@ class PlayerController(private val scope: CoroutineScope) {
             if (pick.radio) ListenContext("track_mix_contextual", track.id) else context)
     }
 
-    private fun shuffledWithFirst(list: List<QueueEntry>, first: QueueEntry?): List<QueueEntry> {
-        val rest = list.filter { it !== first }.shuffled()
-        return if (first == null) rest else listOf(first) + rest
-    }
-
+    // Next and Previous are the engine's: shuffle, repeat, rows Deezer streams nowhere, and
+    // Previous's restart from 3 s in.
     fun next() {
-        when {
-            index + 1 < queue.size -> index++
-            repeatMode == 1 && queue.size > 1 -> index = 0
-            else -> return
-        }
-        startCurrent()
+        if (!_state.value.hasNext) return
+        startRow(null) { Engine.next(); Engine.PLAY_STARTED }
     }
 
     fun prev() {
-        // From 3 s in, Previous restarts the track (a second press within 3 s steps back);
-        // while a start is in flight the position is the outgoing track's, so it steps back.
-        if (!startInFlight && _progress.value.positionMs >= PREV_RESTART_MS && queue.getOrNull(index)?.track?.let { Engine.refuses(it.kind, "seek") } != true) {
-            control { Engine.seek(0) }
-            return
-        }
-        when {
-            index > 0 -> index--
-            repeatMode == 1 && queue.size > 1 -> index = queue.lastIndex
-            else -> {
-                control { Engine.seek(0) }
-                return
-            }
-        }
-        startCurrent()
+        if (queue.isEmpty()) return
+        startRow(null) { Engine.previous(); Engine.PLAY_STARTED }
     }
 
     fun jumpTo(uid: Long) {
         val i = queue.indexOfFirst { it.uid == uid }
         if (i < 0 || i == index) return
         index = i
-        startCurrent()
+        val row = rows[i]
+        startRow(queue[i]) { Engine.queueJump(row) }
     }
 
-    /** True while the engine holds this queue and a row plays: an album or playlist then goes
-     *  to it in one request (Engine.queueCollection), and the poll takes the result. */
-    val followsEngineQueue: Boolean get() = mirrored && index in queue.indices
+    /** True while a row plays: an album or playlist then goes to the engine queue in one
+     *  request (Engine.queueCollection), and the poll shows the result. */
+    val followsEngineQueue: Boolean get() = index in queue.indices
 
-    /** True while nothing is queued: the engine queue is empty too, and an album or playlist
-     *  queued there plays from its first track (Engine.queueCollection). */
+    /** True while nothing is queued: an album or playlist queued then plays from its first track. */
     val queueEmpty: Boolean get() = queue.isEmpty()
 
     /** Inserts [tracks] right after the playing row; with nothing queued they play. */
     fun playNext(tracks: List<Track>, context: ListenContext) {
         if (tracks.isEmpty() || playIfIdle(tracks, context)) return
-        val at = index + 1
-        insert(at, tracks, context, natural?.let { n -> n.indexOfFirst { it.uid == queue[index].uid } + 1 } ?: 0)
+        val list = withContext(tracks, context)
+        edit { Engine.queueInsertNext(queueJson(list)) }
     }
 
-    /** Adds [tracks] at the end of the queue, as every app does; with nothing queued they play. */
+    /** Adds [tracks] after the playing row and the rows placed there before (Deezer's Add to
+     *  queue); with nothing queued they play. */
     fun addToQueue(tracks: List<Track>, context: ListenContext) {
         if (tracks.isEmpty() || playIfIdle(tracks, context)) return
-        insert(queue.size, tracks, context, natural?.size ?: 0)
+        val list = withContext(tracks, context)
+        edit { Engine.queueAppend(queueJson(list)) }
     }
 
     private fun playIfIdle(tracks: List<Track>, context: ListenContext): Boolean {
@@ -359,69 +333,60 @@ class PlayerController(private val scope: CoroutineScope) {
         return true
     }
 
-    private fun insert(at: Int, tracks: List<Track>, context: ListenContext, naturalAt: Int) {
-        tracks.forEach { trackContexts.getOrPut(it) { context } }
-        val added = entries(tracks)
-        queue = queue.toMutableList().apply { addAll(at, added) }
-        natural = natural?.toMutableList()?.apply { addAll(naturalAt.coerceIn(0, size), added) }
-        when (at) {
-            index + 1 -> editEngineQueue { Engine.queueInsertNext(queueJson(tracks)) }
-            queue.size - tracks.size -> editEngineQueue { Engine.queueAppend(queueJson(tracks)) }
-            else -> syncEngineQueue()
-        }
-        reconcilePreload()
-        publish()
-    }
+    /** Under shuffle the rows show in play order: no reordering then (the engine moves rows in
+     *  their natural order). */
+    val canReorder: Boolean get() = !shuffleEnabled
 
     /** Moves the row at [from] to [to]; the playing row keeps playing. */
     fun moveInQueue(from: Int, to: Int) {
-        if (from == to || from !in queue.indices || to !in queue.indices) return
-        val list = queue.toMutableList()
-        list.add(to, list.removeAt(from))
-        queue = list
+        if (!canReorder || from == to || from !in queue.indices || to !in queue.indices) return
+        val ef = rows[from]
+        val et = rows[to]
+        queue = queue.toMutableList().apply { add(to, removeAt(from)) }
         index = when {
             from == index -> to
             from < index && to >= index -> index - 1
             from > index && to <= index -> index + 1
             else -> index
         }
-        editEngineQueue { Engine.queueMove(from, to) }
-        reconcilePreload()
+        edit { Engine.queueMove(ef, et) }
         publish()
     }
 
-    /** Removes a row; removing the playing row starts the one that takes its place. */
+    /** Removes a row; removing the playing row plays the one after it (the engine's rule). */
     fun removeFromQueue(uid: Long) {
         val i = queue.indexOfFirst { it.uid == uid }
         if (i < 0) return
-        val wasCurrent = i == index
-        queue = queue.filterNot { it.uid == uid }
-        natural = natural?.filterNot { it.uid == uid }
+        val row = rows[i]
+        queue = queue.filterIndexed { k, _ -> k != i }
+        rows = rows.filterIndexed { k, _ -> k != i }.map { if (it > row) it - 1 else it }
         index = when {
             queue.isEmpty() -> -1
-            wasCurrent && index >= queue.size -> queue.lastIndex
-            !wasCurrent && i < index -> index - 1
-            else -> index
+            i < index -> index - 1
+            else -> index.coerceAtMost(queue.lastIndex)
         }
-        if (!wasCurrent) {
-            editEngineQueue { Engine.queueRemove(i) }
-            reconcilePreload()
-            publish()
-            return
-        }
-        syncEngineQueue()
-        if (index >= 0) startCurrent() else stopPlayback()
+        edit { Engine.queueRemove(row) }
+        publish()
     }
 
-    /** Clears the queue but the playing row. */
+    /** Clear queue: the playing row and those before it stay, what follows goes (the engine's). */
     fun clearQueue() {
         if (queue.isEmpty()) return
-        queue = listOfNotNull(queue.getOrNull(index))
+        edit { Engine.clearQueue() }
+        queue = if (index >= 0) queue.take(index + 1) else emptyList()
+        rows = rows.take(queue.size)
         index = queue.lastIndex
-        natural = if (shuffleEnabled) queue else null
-        syncEngineQueue()
-        reconcilePreload()
         publish()
+    }
+
+    // An edit of the engine queue, then a read of what it left.
+    private fun edit(block: suspend () -> Unit) {
+        opGen++
+        scope.launch {
+            block()
+            readQueueVersion = -2L
+            wakePoll()
+        }
     }
 
     // ---- transport ----
@@ -440,13 +405,16 @@ class PlayerController(private val scope: CoroutineScope) {
         if (startInFlight) pauseAfterStart = true
         control { Engine.pause() }
         focus?.abandon()
-        save()
     }
 
     fun resume() {
         pauseAfterStart = false
-        if (stoppedOrErrored && index in queue.indices && local) startCurrent()
-        else if (!local || focus?.request() != false) control { Engine.resume() }
+        // Nothing to play (a widget's Play after the process died): no focus taken from another app.
+        if (local && queue.isEmpty() && _state.value.current == null) return
+        if (stoppedOrErrored && index in queue.indices && local) {
+            val row = rows[index]
+            startRow(queue[index]) { Engine.queueJump(row) }
+        } else if (!local || focus?.request() != false) control { Engine.resume() }
     }
 
     fun seek(ms: Long) = control { Engine.seek(ms) }
@@ -455,68 +423,34 @@ class PlayerController(private val scope: CoroutineScope) {
 
     /** Stops playing and keeps the queue where it is: a play starts its row again. */
     fun stopKeepingQueue() {
-        preloadedId = null
         control { Engine.stop() }
         focus?.abandon()
-        scope.launch { Engine.clearPreload() }
-        save()
         publish()
     }
 
-    /** At sign-out: no queue, and none kept for the next start. */
+    /** At sign-out: the engine empties its queue (and keeps the account's for its next sign-in). */
     fun forgetQueue() {
-        stopPlayback()
-        queueOwner = ""
-    }
-
-    // An empty queue, also for the next start.
-    private fun stopPlayback() {
-        saveJob?.cancel()
-        queueFile?.let { file -> scope.launch(Dispatchers.IO) { queueWrites.withLock { file.delete() } } }
         queue = emptyList()
-        natural = null
+        rows = emptyList()
         index = -1
-        preloadedId = null
+        readQueueVersion = -1L
+        snap = Snap() // stopped: the notification and lock-screen controls go with the session
         control { Engine.stop() }
         focus?.abandon()
-        scope.launch { Engine.clearPreload() }
         publish()
     }
 
     fun setRepeat(mode: Int) {
         repeatMode = mode.coerceIn(0, 2)
         sendMode { Engine.setRepeat(repeatMode) }
-        reconcilePreload()
     }
 
-    // The engine only records the flag, for remotes; the order is the app's.
+    // The engine keeps the shuffled cycle and the natural order for when it ends.
     fun setShuffle(on: Boolean) {
         if (on == shuffleEnabled) return
-        sendMode { Engine.setShuffle(if (on) 1 else 0) }
-        applyShuffle(on)
-    }
-
-    // Reorders the queue for the flag; the poll calls this alone for a remote's change.
-    private fun applyShuffle(on: Boolean) {
         shuffleEnabled = on
-        val cur = queue.getOrNull(index)
-        if (on) {
-            natural = queue
-            queue = shuffledWithFirst(queue, cur)
-            index = if (cur != null) 0 else -1
-        } else {
-            queue = natural ?: queue
-            natural = null
-            index = if (cur != null) queue.indexOfFirst { it.uid == cur.uid } else -1
-            if (cur != null && index < 0) {
-                queue = listOf(cur) + queue
-                index = 0
-            }
-        }
-        if (queue.isNotEmpty()) {
-            syncEngineQueue()
-            reconcilePreload()
-        }
+        sendMode { Engine.setShuffle(if (on) 1 else 0) }
+        readQueueVersion = -2L
         publish()
     }
 
@@ -561,7 +495,6 @@ class PlayerController(private val scope: CoroutineScope) {
 
     /** The download jobs, newest first; followed while any is queued or running. */
     val downloads: StateFlow<List<DownloadJob>> = _downloads.asStateFlow()
-    private var downloadWatch: Job? = null
 
     /** Stops a download (a batch between tracks). */
     fun cancelDownload(id: Long) {
@@ -586,21 +519,14 @@ class PlayerController(private val scope: CoroutineScope) {
         }
     }
 
-    // Reads the jobs when their version moves, until none is left queued or running.
+    // The engine's offline and download versions as the poll last took them.
+    private var seenOffline = Long.MIN_VALUE
+    private var seenDownloads = Long.MIN_VALUE
+
+    // The jobs follow the engine's version through the poll: a start or cancel reads it now.
     private fun watchDownloads() {
-        if (downloadWatch?.isActive == true) return
-        downloadWatch = scope.launch {
-            var seen = Long.MIN_VALUE
-            while (true) {
-                val v = Engine.downloadJobsVersion()
-                if (v != seen) {
-                    seen = v
-                    _downloads.value = Engine.downloadJobs()
-                }
-                if (_downloads.value.none { it.active }) break
-                delay(DOWNLOAD_POLL_MS)
-            }
-        }
+        seenDownloads = Long.MIN_VALUE
+        wakePoll()
     }
 
     /** Pins [track] for offline play; the engine fetches it in the background. */
@@ -638,21 +564,11 @@ class PlayerController(private val scope: CoroutineScope) {
         scope.launch { Engine.offlineIds()?.let { _offlineIds.value = it } }
     }
 
-    // While fetches run, the marks follow each fetched track.
+    // While fetches run, the marks follow each fetched track: the poll reads them when the
+    // engine's offline version moves; a pin reads them now.
     private fun watchOffline() {
-        if (offlineWatch?.isActive == true) return
-        offlineWatch = scope.launch {
-            var done = -1
-            while (isActive) {
-                val p = Engine.offlineProgress() ?: break
-                if (p.done != done) {
-                    done = p.done
-                    Engine.offlineIds()?.let { _offlineIds.value = it }
-                }
-                if (!p.active) break
-                delay(OFFLINE_POLL_MS)
-            }
-        }
+        seenOffline = Long.MIN_VALUE
+        wakePoll()
     }
 
     /** Plays a radio seeded from [track]. */
@@ -675,7 +591,8 @@ class PlayerController(private val scope: CoroutineScope) {
         if (mood.isEmpty()) ListenContext("dynamic_page_user_radio", Engine.userId()) else ListenContext("dynamic_page_flow_config", mood)
 
     /** The list the current track is played from. */
-    fun playingFrom(): ListenContext = _state.value.current?.let { trackContexts[it] } ?: queueContext
+    fun playingFrom(): ListenContext = queue.getOrNull(index)?.track?.takeIf { it.ctxType.isNotEmpty() }
+        ?.let { ListenContext(it.ctxType, it.ctxId) } ?: ListenContext.NONE
 
     private fun startRadio(context: ListenContext, mix: suspend () -> List<Track>) {
         scope.launch {
@@ -684,10 +601,12 @@ class PlayerController(private val scope: CoroutineScope) {
         }
     }
 
-    /** Routes playback to a Connect device; a refusal is an event. */
+    /** Routes playback to a Connect device; a refusal is an event, except one the device lifts after pairing. */
     suspend fun connectDevice(addr: String): Boolean {
         val ok = Engine.connectDevice(addr)
-        if (!ok) _events.emit(PlayerEvent.ConnectFailed)
+        if (!ok) {
+            if (!Engine.connectNeedsPairing()) _events.emit(PlayerEvent.ConnectFailed)
+        } else focus?.abandon() // the device plays: this phone's output is free for others
         wakePoll()
         return ok
     }
@@ -727,31 +646,24 @@ class PlayerController(private val scope: CoroutineScope) {
 
     // ---- starting a row ----
 
-    private fun startCurrent() {
-        val entry = queue.getOrNull(index) ?: return
-        if (entry.track.unavailable) {
-            skipUnavailable()
-            return
-        }
+    // A play through the engine: [play] reports as playItem; [entry], the row it starts, shows at
+    // once (null for Next and Previous, whose row the poll reads).
+    private fun startRow(entry: QueueEntry?, play: suspend () -> Int) {
         if (local && focus?.request() == false) return
-        val t = entry.track
         val gen = ++startGen
         opGen++
         wakePoll()
         startInFlight = true
         pauseAfterStart = false
-        preloadedId = null
-        val resume = if (entry.uid == resumeUid && !Engine.refuses(entry.track.kind, "seek")) resumeMs else 0L
+        val resume = if (entry != null && entry.uid == resumeUid && !Engine.refuses(entry.track.kind, "seek")) resumeMs else 0L
         resumeUid = -1L
-        val context = trackContexts[t] ?: queueContext
-        syncEngineIndex()
         scope.launch {
-            Engine.setListenContext(context)
-            val r = Engine.playItem(t.kind, t.id, t.durationMs)
+            val r = play()
             if (gen != startGen) return@launch
             startInFlight = false
             // Reads begun before this point still show the old stream.
             startedGen = ++opGen
+            readQueueVersion = -2L
             wakePoll()
             when (r) {
                 Engine.PLAY_FAILED -> onPlayFailed(Engine.lastError())
@@ -759,13 +671,11 @@ class PlayerController(private val scope: CoroutineScope) {
                 else -> {
                     playOkGen = gen
                     playFailures = 0
-                    lastFinished = Engine.finishedCount()
                     if (resume > 0) withContext(Dispatchers.IO) { Engine.seek(resume) }
                     if (pauseAfterStart) {
                         pauseAfterStart = false
                         withContext(Dispatchers.IO) { Engine.pause() }
                     }
-                    armPreload()
                 }
             }
             publish()
@@ -797,7 +707,7 @@ class PlayerController(private val scope: CoroutineScope) {
         }
         playFailures++
         val canSkip = index + 1 < queue.size || (repeatMode == 1 && queue.size > 1)
-        if (playFailures >= PLAY_FAILURES_BEFORE_STOP || !canSkip) {
+        if (Engine.giveUp(playFailures) || !canSkip) {
             playFailures = 0
             control { Engine.stop() }
             _events.tryEmit(PlayerEvent.PlayFailed(err.error, skipping = false, several = canSkip))
@@ -807,87 +717,13 @@ class PlayerController(private val scope: CoroutineScope) {
         next()
     }
 
-    // ---- the queue kept across launches ----
+    // ---- the queue kept across launches: the engine's ----
 
-    // Where the queue is kept; set by the Application.
-    var queueFile: File? = null
-    // The account whose queue is kept: "" until one is restored.
-    private var queueOwner = ""
-    private var savedKey: List<Any?>? = null
-    private var saveJob: Job? = null
-    private val queueWrites = Mutex()
-
-    /** The queue the last launch kept, from its file; null when there is none. */
-    suspend fun savedQueue(): SavedQueue? {
-        val file = queueFile ?: return null
-        return withContext(Dispatchers.IO) { runCatching { SavedQueue.decode(file.readText()) }.getOrNull() }
-            ?.takeIf { it.userId.isNotEmpty() && it.index in it.rows.indices }
-    }
-
-
-    /** Restores the account's saved queue when nothing is queued yet; from then on it is kept. */
+    /** The account signed in: the engine restored its queue; the next read shows it. */
     fun restore(userId: String) {
-        if (userId.isEmpty() || queueOwner == userId) return
-        queueOwner = userId
-        if (queueFile == null || queue.isNotEmpty()) return
-        scope.launch {
-            val saved = savedQueue()
-            if (saved == null || saved.userId != userId || queue.isNotEmpty()) return@launch
-            val list = saved.rows.map { (t, ctx) ->
-                trackContexts[t] = ctx
-                QueueEntry(nextUid++, t)
-            }
-            queue = list
-            index = saved.index
-            shuffleEnabled = saved.shuffle
-            natural = saved.natural?.takeIf { saved.shuffle && it.size == list.size && it.all { i -> i in list.indices } }?.map { list[it] }
-            if (saved.shuffle) sendMode { Engine.setShuffle(1) }
-            if (saved.repeat != repeatMode) setRepeat(saved.repeat)
-            // The first play starts where the row was left; an episode at its bookmark.
-            val cur = list[index]
-            if (!cur.track.isEpisode && saved.positionMs > 0) {
-                resumeUid = cur.uid
-                resumeMs = saved.positionMs
-            }
-            syncEngineQueue()
-            publish()
-        }
-    }
-
-    // A change of rows, cursor, modes or state is kept a moment later.
-    private fun saveSoon() {
-        if (queueOwner.isEmpty()) return
-        saveJob?.cancel()
-        saveJob = scope.launch {
-            delay(QUEUE_SAVE_MS)
-            save()
-        }
-    }
-
-    /** Writes the queue now; also as the app goes to the background, for the position. */
-    fun save() {
-        val file = queueFile ?: return
-        // An empty queue is never written: the file is the next start's, until a sign-out.
-        if (queueOwner.isEmpty() || !local || queue.isEmpty()) return
-        val entry = queue.getOrNull(index)
-        val position = if (entry != null && entry.uid == resumeUid) resumeMs else _progress.value.positionMs
-        val rowOf = queue.withIndex().associate { it.value.uid to it.index }
-        val saved = SavedQueue(
-            queueOwner, queue.map { it.track to (trackContexts[it.track] ?: queueContext) }, index, position,
-            shuffleEnabled, repeatMode, natural?.map { rowOf[it.uid] ?: 0 },
-        )
-        scope.launch(Dispatchers.IO) {
-            val text = saved.encode()
-            queueWrites.withLock {
-                try {
-                    val tmp = File(file.path + ".tmp")
-                    tmp.writeText(text)
-                    tmp.renameTo(file)
-                } catch (e: IOException) {
-                    // a full disk keeps the last saved queue
-                }
-            }
-        }
+        if (userId.isEmpty()) return
+        readQueueVersion = -2L
+        wakePoll()
     }
 
     /**
@@ -906,131 +742,6 @@ class PlayerController(private val scope: CoroutineScope) {
         return true
     }
 
-    // A track Deezer streams nowhere is stepped over without a try, as Deezer's players grey
-    // it out; with nothing playable ahead, playback stops and says why.
-    private fun skipUnavailable() {
-        val ahead = (1 until queue.size).map { (index + it) % queue.size }.filter { repeatMode == 1 || it > index }
-        val i = ahead.firstOrNull { !queue[it].track.unavailable }
-        if (i == null) {
-            control { Engine.stop() }
-            _events.tryEmit(PlayerEvent.Unavailable)
-            publish()
-            return
-        }
-        index = i
-        startCurrent()
-    }
-
-    // ---- gapless preload ----
-
-    // The row the queue goes to when the current one ends, or null when it is not known.
-    private fun deterministicNextIndex(): Int? = when {
-        queue.isEmpty() || repeatMode == 2 -> null
-        index + 1 < queue.size -> index + 1
-        repeatMode == 1 -> 0
-        else -> null
-    }
-
-    // The track worth preloading: only when the engine swaps seamlessly (gapless or crossfade),
-    // never around episodes or while a Connect device plays.
-    private fun nextTrackForPreload(): Track? {
-        if (!Engine.gapless() && Engine.crossfadeMs() == 0) return null
-        // Nothing follows a station gaplessly, nor does one follow: the engine refuses to queue one.
-        if (queue.getOrNull(index)?.track?.let { it.isEpisode || Engine.refuses(it.kind, "queue") } == true) return null
-        if (Engine.connectedDevice().isNotBlank()) return null
-        val next = queue.getOrNull(deterministicNextIndex() ?: return null)?.track ?: return null
-        return if (next.isEpisode || Engine.refuses(next.kind, "queue") || next.unavailable) null else next
-    }
-
-    private suspend fun armPreload() {
-        val next = nextTrackForPreload()
-        if (next != null) {
-            if (next.id == preloadedId) return
-            preloadedId = next.id
-            Engine.preload(next.id)
-        } else if (preloadedId != null) {
-            preloadedId = null
-            Engine.clearPreload()
-        }
-    }
-
-    private fun reconcilePreload() {
-        scope.launch { armPreload() }
-    }
-
-    // ---- engine queue mirror ----
-
-    // Runs [edit] on the engine queue after the edits before it, unless the queue holds an
-    // episode (those queues are not mirrored); the first edit after one resends the queue.
-    private fun editEngineQueue(edit: suspend () -> Unit) {
-        if (queue.any { it.track.isEpisode }) {
-            mirrored = false
-            return
-        }
-        if (!mirrored) {
-            syncEngineQueue()
-            return
-        }
-        runEdit(edit)
-    }
-
-    private fun syncEngineQueue() {
-        if (queue.any { it.track.isEpisode }) {
-            mirrored = false
-            return
-        }
-        mirrored = true
-        val tracks = queue.map { it.track }
-        val i = index
-        syncedIndex = i
-        runEdit {
-            Engine.setQueueJson(queueJson(tracks))
-            Engine.setQueueIndex(i)
-        }
-    }
-
-    private fun syncEngineIndex() {
-        if (!mirrored || index == syncedIndex) return
-        val i = index
-        syncedIndex = i
-        runEdit { Engine.setQueueIndex(i) }
-    }
-
-    private fun runEdit(edit: suspend () -> Unit) {
-        opGen++
-        engineEditsInFlight++
-        scope.launch {
-            engineEdits.withLock {
-                edit()
-                lastEngineQueueVersion = Engine.queueVersion()
-            }
-            engineEditsInFlight--
-        }
-    }
-
-    // A remote controller edited this device's engine queue (the read fetched it): take it,
-    // and start its current row unless the engine already plays it. True when it took over.
-    private fun adoptEngineQueue(s: Snap): Boolean {
-        val q = s.engineQueue ?: return false
-        if (engineEditsInFlight > 0 || q.version <= lastEngineQueueVersion) return false
-        lastEngineQueueVersion = q.version
-        if (q.tracks.isEmpty()) return false
-        queue = entries(q.tracks)
-        natural = if (shuffleEnabled) queue else null
-        index = q.index.coerceIn(0, queue.lastIndex)
-        syncedIndex = index
-        preloadedId = null
-        val live = s.state == Engine.PLAYING || s.state == Engine.LOADING
-        if (s.nowPlaying?.id == queue[index].track.id && live) {
-            lastFinished = s.finished
-            reconcilePreload()
-            publish()
-        } else {
-            startCurrent()
-        }
-        return true
-    }
-
     // ---- poll ----
 
     // One read of the engine, taken off the main thread and applied on it.
@@ -1038,7 +749,6 @@ class PlayerController(private val scope: CoroutineScope) {
         val state: Int = Engine.STOPPED,
         val positionMs: Long = 0L,
         val durationMs: Long = 0L,
-        val finished: Int = 0,
         val connectedDevice: String = "",
         val volume: Double = 1.0,
         val format: String = "",
@@ -1047,11 +757,13 @@ class PlayerController(private val scope: CoroutineScope) {
         val shuffle: Boolean = false,
         val nowPlaying: Track? = null,
         val elsewhere: Elsewhere? = null,
+        // The engine queue, read when its version or cursor moved since the last read.
         val engineQueue: QueueSnapshot? = null,
+        // Offline music's and the download jobs' versions: each is read again when it moves.
+        val offlineVersion: Long = 0L,
+        val downloadsVersion: Long = 0L,
         val preview: Boolean = false,
         val expired: Boolean = false,
-        // The engine queue's cursor, which a remote's next or previous moves.
-        val queueIndex: Int = -1,
         // [opGen] when the read began: what the app did since is newer than this read.
         val opGen: Int = 0,
     )
@@ -1069,51 +781,64 @@ class PlayerController(private val scope: CoroutineScope) {
     private var readNow: Track? = null
     private var readAwayVersion = -1L
     private var readAway: Elsewhere? = null
+    private var readSettingsVersion = -1L
 
-    // The slow fields (volume, format, modes, preview, session state) are read on [slow] reads.
-    private fun read(slow: Boolean, prev: Snap, takeQueue: Boolean, gen: Int): Snap {
-        // The finish count before the state: a finish between the two reads is not taken for
-        // a swap.
-        val finished = Engine.finishedCount()
-        val state = Engine.state()
-        val nv = Engine.nowPlayingVersion()
+    // The fast fields in one engine read; the settings (volume, format, modes, preview, the Connect
+    // device, the session's state, the private session) only when the engine's version of them moved.
+    private fun read(prev: Snap, gen: Int): Snap {
+        val p = Engine.pollSnapshot()
+        val nv = p[Engine.POLL_NOW_VERSION]
         if (nv != readNowVersion) {
             readNowVersion = nv
             readNow = Engine.nowPlaying()
         }
-        val av = Engine.elsewhereVersion()
+        val av = p[Engine.POLL_ELSEWHERE_VERSION]
         if (av != readAwayVersion) {
             readAwayVersion = av
             readAway = Engine.elsewhere()
         }
-        val queue = if (takeQueue && Engine.queueVersion() != lastEngineQueueVersion) Engine.queueSnapshot() else null
+        val qv = p[Engine.POLL_QUEUE_VERSION]
+        val qi = p[Engine.POLL_QUEUE_INDEX].toInt()
+        val queue = if (qv != readQueueVersion || qi != readQueueIndex) Engine.queueSnapshot()?.also {
+            readQueueVersion = it.version
+            readQueueIndex = it.index
+        } else null
+        val sv = p[Engine.POLL_SETTINGS_VERSION]
+        val settings = sv != readSettingsVersion
+        if (settings) {
+            readSettingsVersion = sv
+            Engine.readPrivate()
+        }
         return Snap(
-            state = state,
-            positionMs = Engine.positionMs(),
-            durationMs = Engine.durationMs(),
-            finished = finished,
-            connectedDevice = Engine.connectedDevice(),
-            volume = if (slow) Engine.volume() else prev.volume,
-            format = if (slow) Engine.format() else prev.format,
-            formatChip = if (slow) Engine.formatChip() else prev.formatChip,
-            repeat = if (slow) Engine.repeatMode() else prev.repeat,
-            shuffle = if (slow) Engine.shuffleOn() else prev.shuffle,
+            state = p[Engine.POLL_STATE].toInt(),
+            positionMs = p[Engine.POLL_POSITION],
+            durationMs = p[Engine.POLL_DURATION],
+            connectedDevice = if (settings) Engine.connectedDevice() else prev.connectedDevice,
+            volume = if (settings) Engine.volume() else prev.volume,
+            format = if (settings) Engine.format() else prev.format,
+            formatChip = if (settings) Engine.formatChip() else prev.formatChip,
+            repeat = if (settings) Engine.repeatMode() else prev.repeat,
+            shuffle = if (settings) Engine.shuffleOn() else prev.shuffle,
             nowPlaying = readNow,
             elsewhere = readAway,
             engineQueue = queue,
-            preview = if (slow) Engine.isPreview() else prev.preview,
-            expired = slow && Engine.sessionExpired(),
-            queueIndex = Engine.queueIndex(),
+            offlineVersion = p[Engine.POLL_OFFLINE_VERSION],
+            downloadsVersion = p[Engine.POLL_DOWNLOADS_VERSION],
+            preview = if (settings) Engine.isPreview() else prev.preview,
+            expired = if (settings) Engine.sessionExpired() else prev.expired,
             opGen = gen,
         )
     }
 
     // Fast while playing on screen, slower hidden or loading, slowest when idle (the
     // Windows rates); a user action wakes it at once.
+    private fun visible() = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+
     private fun pollDelay(): Long {
-        val visible = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        val visible = visible()
         return when {
-            snap.state == Engine.PLAYING && visible -> POLL_FAST_MS
+            // Loading too: an auto-advance between two songs shows at once.
+            (snap.state == Engine.PLAYING || snap.state == Engine.LOADING) && visible -> POLL_FAST_MS
             snap.state == Engine.PLAYING || snap.state == Engine.LOADING || startInFlight -> POLL_SLOW_MS
             else -> POLL_IDLE_MS
         }
@@ -1125,7 +850,7 @@ class PlayerController(private val scope: CoroutineScope) {
     private fun canSleep(): Boolean {
         val s = snap
         if (s.state == Engine.PLAYING || s.state == Engine.LOADING || startInFlight || s.connectedDevice.isNotBlank()) return false
-        if (ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return false
+        if (visible()) return false
         return !Engine.connectActive.value && Engine.webRemoteInfo()?.enabled != true
     }
 
@@ -1133,78 +858,69 @@ class PlayerController(private val scope: CoroutineScope) {
     fun wakeUp() = wakePoll()
 
     private val wake = Channel<Unit>(Channel.CONFLATED)
+    // The engine's change generation the background wait last returned.
+    private var changeGen = 0L
+    // What the player was last told of the app's visibility (Engine.setBackground).
+    private var background = false
 
     private fun wakePoll() {
         wake.trySend(Unit)
+        Engine.wakeChange() // a background wait returns at once
     }
 
     private fun poll(s: Snap) {
         if (s.expired) _sessionExpired.value = true
+        s.engineQueue?.let(::takeQueue)
+        if (s.offlineVersion != seenOffline) {
+            seenOffline = s.offlineVersion
+            refreshOfflineIds()
+        }
+        if (s.downloadsVersion != seenDownloads) {
+            seenDownloads = s.downloadsVersion
+            scope.launch { _downloads.value = Engine.downloadJobs() }
+        }
         if (startInFlight) {
             publish()
             return
         }
-        // The queue, the modes and an error are taken only from a read begun after the app's
-        // last edit, mode change or start; an older one would undo them.
+        // The modes and an error are taken only from a read begun after the app's last mode change
+        // or start; an older one would undo them.
         val fresh = s.opGen == opGen
-        // Repeat and shuffle follow the engine, which a remote or a cast device may change.
         if (fresh && modeSendInFlight == 0) {
-            if (s.repeat != repeatMode) {
-                repeatMode = s.repeat
-                reconcilePreload()
-            }
-            if (s.shuffle != shuffleEnabled) applyShuffle(s.shuffle)
-        }
-        if (fresh && adoptEngineQueue(s)) return
-        // A remote's next or previous moved the engine's cursor to the row it now plays.
-        val eidx = s.queueIndex
-        if (fresh && mirrored && engineEditsInFlight == 0 && eidx != index && eidx in queue.indices &&
-            queue[eidx].track.id == s.nowPlaying?.id
-        ) {
-            index = eidx
-            syncedIndex = eidx
-            preloadedId = null
-            lastFinished = s.finished
-            reconcilePreload()
-            publish()
-            return
+            repeatMode = s.repeat
+            shuffleEnabled = s.shuffle
         }
         // A stream that failed after it started, once per play.
         if (fresh && s.state == Engine.ERROR && s.connectedDevice.isBlank() && playOkGen == startGen && errHandledGen != startGen) {
             errHandledGen = startGen
             scope.launch { onPlayFailed(Engine.lastError()) }
-            publish()
-            return
-        }
-        if (s.finished > lastFinished) {
-            lastFinished = s.finished
-            // A preloaded next row the engine already swapped into: move the cursor without a
-            // new play (it would cut the audio), then arm the next.
-            val n = deterministicNextIndex()
-            if (n != null && preloadedId != null && preloadedId == queue.getOrNull(n)?.track?.id && s.state == Engine.PLAYING) {
-                index = n
-                preloadedId = null
-                syncEngineIndex()
-                reconcilePreload()
-                publish()
-                return
-            }
-            when {
-                repeatMode == 2 -> {}
-                index + 1 < queue.size -> index++
-                repeatMode == 1 && queue.isNotEmpty() -> index = 0
-                else -> {
-                    publish()
-                    return
-                }
-            }
-            startCurrent()
-            return
         }
         publish()
     }
 
-    // State from the last read and the app's queue; position and length go to [progress]
+    // The engine's queue in play order, keeping the rows shown (their uid) where the same track
+    // holds its place; a restored queue's row shows where its first play starts.
+    private fun takeQueue(q: QueueSnapshot) {
+        val order = q.order?.takeIf { it.isNotEmpty() } ?: q.tracks.indices.toList()
+        val kept = queue.groupBy { it.track.id to it.track.ctxType }.mapValues { ArrayDeque(it.value) }
+        val wasEmpty = queue.isEmpty()
+        queue = order.filter { it in q.tracks.indices }.map { i ->
+            val t = q.tracks[i]
+            kept[t.id to t.ctxType]?.removeFirstOrNull()?.copy(track = t) ?: QueueEntry(nextUid++, t)
+        }
+        rows = order.filter { it in q.tracks.indices }
+        index = if (q.order.isNullOrEmpty()) q.index.coerceIn(-1, queue.lastIndex) else 0
+        if (queue.isEmpty()) index = -1
+        if (wasEmpty && index >= 0 && snap.state == Engine.STOPPED) {
+            val at = Engine.queueResumeMs()
+            if (at > 0 && !queue[index].track.isEpisode) {
+                resumeUid = queue[index].uid
+                resumeMs = at
+            }
+        }
+    }
+
+    // State from the last read and the engine's queue; position and length go to [progress]
     // alone, so a position tick does not touch [state].
     private fun publish() {
         val s = snap
@@ -1241,27 +957,19 @@ class PlayerController(private val scope: CoroutineScope) {
             resumeAt != null -> Progress(resumeMs, resumeAt.track.durationMs)
             else -> Progress(s.positionMs, s.durationMs)
         }
-        // The rows and the modes; the position is written on pause, on stop and in the background.
-        val key = listOf(System.identityHashCode(queue), index, shuffleEnabled, repeatMode)
-        if (key != savedKey) {
-            savedKey = key
-            saveSoon()
-        }
     }
 
     // The engine's list wire shape (only id is required; durationMs serves a remote's
     // end-of-track detection).
-    private fun queueJson(tracks: List<Track>): String = JSONArray(tracks.map(Json::trackObject)).toString()
+    // Built off the main thread: a 3 000-track queue is some 40 000 JSON writes, at the tap on Play.
+    private suspend fun queueJson(tracks: List<Track>): String =
+        withContext(Dispatchers.Default) { JSONArray(tracks.map(Json::trackObject)).toString() }
 
     companion object {
         private const val POLL_FAST_MS = 250L
-        private const val DOWNLOAD_POLL_MS = 500L
         private const val POLL_SLOW_MS = 1000L
         private const val POLL_IDLE_MS = 5000L
-        private const val PREV_RESTART_MS = 3000L
+        private const val CHANGE_WAIT_MS = 60_000L
         private const val SLOW_EVERY = 4
-        private const val OFFLINE_POLL_MS = 2000L
-        private const val PLAY_FAILURES_BEFORE_STOP = 3
-        private const val QUEUE_SAVE_MS = 1000L
     }
 }

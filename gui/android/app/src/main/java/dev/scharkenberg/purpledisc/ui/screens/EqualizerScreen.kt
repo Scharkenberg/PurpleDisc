@@ -1,5 +1,6 @@
 package dev.scharkenberg.purpledisc.ui.screens
 
+import dev.scharkenberg.purpledisc.ui.components.BackButton
 import dev.scharkenberg.purpledisc.ui.components.AppChip
 import dev.scharkenberg.purpledisc.ui.components.SectionHeader
 import dev.scharkenberg.purpledisc.ui.components.listEnd
@@ -16,11 +17,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import dev.scharkenberg.purpledisc.ui.components.AppIconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -49,6 +48,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.filterNotNull
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 
 /**
  * 10-band graphic equalizer backed by the shared engine DSP. The engine owns
@@ -90,11 +91,7 @@ fun EqualizerScreen(onBack: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.equalizer_title)) },
-                navigationIcon = {
-                    AppIconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                    }
-                },
+                navigationIcon = { BackButton(onBack) },
             )
         },
     ) { padding ->
@@ -155,7 +152,8 @@ fun EqualizerScreen(onBack: () -> Unit) {
                                     if (st.preset != "custom") eq = st.copy(preset = "custom")
                                 }
                             },
-                            modifier = Modifier.weight(1f),
+                            // TalkBack names the band (the label under it is not read with the slider).
+                            modifier = Modifier.weight(1f).semantics { contentDescription = if (hz >= 1000) "${(hz / 1000).toInt()} kHz" else "${hz.toInt()} Hz" },
                         )
                         Text(
                             bandLabel(hz),
@@ -205,8 +203,7 @@ private fun BandSlider(value: Float, onValueChange: (Float) -> Unit, modifier: M
     VerticalSlider(state, { state.value = it; onValueChange(it) }, modifier, true, null, false)
 }
 // "bass-boost" -> "Bass Boost".
-private fun presetLabel(name: String): String =
-    name.split('-').joinToString(" ") { part -> part.replaceFirstChar { it.uppercase() } }
+private fun presetLabel(name: String): String = Engine.presetLabel(name)
 
 private fun bandLabel(hz: Double): String =
     if (hz >= 1000) "${(hz / 1000).toInt()}k" else "${hz.toInt()}"

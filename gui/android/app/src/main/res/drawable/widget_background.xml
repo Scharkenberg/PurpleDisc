@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The widget's card: the app's surface, no border and no shadow (drawable-v31 takes the
+     system's widget corner radius). -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#FF1A1321" />
-    <corners android:radius="12dp" />
+    <solid android:color="@color/widget_surface" />
+    <corners android:radius="16dp" />
 </shape>

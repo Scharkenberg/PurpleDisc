@@ -12,11 +12,11 @@ import (
 	"slices"
 	"strings"
 	"syscall"
+	"unicode/utf16"
 	"unsafe"
 
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/engine"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/i18n"
-	"golang.org/x/sys/windows"
 )
 
 type customDraw struct {
@@ -69,8 +69,13 @@ func (a *app) cellText(it *lvItem) {
 		s = meta
 	}
 	buf := unsafe.Slice(it.Text, it.TextMax)
-	copy(buf, windows.StringToUTF16(s)) // with its NUL when it fits
-	buf[len(buf)-1] = 0                 // and cut when it does not
+	// utf16.Encode, not StringToUTF16: a NUL in a reply's title would panic in the
+	// window procedure. The cell simply ends there.
+	n := copy(buf, utf16.Encode([]rune(s)))
+	if n == len(buf) {
+		n-- // cut when it does not fit
+	}
+	buf[n] = 0
 }
 
 // showRows shows a new page; the one it replaces is kept for Back.
@@ -78,13 +83,15 @@ func (a *app) showRows(rows []row, title string) { a.showPage(rows, title, true)
 
 // showPage shows rows; push keeps the page it replaces for Back.
 func (a *app) showPage(rows []row, title string, push bool) {
+	a.endPrompt()
 	if push && len(a.rows) > 0 && a.page != "" {
-		a.history = append(a.history, page{a.rows, a.page, a.topRow(), a.selected(), a.lyricsFor, a.lyricTimes})
+		a.history = append(a.history, page{a.rows, a.page, a.listKey, a.listTitle, a.topRow(), a.selected(), a.lyricsFor, a.lyricTimes})
 		if len(a.history) > 20 {
 			a.history = a.history[1:]
 		}
 	}
 	a.rows, a.lyricsFor, a.lyricTimes, a.lyricLine = rows, "", nil, -1
+	a.listKey, a.listTitle = "", ""
 	if title != "" {
 		a.page = title
 	}
@@ -92,14 +99,32 @@ func (a *app) showPage(rows []row, title string, push bool) {
 	a.setStatus(fmt.Sprintf("%s · %d", a.page, len(rows)))
 }
 
+// noteSelection puts when the selected liked track was liked in the status line, beside the
+// page and its count; another row restores the plain line.
+func (a *app) noteSelection() {
+	if a.listKey != engine.ListLiked {
+		return
+	}
+	s := fmt.Sprintf("%s · %d", a.page, len(a.rows))
+	if i := a.selected(); i >= 0 && i < len(a.rows) {
+		if on := engine.LikedOn(a.rows[i].track.AddedAt); on != "" {
+			s += " · " + on
+		}
+	}
+	a.setStatus(s)
+}
+
 func (a *app) back() {
 	if len(a.history) == 0 {
 		return
 	}
+	a.endPrompt()
 	p := a.history[len(a.history)-1]
 	a.history = a.history[:len(a.history)-1]
 	a.generation++ // a page still loading must not replace this one
 	a.rows, a.page, a.lyricsFor, a.lyricTimes, a.lyricLine = p.rows, p.title, p.lyricsFor, p.lyricTimes, -1
+	a.listKey, a.listTitle = p.listKey, p.listTitle
+	a.sortKey = engine.ListSort(a.listKey) // the page's own kept sort, not the one left
 	a.fill(p.top, p.sel)
 	a.setStatus(fmt.Sprintf("%s · %d", a.page, len(a.rows)))
 	if a.lyricsFor != "" && a.playingID != "" && a.lyricsFor != a.playingID {
@@ -344,12 +369,14 @@ func (a *app) dropCoverRequests() {
 	a.coverMu.Lock()
 	dropped := a.coverQueue
 	a.coverQueue = nil
-	a.coverMu.Unlock()
 	for _, r := range dropped {
-		if !r.big {
+		if r.big { // the now-playing cover is not a page's: it stays asked for
+			a.coverQueue = append(a.coverQueue, r)
+		} else {
 			delete(a.coverWant, r.url)
 		}
 	}
+	a.coverMu.Unlock()
 	clear(a.coverFail)
 }
 
@@ -368,7 +395,7 @@ func (a *app) coverWorker() {
 		var pix []byte
 		if b, err := engine.Fetch(coverURL(r.url, r.px)); err == nil {
 			if img, _, err := image.Decode(bytes.NewReader(b)); err == nil {
-				pix = thumbnail(img, r.px, i18n.Locale() == "ar")
+				pix = thumbnail(img, r.px, i18n.RTL())
 			}
 		}
 		a.dispatch(func() { a.coverDone(r, pix) })
@@ -449,13 +476,17 @@ func (a *app) drawCover(d *drawItem) {
 }
 
 // customDraw sets section headers in bold on a faint band, with a rule above each one
-// after the first.
+// after the first, and lyrics lines spelled in Latin letters smaller, in italics.
 func (a *app) customDraw(cd *customDraw) uintptr {
 	header := func() bool { i := int(cd.ItemSpec); return i < len(a.rows) && a.rows[i].kind == "header" }
 	switch cd.Stage {
 	case 0x1: // CDDS_PREPAINT
 		return 0x20 // CDRF_NOTIFYITEMDRAW
 	case 0x10001: // CDDS_ITEMPREPAINT
+		if i := int(cd.ItemSpec); i < len(a.rows) && a.rows[i].kind == "lyricLatin" && a.latinFont != 0 {
+			procSelectObject.Call(cd.DC, a.latinFont)
+			return 0x2 // CDRF_NEWFONT
+		}
 		if header() {
 			procSelectObject.Call(cd.DC, a.boldFont)
 			if !a.highContrast {

@@ -279,9 +279,6 @@ msgstr "स्ट्रीमिंग गुणवत्ता"
 msgid "Loudness normalization"
 msgstr "वॉल्यूम सामान्यीकरण"
 
-#: src/main.c:1815
-msgid "Even out volume across tracks (ReplayGain)"
-msgstr "सभी ट्रैक में वॉल्यूम एक समान रखें (ReplayGain)"
 
 #: src/main.c:1825
 msgid "Gapless playback"
@@ -876,33 +873,6 @@ msgstr "वह डाउनलोड फ़ोल्डर उपयोग न�
 msgid "Downloads require Deezer Premium"
 msgstr "डाउनलोड के लिए Deezer Premium आवश्यक है"
 
-#: src/main.c:2429
-msgid "Downloading…"
-msgstr "डाउनलोड हो रहा है…"
-
-#: src/main.c:2357
-#, c-format
-msgid "Saved “%s” to %s"
-msgstr "“%s” को %s में सहेजा गया"
-
-#: src/main.c:2359
-#, c-format
-msgid "Saved to %s"
-msgstr "%s में सहेजा गया"
-
-#: src/main.c:2361
-msgid "Download complete"
-msgstr "डाउनलोड पूरा हुआ"
-
-#: src/main.c:2363
-#, c-format
-msgid "Download failed: %s"
-msgstr "डाउनलोड विफल: %s"
-
-#: src/main.c:2364
-msgid "Couldn't download that track"
-msgstr "वह ट्रैक डाउनलोड नहीं हो सका"
-
 #: src/main.c:5203
 msgid "Free account · standard quality (128 kbps)"
 msgstr "Free खाता · मानक गुणवत्ता (128 kbps)"
@@ -927,10 +897,6 @@ msgstr "प्ले रिपोर्टिंग"
 #: src/main.c:1839
 msgid "Don't report my plays"
 msgstr "मेरे प्ले रिपोर्ट न करें"
-
-#: src/main.c:1842
-msgid "Purple Disc plays no ads. It reports your plays to Deezer as Deezer's own player does, which credits the artists. Turning this on stops that: artists get no credit for those plays, and it breaks Deezer's terms of use. Use at your own risk."
-msgstr "Purple Disc कोई विज्ञापन नहीं चलाता। यह Deezer के अपने प्लेयर की तरह आपके प्ले Deezer को रिपोर्ट करता है, जिससे कलाकारों को श्रेय मिलता है। इसे चालू करने पर यह रुक जाता है: कलाकारों को उन प्ले का श्रेय नहीं मिलता, और यह Deezer की उपयोग शर्तों का उल्लंघन है। अपने जोखिम पर।"
 
 #: data/dev.scharkenberg.PurpleDisc.desktop.in:3
 msgid "PurpleDisc"
@@ -965,26 +931,12 @@ msgid "Download playlist"
 msgstr "प्लेलिस्ट डाउनलोड करें"
 
 #: src/main.c
-msgid "Downloading album…"
-msgstr "एल्बम डाउनलोड हो रहा है…"
-
-#: src/main.c
-msgid "Downloading playlist…"
-msgstr "प्लेलिस्ट डाउनलोड हो रही है…"
-
-#: src/main.c
-msgid "no tracks were saved"
-msgstr "कोई ट्रैक सहेजा नहीं गया"
-
-#: src/main.c
 msgid "Stream cache (MB)"
 msgstr "स्ट्रीम कैश (MB)"
 
 #: src/main.c
-msgid ""
-"Cache streams on disk to save data (0 = off). Takes effect at the next "
-"launch."
-msgstr ""
+msgid "Keeps the streams you play on disk so they don't download again (0 = off). A change applies at once."
+msgstr "जो आप सुनते हैं उसे डिस्क पर रखता है ताकि वह दोबारा डाउनलोड न हो (0 = बंद)। बदलाव तुरंत लागू होता है।"
 
 #: src/main.c
 msgid "Recently played"
@@ -995,33 +947,13 @@ msgid "No listening history yet"
 msgstr "अभी कोई सुनने का इतिहास नहीं"
 
 #: src/main.c
-msgid "Listening stats (last 30 days)"
-msgstr "सुनने के आँकड़े (पिछले 30 दिन)"
-
-#: src/main.c
-msgid "Total listening time"
-msgstr "कुल सुनने का समय"
-
-#: src/main.c
 msgid "Top artists"
 msgstr "शीर्ष कलाकार"
 
 #: src/main.c
 #, c-format
-msgid "Saved %d tracks, %d failed"
-msgstr "%d ट्रैक सहेजे गए, %d विफल"
-
-#: src/main.c
-#, c-format
 msgid "%lld h %lld min"
 msgstr "%lld घं %lld मि"
-
-#: src/main.c
-#, c-format
-msgid "Saved %d track to %s"
-msgid_plural "Saved %d tracks to %s"
-msgstr[0] "%2$s में %1$d ट्रैक सहेजा गया"
-msgstr[1] "%2$s में %1$d ट्रैक सहेजे गए"
 
 #: src/main.c
 #, c-format
@@ -1156,3 +1088,547 @@ msgstr "स्टेशन"
 
 msgid "This station can't be played."
 msgstr "यह स्टेशन नहीं चलाया जा सकता।"
+
+msgid "Search in this list"
+msgstr "इस सूची में खोजें"
+
+msgid "Default order"
+msgstr "डिफ़ॉल्ट क्रम"
+
+msgid "Title A–Z"
+msgstr "शीर्षक A–Z"
+
+msgid "Artist A–Z"
+msgstr "कलाकार A–Z"
+
+msgid "Album A–Z"
+msgstr "एल्बम A–Z"
+
+msgid "Recently added"
+msgstr "हाल में जोड़े गए"
+
+msgid "Length"
+msgstr "अवधि"
+
+msgid "Sort"
+msgstr "क्रमबद्ध करें"
+
+msgid "Stats"
+msgstr "आँकड़े"
+
+msgid "Listening time"
+msgstr "सुनने का समय"
+
+msgid "Top albums"
+msgstr "शीर्ष एल्बम"
+
+msgid "By day of the week"
+msgstr "सप्ताह के दिन के अनुसार"
+
+msgid "By hour of the day"
+msgstr "दिन के घंटे के अनुसार"
+
+msgid "Last 4 weeks"
+msgstr "पिछले 4 सप्ताह"
+
+msgid "Last 6 months"
+msgstr "पिछले 6 महीने"
+
+msgid "This year"
+msgstr "इस वर्ष"
+
+msgid "All time"
+msgstr "अब तक"
+
+msgid "Listening"
+msgstr "सुनना"
+
+msgid "Private session"
+msgstr "निजी सत्र"
+
+msgid "Keep my newest liked tracks offline"
+msgstr "मेरे सबसे नए पसंदीदा ट्रैक ऑफ़लाइन रखें"
+
+msgid "Scrobbling"
+msgstr "स्क्रॉबलिंग"
+
+msgid "User token"
+msgstr "यूज़र टोकन"
+
+#, c-format
+msgid "Connected as %s"
+msgstr "%s के रूप में कनेक्टेड"
+
+msgid "Disconnect"
+msgstr "डिस्कनेक्ट करें"
+
+msgid "Connect"
+msgstr "कनेक्ट करें"
+
+msgid "Private session: nothing is recorded"
+msgstr "निजी सत्र: कुछ भी दर्ज नहीं होता"
+
+msgid "My Deezer Year"
+msgstr "My Deezer Year"
+
+msgid "Curious to know which favorites made it into your recap?"
+msgstr "जानना चाहते हैं कि आपके रीकैप में कौन-से पसंदीदा शामिल हुए?"
+
+msgid "Open"
+msgstr "खोलें"
+
+msgid "Close"
+msgstr "बंद करें"
+
+msgid "No My Deezer Year right now."
+msgstr "My Deezer Year अभी उपलब्ध नहीं है।"
+
+#, c-format
+msgid "My Deezer Year %s"
+msgstr "My Deezer Year %s"
+
+msgid "Dive into your highlight reel"
+msgstr "अपनी खास झलकियाँ देखें"
+
+msgid "Clear queue?"
+msgstr "कतार साफ़ करें?"
+
+msgid "This will clear all upcoming tracks from your queue."
+msgstr "इससे आपकी कतार से सभी आने वाले ट्रैक हट जाएँगे।"
+
+msgid "That user token was not accepted."
+msgstr "यह उपयोगकर्ता टोकन स्वीकार नहीं हुआ।"
+
+msgid "Play something and your stats show up here."
+msgstr "कुछ चलाएँ और आपके आँकड़े यहाँ दिखेंगे।"
+
+#, c-format
+msgid "Nothing matches \"%s\"."
+msgstr "\"%s\" से कुछ मेल नहीं खाता।"
+
+msgid "Couldn't load My Deezer Year."
+msgstr "My Deezer Year लोड नहीं हो सका।"
+
+#, c-format
+msgid "%d track"
+msgid_plural "%d tracks"
+msgstr[0] "%d ट्रैक"
+msgstr[1] "%d ट्रैक"
+
+#: src/main.c
+msgid "Go to album"
+msgstr "एल्बम पर जाएं"
+
+#: src/main.c
+msgid "All genres"
+msgstr "सभी शैलियाँ"
+
+#: src/main.c
+msgid "Episode speed"
+msgstr "एपिसोड की गति"
+
+#: src/main.c
+msgid "Open Deezer settings"
+msgstr "Deezer सेटिंग्स खोलें"
+
+#: src/main.c
+msgid "Not available right now."
+msgstr "अभी उपलब्ध नहीं है।"
+
+#: src/main.c
+msgid "Sign out"
+msgstr "साइन आउट"
+
+#: src/main.c
+msgid "Sign out this device?"
+msgstr "इस डिवाइस से साइन आउट करें?"
+
+#: src/main.c
+#, c-format
+msgid "%s recap unlocked!"
+msgstr "%s का रीकैप अनलॉक हो गया!"
+
+#: src/main.c
+msgid "A group's link"
+msgstr "किसी ग्रुप का लिंक"
+
+#: src/main.c
+msgid "AI-generated music is excluded from Flow, mixes, and Deezer playlists."
+msgstr "AI-निर्मित संगीत Flow, मिक्स और Deezer प्लेलिस्ट में शामिल नहीं होता।"
+
+#: src/main.c
+msgid "Biography"
+msgstr "जीवनी"
+
+#: src/main.c
+msgid "Concerts"
+msgstr "कॉन्सर्ट"
+
+#: src/main.c
+msgid "Create a group"
+msgstr "ग्रुप बनाएँ"
+
+#: src/main.c
+msgid "Create your first group"
+msgstr "अपना पहला ग्रुप बनाएँ"
+
+#: src/main.c
+msgid "Dive into your full recap"
+msgstr "अपना पूरा रीकैप देखें"
+
+#: src/main.c
+msgid "Generate a playlist with words"
+msgstr "शब्दों से प्लेलिस्ट बनाएँ"
+
+#: src/main.c
+msgid "Group mix"
+msgstr "ग्रुप मिक्स"
+
+#: src/main.c
+msgid "Group playlist"
+msgstr "ग्रुप प्लेलिस्ट"
+
+#: src/main.c
+msgid "Hide AI-generated music from search results"
+msgstr "खोज परिणामों से AI-निर्मित संगीत छिपाएँ"
+
+#: src/main.c
+msgid "Invite friends"
+msgstr "दोस्तों को आमंत्रित करें"
+
+#: src/main.c
+msgid "Join group"
+msgstr "ग्रुप में शामिल हों"
+
+#: src/main.c
+msgid "Launch a music quiz"
+msgstr "म्यूज़िक क्विज़ शुरू करें"
+
+#: src/main.c
+msgid "Leave the group"
+msgstr "ग्रुप छोड़ें"
+
+#: src/main.c
+msgid "Manage AI content"
+msgstr "AI सामग्री प्रबंधित करें"
+
+#: src/main.c
+msgid "Music quizzes"
+msgstr "म्यूज़िक क्विज़"
+
+#: src/main.c
+msgid "Music Together"
+msgstr "Music Together"
+
+#: src/main.c
+msgid "My Deezer Month"
+msgstr "My Deezer Month"
+
+#: src/main.c
+msgid "New mix"
+msgstr "नया मिक्स"
+
+#: src/main.c
+msgid "New releases"
+msgstr "नई रिलीज़"
+
+#: src/main.c
+msgid "Notifications"
+msgstr "सूचनाएँ"
+
+#: src/main.c
+msgid "Other versions"
+msgstr "अन्य संस्करण"
+
+#: src/main.c
+msgid "Playlist with AI"
+msgstr "AI से प्लेलिस्ट"
+
+#: src/main.c
+msgid "Report a problem"
+msgstr "समस्या की रिपोर्ट करें"
+
+#: src/main.c
+msgid "Reset"
+msgstr "रीसेट करें"
+
+#: src/main.c
+msgid "Save"
+msgstr "सहेजें"
+
+#: src/main.c
+#, c-format
+msgid "Select genres for Flow %s"
+msgstr "Flow %s के लिए शैलियाँ चुनें"
+
+#: src/main.c
+msgid "Test your music knowledge!"
+msgstr "अपना संगीत ज्ञान परखें!"
+
+#: src/main.c
+msgid "Thanks for your feedback!"
+msgstr "आपकी प्रतिक्रिया के लिए धन्यवाद!"
+
+#: src/main.c
+msgid "The group mix comes once a friend joins."
+msgstr "किसी दोस्त के जुड़ते ही ग्रुप मिक्स आ जाएगा।"
+
+#: src/main.c
+msgid "Tune this Flow"
+msgstr "यह Flow ट्यून करें"
+
+#: src/main.c
+msgid "You currently have no notifications."
+msgstr "अभी आपके पास कोई सूचना नहीं है।"
+
+#: src/main.c
+#, c-format
+msgid "You didn't stream enough in %s"
+msgstr "%s में आपने पर्याप्त नहीं सुना"
+
+msgid "Discover"
+msgstr "डिस्कवर"
+
+msgid "%lld of %lld"
+msgstr "%2$lld में से %1$lld"
+
+msgid "%s left"
+msgstr "%s शेष"
+
+msgid "Albums, playlists and tracks you make available offline appear here."
+msgstr "जिन एल्बम, प्लेलिस्ट और ट्रैक को आप ऑफ़लाइन उपलब्ध करेंगे, वे यहाँ दिखेंगे।"
+
+msgid "All"
+msgstr "सभी"
+
+msgid "Any age"
+msgstr "कभी नहीं"
+
+msgid "Author"
+msgstr "लेखक"
+
+msgid "Clear cache"
+msgstr "कैश साफ़ करें"
+
+msgid "Clear recent searches"
+msgstr "हाल की खोजें साफ़ करें"
+
+msgid "Collaborative"
+msgstr "सहयोगी"
+
+msgid "Composer"
+msgstr "संगीतकार"
+
+msgid "Copyright"
+msgstr "कॉपीराइट"
+
+msgid "Description"
+msgstr "विवरण"
+
+msgid "Don't recommend explicit content"
+msgstr "स्पष्ट सामग्री न सुझाएँ"
+
+msgid "Don't recommend this artist"
+msgstr "यह कलाकार सुझाएँ नहीं"
+
+msgid "Don't recommend this track"
+msgstr "यह ट्रैक सुझाएँ नहीं"
+
+msgid "Download failed"
+msgstr "डाउनलोड विफल"
+
+msgid "Downloaded %s"
+msgstr "%s डाउनलोड हो गया"
+
+msgid "Downloaded: %d, failed: %d"
+msgstr "डाउनलोड हुए: %1$d, विफल: %2$d"
+
+msgid "Downloading “%s”…"
+msgstr "“%s” डाउनलोड हो रहा है…"
+
+msgid "Edit details"
+msgstr "विवरण संपादित करें"
+
+msgid "Got it. We won't recommend this track again"
+msgstr "ठीक है। हम यह ट्रैक दोबारा नहीं सुझाएँगे"
+
+msgid "Hide explicit content"
+msgstr "स्पष्ट सामग्री छिपाएँ"
+
+msgid "Home holds no more pins"
+msgstr "होम पर और पिन नहीं हो सकते"
+
+msgid "Language"
+msgstr "भाषा"
+
+msgid "Liked on %s"
+msgstr "%s को पसंद किया"
+
+msgid "Mark as played"
+msgstr "चलाया गया चिह्नित करें"
+
+msgid "Mark as unplayed"
+msgstr "नहीं चलाया गया चिह्नित करें"
+
+msgid "Name"
+msgstr "नाम"
+
+msgid "Offline"
+msgstr "ऑफ़लाइन"
+
+msgid "Offline mode"
+msgstr "ऑफ़लाइन मोड"
+
+msgid "One player at a time"
+msgstr "एक समय में एक प्लेयर"
+
+msgid "Other contributors"
+msgstr "अन्य योगदानकर्ता"
+
+msgid "Pin to Home"
+msgstr "होम पर पिन करें"
+
+msgid "Pinned"
+msgstr "पिन किए गए"
+
+msgid "Played"
+msgstr "सुना गया"
+
+msgid "Playing in another player"
+msgstr "किसी अन्य प्लेयर में चल रहा है"
+
+msgid "Private"
+msgstr "निजी"
+
+msgid "Recent searches"
+msgstr "हाल की खोजें"
+
+msgid "Recently picked"
+msgstr "हाल ही में खोले गए"
+
+msgid "Released"
+msgstr "रिलीज़"
+
+msgid "Remove from offline"
+msgstr "ऑफ़लाइन से हटाएँ"
+
+msgid "Remove from search history"
+msgstr "खोज इतिहास से हटाएँ"
+
+msgid "Remove unplayed tracks after"
+msgstr "न चलाए गए ट्रैक इसके बाद हटाएँ"
+
+msgid "Save as playlist"
+msgstr "प्लेलिस्ट के रूप में सहेजें"
+
+msgid "Saved as %s"
+msgstr "%s के रूप में सहेजा गया"
+
+msgid "Saving “%s” for offline…"
+msgstr "“%s” ऑफ़लाइन के लिए सहेजा जा रहा है…"
+
+msgid "Show explicit content"
+msgstr "स्पष्ट सामग्री दिखाएँ"
+
+msgid "Stream cache"
+msgstr "स्ट्रीम कैश"
+
+msgid "System"
+msgstr "सिस्टम"
+
+msgid "Track"
+msgstr "ट्रैक"
+
+msgid "Track details"
+msgstr "ट्रैक विवरण"
+
+msgid "Tracks"
+msgstr "ट्रैक"
+
+msgid "Try again later."
+msgstr "बाद में फिर से कोशिश करें।"
+
+msgid "Unpin from Home"
+msgstr "होम से अनपिन करें"
+
+msgid "Waiting…"
+msgstr "प्रतीक्षा में…"
+
+msgid "Edit details…"
+msgstr "विवरण संपादित करें…"
+
+msgid "Canceled"
+msgstr "रद्द किया गया"
+
+msgid "Cache cleared"
+msgstr "कैश साफ़ किया गया"
+
+msgid "Cache folder"
+msgstr "कैश फ़ोल्डर"
+
+msgid "Choose…"
+msgstr "चुनें…"
+
+msgid "Couldn't create a group"
+msgstr "समूह नहीं बनाया जा सका"
+
+msgid "Couldn't join that group"
+msgstr "उस समूह से नहीं जुड़ सके"
+
+msgid "Couldn't leave the group"
+msgstr "समूह नहीं छोड़ा जा सका"
+
+msgid "Couldn't make a new mix"
+msgstr "नया मिक्स नहीं बन सका"
+
+msgid "Couldn't play this track"
+msgstr "यह ट्रैक नहीं चल सका"
+
+msgid "Default folder"
+msgstr "डिफ़ॉल्ट फ़ोल्डर"
+
+msgid "More"
+msgstr "और"
+
+msgid "Nothing downloaded yet"
+msgstr "अभी तक कुछ डाउनलोड नहीं हुआ"
+
+msgid "Nothing saved yet"
+msgstr "अभी कुछ भी सहेजा नहीं गया।"
+
+msgid "Offline music"
+msgstr "ऑफ़लाइन संगीत"
+
+msgid "Remove from this playlist"
+msgstr "इस प्लेलिस्ट से हटाएँ"
+
+msgid "The language changes at the next start."
+msgstr "भाषा अगली बार शुरू करने पर बदलेगी।"
+
+msgid "%d day"
+msgid_plural "%d days"
+msgstr[0] "%d दिन"
+msgstr[1] "%d दिन"
+
+msgid "%d new notification"
+msgid_plural "%d new notifications"
+msgstr[0] "%d नई सूचना"
+msgstr[1] "%d नई सूचनाएँ"
+
+msgid "%g minute"
+msgid_plural "%g minutes"
+msgstr[0] "%g मिनट"
+msgstr[1] "%g मिनट"
+
+msgid "%g second"
+msgid_plural "%g seconds"
+msgstr[0] "%g सेकंड"
+msgstr[1] "%g सेकंड"
+
+#: src/main.c
+msgid "Who's listening?"
+msgstr "कौन सुन रहा है?"
+
+#: src/main.c
+msgid "Could not switch to this profile. You are still in the previous one."
+msgstr "इस प्रोफ़ाइल पर नहीं जा सके। आप पिछली प्रोफ़ाइल पर ही हैं।"

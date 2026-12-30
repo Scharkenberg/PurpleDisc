@@ -5,7 +5,6 @@
 using System.Collections.Generic;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 
 namespace PurpleDisc;
@@ -23,10 +22,9 @@ internal sealed partial class PlayingBars : StackPanel
         Height = Size.BarHeight;
         VerticalAlignment = VerticalAlignment.Center;
         HorizontalAlignment = HorizontalAlignment.Center;
-        var accent = new SolidColorBrush((Windows.UI.Color)Application.Current.Resources["SystemAccentColor"]);
         for (int i = 0; i < 3; i++)
         {
-            var bar = new Rectangle { Width = Size.BarWidth, Height = Size.BarHeight, Fill = accent, RadiusX = 1, RadiusY = 1, VerticalAlignment = VerticalAlignment.Bottom };
+            var bar = new Rectangle { Width = Size.BarWidth, Height = Size.BarHeight, Style = Ui.Styles.AccentBar };
             _bars.Add(bar);
             Children.Add(bar);
         }

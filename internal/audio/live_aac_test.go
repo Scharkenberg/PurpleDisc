@@ -268,7 +268,7 @@ func TestLiveProgressiveMP4(t *testing.T) {
 	file := m4aFile(makeADTS(400, 2, 4), true)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "audio/mp4")
-		w.Write(file)
+		_, _ = w.Write(file)
 	}))
 	t.Cleanup(srv.Close)
 	p := livePlayer(t, liveTestCodec{codec: "aac", format: "AAC_128"}, srv.URL)

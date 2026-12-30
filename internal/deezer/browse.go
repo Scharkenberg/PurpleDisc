@@ -2,7 +2,9 @@ package deezer
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net/url"
 	"sync"
 )
 
@@ -52,7 +54,7 @@ func (c *Client) Charts(genreID string) (*Chart, error) {
 	if genreID == "" {
 		genreID = "0"
 	}
-	b, err := c.restGet("/chart/" + genreID + "?limit=50")
+	b, err := c.restGet("/chart/" + url.PathEscape(genreID) + "?limit=50")
 	if err != nil {
 		return nil, err
 	}
@@ -136,7 +138,7 @@ func (c *Client) ArtistAlbums(id string, index int) ([]Album, bool, error) {
 		Data []restAlbumDTO `json:"data"`
 		Next string         `json:"next"`
 	}
-	ab, err := c.restGet(fmt.Sprintf("/artist/%s/albums?limit=%d&index=%d", id, artistAlbumsPage, index))
+	ab, err := c.restGet(fmt.Sprintf("/artist/%s/albums?limit=%d&index=%d", url.PathEscape(id), artistAlbumsPage, index))
 	if err != nil {
 		return nil, false, err
 	}
@@ -152,7 +154,7 @@ func (c *Client) ArtistAlbums(id string, index int) ([]Album, bool, error) {
 
 // ArtistTop lists an artist's most popular tracks (public REST).
 func (c *Client) ArtistTop(id string) ([]Track, error) {
-	b, err := c.restGet("/artist/" + id + "/top?limit=50")
+	b, err := c.restGet("/artist/" + url.PathEscape(id) + "/top?limit=50")
 	if err != nil {
 		return nil, err
 	}
@@ -171,7 +173,7 @@ func (c *Client) ArtistTop(id string) ([]Track, error) {
 
 // ArtistPicture is the artist's picture URL (public REST), "" when they have none.
 func (c *Client) ArtistPicture(id string) (string, error) {
-	b, err := c.restGet("/artist/" + id)
+	b, err := c.restGet("/artist/" + url.PathEscape(id))
 	if err != nil {
 		return "", err
 	}
@@ -190,7 +192,7 @@ func (c *Client) ArtistProfile(id string) (*ArtistPage, error) {
 	var infoErr error
 	var wg sync.WaitGroup
 	wg.Go(func() {
-		b, err := c.restGet("/artist/" + id)
+		b, err := c.restGet("/artist/" + url.PathEscape(id))
 		var info restArtistDTO
 		if err == nil {
 			err = json.Unmarshal(b, &info)
@@ -226,7 +228,7 @@ func (c *Client) ArtistProfile(id string) (*ArtistPage, error) {
 		var r struct {
 			Data []restArtistDTO `json:"data"`
 		}
-		if rb, err := c.restGet("/artist/" + id + "/related?limit=20"); err == nil && json.Unmarshal(rb, &r) == nil {
+		if rb, err := c.restGet("/artist/" + url.PathEscape(id) + "/related?limit=20"); err == nil && json.Unmarshal(rb, &r) == nil {
 			for _, a := range r.Data {
 				page.Related = append(page.Related, a.toArtistInfo())
 			}
@@ -239,9 +241,31 @@ func (c *Client) ArtistProfile(id string) (*ArtistPage, error) {
 	return page, nil
 }
 
+// HasLyrics reports whether Deezer has lyrics for the track (Pipe lyrics { id }), which it
+// answers whatever the offer: what Lyrics asks once the offer is known to have none.
+func (c *Client) HasLyrics(trackID string) (bool, error) {
+	var p struct {
+		Track struct {
+			Lyrics *struct {
+				ID string `json:"id"`
+			} `json:"lyrics"`
+		} `json:"track"`
+	}
+	const q = `query LyricsID($trackId: String!) { track(trackId: $trackId) { id lyrics { id } } }`
+	err := c.pipe("LyricsID", q, map[string]any{"trackId": trackID}, &p)
+	if pe, ok := errors.AsType[*PipeError](err); ok && pe.says("does not exist") {
+		return false, nil
+	}
+	return err == nil && p.Track.Lyrics != nil, err
+}
+
+// ErrOffer is Deezer refusing content the account's offer does not include (lyrics on Free).
+var ErrOffer = errors.New("not in this account's offer")
+
 // Lyrics fetches a track's lyrics as the web player does, from Pipe (GetLyrics),
-// with time-synced lines and their translation when Deezer has them; gw
-// song.getLyrics is the fallback when Pipe fails.
+// with time-synced lines and their translation when Deezer has them. Pipe's answer is final
+// when it says the track has none (empty lyrics) or the offer has none (ErrOffer); gw
+// song.getLyrics is asked only when Pipe itself fails (network, HTTP, token).
 func (c *Client) Lyrics(trackID string) (*Lyrics, error) {
 	var p struct {
 		Track struct {
@@ -256,7 +280,16 @@ func (c *Client) Lyrics(trackID string) (*Lyrics, error) {
 		} `json:"track"`
 	}
 	const q = `query GetLyrics($trackId: String!) { track(trackId: $trackId) { id lyrics { id text synchronizedLines { lrcTimestamp line lineTranslated milliseconds duration } licence copyright writers } } }`
-	if err := c.pipe("GetLyrics", q, map[string]any{"trackId": trackID}, &p); err == nil {
+	err := c.pipe("GetLyrics", q, map[string]any{"trackId": trackID}, &p)
+	if pe, ok := errors.AsType[*PipeError](err); ok {
+		switch {
+		case pe.says("not available with your offer"):
+			return nil, ErrOffer
+		case pe.says("does not exist"):
+			return &Lyrics{}, nil
+		}
+	}
+	if err == nil {
 		lyr := &Lyrics{}
 		if l := p.Track.Lyrics; l != nil {
 			lyr.Plain = l.Text

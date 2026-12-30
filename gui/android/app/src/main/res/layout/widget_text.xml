@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The title and artist of the one-row and square widgets, each at the four sizes of the widget's settings. WidgetViews shows one pair (index 1 here): a size set from code is drawn smaller than the same size in a layout on HyperOS (measured on a Xiaomi 15). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_text"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_weight="1"
+    android:orientation="vertical"
+    android:paddingStart="12dp"
+    android:paddingEnd="4dp">
+
+    <TextView
+        android:id="@+id/widget_title_0"
+        style="@style/WidgetTitle"
+        android:textSize="13sp"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/widget_title"
+        style="@style/WidgetTitle"
+        android:textSize="15sp" />
+
+    <TextView
+        android:id="@+id/widget_title_2"
+        style="@style/WidgetTitle"
+        android:textSize="17sp"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/widget_title_3"
+        style="@style/WidgetTitle"
+        android:textSize="19sp"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/widget_artist_0"
+        style="@style/WidgetArtist"
+        android:textSize="11sp"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/widget_artist"
+        style="@style/WidgetArtist"
+        android:textSize="13sp" />
+
+    <TextView
+        android:id="@+id/widget_artist_2"
+        style="@style/WidgetArtist"
+        android:textSize="14sp"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/widget_artist_3"
+        style="@style/WidgetArtist"
+        android:textSize="16sp"
+        android:visibility="gone" />
+</LinearLayout>

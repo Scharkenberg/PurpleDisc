@@ -41,10 +41,20 @@ void MprisPlayer::Pause()     { emit m_c->pauseRequested(); }
 void MprisPlayer::Stop()      { emit m_c->stopRequested(); }
 void MprisPlayer::Next()      { emit m_c->nextRequested(); }
 void MprisPlayer::Previous()  { emit m_c->prevRequested(); }
-void MprisPlayer::Seek(qlonglong offsetUs) { emit m_c->seekRequested(offsetUs); }
-void MprisPlayer::SetPosition(const QDBusObjectPath &, qlonglong posUs) {
+// A station cannot seek (CanSeek false): both are ignored then. SetPosition names the track: a
+// stale one, or a place past its end, is ignored (the specification's rule).
+void MprisPlayer::Seek(qlonglong offsetUs) {
+    if (!m_c->live())
+        emit m_c->seekRequested(offsetUs);
+}
+void MprisPlayer::SetPosition(const QDBusObjectPath &track, qlonglong posUs) {
+    if (m_c->live() || !m_c->isCurrent(track) || posUs < 0 || (m_c->lengthMs() > 0 && posUs > m_c->lengthMs() * 1000))
+        return;
     emit m_c->setPositionRequested(posUs);
 }
+double MprisPlayer::rate() const { return m_c->rate(); }
+double MprisPlayer::minimumRate() const { return qMin(1.0, m_c->rate()); }
+double MprisPlayer::maximumRate() const { return qMax(1.0, m_c->rate()); }
 void MprisPlayer::OpenUri(const QString &) {}
 
 // --- MprisController -------------------------------------------------------
@@ -111,6 +121,16 @@ void MprisController::setLive(bool live) {
 }
 
 bool MprisPlayer::canSeek() const { return !m_c->live(); }
+
+bool MprisController::isCurrent(const QDBusObjectPath &track) const { return track.path() == trackPath(m_trackId); }
+
+void MprisController::setRate(double rate) {
+    if (rate <= 0 || qFuzzyCompare(rate, m_rate))
+        return;
+    m_rate = rate;
+    emitPlayerProps({{QStringLiteral("Rate"), m_rate}, {QStringLiteral("MinimumRate"), qMin(1.0, m_rate)},
+                     {QStringLiteral("MaximumRate"), qMax(1.0, m_rate)}});
+}
 
 void MprisController::updateStatus(const QString &status) {
     if (status == m_status)

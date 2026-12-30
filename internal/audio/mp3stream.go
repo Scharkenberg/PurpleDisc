@@ -3,7 +3,7 @@ package audio
 import "io"
 
 // streamDecoder is every decoder's contract: interleaved s16 stereo (mono doubled once, by
-// monoToStereo) at the stream's own rate, which the resampler takes to the output's; Seek
+// the decoder) at the stream's own rate, which the resampler takes to the output's; Seek
 // where the stream can (a live stream refuses it).
 type streamDecoder interface {
 	pcmStream
@@ -25,15 +25,14 @@ type mp3Stream struct {
 	lead, skip, music, pos int64
 }
 
-func newMP3Stream(sb *streamFile) (*mp3Stream, error) {
-	head := make([]byte, 512)
-	n, _ := io.ReadFull(sb.reader(), head)
-	r := sb.reader()
+// newMP3Stream decodes sb through r, a reader of it at its start; head is the stream's first
+// bytes (its LAME tag, when it has one).
+func newMP3Stream(sb *streamFile, r io.ReadSeeker, head []byte) (*mp3Stream, error) {
 	d, err := newMiniMP3(r)
 	if err != nil {
 		return nil, err
 	}
-	skip, music := lameGapless(head[:n])
+	skip, music := lameGapless(head)
 	return &mp3Stream{sb: sb, r: r, dec: d, rate: d.SampleRate(), lead: skip, skip: skip, music: music}, nil
 }
 

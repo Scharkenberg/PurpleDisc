@@ -65,7 +65,8 @@ internal static class Menus
             context.Page ? null : Net(Item("Menu_StartRadio", Icons.Flow, () => StartRadio(t))));
         Group(items,
             Net(Item("Ban_Track", Icons.Remove, () => DontRecommend("track", t.Id))),
-            context.Bar && t.ArtistId.Length > 0 ? Net(Item("Ban_Artist", Icons.Remove, () => DontRecommend("artist", t.ArtistId))) : null);
+            context.Bar && t.ArtistId.Length > 0 ? Net(Item("Ban_Artist", Icons.Remove, () => DontRecommend("artist", t.ArtistId))) : null,
+            Net(Item("Report_Title", Icons.Flag, () => Discover.Report(t))));
     }
 
     private static void GoToAlbum(Track t) => CollectionView.Open(PurpleDisc.Collection.Of(new Album
@@ -135,8 +136,9 @@ internal static class Menus
         }
         var title = new TextBox { Header = Loc.S("Playlist_Title"), Text = d.Title };
         var description = new TextBox { Header = Loc.S("Playlist_Description"), Text = d.Description, AcceptsReturn = true, TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap };
-        var isPrivate = new ToggleSwitch { Header = Loc.S("Playlist_Private"), IsOn = d.IsPrivate };
-        var collaborative = new ToggleSwitch { Header = Loc.S("Playlist_Collaborative"), IsOn = d.IsCollaborative };
+        // No On/Off beside them, as every switch of the app: the framework's words are the system's language.
+        var isPrivate = new ToggleSwitch { Header = Loc.S("Playlist_Private"), IsOn = d.IsPrivate, OnContent = "", OffContent = "" };
+        var collaborative = new ToggleSwitch { Header = Loc.S("Playlist_Collaborative"), IsOn = d.IsCollaborative, OnContent = "", OffContent = "" };
         isPrivate.Toggled += (_, _) => { if (isPrivate.IsOn) collaborative.IsOn = false; };
         collaborative.Toggled += (_, _) => { if (collaborative.IsOn) isPrivate.IsOn = false; };
         var form = Ui.Stack(Space.M, title, description, isPrivate, collaborative);
@@ -184,8 +186,70 @@ internal static class Menus
         Group(items, Item("Menu_Share", Icons.Share, () => ShareSheet.Show(kind == "podcast" ? "show" : kind, c.Id, c.Title)),
             Item("Menu_CopyLink", Icons.Link, () => CopyLink(kind == "podcast" ? "show" : kind, c.Id)),
             Pin(new SearchItem { Type = c.Kind.ToString(), Id = c.Id, Title = c.Title, Subtitle = c.Owner, Picture = c.ArtUrl }));
-        Group(items, c.ArtistId.Length > 0 ? Net(Item("Menu_GoToArtist", Icons.Person, () => ArtistView.Open(c.ArtistId))) : null);
-        if (own) Group(items, Net(Item("Playlist_Edit", Icons.Rename, () => EditPlaylist(c.Id))), Net(Item("Menu_Delete", Icons.Delete, () => Delete(c))));
+        Group(items, c.ArtistId.Length > 0 ? Net(Item("Menu_GoToArtist", Icons.Person, () => ArtistView.Open(c.ArtistId))) : null,
+            kind == "playlist" ? Net(Item("Quiz_Playlist", Icons.Quiz, () => WebPageView.Open("quiz", c.Id))) : null);
+        if (own) Group(items, Net(Item("Playlist_Edit", Icons.Rename, () => EditPlaylist(c.Id))), Net(Item("Playlist_Cleanup", Icons.Delete, () => Cleanup(c))),
+            Net(Item("Menu_Delete", Icons.Delete, () => Delete(c))));
+    }
+
+    // Clean up: an own playlist's later copies of a listed track and its tracks Deezer no longer
+    // streams, removed in one go once confirmed.
+    private static async void Cleanup(Collection c)
+    {
+        var (dups, gone, error) = await Task.Run(() => DeezerCore.PlaylistCleanup(c.Id));
+        if (error.Length > 0)
+        {
+            Toast.Error(Loc.S("Playlist_Cleanup"), error);
+            return;
+        }
+        if (dups.Length + gone.Length == 0)
+        {
+            Toast.Info(Loc.S("Playlist_CleanupNothing"), "");
+            return;
+        }
+        var found = new List<string>();
+        if (dups.Length > 0) found.Add(Loc.Plural("Cleanup_Duplicates", dups.Length));
+        if (gone.Length > 0) found.Add(Loc.Plural("Cleanup_Unavailable", gone.Length));
+        if (!await Dialogs.Confirm(Loc.S("Playlist_Cleanup"), string.Join("\n", found), Loc.S("Btn_Remove"))) return;
+        string[] ids = [.. dups, .. gone];
+        if (await Task.Run(() => DeezerCore.RemoveFromPlaylistAll(c.Id, ids)))
+        {
+            Library.Remove(Library.Key("playlist", c.Id));
+            Library.Remove(Library.PlaylistsKey); // its count
+            Toast.Success(Loc.Plural("Cleanup_Removed", ids.Length), "");
+        }
+        else Toast.Error(Loc.S("Playlist_Cleanup"), Loc.S("Playlist_RemoveFailBody"));
+    }
+
+    // Import playlist: a CSV export from another service or a spreadsheet becomes a playlist of what
+    // Deezer has of it, named after the file; then what matched and what did not.
+    public static async void ImportPlaylist()
+    {
+        var picker = new Windows.Storage.Pickers.FileOpenPicker();
+        picker.FileTypeFilter.Add(".csv");
+        picker.FileTypeFilter.Add(".txt");
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, App.WindowHandle);
+        Windows.Storage.StorageFile? file;
+        try { file = await picker.PickSingleFileAsync(); }
+        catch (Exception ex)
+        {
+            AppLog.Write("import picker: " + ex.Message);
+            return;
+        }
+        if (file == null) return;
+        string text = await Windows.Storage.FileIO.ReadTextAsync(file);
+        string title = file.DisplayName;
+        Toast.Info(Loc.S("Playlist_Importing"), title, sticky: true);
+        var r = await Task.Run(() => DeezerCore.ImportPlaylistCsv(text, title));
+        Toast.Hide();
+        if (r.Id.Length == 0)
+        {
+            Toast.Error(Loc.S("Playlist_Import"), Loc.S("Playlist_ImportFailed"));
+            return;
+        }
+        Library.Remove(Library.PlaylistsKey);
+        string body = r.Unmatched.Length == 0 ? "" : Loc.S("Playlist_ImportMissing") + "\n" + string.Join("\n", r.Unmatched);
+        await Dialogs.Message(Loc.Plural("Playlist_Imported", r.Matched), body);
     }
 
     // Plays a station; the stations of `list` become the queue, so Next and Previous step through them.
@@ -275,12 +339,19 @@ internal static class Menus
     }
 
     // An album or playlist is queued by the engine (DZQueueCollection), which the player follows by
-    // the queue's version; a podcast's episodes, which the engine queue does not hold, here.
+    // the queue's version; a podcast's episodes, which the engine queue does not hold, here, and an
+    // album's tracks too while an episode plays from this queue (-2).
     private static async void QueueCollection(Collection c, bool next)
     {
-        if (c.Kind == CollectionKind.Podcast)
+        int n = -2;
+        if (c.Kind != CollectionKind.Podcast)
         {
-            var tracks = c.TracksOf(await Library.GetAsync<Reply>(c.Key));
+            string kind = c.Kind == CollectionKind.Album ? "album" : "playlist";
+            n = await Task.Run(() => DeezerCore.DZQueueCollection(kind, c.Id, next ? 1 : 0));
+        }
+        if (n == -2)
+        {
+            var tracks = c.TracksOf(await Library.GetAsync<Reply>(c.Key)).Where(t => !t.Unavailable).ToList();
             if (tracks.Count == 0)
             {
                 Toast.Error(Loc.S("Queue_AddFailed"), "");
@@ -291,8 +362,7 @@ internal static class Menus
         }
         else
         {
-            string kind = c.Kind == CollectionKind.Album ? "album" : "playlist";
-            if (await Task.Run(() => DeezerCore.DZQueueCollection(kind, c.Id, next ? 1 : 0)) <= 0)
+            if (n <= 0)
             {
                 Toast.Error(Loc.S("Queue_AddFailed"), "");
                 return;
@@ -477,17 +547,19 @@ internal static class Menus
     public static async void StartRadio(Track t)
     {
         var mix = await Task.Run(() => DeezerCore.TrackMix(t.Id));
-        PlayRadio(Loc.S("Radio_SongHeader"), mix, new("track_mix_contextual", t.Id));
+        PlayRadio(Loc.S("Radio_SongHeader"), t.Name, t.ArtistLine, t.ArtworkUrl, mix, new("track_mix_contextual", t.Id));
     }
 
-    public static async void StartArtistRadio(string artistId)
+    // name and picture: the artist's, for the page's header (the first track's cover without one).
+    public static async void StartArtistRadio(string artistId, string name = "", string picture = "")
     {
         var mix = await Task.Run(() => DeezerCore.ArtistMix(artistId));
-        PlayRadio(Loc.S("Radio_ArtistHeader"), mix, new("artist_smartradio", artistId));
+        PlayRadio(Loc.S("Radio_ArtistHeader"), name, "", picture, mix, new("artist_smartradio", artistId));
     }
 
-    // The engine's reason when it gave one, as for Flow.
-    private static void PlayRadio(string title, TracksReply mix, ListenContext listen)
+    // The page is named after its seed under the radio's label, with the seed's cover; the
+    // engine's reason when it gave none, as for Flow.
+    private static void PlayRadio(string label, string seed, string by, string art, TracksReply mix, ListenContext listen)
     {
         if (!Session.SignedIn) return;
         var tracks = mix.Tracks;
@@ -496,7 +568,12 @@ internal static class Menus
             Toast.Error(Loc.S("Dialog_RadioFailTitle"), mix.Error.Length > 0 ? mix.Error : Loc.S("Dialog_RadioFailBody"));
             return;
         }
-        CollectionView.Open(PurpleDisc.Collection.Of(title, tracks, listen));
+        CollectionView.Open(PurpleDisc.Collection.Of(seed.Length > 0 ? seed : label, tracks, listen) with
+        {
+            Label = label,
+            Owner = by,
+            ArtUrl = art.Length > 0 ? art : tracks[0].ArtworkUrl,
+        });
         Player.Play(tracks, 0, listen);
     }
 
@@ -509,7 +586,7 @@ internal static class Menus
     {
         if (!Session.SignedIn || App.Offline.Mode || s_flowStarting) return;
         var listen = mood.Length > 0 ? new ListenContext("dynamic_page_flow_config", mood) : new ListenContext("dynamic_page_user_radio", Session.Account.UserId);
-        bool playing = Player.Queue.Any(t => Player.ContextOf(t) is var c && (mood.Length > 0 ? c == listen : c.Type is "dynamic_page_user_radio" or "dynamic_page_flow_config"));
+        bool playing = Player.Current is { } cur && Player.ContextOf(cur) is var c && (mood.Length > 0 ? c == listen : c.Type is "dynamic_page_user_radio" or "dynamic_page_flow_config");
         if (playing && Player.State is PlayState.Playing or PlayState.Paused or PlayState.Loading)
         {
             if (Player.State != PlayState.Loading) Player.TogglePlayPause();

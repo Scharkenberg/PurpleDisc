@@ -4,6 +4,7 @@ package audio
 
 import (
 	"fmt"
+	"runtime"
 	"sync"
 	"sync/atomic"
 
@@ -22,6 +23,28 @@ type malgoOutput struct {
 	lost       func(string)
 	suspended  bool
 	closed     bool
+	// paused: the device's stream is paused with what it queued (pause, Android).
+	isPaused bool
+	// wantExclusive asks for WASAPI exclusive mode (Windows); isExclusive is what the device
+	// opened in. An open refused in exclusive mode opens shared.
+	wantExclusive, isExclusive bool
+	latency                    int // the last device's buffer in frames at sampleRate (Android), else 0
+	// ring is the ring in C each device plays first (Android): see Player.ahead.
+	ring *cRing
+}
+
+// aheadRings has the output keep a ring in C the device plays without entering Go: on phones,
+// where the runtime's wake at every callback costs battery in the background, and on the
+// desktops whose apps say when their window is out of sight (Windows, Win32, GNOME, KDE). The
+// hook wraps miniaudio's data callback, so it serves every backend (AAudio, WASAPI, PulseAudio,
+// ALSA). The terminal app never says so: its ring stays empty and Go plays as before.
+var aheadRings = runtime.GOOS == "android" || runtime.GOOS == "windows" || runtime.GOOS == "linux"
+
+func (o *malgoOutput) ahead() aheadRing {
+	if o.ring == nil {
+		return nil
+	}
+	return o.ring
 }
 
 // malgoDevice wraps one initialized device with an "intentional stop" flag, so the
@@ -37,7 +60,11 @@ func newOutput() (output, error) {
 	if err != nil {
 		return nil, fmt.Errorf("audio init: %w", err)
 	}
-	return &malgoOutput{ctx: ctx}, nil
+	o := &malgoOutput{ctx: ctx}
+	if aheadRings {
+		o.ring = newCRing(aheadBytes, fadeOutFrames)
+	}
+	return o, nil
 }
 
 func (o *malgoOutput) start(read func(out []byte) int) error {
@@ -61,11 +88,33 @@ func (o *malgoOutput) initDevice(deviceID *malgo.DeviceID) error {
 	// callback re-enters Go, and a small period leaves no slack for scheduling/GC.
 	cfg.Periods = 4
 	cfg.PeriodSizeInMilliseconds = 200
+	// Music, not low latency: on Android the low-latency mode wakes the CPU in small bursts
+	// many times a second, where the normal music path takes large buffers.
+	cfg.PerformanceProfile = malgo.Conservative
+	cfg.AAudio.Usage = malgo.AAudioUsageMedia
+	cfg.AAudio.ContentType = malgo.AAudioContentTypeMusic
+	if runtime.GOOS == "android" {
+		// AAudio picks a callback of some 25 ms unless asked: 100 ms callbacks in a 200 ms
+		// buffer wake the CPU 10 times a second, and a pause or skip is still heard at once.
+		cfg.Periods = 2
+		cfg.PeriodSizeInMilliseconds = 100
+		cfg.AAudio.AllowSetBufferCapacity = 1
+		// AAudio's power-saving mode: the deep-buffer output, whose mixer and audio hardware wake
+		// less often than the primary output's, as music players use. Its longer delay is not
+		// heard on a pause, which pauses the stream itself (pause).
+		cfg.AAudio.PowerSaving = 1
+	}
 	if deviceID != nil {
 		cfg.Playback.DeviceID = deviceID.Pointer()
 	}
+	o.mu.Lock()
+	exclusive := o.wantExclusive && runtime.GOOS == "windows"
+	o.mu.Unlock()
+	if exclusive {
+		cfg.Playback.ShareMode = malgo.Exclusive
+	}
 	md := &malgoDevice{}
-	dev, err := malgo.InitDevice(o.ctx.Context, cfg, malgo.DeviceCallbacks{
+	callbacks := malgo.DeviceCallbacks{
 		Data: func(out, _ []byte, _ uint32) { o.read(out) },
 		Stop: func() {
 			if md.intentional.Load() {
@@ -75,7 +124,15 @@ func (o *malgoOutput) initDevice(deviceID *malgo.DeviceID) error {
 			// called from within the notification callback.
 			go o.deviceLost(md)
 		},
-	})
+	}
+	if o.ring != nil {
+		callbacks.DataHook, callbacks.DataHookUser = o.ring.hook()
+	}
+	dev, err := malgo.InitDevice(o.ctx.Context, cfg, callbacks)
+	if err != nil && exclusive {
+		cfg.Playback.ShareMode, exclusive = malgo.Shared, false
+		dev, err = malgo.InitDevice(o.ctx.Context, cfg, callbacks)
+	}
 	if err != nil {
 		return fmt.Errorf("audio device: %w", err)
 	}
@@ -101,9 +158,73 @@ func (o *malgoOutput) initDevice(deviceID *malgo.DeviceID) error {
 		return fmt.Errorf("audio device start: %w", err)
 	}
 	o.cur = md
+	o.isPaused = false
+	if runtime.GOOS == "android" {
+		// AAudio's buffer is what it granted, not what was asked for.
+		if rate := dev.PlaybackInternalSampleRate(); rate > 0 {
+			o.latency = int(uint64(dev.PlaybackInternalPeriodSizeInFrames()) * uint64(dev.PlaybackInternalPeriods()) * sampleRate / uint64(rate))
+		}
+	}
 	o.selectedID = deviceID
 	o.suspended = false
+	o.isExclusive = exclusive
 	return nil
+}
+
+// setExclusive asks for exclusive mode (or shared) and opens the device again in it.
+func (o *malgoOutput) setExclusive(on bool) error {
+	o.mu.Lock()
+	o.wantExclusive = on
+	open := o.cur != nil
+	id := o.selectedID
+	o.mu.Unlock()
+	if !open {
+		return nil
+	}
+	o.release() // an exclusive device is let go before it opens again
+	return o.initDeviceRecover(id)
+}
+
+// exclusive reports whether exclusive mode is asked for and whether the device has it.
+func (o *malgoOutput) exclusive() (want, have bool) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.wantExclusive, o.cur != nil && o.isExclusive
+}
+
+// pause pauses the running AAudio stream keeping what it queued (on), or starts it again. A
+// paused stream asks for no audio and runs no callback, and AudioFlinger ramps it out and in, so
+// a pause is heard within a mixer period, not after the stream's buffer, and costs nothing.
+func (o *malgoOutput) pause(on bool) bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if runtime.GOOS != "android" || o.cur == nil || o.isPaused == on || !o.cur.dev.Pause(on) {
+		return false
+	}
+	o.isPaused = on
+	return true
+}
+
+func (o *malgoOutput) paused() bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.cur != nil && o.isPaused
+}
+
+// release closes the device, which other apps then have; the next play or resume opens it
+// again (deviceDown).
+func (o *malgoOutput) release() {
+	o.mu.Lock()
+	cur := o.cur
+	o.cur = nil
+	o.isPaused = false
+	if cur != nil {
+		cur.intentional.Store(true)
+	}
+	o.mu.Unlock()
+	if cur != nil {
+		cur.dev.Uninit()
+	}
 }
 
 // initDeviceRecover wraps initDevice for runtime device switches. When dev.Start()
@@ -148,7 +269,18 @@ func (o *malgoOutput) notifyLost() {
 func (o *malgoOutput) deviceLost(md *malgoDevice) {
 	o.mu.Lock()
 	stale := o.closed || o.cur != md
+	if !stale && o.isPaused {
+		// Lost while paused: nothing plays, so nothing opens now; the resume opens the device of
+		// then.
+		o.cur, o.isPaused = nil, false
+	}
+	down := !stale && o.cur == nil
 	o.mu.Unlock()
+	if down {
+		md.intentional.Store(true)
+		md.dev.Uninit()
+		return
+	}
 	if stale {
 		return // already replaced or shutting down
 	}
@@ -157,28 +289,23 @@ func (o *malgoOutput) deviceLost(md *malgoDevice) {
 	}
 }
 
-// suspend stops (on=true) / restarts (on=false) the current device without
-// tearing it down, so playback resumes on the same device. Thread-safe.
+// suspend lets the device go (on=true) or opens it afresh (on=false). A stream only stopped
+// through a call can start again silent on Android, with no error to retry on, as the call
+// moved the route under it; a new stream follows the route of now. Thread-safe.
 func (o *malgoOutput) suspend(on bool) error {
 	o.mu.Lock()
-	defer o.mu.Unlock()
-	if o.cur == nil {
-		return nil // no device (e.g. after a failed switch)
-	}
-	if on {
-		if o.suspended {
-			return nil
-		}
-		o.suspended = true
-		o.cur.intentional.Store(true) // our Stop(), not a device loss
-		return o.cur.dev.Stop()
-	}
-	if !o.suspended {
+	if on == o.suspended || (on && o.cur == nil) {
+		o.mu.Unlock()
 		return nil
 	}
-	o.suspended = false
-	o.cur.intentional.Store(false) // re-arm loss detection
-	return o.cur.dev.Start()
+	o.suspended = on
+	id := o.selectedID
+	o.mu.Unlock()
+	if on {
+		o.release()
+		return nil
+	}
+	return o.initDeviceRecover(id)
 }
 
 func (o *malgoOutput) devices() ([]Device, error) {
@@ -223,7 +350,14 @@ func (o *malgoOutput) currentDevice() string {
 	return o.selectedID.String()
 }
 
+// latencyFrames is the output's buffer in frames at sampleRate: on Android what AAudio granted
+// the last device, elsewhere (and before a first open) the 800 ms asked for.
 func (o *malgoOutput) latencyFrames() int {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.latency > 0 {
+		return o.latency
+	}
 	return 4 * (200 * sampleRate / 1000)
 }
 

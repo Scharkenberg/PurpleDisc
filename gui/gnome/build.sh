@@ -21,6 +21,7 @@ echo "==> [1/3] building Go core archive (corelib -> lib/libdeezercore.a)"
 mkdir -p "$HERE/lib"
 ( cd "$ROOT" && CGO_ENABLED=1 go build -buildmode=c-archive \
     -o gui/gnome/lib/libdeezercore.a ./corelib )
+sh "$ROOT/corelib/musl/patch.sh" "$HERE/lib/libdeezercore.a"
 
 echo "==> [2/3] configuring meson"
 if [ ! -d "$HERE/build" ]; then
@@ -35,7 +36,7 @@ meson compile -C "$HERE/build"
 cp "$HERE/build/purpledisc-gnome" "$HERE/purpledisc-gnome"
 # Inter beside the binary: the app reads fonts/ there when it was not installed by meson.
 mkdir -p "$HERE/fonts"
-cp "$ROOT/assets/fonts/InterVariable.ttf" "$ROOT/assets/fonts/Inter-OFL.txt" "$HERE/fonts/"
+cp "$ROOT/assets/fonts/InterVariable.ttf" "$ROOT/assets/fonts/Inter-OFL.txt" "$ROOT/assets/symbols/Symbols-LICENSE.txt" "$HERE/fonts/"
 cp "$ROOT/internal/audio/cdec/faad2/COPYING" "$HERE/fonts/FAAD2-COPYING.txt"
 cp "$ROOT/internal/audio/cdec/faac/COPYING" "$HERE/fonts/FAAC-COPYING.txt"
 echo "==> done: $HERE/purpledisc-gnome"

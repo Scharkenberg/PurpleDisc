@@ -22,7 +22,6 @@ internal sealed class ChartsView : View
     private string _genreId = "0";
     private CatalogReply _charts = new();
 
-    public override FrameworkElement Root => _scroller;
     public override ScrollViewer? Scroller => _scroller;
 
     private string Key => _genreId == "0" ? Library.ChartsKey : Library.Key(Library.ChartsKey, _genreId);
@@ -54,7 +53,7 @@ internal sealed class ChartsView : View
         if (await LoadAsync<CatalogReply>(key, _state) is not { } charts || key != Key) return;
         if (!Same(charts)) Fill(charts);
         _state.ShowResult(charts.Tracks.Count + charts.Albums.Count + charts.Artists.Count + charts.Playlists.Count == 0,
-            charts.Error, () => Show(null, false), Icons.Charts, Loc.S("Empty_Charts"));
+            charts.Error, () => Show(null, false), Icons.Charts, Loc.S("Empty_Charts"), charts.Kind);
         if (!isBack) _scroller.ChangeView(null, 0, null, disableAnimation: true);
         ContentReady();
     }

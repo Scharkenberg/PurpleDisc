@@ -6,8 +6,10 @@ package engine
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
+	"os"
 	"runtime"
 	"slices"
 	"strconv"
@@ -34,6 +36,7 @@ import (
 
 var (
 	servicesOnce sync.Once
+	tickerOnce   sync.Once // serviceTicker runs once per process
 	dp           discord.Presence
 	ctrlSrv      *control.Server
 	coreVersion  = version.Number
@@ -146,6 +149,8 @@ func setCurrentTrackAt(gen uint64, t deezer.Track) {
 // notifyControlState nudges the control server's SSE loop to publish a snapshot at
 // once. The loop also ticks every second; notifications are coalesced and never block.
 func notifyControlState() {
+	signalChange()
+	saveQueueSoon()
 	mu.Lock()
 	srv := ctrlSrv
 	mu.Unlock()
@@ -258,7 +263,7 @@ func preparePlan(c *deezer.Client, id string) (*deezer.StreamPlan, error) {
 // queue only follows a gapless promote.
 var hostAdvances atomic.Bool
 
-// SetHostAdvances(true) declares that the host advances its own queue on FinishedCount,
+// SetHostAdvances with true declares that the host advances its own queue on FinishedCount,
 // also for a mirrored queue; otherwise the engine advances a mirrored queue on the
 // finished track and FinishedCount does not bump. Call before Init.
 func SetHostAdvances(on bool) { hostAdvances.Store(on) }
@@ -323,6 +328,7 @@ func QueueInsertNext(js string) {
 	engineQ.InsertAfterCurrent(ts...)
 	queueMu.Unlock()
 	preloads.Clear()
+	go autoPreload()
 	notifyControlState()
 }
 
@@ -360,12 +366,15 @@ func startServices(c *deezer.Client) {
 	ensureEpisodeLoop()
 	servicesOnce.Do(func() {
 		appID := config.LoadDiscordAppID()
-		dp = discord.New(appID)
+		d := discord.New(appID)
+		mu.Lock()
+		dp = d
+		mu.Unlock()
 		if appID == "" {
 			pdlog.Info("discord: rich presence disabled (no app id; set discord-app-id.txt)")
 		} else {
 			pdlog.Info("discord: rich presence enabled (app %s)", appID)
-			go serviceTicker()
+			tickerOnce.Do(func() { go serviceTicker() }) // one loop for the process, every sign-in
 		}
 
 		if cfg := config.LoadControl(); cfg.Enabled {
@@ -437,6 +446,10 @@ func refreshAdvertiser() {
 // to bind or publish a stale config. mu guards the published pointers.
 var ctrlMu sync.Mutex
 
+// ctrlLive is ctrlSrv for signalChange, which may run under mu or a player's lock: every change
+// a host is woken for also wakes the control server's event stream.
+var ctrlLive atomic.Pointer[control.Server]
+
 // rebuildControlServer closes the control server, starts one for cfg around c on the
 // first of addrs that binds (none: no server), publishes it and re-points the
 // advertiser. Caller holds ctrlMu.
@@ -444,12 +457,15 @@ func rebuildControlServer(cfg control.Config, c *deezer.Client, addrs ...string)
 	mu.Lock()
 	old := ctrlSrv
 	ctrlSrv, ctrlCfg, ctrlSrvUserID = nil, control.Config{}, ""
+	ctrlLive.Store(nil)
 	mu.Unlock()
 	if old != nil {
 		old.Close() // before the new bind: it may reuse the port
 	}
 	var srv *control.Server
 	id, dev := clientInfo()
+	cfg.RequirePairing = config.LoadControl().RequirePairing // every server of the engine
+	cfg.Sessions = paired                                    // a device stays paired across servers
 	for _, a := range addrs {
 		cfg.Addr = a
 		s := control.New(cfg, engineState, engineAccount, engineCommands(), c)
@@ -457,6 +473,7 @@ func rebuildControlServer(cfg control.Config, c *deezer.Client, addrs ...string)
 		s.SetVersion(coreVersion)
 		s.SetClientInfo(id, dev)
 		s.SetEQ(engineEQ())
+		s.SetMore(engineMore())
 		s.SetStatusSince(engineStateSince)
 		if err := s.Start(); err != nil {
 			pdlog.Warn("control api on %s: %v", a, err)
@@ -469,6 +486,7 @@ func rebuildControlServer(cfg control.Config, c *deezer.Client, addrs ...string)
 		cfg.Addr = srv.Addr()
 		mu.Lock()
 		ctrlSrv, ctrlCfg = srv, cfg
+		ctrlLive.Store(srv)
 		if c != nil {
 			ctrlSrvUserID = c.Account().UserID
 		}
@@ -505,24 +523,36 @@ func refreshControlServer(c *deezer.Client) {
 // when playback starts.
 var discordWake = make(chan struct{}, 1)
 
-// serviceTicker pushes Discord presence once a second while a track loads or
-// plays, or a Connect device is routed; when playback stops it pushes once
-// more and waits for the next state change.
+// serviceTicker pushes Discord presence at every change while a track loads or plays or a
+// Connect device is routed (a state change, a seek, a new track: Discord counts the time
+// itself); when playback stops it pushes once more and waits for the next state change.
 func serviceTicker() {
+	var gen int64
 	for {
 		p := Player()
 		if p != nil {
 			publishDiscord(p)
 		}
-		if routedRemote() != nil || p != nil && (p.State() == audio.Playing || p.State() == audio.Loading) {
-			time.Sleep(time.Second)
-			continue
+		switch {
+		case routedRemote() != nil, p != nil && (p.State() == audio.Playing || p.State() == audio.Loading):
+			gen = WaitChange(gen, time.Minute)
+		default:
+			<-discordWake
 		}
-		<-discordWake
 	}
 }
 
 func publishDiscord(p *audio.Player) {
+	mu.Lock()
+	dp := dp // the presence of this sign-in; Logout closes and clears it
+	mu.Unlock()
+	if dp == nil {
+		return
+	}
+	if Private() {
+		dp.Update(discord.State{Status: "stopped"})
+		return
+	}
 	// Routed to a remote, the local player is stopped and would clear the presence, so
 	// derive it from the remote snapshot.
 	if routedRemote() != nil {
@@ -567,7 +597,7 @@ func engineState() control.State { return engineStateSince(0) }
 // is still at version sent (a stream that already carries it); 0 always
 // includes it.
 func engineStateSince(sent uint64) control.State {
-	st := control.State{State: "stopped"}
+	st := control.State{State: "stopped", Private: Private()}
 	// Queue, repeat and shuffle come from the engine queue. A host that never syncs it
 	// reports no queue, repeat "off" and shuffle false.
 	queueMu.Lock()
@@ -590,7 +620,7 @@ func engineStateSince(sent uint64) control.State {
 		return st
 	}
 	st.PositionMS, st.DurationMS = p.PositionMS(), p.DurationMS()
-	st.Volume, st.Format = p.Volume(), deezer.FormatLabel(p.Format())
+	st.Volume, st.Format = p.Volume(), formatText(p.Format())
 	st.Codec = chipOf(st.Format)
 	st.SleepActive, st.SleepEndOfTrack = p.SleepActive(), p.SleepEndOfTrack()
 	st.SleepRemainingMS = p.SleepRemainingMS()
@@ -679,14 +709,18 @@ func queueTracksFromJSON(js string) ([]deezer.Track, error) {
 	return ts, nil
 }
 
-// trackFromWire converts a wire track (bridge.Track) back to a deezer.Track.
+// TrackFromWire converts a wire track (bridge.Track) back to a deezer.Track.
 // When the artists array is absent it falls back to artistLine/artistId so the
 // queue still shows an artist on /status.
+// TrackFromWire is a wire track (an offline list's row) as the engine's own, for a Go host.
+func TrackFromWire(w bridge.Track) deezer.Track { return trackFromWire(w) }
+
 func trackFromWire(w bridge.Track) deezer.Track {
 	t := deezer.Track{
 		ID: w.ID, Name: w.Name, DurationMS: w.DurationMS,
 		AlbumName: w.AlbumName, AlbumID: w.AlbumID, ArtworkURL: w.ArtworkURL, Explicit: w.Explicit,
-		Unavailable: w.Unavailable,
+		Unavailable: w.Unavailable, Episode: w.Kind == "episode", AddedAt: w.AddedAt,
+		CtxType: w.CtxType, CtxID: w.CtxID,
 	}
 	if w.Live || w.Kind == "live" { // a station: its name, no artist
 		t.Live = true
@@ -725,15 +759,63 @@ func engineQueueSet(ts []deezer.Track) {
 	radioTopUp()
 }
 
-// QueueAppend adds the tracks of js (QueueSet's shape) to the end of the
-// engine queue ("Add to queue"); a parse error leaves the queue as it was.
+// QueueSetTracks is QueueSet for a host in this process (the terminal app, Win32): its tracks
+// as they are, no JSON written and read back; QueueAppendTracks and QueueInsertNextTracks
+// likewise. A track without an id is left out, as there.
+func QueueSetTracks(ts []deezer.Track)    { engineQueueSet(withIDs(ts)) }
+func QueueAppendTracks(ts []deezer.Track) { engineAddToQueue(withIDs(ts)) }
+func QueueInsertNextTracks(ts []deezer.Track) {
+	ts = withIDs(ts)
+	if len(ts) == 0 {
+		return
+	}
+	queueMu.Lock()
+	engineQ.InsertAfterCurrent(ts...)
+	queueMu.Unlock()
+	preloads.Clear()
+	go autoPreload() // the new next track is preloaded for a gapless change
+	notifyControlState()
+}
+
+// withIDs is a copy of ts without the tracks that have no id.
+func withIDs(ts []deezer.Track) []deezer.Track {
+	out := make([]deezer.Track, 0, len(ts))
+	for _, t := range ts {
+		if t.ID != "" {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// QueueAppend adds the tracks of js (QueueSet's shape) as Deezer's Add to queue does: after
+// the playing track and the rows placed there before (queue.AddToQueue). A parse error leaves
+// the queue as it was.
 func QueueAppend(js string) error {
 	ts, err := queueTracksFromJSON(js)
 	if err != nil {
 		return err
 	}
-	engineQueueAppend(ts)
+	engineAddToQueue(ts)
 	return nil
+}
+
+// engineAddToQueue places ts as Add to queue does, keeping the cursor; a preload is dropped
+// only when the track after the cursor changed.
+func engineAddToQueue(ts []deezer.Track) {
+	if len(ts) == 0 {
+		return
+	}
+	queueMu.Lock()
+	before, hadNext := engineQ.PeekNext()
+	engineQ.AddToQueue(ts...)
+	after, hasNext := engineQ.PeekNext()
+	queueMu.Unlock()
+	if hadNext != hasNext || before.ID != after.ID {
+		preloads.Clear()
+		go autoPreload()
+	}
+	notifyControlState()
 }
 
 // engineQueueAppend adds ts to the end of the engine queue, keeping the cursor; the
@@ -779,6 +861,21 @@ func QueueVersion() uint64 {
 	queueMu.Lock()
 	defer queueMu.Unlock()
 	return engineQ.Version()
+}
+
+// QueueJSON is the engine queue as hosts read it (bridge.Queue): rows, cursor, version and,
+// while shuffle is on, the play order.
+func QueueJSON() []byte {
+	ts, index, version := QueueSnapshot()
+	return ReplyJSON(bridge.Queue(ts, index, version, QueueOrder()))
+}
+
+// QueueOrder is the shuffled play order from the current row on (indexes into the queue), nil
+// while shuffle is off: what a host shows as Up next.
+func QueueOrder() []int {
+	queueMu.Lock()
+	defer queueMu.Unlock()
+	return engineQ.Order()
 }
 
 // QueueSnapshot returns the engine queue's contents + cursor + version under
@@ -856,7 +953,7 @@ func Shuffle() bool {
 	return engineShuffle()
 }
 
-// SetShuffleHostOwned(true) declares that the host owns play order: shuffle changes
+// SetShuffleHostOwned with true declares that the host owns play order: shuffle changes
 // only record the flag (for /status, Shuffle, notifications) and never reorder the
 // engine queue. Call before Init.
 func SetShuffleHostOwned(on bool) {
@@ -951,7 +1048,14 @@ func engineAccount() control.Account {
 		return control.Account{}
 	}
 	a := c.Account()
-	return control.Account{UserID: a.UserID, Name: a.Name, Offer: a.Offer}
+	signInMu.Lock()
+	arl := signInARL
+	signInMu.Unlock()
+	acct := control.Account{UserID: a.UserID, Name: a.Name, Offer: a.Offer}
+	if arl != "" {
+		acct.SignIn = signInKey(arl)
+	}
+	return acct
 }
 
 // engineCommands maps control commands to player actions. next/prev drive engineQ
@@ -968,8 +1072,8 @@ func engineCommands() control.Commands {
 		Restart:      func() { seekHere(0) },
 		Seek:         seekHere,
 		SetVolume:    func(v float64) { withPlayerNotify(func(p *audio.Player) { p.SetVolume(v) }) },
-		PlayTrack:    enginePlayTrack,
-		PlayPlaylist: enginePlayPlaylist,
+		PlayTrack:    func(id string) error { return playErr(enginePlayTrack(id)) },
+		PlayPlaylist: func(id string) error { return playErr(enginePlayPlaylist(id)) },
 		SetLiked:     likeCurrent,
 		// CycleRepeat / SetRepeat: record the mode locally only. A Repeat-All forwarded to the
 		// host would loop its single-item queue; the engine's auto-advance applies repeat.
@@ -1004,10 +1108,16 @@ func engineCommands() control.Commands {
 			notifyControlState()
 			return nil
 		},
-		QueueRemove:      QueueRemove,
-		QueueMove:        QueueMove,
-		PlayAlbum:        enginePlayAlbum,
-		PlayStation:      func(id string) { PlayStation(id, nil) },
+		QueueRemove: QueueRemove,
+		QueueClear:  ClearQueue,
+		QueueMove:   QueueMove,
+		PlayAlbum:   enginePlayAlbum,
+		PlayStation: func(id string) error {
+			if PlayStation(id, nil) == PlayFailed {
+				return errors.New("the station could not start")
+			}
+			return nil
+		},
 		PlayMixTrack:     enginePlayMixTrack,
 		PlayMixArtist:    enginePlayMixArtist,
 		HistoryRecent:    engineHistoryRecent,
@@ -1048,6 +1158,7 @@ func startPlay(p *audio.Player, plan *deezer.StreamPlan, durationMS int64, seq u
 	started()
 	listenStarted()
 	announceLocal()
+	go autoPreload()
 	return nil
 }
 
@@ -1055,14 +1166,65 @@ func startPlay(p *audio.Player, plan *deezer.StreamPlan, durationMS int64, seq u
 // play seq, recording it as the current track. Blocking (network round-trip);
 // callers must be off the realtime audio path.
 func enginePlayResolved(p *audio.Player, t deezer.Track, seq uint64) error {
-	if t.Live {
+	switch {
+	case t.Live:
+		rowContext(t)
 		return playStationRow(p, t, seq)
+	case t.Episode:
+		rowContext(t)
+		_, err := startEpisode(p, t, seq, false)
+		return err
+	}
+	if startPreloaded(p, t, seq) {
+		return nil
 	}
 	plan, err := preparePlan(netClient(), t.ID)
 	if err != nil {
 		return err
 	}
-	return startPlay(p, plan, t.DurationMS, seq, func() { setCurrentTrack(t) })
+	if err := startPlay(p, plan, t.DurationMS, seq, func() { rowStarted(t) }); err != nil {
+		return err
+	}
+	if ms := takeResume(t.ID); ms > 0 {
+		p.SeekMS(ms) // the restored row, where it was left
+	}
+	return nil
+}
+
+// startPreloaded starts row t from the player's preloaded source when that is t (a Next inside
+// the preload window), as startPlay would; false leaves the play to resolve a stream.
+func startPreloaded(p *audio.Player, t deezer.Track, seq uint64) bool {
+	if p.PreloadedID() != t.ID {
+		return false
+	}
+	plays.startMu.Lock()
+	defer plays.startMu.Unlock()
+	if plays.superseded(seq) || p.PreloadedID() != t.ID {
+		return false
+	}
+	noteTrackTransition(p)
+	if !p.PlayPreloaded(t.ID) {
+		return false
+	}
+	preloads.Clear()
+	rowStarted(t)
+	listenStarted()
+	announceLocal()
+	go autoPreload()
+	return true
+}
+
+// rowContext makes a queue row's list the listen context, when it names one.
+func rowContext(t deezer.Track) {
+	if t.CtxType != "" {
+		SetListenContext(t.CtxType, t.CtxID)
+	}
+}
+
+// rowStarted makes queue row t the playing track, its list the listen context.
+func rowStarted(t deezer.Track) uint64 {
+	rowContext(t)
+	return setCurrentTrack(t)
 }
 
 // engineLoadAndPlay replaces the engine queue with ts (cursor at start) and
@@ -1078,10 +1240,10 @@ func engineLoadAndPlay(p *audio.Player, ts []deezer.Track, start int, seq uint64
 	}
 	return enginePlayResolved(p, t, seq)
 }
-func enginePlayTrack(id string) {
+func enginePlayTrack(id string) error {
 	p := Player()
 	if p == nil {
-		return
+		return errNoPlayer
 	}
 	SetListenContext("track_page", id)
 	seq, done := plays.beginUser()
@@ -1089,14 +1251,14 @@ func enginePlayTrack(id string) {
 	c := netClient()
 	plan, err := preparePlan(c, id)
 	if err != nil {
-		return
+		return err
 	}
 	t := plan.Track
 	if t.ID == "" { // a cache-sourced plan carries no metadata
 		t = deezer.Track{ID: id}
 		if c != nil {
 			if t, err = c.Track(id); err != nil {
-				return
+				return err
 			}
 		}
 	}
@@ -1106,22 +1268,25 @@ func enginePlayTrack(id string) {
 	engineQ.Set([]deezer.Track{t}, 0)
 	queueMu.Unlock()
 	notifyControlState()
-	_ = startPlay(p, plan, t.DurationMS, seq, func() { setCurrentTrack(t) })
+	return startPlay(p, plan, t.DurationMS, seq, func() { setCurrentTrack(t) })
 }
 
-func enginePlayPlaylist(id string) {
+func enginePlayPlaylist(id string) error {
 	p := Player()
 	if p == nil {
-		return
+		return errNoPlayer
 	}
 	seq, done := plays.beginUser()
 	defer done()
 	ts, err := PlaylistTracks(id)
-	if err != nil || len(ts) == 0 {
-		return
+	if err != nil {
+		return err
+	}
+	if len(ts) == 0 {
+		return errors.New("the playlist is empty")
 	}
 	SetListenContext("playlist_page", id)
-	_ = engineLoadAndPlay(p, ts, 0, seq)
+	return engineLoadAndPlay(p, ts, 0, seq)
 }
 
 // engineQueueAdvance advances the engine queue when finishedID ends naturally and
@@ -1180,22 +1345,28 @@ func engineAdvanceOnFinish() bool {
 	}
 	next, ok := engineQueueAdvance(currentTrack().ID)
 	if !ok {
-		return false
+		return autoplayAfter(currentTrack())
 	}
 	// Claim a seq for this auto-advance launch; a user play that races the
 	// async resolve below supersedes it.
 	seq := plays.claim()
 	advancing.Add(1)
+	advancingNow.Add(1)
 	go func() {
 		defer advancing.Done()
+		defer advancingNow.Add(-1)
 		engineAutoAdvance(next, seq)
 	}()
 	return true
 }
 
 // advancing counts the auto-advance launches still resolving (tests wait for
-// them before they swap the engine's globals).
-var advancing sync.WaitGroup
+// them before they swap the engine's globals); advancingNow is the same count to
+// read, so State reports Loading, not Stopped, between a track and the next.
+var (
+	advancing    sync.WaitGroup
+	advancingNow atomic.Int32
+)
 
 // maxAdvanceFailures bounds how many unresolvable tracks an auto-advance skips
 // before it stops in the Errored state.
@@ -1205,9 +1376,9 @@ const maxAdvanceFailures = 3
 // after maxAdvanceFailures in a row, or at the queue's end, the player reports the
 // reason. A failed start (output device) skips nothing.
 func engineAutoAdvance(next deezer.Track, seq uint64) {
-	if next.Live { // a station after a song: it starts, or its error stands
+	if next.Live || next.Episode { // a station or an episode: it starts, or its error stands
 		if p := Player(); p != nil {
-			_ = playStationRow(p, next, seq)
+			_ = enginePlayResolved(p, next, seq)
 		}
 		return
 	}
@@ -1215,7 +1386,7 @@ func engineAutoAdvance(next deezer.Track, seq uint64) {
 		plan, err := preparePlan(netClient(), next.ID)
 		if err == nil {
 			if p := Player(); p != nil {
-				_ = startPlay(p, plan, next.DurationMS, seq, func() { setCurrentTrack(next) })
+				_ = startPlay(p, plan, next.DurationMS, seq, func() { rowStarted(next) })
 			}
 			return
 		}
@@ -1226,8 +1397,9 @@ func engineAutoAdvance(next deezer.Track, seq uint64) {
 		queueMu.Lock()
 		cur, ok := engineQ.Current()
 		ok = ok && cur.ID == next.ID // else the queue moved on meanwhile
-		// A lost network is not an unplayable track: the cursor stays on the one that could not start.
-		ended := ok && (failures == maxAdvanceFailures || deezer.IsNoNetwork(err) || !stepPlayable(engineQ.Next))
+		// A lost network or a refused sign-in is not an unplayable track: the cursor stays on the
+		// one that could not start, as every next one would fail the same way.
+		ended := ok && (failures == maxAdvanceFailures || deezer.IsNoNetwork(err) || deezer.IsARLExpired(err) || !stepPlayable(engineQ.Next))
 		if ok && !ended {
 			next, ok = engineQ.Current()
 		}
@@ -1277,9 +1449,10 @@ func engineSyncOnGaplessPromote() bool {
 		}
 		return false // still not the engine queue's finish; the host's own queue advances
 	}
-	setCurrentTrack(next)
+	rowStarted(next)
 	listenStarted()
 	announceLocal()
+	go autoPreload()
 	return true
 }
 
@@ -1355,10 +1528,11 @@ func engineQueueInsert(t deezer.Track, next bool) {
 	if next {
 		engineQ.InsertAfterCurrent(t)
 	} else {
-		engineQ.Append(t)
+		engineQ.AddToQueue(t)
 	}
 	queueMu.Unlock()
 	preloads.Clear()
+	go autoPreload()
 	notifyControlState()
 }
 
@@ -1427,8 +1601,27 @@ func engineQueueJump(index int) error {
 	return nil
 }
 
+// QueuePlay replaces the queue with js's rows (QueueSet's shape: each may name its list and be
+// an episode) and plays the row at start; under shuffle that row leads the cycle.
+func QueuePlay(js string, start int) PlayResult {
+	ts, err := queueTracksFromJSON(js)
+	if err != nil || len(ts) == 0 {
+		return PlayFailed
+	}
+	queueMu.Lock()
+	engineQ.Set(ts, start)
+	queueMu.Unlock()
+	notifyControlState()
+	radioTopUp()
+	return QueueJump(min(max(start, 0), len(ts)-1))
+}
+
+// QueueJump plays the queue's row at index (Up next, a restored queue's Play).
+func QueueJump(index int) PlayResult { return startResult(engineQueueJump(index)) }
+
 // QueueRemove removes the row at index (POST /queue/remove), forwarding to a routed
-// device. The playing row cannot be removed.
+// device. Removing the playing row plays the row after it (the cursor stays in place),
+// or stops when none is left.
 func QueueRemove(index int) error {
 	if rc := routedRemote(); rc != nil {
 		st, err := rc.QueueRemove(index)
@@ -1442,14 +1635,27 @@ func QueueRemove(index int) error {
 		queueMu.Unlock()
 		return fmt.Errorf("index %d out of range (queue has %d tracks)", index, engineQ.Len())
 	}
-	if index == engineQ.Index() {
-		queueMu.Unlock()
-		return fmt.Errorf("cannot remove the playing track")
-	}
+	playing := index == engineQ.Index()
 	engineQ.Remove(index)
+	next, more := engineQ.Current()
+	more = more && index < engineQ.Len() // the last row removed: nothing follows it
 	queueMu.Unlock()
 	preloads.Clear()
 	notifyControlState()
+	if playing {
+		p := Player()
+		switch {
+		case p == nil:
+		case !more:
+			withPlayerNotify(func(p *audio.Player) { p.Stop() })
+		case p.State() == audio.Playing || p.State() == audio.Loading:
+			seq, done := plays.beginUser()
+			defer done()
+			_ = enginePlayResolved(p, next, seq)
+		default:
+			withPlayerNotify(func(p *audio.Player) { p.Stop() }) // paused: the next row waits, stopped
+		}
+	}
 	return nil
 }
 
@@ -1473,9 +1679,27 @@ func QueueMove(from, to int) error {
 	queueMu.Unlock()
 	if moved {
 		preloads.Clear()
+		go autoPreload()
 		notifyControlState()
 	}
 	return nil
+}
+
+// ClearQueue keeps the playing track and what played before it and removes what follows it
+// (Deezer's app 9.0.29.1: "This will clear all upcoming tracks from your queue"); a queue
+// without a current row is emptied. A routed device clears its own, in one request.
+func ClearQueue() {
+	if rc := routedRemote(); rc != nil {
+		if s, err := rc.QueueClear(); err == nil {
+			setRemoteState(rc, s)
+		}
+		return
+	}
+	queueMu.Lock()
+	engineQ.ClearUpcoming() // one step, not a row at a time; under shuffle the rest of the cycle
+	queueMu.Unlock()
+	preloads.Clear()
+	notifyControlState()
 }
 
 // enginePlayFetched loads a fetched track list into the engine queue and plays
@@ -1566,7 +1790,8 @@ func engineHistoryRecent(n int) (json.RawMessage, error) {
 var (
 	histMu     sync.Mutex
 	histStore  *history.Store
-	histInited bool
+	histUser   string // whose histStore is
+	histPinned bool   // set by a test: histStore is every listener's
 )
 
 // HistoryRecent returns the newest n local history entries (n <= 0: all), filling in
@@ -1587,6 +1812,7 @@ func HistoryRecent(n int) ([]history.Entry, error) {
 			entries[i].Kind = history.KindTrack // every row says what it is
 		}
 	}
+	rememberList(ListHistory, entries)
 	return entries, nil
 }
 
@@ -1633,7 +1859,7 @@ func artistPictures(c *deezer.Client, stats []history.ArtistStat) []string {
 				slots <- struct{}{}
 				pic, err := c.ArtistPicture(id)
 				<-slots
-				if err == nil || !deezer.IsNoNetwork(err) {
+				if err == nil || errors.Is(err, deezer.ErrNotFound) { // a 429 or 5xx is asked again
 					trackMetaMu.Lock()
 					artistPics[id] = pic
 					trackMetaMu.Unlock()
@@ -1655,8 +1881,9 @@ func artistPictures(c *deezer.Client, stats []history.ArtistStat) []string {
 const maxMetaLookups = 4
 
 // fillHistoryMeta fills missing artwork and duration of song entries from the track,
-// looking each id up once per process, at most maxMetaLookups at a time. A failed
-// lookup is retried only after a network failure. Episodes are left as they are.
+// looking each id up once per process, at most maxMetaLookups at a time. A lookup is kept
+// when it worked or Deezer has no such track; any other failure (a network, a 429, a 5xx)
+// is asked again next time. Episodes are left as they are.
 func fillHistoryMeta(c *deezer.Client, entries []history.Entry) {
 	missing := func(e history.Entry) bool {
 		return e.Kind != history.KindEpisode && e.Kind != history.KindLive && e.TrackID != "" && (e.ArtworkURL == "" || e.DurationMS == 0)
@@ -1677,7 +1904,7 @@ func fillHistoryMeta(c *deezer.Client, entries []history.Entry) {
 				slots <- struct{}{}
 				t, err := c.Track(id)
 				<-slots
-				if err == nil || !deezer.IsNoNetwork(err) {
+				if err == nil || errors.Is(err, deezer.ErrNotFound) {
 					trackMetaMu.Lock()
 					trackMeta[id] = deezer.Track{ArtworkURL: t.ArtworkURL, DurationMS: t.DurationMS, Artists: t.Artists}
 					trackMetaMu.Unlock()
@@ -1702,17 +1929,25 @@ func fillHistoryMeta(c *deezer.Client, entries []history.Entry) {
 	}
 }
 
-// historyStore lazily opens the shared local listening history at
-// <config-dir>/history.jsonl (nil when no config dir is available). The store
-// serializes its own file access; this only guards the lazy init.
+// historyStore is the local listening history of who is signed in, the account's or its Family
+// profile's (the last one while offline); nil while nobody is, or without a config dir.
 func historyStore() *history.Store {
+	uid := offlineUser()
 	histMu.Lock()
 	defer histMu.Unlock()
-	if !histInited {
-		histInited = true
-		if s, err := history.Default(); err == nil {
-			histStore = s
+	if histPinned {
+		return histStore
+	}
+	if uid == "" {
+		return nil
+	}
+	if histStore == nil || histUser != uid {
+		s, err := history.For(uid)
+		if err != nil {
+			pdlog.Warn("history: %v", err)
+			return nil
 		}
+		histStore, histUser = s, uid
 	}
 	return histStore
 }
@@ -1720,69 +1955,80 @@ func historyStore() *history.Store {
 // setHistoryStore overrides the history store (tests only).
 func setHistoryStore(s *history.Store) {
 	histMu.Lock()
-	histStore, histInited = s, true
+	histStore, histPinned = s, s != nil
 	histMu.Unlock()
 }
 
-// jTrackStat / jArtistStat are the stable wire shapes for the history-stats
-// exports (history.TrackStat/ArtistStat carry no JSON tags, so we don't marshal
-// them directly).
-type jTrackStat struct {
-	TrackID    string `json:"trackId"`
-	Title      string `json:"title"`
-	Artist     string `json:"artist"`
-	Plays      int    `json:"plays"`
-	TotalSec   int64  `json:"totalSec"`
-	ArtworkURL string `json:"artworkUrl,omitempty"`
-	DurationMS int64  `json:"durationMs,omitempty"`
-}
+// Stats periods, in the order hosts offer them.
+const (
+	Stats4Weeks  = "4w"
+	Stats6Months = "6m"
+	StatsYear    = "year"
+	StatsAll     = "all"
+)
 
-type jArtistStat struct {
-	Artist     string `json:"artist"`
-	Plays      int    `json:"plays"`
-	TotalSec   int64  `json:"totalSec"`
-	PictureURL string `json:"pictureUrl,omitempty"`
-}
+// Stats is the local history over period (Stats4Weeks, Stats6Months, StatsYear, else all
+// of it) in one pass over the file: the seconds listened, the top 20 tracks and artists,
+// the top 10 albums and the song plays by weekday and hour (history.Stats). It reads no
+// network: the top artists carry only the pictures already looked up; StatsArtists looks up
+// the others, for a host to ask once the page shows these.
+func Stats(period string) history.Stats { return stats(period, nil) }
 
-// HistoryStats computes the local stats over the last sinceDays (<= 0: all) as
-// {topTracks, topArtists, totalSeconds}. The tops are music only; the full shape with
-// empty arrays comes back when there is no history.
-func HistoryStats(sinceDays int) map[string]any {
-	tt, ta, total := HistorySummary(sinceDays, 50)
-	// Their artwork and length, as the recent plays get them.
-	meta := make([]history.Entry, len(tt))
-	for i, t := range tt {
-		meta[i] = history.Entry{TrackID: t.TrackID}
-	}
-	fillHistoryMeta(netClient(), meta)
-	topTracks := make([]jTrackStat, len(tt))
-	for i, t := range tt {
-		topTracks[i] = jTrackStat{TrackID: t.TrackID, Title: t.Title, Artist: t.Artist, Plays: t.Plays, TotalSec: t.TotalSec,
-			ArtworkURL: meta[i].ArtworkURL, DurationMS: meta[i].DurationMS}
-	}
-	pics := artistPictures(netClient(), ta)
-	topArtists := make([]jArtistStat, len(ta))
-	for i, a := range ta {
-		topArtists[i] = jArtistStat{Artist: a.Artist, Plays: a.Plays, TotalSec: a.TotalSec, PictureURL: pics[i]}
-	}
-	return map[string]any{"topTracks": topTracks, "topArtists": topArtists, "totalSeconds": total}
-}
+// StatsArtists is Stats's top artists with their pictures, looked up over the network (about a
+// second for 20 artists not looked up before).
+func StatsArtists(period string) []history.ArtistStat { return stats(period, netClient()).Artists }
 
-// HistorySummary is the local history's n most played tracks and artists and the seconds
-// listened, since sinceDays days ago (0: all of it).
-func HistorySummary(sinceDays, n int) (tracks []history.TrackStat, artists []history.ArtistStat, totalSec int64) {
+func stats(period string, c *deezer.Client) history.Stats {
 	st := historyStore()
 	if st == nil {
-		return nil, nil, 0
+		return history.Stats{Tracks: []history.TrackStat{}, Artists: []history.ArtistStat{}, Albums: []history.AlbumStat{}}
 	}
-	var since time.Time // zero = all history
-	if sinceDays > 0 {
-		since = time.Now().AddDate(0, 0, -sinceDays)
+	now := time.Now()
+	var since time.Time
+	switch period {
+	case Stats4Weeks:
+		since = now.AddDate(0, 0, -28)
+	case Stats6Months:
+		since = now.AddDate(0, -6, 0)
+	case StatsYear:
+		since = time.Date(now.Year(), 1, 1, 0, 0, 0, 0, time.Local)
 	}
-	tracks, _ = st.TopTracks(since, n)
-	artists, _ = st.TopArtists(since, n)
-	totalSec, _ = st.TotalListenedSec(since)
-	return tracks, artists, totalSec
+	s := statsOf(st, period, since)
+	s.Artists = slices.Clone(s.Artists) // the pictures go into a copy, not the remembered one
+	for i, pic := range artistPictures(c, s.Artists) {
+		s.Artists[i].PictureURL = pic
+	}
+	return s
+}
+
+// statsMemo is the last pass over the history file: a host asks Stats and then StatsArtists for
+// the same period, and the second answer needs no second pass while the file is unchanged.
+var statsMemo struct {
+	sync.Mutex
+	key string
+	at  time.Time
+	s   history.Stats
+}
+
+// statsOf is st.Stats(since), remembered for 30 s by period and the file's name, size and
+// time.
+func statsOf(st *history.Store, period string, since time.Time) history.Stats {
+	key := ""
+	if fi, err := os.Stat(st.Path()); err == nil {
+		key = fmt.Sprintf("%s %s %d %d", st.Path(), period, fi.Size(), fi.ModTime().UnixNano())
+	}
+	statsMemo.Lock()
+	defer statsMemo.Unlock()
+	if key != "" && key == statsMemo.key && time.Since(statsMemo.at) < 30*time.Second {
+		return statsMemo.s
+	}
+	s, err := st.Stats(since)
+	if err != nil {
+		pdlog.Warn("history stats: %v", err)
+		key = ""
+	}
+	statsMemo.key, statsMemo.at, statsMemo.s = key, time.Now(), s
+	return s
 }
 
 // listenEntry converts an outgoing track, its media kind and the milliseconds listened
@@ -1799,6 +2045,7 @@ func listenEntry(prev deezer.Track, kind string, playedMS int64) (history.Entry,
 		Title:             prev.Name,
 		Artist:            prev.ArtistLine(),
 		Album:             prev.AlbumName,
+		AlbumID:           prev.AlbumID,
 		Kind:              kind,
 		ArtworkURL:        prev.ArtworkURL,
 		DurationMS:        prev.DurationMS,
@@ -1812,14 +2059,16 @@ func listenEntry(prev deezer.Track, kind string, playedMS int64) (history.Entry,
 // wait on disk.
 func recordListen(prev deezer.Track, kind string, playedMS int64) {
 	e, ok := listenEntry(prev, kind, playedMS)
-	if !ok {
+	if !ok || Private() {
+		return
+	}
+	st := historyStore() // now: the write below may run after a profile switch
+	if st == nil {
 		return
 	}
 	go func() {
-		if st := historyStore(); st != nil {
-			if err := st.Record(e); err != nil {
-				pdlog.Debug("history: %v", err)
-			}
+		if err := st.Record(e); err != nil {
+			pdlog.Debug("history: %v", err)
 		}
 	}()
 }

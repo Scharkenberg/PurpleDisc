@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/audio"
@@ -113,5 +114,58 @@ func TestAutoAdvanceStaysOnNetworkLoss(t *testing.T) {
 	}
 	if _, network := lastError(t); !network {
 		t.Fatal("the error is not marked as a lost network")
+	}
+}
+
+// An auto-advance that fails because Deezer refused the sign-in (the ARL ended) stops on the
+// track that could not start, as a lost network does: every next track would fail the same way.
+func TestAutoAdvanceStopsOnRefusedSignIn(t *testing.T) {
+	t.Cleanup(resetEngineQueue)
+	t.Cleanup(resetOfflineGlobals)
+	clearRoutedRemote()
+	var logins atomic.Int32
+	gw := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("method") == "deezer.getUserData" {
+			if logins.Add(1) == 1 {
+				_, _ = w.Write([]byte(`{"error":{},"results":{"checkForm":"tok","USER":{"USER_ID":"1","BLOG_NAME":"t","OPTIONS":{"license_token":"lic"}},"OFFERS":[{"title":"P"}]}}`))
+				return
+			}
+			// the session ended: an anonymous user, which is a refused ARL
+			_, _ = w.Write([]byte(`{"error":{},"results":{"checkForm":"","USER":{"USER_ID":0}}}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"error":{"GATEWAY_ERROR":"AUTH_REQUIRED"},"results":{}}`))
+	}))
+	t.Cleanup(gw.Close)
+	target, _ := url.Parse(gw.URL)
+	orig := deezer.Transport()
+	deezer.SetTransport(rtFunc(func(r *http.Request) (*http.Response, error) {
+		r = r.Clone(r.Context())
+		r.URL.Scheme, r.URL.Host = target.Scheme, target.Host
+		return orig.RoundTrip(r)
+	}))
+	t.Cleanup(func() { deezer.SetTransport(orig) })
+	c := deezer.New("arl")
+	if err := c.Login(); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	prevClient, prevPlayer := client, player
+	client, player = c, &audio.Player{}
+	mu.Unlock()
+	t.Cleanup(func() {
+		mu.Lock()
+		client, player = prevClient, prevPlayer
+		mu.Unlock()
+	})
+	queueMu.Lock()
+	engineQ.Set([]deezer.Track{{ID: "a"}, {ID: "b"}, {ID: "c"}, {ID: "d"}}, 0)
+	queueMu.Unlock()
+	engineAutoAdvance(deezer.Track{ID: "a"}, plays.claim())
+	if i := QueueIndex(); i != 0 {
+		t.Fatalf("cursor moved to %d on a refused sign-in", i)
+	}
+	if st := Player().State(); st != audio.Errored {
+		t.Fatalf("state %v, want Errored", st)
 	}
 }

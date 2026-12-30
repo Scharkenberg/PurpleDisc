@@ -4,6 +4,7 @@ package main
 
 import (
 	"errors"
+	"github.com/Scharkenberg/PurpleDisc/v4/internal/engine"
 	"image"
 	"image/color"
 	"slices"
@@ -20,14 +21,14 @@ import (
 // At the default line and at 1.5 and 2 times its height (a larger system font), from the
 // minimum window up: every control inside the client, none overlapping.
 func TestLayoutBoxesFitAndDoNotOverlap(t *testing.T) {
-	if got := minHeight(16); got != 400 {
+	if got := minHeight(16, nil); got != 400 {
 		t.Fatalf("minHeight(16) = %d, want 400", got)
 	}
 	for _, line := range []int{16, 24, 32} {
 		for _, size := range [][2]int{{480, 400}, {639, 400}, {640, 400}, {920, 660}} {
-			w, h := size[0], max(size[1], minHeight(line))
-			boxes := layoutBoxes(w, h, line)
-			if want := len(navIDs) + 7 + len(bottomIDs) + 2; len(boxes) != want {
+			w, h := size[0], max(size[1], minHeight(line, nil))
+			boxes := layoutBoxes(w, h, line, nil)
+			if want := len(navIDs) + 8 + len(bottomIDs) + 2; len(boxes) != want {
 				t.Fatalf("%dx%d: %d boxes, want %d", w, h, len(boxes), want)
 			}
 			for id, b := range boxes {
@@ -49,11 +50,97 @@ func TestLayoutBoxesFitAndDoNotOverlap(t *testing.T) {
 		}
 	}
 	// Today's sizes at the default line.
-	b := layoutBoxes(920, 660, 16)
+	b := layoutBoxes(920, 660, 16, nil)
 	if b[idHome].h != 24 || b[idStatus].h != 17 || b[idPrev].h != 22 || b[idStatus].y != 660-80 {
 		t.Errorf("default line: button %d, status %d at %d, bottom row %d", b[idHome].h, b[idStatus].h, b[idStatus].y, b[idPrev].h)
 	}
 }
+
+// Every language at 100 % and 150 %, in the app's font (Inter PD from the assets) measured by
+// GDI: from the smallest window up, every push button is at least as wide as its longest label,
+// and every control stays inside the client area without overlapping another.
+func TestButtonsFitTheirText(t *testing.T) {
+	gdi := syscall.NewLazyDLL("gdi32.dll")
+	ttf, _ := syscall.UTF16PtrFromString(`..\..\assets\fonts\Inter-Regular.ttf`)
+	if n, _, _ := gdi.NewProc("AddFontResourceExW").Call(uintptr(unsafe.Pointer(ttf)), 0x10, 0); n == 0 { // FR_PRIVATE
+		t.Fatal("Inter PD did not load")
+	}
+	dc, _, _ := gdi.NewProc("CreateCompatibleDC").Call(0)
+	defer gdi.NewProc("DeleteDC").Call(dc)
+	defer i18n.SetLocale("en")
+	short, before := 0, 0
+	for _, scale := range []float64{1, 1.5} {
+		lf, ok := uiFont(uintptr(96*scale), true)
+		if !ok {
+			t.Fatal("no system font")
+		}
+		// The size Windows ships (9 pt), not this machine's setting: the result is the code's.
+		lf.Height = -int32(9*96*scale/72 + 0.5)
+		font, _, _ := procCreateFont.Call(uintptr(unsafe.Pointer(&lf)))
+		old, _, _ := procSelectObject.Call(dc, font)
+		var tm [15]int32
+		procGetTextMetrics.Call(dc, uintptr(unsafe.Pointer(&tm[0])))
+		line := int(float64(tm[0])/scale + 0.5)
+		measure := func(s string) int {
+			p, _ := syscall.UTF16PtrFromString(s)
+			var r rect
+			procDrawText.Call(dc, uintptr(unsafe.Pointer(p)), ^uintptr(0), uintptr(unsafe.Pointer(&r)), 0x420)
+			return int(float64(r.Right)/scale + 0.5)
+		}
+		for _, l := range i18n.Available() {
+			i18n.SetLocale(l.Code)
+			labels := map[int][]string{}
+			for i, texts := range mnemonics(translated())[len(menuKeys):] {
+				labels[buttons[i].id] = texts
+			}
+			need := buttonNeeds(labels, measure)
+			for _, w := range []int{minWindowWidth, 639, 640, 760, 920, 1280} {
+				h := max(660, minHeight(line, need))
+				boxes := layoutBoxes(w, h, line, need)
+				for id, n := range need {
+					if boxes[id].w < n {
+						short++
+						t.Errorf("%s %.0f%% at %d: button %d is %d wide, its text needs %d", l.Code, scale*100, w, id, boxes[id].w, n)
+					}
+					if n > oldButtonWidth(id, w) {
+						before++
+					}
+				}
+				for id, b := range boxes {
+					if b.x < 0 || b.y < 0 || b.w <= 0 || b.h <= 0 || b.x+b.w > w || b.y+b.h > h {
+						t.Errorf("%s %.0f%% at %d: control %d at %+v is outside the client area", l.Code, scale*100, w, id, b)
+					}
+					for other, o := range boxes {
+						if other != id && b.x < o.x+o.w && o.x < b.x+b.w && b.y < o.y+o.h && o.y < b.y+b.h {
+							t.Errorf("%s %.0f%% at %d: controls %d and %d overlap", l.Code, scale*100, w, id, other)
+						}
+					}
+				}
+			}
+		}
+		procSelectObject.Call(dc, old)
+		procDeleteObject.Call(font)
+	}
+	t.Logf("buttons narrower than their text: %d with the fixed widths, %d now", before, short)
+}
+
+// oldButtonWidth is a button's width under the fixed layout this one replaced: eight navigation
+// columns (four below 640), a 72-pixel search button, transport cells of at most 96.
+func oldButtonWidth(id, w int) int {
+	if slices.Contains(navIDs, id) {
+		cols := 8
+		if w < 640 {
+			cols = 4
+		}
+		return (w - 12 - 4*(cols-1)) / cols
+	}
+	if id == idSearchGo {
+		return 72
+	}
+	n := len(bottomIDs)
+	return min(96, (w-12-4*n-22)/(n+1))
+}
+
 func TestSeekMath(t *testing.T) {
 	for _, c := range []struct{ pos, dur, bar, back int64 }{
 		{0, 180000, 0, 0},
@@ -141,6 +228,8 @@ func TestLyricRows(t *testing.T) {
 	}{
 		{"synced", synced, nil, "lyric lyric", 2},
 		{"plain", &deezer.Lyrics{Plain: "one\r\ntwo\nthree"}, nil, "lyric lyric lyric", 0},
+		{"synced, one line in Latin letters", &deezer.Lyrics{Synced: []deezer.LyricLine{{TimeMS: 1000, Text: "мир", Latin: "mir"}, {TimeMS: 4000, Text: "b"}}}, nil, "lyric lyricLatin lyric", 3},
+		{"plain, one line in Latin letters", &deezer.Lyrics{Plain: "мир\nb", PlainLatin: []string{"mir", ""}}, nil, "lyric lyricLatin lyric", 0},
 		{"none on Deezer", &deezer.Lyrics{Plain: " \n"}, nil, "lyric", 0},
 		{"failure here", nil, errors.New("timeout"), "lyric retryLyrics", 0},
 	} {
@@ -155,23 +244,8 @@ func TestLyricRows(t *testing.T) {
 	}
 	none, _ := lyricRows(&deezer.Lyrics{}, nil)
 	failed, _ := lyricRows(nil, errors.New("timeout"))
-	if none[0].title == failed[0].title || !strings.Contains(failed[0].title, "timeout") {
+	if none[0].title == failed[0].title || failed[0].title != engine.ErrorText(errors.New("timeout"), "") {
 		t.Errorf("no lyrics %q and a failure %q must read differently", none[0].title, failed[0].title)
-	}
-}
-
-func TestActiveLine(t *testing.T) {
-	times := []int64{1000, 4000, 9000}
-	for _, c := range []struct {
-		pos  int64
-		want int
-	}{{0, -1}, {999, -1}, {1000, 0}, {3999, 0}, {4000, 1}, {8999, 1}, {9000, 2}, {600000, 2}} {
-		if got := activeLine(times, c.pos); got != c.want {
-			t.Errorf("activeLine(%d) = %d, want %d", c.pos, got, c.want)
-		}
-	}
-	if got := activeLine(nil, 5000); got != -1 {
-		t.Errorf("no lines: %d", got)
 	}
 }
 

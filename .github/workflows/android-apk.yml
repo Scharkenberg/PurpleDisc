@@ -1,0 +1,143 @@
+name: Android release APKs
+
+# One flavor's release APKs: universal and one per CPU type. Called by build-android.yml (phone)
+# and build-android-tv.yml.
+on:
+  workflow_call:
+    inputs:
+      flavor:
+        description: mobile or tv
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: APKs (${{ inputs.flavor }})
+    runs-on: ubuntu-24.04
+    env:
+      FLAVOR: ${{ inputs.flavor }}
+      BUILD_TOOLS: 37.0.0
+      NDK: 30.0.16248370
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check the version
+        run: |
+          gradle=gui/android/app/build.gradle.kts
+          name=$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' $gradle | head -1)
+          code=$(sed -n 's/^[[:space:]]*versionCode = \([0-9][0-9]*\).*/\1/p' $gradle | head -1)
+          if ! [[ "$code" =~ ^[0-9]+$ ]] || [ "$code" -lt 1 ] || [ "$code" -gt 209999999 ]; then
+            echo "::error::Android base versionCode is missing or outside the ABI-safe range"
+            exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$name" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match Android versionName $name"
+            exit 1
+          fi
+          echo "BASE_VERSION_CODE=$code" >> "$GITHUB_ENV"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "27"
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          # The default adds "tools", which pulls in an emulator update nothing here uses.
+          packages: platform-tools
+      - name: Install the NDK, platform and build tools
+        run: sdkmanager "ndk;$NDK" "platforms;android-37.2" "build-tools;$BUILD_TOOLS"
+      - name: Build pdmobile.aar (gomobile)
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/$NDK"
+          scripts/build-mobile-tools.sh "$RUNNER_TEMP/purpledisc-mobile-tools"
+          export PATH="$RUNNER_TEMP/purpledisc-mobile-tools:$PATH"
+          mkdir -p gui/android/app/libs
+          # -init: the DT_INIT entry UPX packs a shared library through (mobile/upx_init_android.go).
+          export CGO_LDFLAGS="-Wl,-z,max-page-size=16384 -Wl,--pack-dyn-relocs=android -Wl,-init=pd_upx_init"
+          export GOFLAGS="-pgo=$PWD/corelib/default.pgo"
+          gomobile bind -trimpath -ldflags="-s -w" -target=android -androidapi 24 -o gui/android/app/libs/pdmobile.aar ./mobile
+      # Gradle's -Pupx packs the arm64 libgojni.so; packed, the x86_64 one does not load (docs/UPX.md).
+      - uses: ./.github/actions/setup-upx
+      - name: Validate the Gradle wrapper jar
+        uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Assemble the signed release APKs
+        # A tag needs the release key (docs/ANDROID_SIGNING.md). Any other run without it signs with
+        # a key made for that run, so the APK installs, but not over a release.
+        working-directory: gui/android
+        env:
+          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/purpledisc-release.p12
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          trap 'rm -f "$ANDROID_KEYSTORE_FILE"' EXIT
+          missing=()
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            [ -n "${!name}" ] || missing+=("$name")
+          done
+          if [ ${#missing[@]} -eq 0 ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_FILE"
+            echo "RELEASE_KEY=true" >> "$GITHUB_ENV"
+          elif [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "::error::Android release secrets are not configured: ${missing[*]}"
+            exit 1
+          else
+            echo "::warning::No release key (${missing[*]}): signed with a key made for this run"
+            ANDROID_KEYSTORE_PASSWORD=$(openssl rand -hex 16)
+            export ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD="$ANDROID_KEYSTORE_PASSWORD" ANDROID_KEY_ALIAS=test
+            keytool -genkeypair -keystore "$ANDROID_KEYSTORE_FILE" -storetype PKCS12 -storepass:env ANDROID_KEYSTORE_PASSWORD \
+              -alias test -keyalg RSA -keysize 2048 -validity 365 -dname "CN=Purple Disc test build"
+          fi
+          ./gradlew --no-daemon -PupstreamUpdates=true -PabiSplits=true "-Pupx=$UPX_EXE" "assemble${FLAVOR^}Release"
+      - name: Verify the APKs and name them
+        # Signature schemes v2 and v3, the version code and the CPU types of every APK. With the
+        # release key also its certificate, against the repository variable ANDROID_EXPECTED_CERT_SHA256
+        # (docs/ANDROID_SIGNING.md): an APK signed with another key does not install over a release.
+        env:
+          EXPECTED_CERT: ${{ vars.ANDROID_EXPECTED_CERT_SHA256 }}
+        run: |
+          tools="$ANDROID_SDK_ROOT/build-tools/$BUILD_TOOLS"
+          want=$(tr -d ' :' <<< "$EXPECTED_CERT" | tr 'a-f' 'A-F')
+          fail() { echo "::error::$1"; exit 1; }
+          case "$FLAVOR" in mobile) prefix=PurpleDisc-android ;; tv) prefix=PurpleDisc-androidtv ;; *) fail "unknown flavor $FLAVOR" ;; esac
+          mkdir apks
+          verify() { # <abi or universal> <version code digit> <expected CPU types, sorted>
+            local apk="gui/android/app/build/outputs/apk/$FLAVOR/release/app-$FLAVOR-$1-release.apk" signature badging got
+            signature=$("$tools/apksigner" verify --print-certs --verbose "$apk")
+            for scheme in v2 v3; do
+              grep -q "Verified using $scheme scheme (APK Signature Scheme $scheme): true" <<< "$signature" || fail "$apk: no $scheme signature"
+            done
+            if [ "${RELEASE_KEY:-}" = true ]; then
+              got=$(sed -n 's/.*certificate SHA-256 digest: //p' <<< "$signature" | head -1 | tr -d ' :' | tr 'a-f' 'A-F')
+              if [ -z "$want" ]; then
+                echo "::warning::ANDROID_EXPECTED_CERT_SHA256 is not set; $1 is signed with $got"
+              else
+                [ "$got" = "$want" ] || fail "$apk: signing certificate $got is not the release key $want"
+              fi
+            fi
+            badging=$("$tools/aapt" dump badging "$apk")
+            grep -Fq "versionCode='$((BASE_VERSION_CODE * 10 + $2))'" <<< "$badging" || fail "$apk: version code is not $((BASE_VERSION_CODE * 10 + $2))"
+            got=$(sed -n 's/^native-code: //p' <<< "$badging" | tr -d "'" | xargs -n1 | sort | xargs)
+            [ "$got" = "$3" ] || fail "$apk: CPU types are '$got', not '$3'"
+            if [ "$1" = universal ]; then cp "$apk" "apks/$prefix.apk"; else cp "$apk" "apks/$prefix-$1.apk"; fi
+          }
+          verify universal 0 "arm64-v8a armeabi-v7a x86 x86_64"
+          verify armeabi-v7a 1 armeabi-v7a
+          verify arm64-v8a 2 arm64-v8a
+          verify x86 3 x86
+          verify x86_64 4 x86_64
+          # The arm64 engine is packed, and still passes UPX's own test inside the APK.
+          unzip -p "apks/$prefix-arm64-v8a.apk" lib/arm64-v8a/libgojni.so > "$RUNNER_TEMP/libgojni.so"
+          "$UPX_EXE" -q -t "$RUNNER_TEMP/libgojni.so"
+          ls -l apks
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PurpleDisc-android-${{ inputs.flavor }}
+          path: apks/*.apk
+          compression-level: 0
+          if-no-files-found: error

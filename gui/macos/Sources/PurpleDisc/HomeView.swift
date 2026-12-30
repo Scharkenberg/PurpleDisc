@@ -6,18 +6,23 @@ import SwiftUI
 // from DZHomeJSON. All navigation reuses the existing AppState actions.
 struct HomeView: View {
     @EnvironmentObject var app: AppState
+    @State private var releases: [Album] = []
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
 
-                // MARK: Greeting
-                Text(greeting)
-                    .font(.inter(size: 34, weight: .bold))
-                    .foregroundStyle(DZ.textPri)
-                    .padding(.horizontal, 24)
-                    .padding(.top, 32)
-                    .padding(.bottom, 20)
+                // MARK: Greeting, and the notification center's bell
+                HStack {
+                    Text(greeting)
+                        .font(.pageTitle)
+                        .foregroundStyle(DZ.textPri)
+                    Spacer()
+                    InboxBell()
+                }
+                .padding(.horizontal, 24)
+                .padding(.top, 32)
+                .padding(.bottom, 20)
 
                 // MARK: Quick-pick row
                 HStack(spacing: 14) {
@@ -36,7 +41,17 @@ struct HomeView: View {
                     }
                 }
                 .padding(.horizontal, 24)
-                .padding(.bottom, 26)
+                .padding(.bottom, 16)
+
+                // MARK: What the account pinned, and what played last
+                PinnedShelf()
+
+                // MARK: Flow's moods and genres, Deezer's web features, new releases
+                FlowMoodRow()
+                WebFeatureTiles()
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 10)
+                AlbumShelf(title: L("New releases"), albums: releases)
 
                 // MARK: Home content
                 if app.homeLoading {
@@ -80,6 +95,7 @@ struct HomeView: View {
         }
         .scrollContentBackground(.hidden)
         .background(DZ.windowBG)
+        .task { releases = await Task.detached { Core.newReleases() }.value }
     }
 
     // MARK: - Private helpers
@@ -95,7 +111,7 @@ struct HomeView: View {
 
     private func railHeader(_ title: String) -> some View {
         Text(title)
-            .font(.inter(size: 20, weight: .bold))
+            .font(.sectionTitle)
             .foregroundStyle(DZ.textPri)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 24).padding(.top, 22).padding(.bottom, 8)
@@ -229,6 +245,13 @@ private struct HomeTrackCard: View {
             if let aid = track.artists.first?.id {
                 Button { app.openArtist(aid) } label: {
                     Label(L("Go to artist"), systemImage: "music.mic")
+                }
+            }
+            if let alb = track.albumId, !alb.isEmpty, app.listKey != "album:" + alb {
+                Button {
+                    app.goToAlbum(Album(id: alb, name: track.albumName, artists: track.artists, artworkUrl: track.artworkUrl))
+                } label: {
+                    Label(L("Go to album"), systemImage: "square.stack")
                 }
             }
         }

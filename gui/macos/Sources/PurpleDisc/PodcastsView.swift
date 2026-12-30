@@ -6,6 +6,8 @@ import SwiftUI
 // the search grid; a Back button returns to results.
 struct PodcastsView: View {
     @EnvironmentObject var app: AppState
+    /// The account's favorite podcasts, shown before a search.
+    @State private var favorites: [Podcast] = []
 
     var body: some View {
         Group {
@@ -27,14 +29,14 @@ struct PodcastsView: View {
                     .onSubmit { app.runPodcastSearch() }
             }
             .padding(12)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
+            .glassSurface(in: RoundedRectangle(cornerRadius: 12))
             .padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 10)
 
             if app.podcastsLoading {
                 Spacer()
                 ProgressView().controlSize(.large).tint(DZ.accent)
                 Spacer()
-            } else if app.podcasts.isEmpty {
+            } else if app.podcasts.isEmpty && favorites.isEmpty {
                 Spacer()
                 VStack(spacing: 8) {
                     Image(systemName: "mic").font(.inter(size: 32)).foregroundStyle(DZ.textSec)
@@ -43,9 +45,13 @@ struct PodcastsView: View {
                 Spacer()
             } else {
                 ScrollView {
+                    if app.podcasts.isEmpty {
+                        Text(L("Your podcasts")).font(.sectionTitle).foregroundStyle(DZ.textPri)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24)
+                    }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 170, maximum: 200), spacing: 20)],
                               spacing: 24) {
-                        ForEach(app.podcasts) { p in
+                        ForEach(app.podcasts.isEmpty ? favorites : app.podcasts) { p in
                             PodcastCard(podcast: p) { app.openPodcast(p) }
                         }
                     }
@@ -54,6 +60,7 @@ struct PodcastsView: View {
                 .scrollContentBackground(.hidden)
             }
         }
+        .task { favorites = await Task.detached { Core.library("podcast")?.podcasts ?? [] }.value }
     }
 }
 
@@ -91,6 +98,8 @@ private struct PodcastCard: View {
 private struct PodcastEpisodesView: View {
     @EnvironmentObject var app: AppState
     let show: Podcast
+    /// Where each episode was left and whether it was heard (the account's bookmarks).
+    @State private var marks: [String: Bookmark] = [:]
 
     var body: some View {
         ScrollView {
@@ -103,7 +112,8 @@ private struct PodcastEpisodesView: View {
                 } else {
                     LazyVStack(spacing: 0) {
                         ForEach(app.podcastEpisodes) { e in
-                            EpisodeRow(episode: e, isCurrent: app.current?.id == e.id) {
+                            EpisodeRow(episode: e, isCurrent: app.current?.id == e.id, mark: marks[e.id],
+                                       onMark: { played in mark(e, played) }) {
                                 app.playEpisode(e)
                             }
                             Divider().overlay(DZ.hairline).padding(.leading, 24)
@@ -115,6 +125,17 @@ private struct PodcastEpisodesView: View {
         }
         .scrollContentBackground(.hidden)
         .background(DZ.windowBG)
+        .task(id: app.current?.id) { marks = await Task.detached { Core.bookmarks() }.value } // a played episode's place moves
+    }
+
+    private func mark(_ e: Episode, _ played: Bool) {
+        Task {
+            if await Task.detached(operation: { Core.markEpisodePlayed(e.id, played) }).value {
+                marks = await Task.detached { Core.bookmarks() }.value
+            } else {
+                app.notice = L("Try again later.")
+            }
+        }
     }
 
     private var header: some View {
@@ -123,10 +144,10 @@ private struct PodcastEpisodesView: View {
                 // chevron.backward auto-mirrors under RTL (unlike chevron.left).
                 Label(L("Podcasts"), systemImage: "chevron.backward")
             }
-            .buttonStyle(.glass).tint(DZ.accent)
+            .glassButton().tint(DZ.accent)
 
             HStack(alignment: .bottom, spacing: 20) {
-                Artwork(url: show.artworkUrl, size: 140, radius: 10).shadow(radius: 14, y: 6)
+                Artwork(url: show.artworkUrl, size: 140, radius: 6).shadow(radius: 14, y: 6)
                 VStack(alignment: .leading, spacing: 8) {
                     Text(L("Podcast")).font(.inter(size: 11, weight: .bold)).textCase(.uppercase)
                         .foregroundStyle(DZ.textSec)
@@ -148,14 +169,35 @@ private struct EpisodeRow: View {
     @EnvironmentObject var app: AppState
     let episode: Episode
     let isCurrent: Bool
+    let mark: Bookmark?
+    let onMark: (Bool) -> Void
     let onPlay: () -> Void
     @State private var hover = false
 
+    /// The date, and the length or what is left of an episode begun, or that it was heard.
     private var meta: String {
         var parts: [String] = []
-        if !episode.releaseDate.isEmpty { parts.append(episode.releaseDate) }
-        if episode.durationMs > 0 { parts.append(episode.durationText) }
+        if let d = Self.date(episode.releaseDate) { parts.append(d) }
+        if mark?.heard == true {
+            parts.append(L("Played"))
+        } else if let m = mark, m.offsetSec > 0, episode.durationMs > 0 {
+            parts.append(Lf("%@ left", Track.timeText(max(0, episode.durationMs - m.offsetSec * 1000))))
+        } else if episode.durationMs > 0 {
+            parts.append(episode.durationText)
+        }
         return parts.joined(separator: " · ")
+    }
+
+    /// Deezer's "yyyy-MM-dd HH:mm:ss" (or a day alone) as a date in the app's language.
+    private static func date(_ raw: String) -> String? {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "UTC")
+        for format in ["yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd"] {
+            f.dateFormat = format
+            if let d = f.date(from: raw) { return d.formatted(date: .abbreviated, time: .omitted) }
+        }
+        return raw.isEmpty ? nil : raw
     }
 
     var body: some View {
@@ -163,7 +205,7 @@ private struct EpisodeRow: View {
             ZStack {
                 if isCurrent {
                     Image(systemName: "waveform").foregroundStyle(DZ.accent)
-                        .symbolEffect(.variableColor.iterative, isActive: app.state == .playing)
+                        .symbolPlays(app.state == .playing)
                 } else {
                     Image(systemName: hover ? "play.fill" : "play")
                         .foregroundStyle(hover ? DZ.textPri : DZ.textSec)
@@ -191,6 +233,17 @@ private struct EpisodeRow: View {
         .background(isCurrent ? DZ.nowTint : (hover ? Color.white.opacity(0.05) : .clear))
         .contentShape(Rectangle())
         .onTapGesture(perform: onPlay)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { onPlay() }
+        .focusable()
+        .onKey(.enter) { onPlay() }
         .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hover = h } }
+        .contextMenu {
+            Button { onPlay() } label: { Label(L("Play"), systemImage: "play.fill") }
+            Button { onMark(mark?.heard != true) } label: {
+                Label(mark?.heard == true ? L("Mark as unplayed") : L("Mark as played"), systemImage: "checkmark.circle")
+            }
+        }
     }
 }

@@ -1,8 +1,12 @@
 package dev.scharkenberg.purpledisc.ui.components
 
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -79,6 +83,9 @@ fun PlayerBar(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                // The private session's mark: nothing played is recorded.
+                val private by Engine.privateSession.collectAsStateWithLifecycle()
+                if (private) Icon(Icons.Filled.VisibilityOff, contentDescription = stringResource(R.string.private_mark), modifier = Modifier.size(Size.markIcon))
                 heart(track)
                 AppIconButton(onClick = onToggle) {
                     PlayPauseIcon(state.state == Engine.PLAYING, stringResource(R.string.cd_play_pause), Modifier.size(Space.xl))
@@ -93,7 +100,8 @@ fun PlayerBar(
                     val p = progress.value
                     if (p.durationMs > 0) (p.positionMs.toFloat() / p.durationMs).coerceIn(0f, 1f) else 0f
                 },
-                modifier = Modifier.fillMaxWidth().height(Size.barLine).align(Alignment.BottomCenter),
+                // Its own layer: a position tick redraws the line, not the bar's glass under it.
+            modifier = Modifier.fillMaxWidth().height(Size.barLine).align(Alignment.BottomCenter).graphicsLayer(),
                 trackColor = Color.Transparent,
                 gapSize = 0.dp,
                 drawStopIndicator = {},
@@ -114,12 +122,15 @@ private fun BarSurface(cover: String?, modifier: Modifier = Modifier, content: @
         shadowElevation = Space.s,
         modifier = Modifier.fillMaxWidth().padding(horizontal = Space.s, vertical = Space.xs),
     ) {
-        // Read in the draw phase: the fade redraws the bar, it does not recompose it.
+        // The wash's brush is made once per color (the fade recomposes the bar with each step).
         Box(
-            Modifier.drawWithContent {
-                drawRect(Brush.horizontalGradient(listOf(wash, base)))
-                drawContent()
-            }.then(modifier),
+            Modifier.drawWithCache {
+                val brush = Brush.horizontalGradient(listOf(wash, base))
+                onDrawWithContent {
+                    drawRect(brush)
+                    drawContent()
+                }
+            }.glass(shape).then(modifier),
         ) { content() }
     }
 }

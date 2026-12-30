@@ -113,6 +113,7 @@ struct EqualizerView: View {
             }
             .tint(Palette.accent)
             .frame(width: 150)
+            .environment(\.layoutDirection, .leftToRight) // up is louder in every language
             .rotationEffect(.degrees(-90))
             .frame(width: 24, height: 150)
             .accessibilityLabel(bandLabel(index))
@@ -178,12 +179,10 @@ struct EqualizerView: View {
         return presets.contains("custom") ? presets : presets + ["custom"]
     }
 
-    /// "bass-boost" → "Bass boost".
+    /// A preset's name in the app's language: the engine's (engine.Text "eq.<id>"), its id when it has none.
     private func presetLabel(_ name: String) -> String {
-        let titled = name.split(separator: "-")
-            .map { $0.prefix(1).uppercased() + $0.dropFirst() }
-            .joined(separator: " ")
-        return String(localized: String.LocalizationValue(titled))
+        let t = Engine.text("eq." + name)
+        return t.isEmpty ? name : t
     }
 
     /// Band center in compact form: 31, 63, … 1K, 2K, … 16K.

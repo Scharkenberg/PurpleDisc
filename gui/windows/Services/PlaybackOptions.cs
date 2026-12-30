@@ -20,6 +20,17 @@ internal static class PlaybackOptions
     public static bool SingleDevice { get; private set; } = true;
     // What follows a track played from search results: "results", "none" or "radio" (DZAfterSearch).
     public static string AfterSearch { get; private set; } = "results";
+    // The last track's mix after the end of a queue (DZAutoplay).
+    public static bool Autoplay { get; private set; } = true;
+    // The private session as the engine last reported it (the poll's slow read): a shortcut, the
+    // web remote and sign-out show here as a switch does.
+    public static bool Private { get; private set; }
+    // How many newest liked tracks are kept offline (0 off), and WASAPI exclusive mode.
+    public static int SmartDownloads { get; private set; }
+    public static bool Exclusive { get; private set; }
+    // The counts Smart downloads offers, in order: the engine's (DZChoicesJSON).
+    public static int[] SmartCounts => s_smartCounts ??= Array.ConvertAll(DeezerCore.Choices("smart"), v => (int)v);
+    private static int[]? s_smartCounts;
 
     // The longest preset not over the engine's length (the terminal UI sets any length).
     public static int CrossfadeIndex => Math.Max(0, Array.FindLastIndex(Timing.CrossfadePresetsMs, ms => ms <= CrossfadeMs));
@@ -48,11 +59,12 @@ internal static class PlaybackOptions
                 DeezerCore.DZSetGapless(old.Item4 ? 1 : 0);
             }
             return ((DeezerCore.DZQuality(), DeezerCore.DZCrossfadeMS(), DeezerCore.DZReplayGain() == 1, DeezerCore.DZGapless() == 1),
-                File.Exists(file), DeezerCore.DZSingleDevice() == 1, DeezerCore.AfterSearch());
+                File.Exists(file), DeezerCore.DZSingleDevice() == 1,
+                (DeezerCore.AfterSearch(), DeezerCore.DZSmartDownloads(), DeezerCore.DZExclusive() != 0, DeezerCore.DZAutoplay() != 0));
         });
         (Quality, CrossfadeMs, ReplayGain, Gapless) = now;
         SingleDevice = single;
-        AfterSearch = after;
+        (AfterSearch, SmartDownloads, Exclusive, Autoplay) = after;
         if (held && saved && now == old)
         {
             (s.Quality, s.CrossfadeMs, s.ReplayGain, s.Gapless) = (null, null, null, null);
@@ -110,11 +122,53 @@ internal static class PlaybackOptions
         Changed?.Invoke();
     }
 
+    // The engine takes the switch; the poll, woken, brings its value back here.
+    public static void SetPrivate(bool on)
+    {
+        Engine.Post(() =>
+        {
+            DeezerCore.DZSetPrivate(on ? 1 : 0);
+            App.Player.PollSlowNow();
+        });
+    }
+
+    internal static void FollowPrivate(bool on)
+    {
+        if (on == Private) return;
+        Private = on;
+        Changed?.Invoke();
+    }
+
+    public static void SetSmartDownloads(int count)
+    {
+        if (count == SmartDownloads) return;
+        SmartDownloads = count;
+        Engine.Post(() => DeezerCore.DZSetSmartDownloads(count));
+        Changed?.Invoke();
+    }
+
+    // Done once the device opened again (exclusive or, refused, shared).
+    public static Task SetExclusive(bool on)
+    {
+        if (on == Exclusive) return Task.CompletedTask;
+        Exclusive = on;
+        Changed?.Invoke();
+        return Task.Run(() => DeezerCore.DZSetExclusive(on ? 1 : 0));
+    }
+
     public static void SetAfterSearch(string mode)
     {
         if (mode == AfterSearch) return;
         AfterSearch = mode;
         Engine.Post(() => DeezerCore.DZSetAfterSearch(mode));
+        Changed?.Invoke();
+    }
+
+    public static void SetAutoplay(bool on)
+    {
+        if (on == Autoplay) return;
+        Autoplay = on;
+        Engine.Post(() => DeezerCore.DZSetAutoplay(on ? 1 : 0));
         Changed?.Invoke();
     }
 }

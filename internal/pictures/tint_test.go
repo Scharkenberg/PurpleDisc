@@ -76,3 +76,24 @@ func TestParseRGB(t *testing.T) {
 		}
 	}
 }
+
+// ycbcrCover is a 500 px JPEG-shaped picture (YCbCr 4:2:0, as image.Decode gives a cover).
+func ycbcrCover() image.Image {
+	img := image.NewYCbCr(image.Rect(0, 0, 500, 500), image.YCbCrSubsampleRatio420)
+	for i := range img.Y {
+		img.Y[i] = uint8(i * 7)
+	}
+	for i := range img.Cb {
+		img.Cb[i], img.Cr[i] = uint8(i*3), uint8(i*5)
+	}
+	return img
+}
+
+// A 500 px cover's tint: no allocation per pixel.
+func BenchmarkTintOf(b *testing.B) {
+	img := ycbcrCover()
+	b.ReportAllocs()
+	for b.Loop() {
+		TintOf(img)
+	}
+}

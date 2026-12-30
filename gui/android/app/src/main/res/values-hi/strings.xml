@@ -24,7 +24,6 @@
     <string name="cd_like">पसंद करें</string>
     <string name="cd_play_pause">चलाएँ/पॉज़ करें</string>
     <string name="cd_shuffle">शफ़ल</string>
-    <string name="cd_repeat">दोहराएँ</string>
     <string name="cd_volume">वॉल्यूम</string>
     <string name="cd_connected">कनेक्ट किया गया</string>
     <string name="cd_now_playing">अभी चल रहा है</string>
@@ -33,12 +32,11 @@
     <string name="cd_qr_code">QR कोड</string>
     <string name="cd_remote_qr">रिमोट QR</string>
 
-
     <string name="login_error_empty_arl">ARL खाली है</string>
     <string name="login_error_failed">लॉगिन विफल — अपना ARL और कनेक्शन जाँचें।</string>
     <string name="login_error_account">खाता लोड नहीं हो सका।</string>
-    <string name="login_error_secure_storage">आपका लॉगिन सुरक्षित रूप से सेव नहीं किया जा सका। डिवाइस की सुरक्षा सेटिंग जाँचें और फिर कोशिश करें।</string>
-    <string name="login_error_secure_clear">सेव किया गया लॉगिन हटाया नहीं जा सका। रीस्टार्ट के बाद अपने-आप लॉगिन होने से रोकने के लिए Android सेटिंग में Purple Disc का स्टोरेज साफ़ करें।</string>
+    <string name="login_error_secure_storage">लॉगिन सुरक्षित रूप से सहेजा नहीं जा सका। डिवाइस की सुरक्षा सेटिंग जाँचें।</string>
+    <string name="login_error_secure_clear">सहेजा गया लॉगिन हटाया नहीं जा सका। Android सेटिंग्स में ऐप का स्टोरेज साफ़ करें।</string>
 
     <!-- No internet (retry reuses action_retry) -->
     <string name="no_internet_title">इंटरनेट कनेक्शन नहीं है</string>
@@ -68,7 +66,6 @@
     <string name="quality_desc_flac">FLAC · लॉसलेस</string>
     <string name="quality_desc_high">MP3 · 320 kbps</string>
     <string name="quality_desc_normal">MP3 · 128 kbps</string>
-    <string name="setting_replaygain_sub">सभी ट्रैक में लाउडनेस को एक समान करें</string>
     <string name="setting_gapless_title">गैपलेस प्लेबैक</string>
     <string name="setting_gapless_sub">ट्रैक के बीच कोई खामोशी नहीं</string>
     <string name="setting_after_search_title">खोज से चुने गाने के बाद</string>
@@ -115,8 +112,6 @@
 
     <string name="queue_empty">क्यू खाली है।</string>
 
-    <string name="lyrics_none">कोई बोल उपलब्ध नहीं।</string>
-
     <string name="charts_unavailable">चार्ट उपलब्ध नहीं।</string>
 
     <string name="episodes_none">कोई एपिसोड नहीं।</string>
@@ -133,7 +128,6 @@
 
     <string name="podcasts_no_results">कोई शो नहीं मिला।</string>
 
-
     <string name="search_hint">ट्रैक, एल्बम, कलाकार, प्लेलिस्ट</string>
     <string name="search_empty_prompt">Deezer की कैटलॉग खोजें।</string>
     <string name="search_no_results">कोई परिणाम नहीं।</string>
@@ -146,7 +140,7 @@
     <string name="tracklist_empty">यहाँ अभी कुछ नहीं है।</string>
 
     <string name="section_related_artists">मिलते-जुलते कलाकार</string>
-    <string name="artist_load_error">Couldn\'t load this artist — check your connection.</string>
+    <string name="artist_load_error">यह कलाकार लोड नहीं हो सका — अपना कनेक्शन जाँचें।</string>
 
     <string name="update_release_notes">रिलीज़ नोट्स</string>
 
@@ -168,7 +162,7 @@
     <string name="tv_login_paste_instead">इसके बजाय ARL पेस्ट करें</string>
     <string name="tv_login_signing_in">साइन इन हो रहा है…</string>
     <string name="tv_login_use_web">वेब साइन-इन उपयोग करें</string>
-    <string name="tv_login_manual_help">वेब साइन-इन ARL को अपने आप पढ़ लेता है — इसे यहाँ केवल तभी पेस्ट करें जब आपके पास पहले से टोकन हो।</string>
+    <string name="tv_login_manual_help">वेब साइन-इन आपका ARL खुद ढूँढ लेता है। यहाँ तभी चिपकाएँ जब आपके पास हो।</string>
 
     <string name="tv_section_audio">ऑडियो</string>
     <string name="tv_quality">गुणवत्ता</string>
@@ -249,29 +243,27 @@
     <string name="preview_chip">झलक</string>
     <string name="account_free_hint">मुफ़्त खाता · मानक गुणवत्ता (128 kbps)</string>
     <string name="setting_disable_ads_title">मेरे प्ले रिपोर्ट न करें</string>
-    <string name="setting_disable_ads_disclaimer">Purple Disc कोई विज्ञापन नहीं चलाता। यह Deezer के अपने प्लेयर की तरह आपके प्ले Deezer को रिपोर्ट करता है, जिससे कलाकारों को श्रेय मिलता है। इसे चालू करने पर यह रुक जाता है: कलाकारों को उन प्ले का श्रेय नहीं मिलता, और यह Deezer की उपयोग शर्तों का उल्लंघन है। अपने जोखिम पर।</string>
-
-    <!-- v2.2 features (English placeholders) -->
-    <string name="action_start_radio">Start radio</string>
-    <string name="action_download_album">Download album</string>
-    <string name="action_download_playlist">Download playlist</string>
-    <string name="cd_more">More options</string>
-    <string name="cd_decrease">Decrease</string>
-    <string name="cd_increase">Increase</string>
-    <string name="download_batch_saved">Downloaded %1$d tracks</string>
-    <string name="download_batch_partial">Downloaded %1$d tracks, %2$d failed</string>
-    <string name="history_title">Recently played</string>
-    <string name="history_empty">No listening history yet.</string>
-    <string name="history_stats_section">Last 30 days</string>
+    <string name="action_start_radio">रेडियो शुरू करें</string>
+    <string name="action_download_album">एल्बम डाउनलोड करें</string>
+    <string name="action_download_playlist">प्लेलिस्ट डाउनलोड करें</string>
+    <string name="cd_more">और विकल्प</string>
+    <string name="cd_decrease">घटाएँ</string>
+    <string name="cd_increase">बढ़ाएँ</string>
+    <plurals name="download_batch_saved">
+        <item quantity="one">%1$d ट्रैक डाउनलोड हुआ</item>
+        <item quantity="other">%1$d ट्रैक डाउनलोड हुए</item>
+    </plurals>
+    <string name="download_batch_partial">डाउनलोड हुए: %1$d, विफल: %2$d</string>
+    <string name="history_title">हाल ही में चलाए गए</string>
+    <string name="history_empty">अभी तक सुनने का कोई इतिहास नहीं।</string>
     <string name="history_top_artists">सबसे ज़्यादा सुने गए कलाकार</string>
-    <string name="history_total">%1$s listened</string>
-    <string name="dur_hm">%1$dh %2$dm</string>
-    <string name="dur_m">%1$dm</string>
-    <string name="settings_stream_cache">Stream cache</string>
+    <string name="dur_hm">%1$d घं %2$d मि</string>
+    <string name="dur_m">%1$d मि</string>
+    <string name="settings_stream_cache">स्ट्रीम कैश</string>
     <string name="stream_cache_mb">%1$d MB</string>
     <plurals name="n_plays">
-        <item quantity="one">%1$d play</item>
-        <item quantity="other">%1$d plays</item>
+        <item quantity="one">%1$d बार चलाया गया</item>
+        <item quantity="other">%1$d बार चलाया गया</item>
     </plurals>
     <!-- कतार संपादक + ऑफ़लाइन डाउनलोड -->
     <string name="action_play_next">अगला चलाएँ</string>
@@ -337,10 +329,7 @@
     <string name="cache_used">%1$s उपयोग में</string>
     <string name="cache_used_offline">%1$s उपयोग में, %2$s ऑफ़लाइन</string>
     <string name="settings_single_device">एक समय में एक प्लेयर</string>
-    <string name="single_device_on">आपके खाते का कोई अन्य प्लेयर शुरू होने पर रुकता है; यहाँ चलाने से अन्य प्लेयर रुकते हैं</string>
-    <string name="single_device_off">आपके खाते के अन्य प्लेयरों के साथ-साथ चलता है</string>
     <string name="offline_mode">ऑफ़लाइन मोड</string>
-    <string name="offline_mode_hint">बिना नेटवर्क के, केवल इस डिवाइस पर रखा संगीत चलाएँ।</string>
     <string name="offline_empty">जिन एल्बम, प्लेलिस्ट और ट्रैक को आप ऑफ़लाइन उपलब्ध करेंगे, वे यहाँ दिखेंगे।</string>
     <string name="offline_progress">%2$s में से %1$s</string>
     <string name="cd_speed">चलाने की गति</string>
@@ -358,7 +347,26 @@
     <string name="list_no_match">आपकी खोज से कुछ मेल नहीं खाता।</string>
     <string name="menu_go_to_album">एल्बम पर जाएं</string>
     <string name="charts_all_genres">सभी शैलियां</string>
-    <string name="widget_description">चल रहा ट्रैक, पिछला, चलाएँ/रोकें और अगला के साथ</string>
+    <string name="widget_description">जो चल रहा है, उसके नियंत्रणों के साथ, किसी भी आकार में</string>
+    <string name="widget_sign_in">साइन इन करें</string>
+    <string name="widget_settings_title">विजेट</string>
+    <string name="widget_text_size">टेक्स्ट का आकार</string>
+    <string name="widget_text_small">छोटा</string>
+    <string name="widget_text_default">डिफ़ॉल्ट</string>
+    <string name="widget_text_large">बड़ा</string>
+    <string name="widget_text_largest">सबसे बड़ा</string>
+    <string name="widget_show">दिखाएँ</string>
+    <string name="widget_show_cover">कवर</string>
+    <string name="widget_show_artist">कलाकार</string>
+    <string name="widget_show_wash">कवर का रंग</string>
+    <string name="widget_show_heart">पसंद</string>
+    <string name="widget_show_steps">पिछला और अगला</string>
+    <string name="widget_show_shuffle">शफ़ल</string>
+    <string name="widget_show_repeat">दोहराएँ</string>
+    <string name="widget_show_ban">सुझाव न दें</string>
+    <string name="widget_show_radio">गाने का रेडियो</string>
+    <string name="widget_show_hint">चलाएँ/रोकें और शीर्षक हमेशा रहते हैं; बाकी उस जगह सिमट जाते हैं जो आप छिपाते हैं। बदलाव होम स्क्रीन पर तुरंत दिखते हैं।</string>
+    <string name="widget_reset">रीसेट करें</string>
     <string name="cd_output_switcher">ऑडियो आउटपुट</string>
     <string name="no_playable_tracks">चलाने लायक कोई ट्रैक नहीं।</string>
     <string name="radio_title">लाइव रेडियो</string>
@@ -372,4 +380,152 @@
     <string name="radio_remove_fav">पसंदीदा से हटाएँ</string>
     <string name="radio_play">स्टेशन चलाएँ</string>
     <string name="format_setting">गुणवत्ता सेटिंग: %1$s</string>
+    <string name="private_title">निजी सत्र</string>
+    <string name="private_mark">निजी सत्र: कुछ भी दर्ज नहीं होता</string>
+    <string name="stats_title">आँकड़े</string>
+    <string name="stats_period_4w">पिछले 4 सप्ताह</string>
+    <string name="stats_period_6m">पिछले 6 महीने</string>
+    <string name="stats_period_year">इस वर्ष</string>
+    <string name="stats_period_all">अब तक</string>
+    <string name="stats_time">सुनने का समय</string>
+    <string name="stats_top_albums">शीर्ष एल्बम</string>
+    <string name="stats_by_weekday">सप्ताह के दिन के अनुसार</string>
+    <string name="stats_by_hour">दिन के घंटे के अनुसार</string>
+    <string name="sort_length">अवधि</string>
+    <string name="smart_title">मेरे सबसे नए पसंदीदा ट्रैक ऑफ़लाइन रखें</string>
+    <string name="smart_wifi_only">केवल Wi-Fi पर</string>
+    <string name="smart_wifi_only_sub">उन्हें केवल अनमीटर्ड नेटवर्क पर लाएँ</string>
+    <string name="smart_collection">पसंदीदा ट्रैक (स्मार्ट)</string>
+    <string name="settings_group_listening">सुनना</string>
+    <string name="scrobble_title">स्क्रॉबलिंग</string>
+    <string name="scrobble_token_field">यूज़र टोकन</string>
+    <string name="scrobble_connect">कनेक्ट करें</string>
+    <string name="scrobble_disconnect">डिस्कनेक्ट करें</string>
+    <string name="scrobble_connected_as">%1$s के रूप में कनेक्टेड</string>
+    <string name="recap_title">My Deezer Year</string>
+    <string name="recap_banner">जानना चाहते हैं कि आपके रीकैप में कौन-से पसंदीदा शामिल हुए?</string>
+    <string name="recap_entry_title">My Deezer Year %1$s</string>
+    <string name="recap_entry_text">अपनी खास झलकियाँ देखें</string>
+    <string name="clear_queue_title">कतार साफ़ करें?</string>
+    <string name="clear_queue_body">इससे आपकी कतार से सभी आने वाले ट्रैक हट जाएँगे।</string>
+    <string name="scrobble_bad_token">यह उपयोगकर्ता टोकन स्वीकार नहीं हुआ।</string>
+    <string name="stats_empty">कुछ चलाएँ और आपके आँकड़े यहाँ दिखेंगे।</string>
+    <string name="smart_progress">%2$d में से %1$d</string>
+    <string name="list_no_match_format">\"%1$s\" से कुछ मेल नहीं खाता।</string>
+    <string name="clear_queue_confirm">साफ़ करें</string>
+    <string name="scrobble_open_deezer">Deezer सेटिंग्स खोलें</string>
+    <string name="recap_unavailable">अभी उपलब्ध नहीं है।</string>
+    <string name="month_title">My Deezer Month</string>
+    <string name="month_unlocked">%1$s का रीकैप अनलॉक हो गया!</string>
+    <string name="month_banner">अपना पूरा रीकैप देखें</string>
+    <string name="inbox_title">सूचनाएँ</string>
+    <string name="inbox_empty">अभी आपके पास कोई सूचना नहीं है।</string>
+    <string name="inbox_new">नई सूचनाएँ: %1$d</string>
+    <string name="quiz_title">म्यूज़िक क्विज़</string>
+    <string name="quiz_text">अपना संगीत ज्ञान परखें!</string>
+    <string name="quiz_playlist">म्यूज़िक क्विज़ शुरू करें</string>
+    <string name="ai_playlist_title">AI से प्लेलिस्ट</string>
+    <string name="ai_playlist_text">शब्दों से प्लेलिस्ट बनाएँ</string>
+    <string name="web_none">अभी उपलब्ध नहीं है।</string>
+    <string name="new_releases">नई रिलीज़</string>
+    <string name="album_versions">अन्य संस्करण</string>
+    <string name="artist_bio">जीवनी</string>
+    <string name="artist_concerts">कॉन्सर्ट</string>
+    <string name="ai_filter">खोज परिणामों से AI-निर्मित संगीत छिपाएँ</string>
+    <string name="ai_filter_text">AI-निर्मित संगीत Flow, मिक्स और Deezer प्लेलिस्ट में शामिल नहीं होता।</string>
+    <string name="report_title">समस्या की रिपोर्ट करें</string>
+    <string name="report_sent">आपकी प्रतिक्रिया के लिए धन्यवाद!</string>
+    <string name="flow_tune">यह Flow ट्यून करें</string>
+    <string name="flow_tune_text">Flow %1$s के लिए शैलियाँ चुनें</string>
+    <string name="action_reset">रीसेट करें</string>
+    <string name="together_title">Music Together</string>
+    <string name="together_create">ग्रुप बनाएँ</string>
+    <string name="together_join">ग्रुप में शामिल हों</string>
+    <string name="together_join_hint">किसी ग्रुप का लिंक</string>
+    <string name="together_invite">दोस्तों को आमंत्रित करें</string>
+    <string name="together_leave">ग्रुप छोड़ें</string>
+    <string name="together_mix">ग्रुप मिक्स</string>
+    <string name="together_playlist">ग्रुप प्लेलिस्ट</string>
+    <string name="together_refresh">नया मिक्स</string>
+    <string name="together_waiting">किसी दोस्त के जुड़ते ही ग्रुप मिक्स आ जाएगा।</string>
+    <string name="together_empty">अपना पहला ग्रुप बनाएँ</string>
+    <string name="recaps_title">मेरे Deezer रीकैप</string>
+    <string name="library_your_music">आपका संगीत</string>
+    <string name="library_more">डिस्कवर</string>
+    <string name="liked_on">%1$s को पसंद किया</string>
+    <string name="switch_account">खाता बदलें</string>
+    <string name="switch_account_line">किसी दूसरे खाते के ARL से साइन इन करें</string>
+    <string name="switch_account_action">बदलें</string>
+    <string name="switch_account_refused">Deezer ने यह ARL अस्वीकार कर दिया। आप पहले की तरह साइन इन हैं।</string>
+    <string name="profile_who">कौन सुन रहा है?</string>
+    <string name="profile_current">अभी सुन रहे हैं</string>
+    <string name="profile_failed">इस प्रोफ़ाइल पर नहीं जा सके। आप पिछली प्रोफ़ाइल पर ही हैं।</string>
+    <string name="cd_repeat_off">दोहराएँ: बंद</string>
+    <string name="cd_repeat_all">दोहराएँ: सभी</string>
+    <string name="cd_repeat_one">दोहराएँ: एक</string>
+    <string name="cd_flow_playing">चल रहा है, रोकने के लिए टैप करें</string>
+    <string name="cd_flow_play">नहीं चल रहा</string>
+    <string name="phone_remote_failed">फ़ोन रिमोट शुरू नहीं हो सका। हो सकता है यह पता कोई दूसरा ऐप इस्तेमाल कर रहा हो।</string>
+    <string name="control_api_title">कंट्रोल API</string>
+    <string name="control_api_sub">इस डिवाइस के दूसरे ऐप्स को प्लेबैक नियंत्रित करने देता है</string>
+    <string name="cache_age_title">न चलाए गए ट्रैक इसके बाद हटाएँ</string>
+    <string name="cache_age_any">कभी नहीं</string>
+    <string name="download_folder_phone">यह फ़ोन</string>
+    <string name="download_folder_card">मेमोरी कार्ड</string>
+    <plurals name="n_days">
+        <item quantity="one">%1$d दिन</item>
+        <item quantity="other">%1$d दिन</item>
+    </plurals>
+    <string name="login_other_sites">Google या Apple से जारी रखना ब्राउज़र खोलता है और यहाँ साइन इन नहीं कर सकता: इसके बजाय अपना ARL चिपकाएँ।</string>
+    <string name="track_details">ट्रैक विवरण</string>
+    <string name="td_artists">कलाकार</string>
+    <string name="td_album">एल्बम</string>
+    <string name="td_released">रिलीज़</string>
+    <string name="td_number">ट्रैक</string>
+    <string name="td_length">अवधि</string>
+    <string name="td_copyright">कॉपीराइट</string>
+    <string name="credit_author">लेखक</string>
+    <string name="credit_composer">संगीतकार</string>
+    <string name="credit_other">अन्य योगदानकर्ता</string>
+    <string name="td_credits">क्रेडिट</string>
+    <string name="playlist_reorder">क्रम बदलें</string>
+    <string name="move_up">%1$s को ऊपर ले जाएँ</string>
+    <string name="move_down">%1$s को नीचे ले जाएँ</string>
+    <string name="settings_language">भाषा</string>
+    <string name="search_query_remove">खोज इतिहास से हटाएँ</string>
+    <string name="setting_autoplay_title">ऑटोप्ले</string>
+    <string name="setting_autoplay_sub">आपका संगीत खत्म होने पर मिलते-जुलते ट्रैक चलते रहते हैं</string>
+    <string name="playlist_import">प्लेलिस्ट इंपोर्ट करें</string>
+    <string name="playlist_importing">इंपोर्ट हो रहा है…</string>
+    <string name="playlist_import_missing">Deezer पर नहीं मिले:</string>
+    <string name="playlist_import_failed">इस फ़ाइल में से Deezer पर कुछ नहीं मिला।</string>
+    <string name="playlist_cleanup">साफ़ करें</string>
+    <string name="playlist_cleanup_nothing">साफ़ करने के लिए कुछ नहीं है।</string>
+    <string name="storage_line">%1$s इस्तेमाल · इस डिवाइस पर %2$s खाली</string>
+    <string name="storage_low">इस डिवाइस पर 1 GB से कम जगह खाली है</string>
+    <string name="history_export">इतिहास एक्सपोर्ट करें</string>
+    <string name="share_card">तस्वीर के रूप में साझा करें</string>
+    <string name="voice_search">आवाज़ से खोजें</string>
+    <string name="alarm_title">अलार्म</string>
+    <string name="alarm_sub">अपने संगीत के साथ जागें</string>
+    <string name="alarm_every_day">हर दिन</string>
+    <string name="alarm_wake_to">इसके साथ जगाएँ</string>
+    <string name="alarm_turn_off">बंद करें</string>
+    <string name="alarm_set">अलार्म लगाएँ</string>
+    <plurals name="playlist_imported">
+        <item quantity="one">%1$d ट्रैक इंपोर्ट हुआ</item>
+        <item quantity="other">%1$d ट्रैक इंपोर्ट हुए</item>
+    </plurals>
+    <plurals name="playlist_cleanup_duplicates">
+        <item quantity="one">%1$d डुप्लिकेट</item>
+        <item quantity="other">%1$d डुप्लिकेट</item>
+    </plurals>
+    <plurals name="playlist_cleanup_unavailable">
+        <item quantity="one">%1$d ट्रैक अब उपलब्ध नहीं</item>
+        <item quantity="other">%1$d ट्रैक अब उपलब्ध नहीं</item>
+    </plurals>
+    <plurals name="playlist_cleanup_removed">
+        <item quantity="one">%1$d ट्रैक हटाया गया</item>
+        <item quantity="other">%1$d ट्रैक हटाए गए</item>
+    </plurals>
 </resources>

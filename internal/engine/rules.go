@@ -2,6 +2,7 @@ package engine
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/deezer"
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/history"
@@ -11,8 +12,8 @@ import (
 // What an item can do, decided here for every host. A station (kind "live") plays and is a
 // favorite; it has no lyrics, file, playlist row, track heart, play order, position or radio of
 // its own. Every list the engine hands a host gives each row its kind ("track", "episode",
-// "live"); a host plays, hearts and shares a row through that kind (the Item calls), a queue or
-// history row through its place (the Row calls), the playing item through the Now calls, and
+// "live"); a host plays, hearts and shares a row through that kind (the Item calls), a queue
+// row through its place (the Row calls), the playing item through the Now calls, and
 // shows RefusalText for a refusal. The engine's own calls refuse the same.
 
 // Actions an item may be refused.
@@ -32,6 +33,13 @@ const (
 // ReasonLive is the reason every action a station cannot take is refused.
 const ReasonLive = "live"
 
+// ReasonOffer is lyrics refused because the account's offer has none (deezer.ErrOffer).
+const ReasonOffer = "offer"
+
+// ReasonEpisode is the reason a podcast episode refuses what only a song can take: a like, a
+// playlist, a download, offline, radio (each would send the episode's id to a track call).
+const ReasonEpisode = "episode"
+
 // errLive is an engine call refused for a station.
 var errLive = errors.New("not for a radio station")
 
@@ -46,7 +54,14 @@ func Refusal(kind, action string) string {
 	if kind == "live" && liveRefuses[action] {
 		return ReasonLive
 	}
+	if kind == "episode" && episodeRefuses[action] {
+		return ReasonEpisode
+	}
 	return ""
+}
+
+var episodeRefuses = map[string]bool{
+	ActLike: true, ActPlaylist: true, ActDownload: true, ActOffline: true, ActRadio: true,
 }
 
 // Capabilities is what an item of kind can do of the actions above, in their order.
@@ -106,20 +121,102 @@ func refusedStation(id string) bool {
 // RefusalText is reason in the language of locale ("fr", "zh-Hans"; "" the engine's current
 // language, English by default): the one sentence every host shows when it refuses an action.
 func RefusalText(reason, locale string) string {
-	const live = "Not for a radio station"
+	text := map[string]string{ReasonLive: "Not for a radio station", ReasonEpisode: "Not for a podcast episode",
+		ReasonOffer: "Lyrics are part of Deezer Premium."}[reason]
 	switch {
-	case reason != ReasonLive:
+	case text == "":
 		return ""
 	case locale == "":
-		return i18n.T(live)
+		return i18n.T(text)
 	}
-	return i18n.TIn(locale, live)
+	return i18n.TIn(locale, text)
+}
+
+// texts are the sentences hosts take from the engine by key (Text), so each says them alike in
+// every language without a catalog of its own.
+var texts = map[string]string{
+	"lyricsNone":       "No lyrics for this track",
+	"errornone":        "Not available right now",
+	"recapOpenWeb":     "Open on deezer.com",
+	"recapPause":       "Pause",
+	"recapPlay":        "Play",
+	"recapMute":        "Mute",
+	"recapUnmute":      "Unmute",
+	"recapShare":       "Share",
+	"recapCopyLink":    "Copy link",
+	"recapNext":        "Next",
+	"recapPrevious":    "Previous",
+	"recapClose":       "Close",
+	"recapLinkCopied":  "Link copied",
+	"recapShowAll":     "Show all",
+	"recapChannel":     "The year on Deezer",
+	"recapsTitle":      "My Deezer recaps",
+	"recapYear":        "My Deezer Year",
+	"recapYearLine":    "Dive into your highlight reel",
+	"recapChannelLine": "The playlists, albums and podcasts that marked the year",
+	"errornetwork":     "No internet connection",
+	"erroroffline":     "Offline mode is on.",
+	"errorserver":      "Deezer did not answer. Try again.",
+	"errorsignin":      "Sign in to Deezer first.",
+	"errornoaudio":     "No audio output device was found.",
+	"lyricsOffer":      "Lyrics are part of Deezer Premium.",
+	"lyricsOfferHint":  "Or turn on Other lyrics source in Settings.",
+	"lyricsSource":     "Lyrics from LRCLIB",
+	"lyricsOther":      "Other lyrics source",
+	"lyricsOtherLine":  "Used when Deezer has none. Sends track details to lrclib.net.",
+	// Settings, one short line each, for every host.
+	"noFavorite":        "This playlist can't be added to favorites.",
+	"setReportOff":      "Don't report my plays",
+	"setReportOffLine":  "Artists aren't paid for these plays. Breaks Deezer's terms.",
+	"setPrivateLine":    "No history, no reported plays, no scrobbles.",
+	"setSmartLine":      "New likes stay offline; the oldest make room.",
+	"setSingleLine":     "Only one player on your account plays at a time.",
+	"setLastfmLine":     "Connect Last.fm in your Deezer account settings.",
+	"setOfflineLine":    "Play only what's on this device.",
+	"setReplayGainLine": "Turns tracks louder than the target down to it; never makes a quiet one louder.",
+	"setAutoplay":       "Autoplay",
+	"setAutoplayLine":   "When your music ends, similar songs keep playing",
+	// Pairing with a Connect device that requires it, and the switch that makes this one do so.
+	"pairAsk":        "The other device requires pairing. Choose “Pair a device” in its settings and type the 6-digit code it shows.",
+	"pairWrong":      "Wrong or expired code",
+	"pair":           "Pair",
+	"setPairing":     "Require pairing",
+	"setPairingLine": "Other devices need a code before they can control this one. While this is off, anyone on your network who knows your Deezer user ID can.",
+	// The code this device shows for another one (PairingHost).
+	"pairDevice": "Pair a device",
+	"pairHost":   "Type this code on the other device. It pairs one device and is good for 5 minutes.",
+	"pairOff":    "Other devices can't reach this one. Turn on Connect, the web remote or the control API for your network first.",
+	"pairNoCode": "Couldn't make a code. Try again.",
+	"pairList":   "Paired now:",
+	"pairForget": "Forget paired devices",
+	// The list tools' commands, for the hosts that take their words from the engine.
+	"importPlaylist": "Import playlist",
+	"cleanUp":        "Clean up",
+	"exportHistory":  "Export history",
+	"saved":          "Saved",
+	"updateFailed":   "Couldn't check for updates",
+}
+
+// Text is the engine's sentence for key in the language of locale ("" the engine's current
+// language), "" for an unknown key. "eq.<preset>" is an equalizer preset's name.
+func Text(key, locale string) string {
+	text := texts[key]
+	if name, ok := strings.CutPrefix(key, "eq."); ok {
+		text = eqPresetLabels[name]
+		if name == "custom" {
+			text = "Custom"
+		}
+	}
+	switch {
+	case text == "":
+		return ""
+	case locale == "":
+		return i18n.T(text)
+	}
+	return i18n.TIn(locale, text)
 }
 
 // ---- the playing item ----
-
-// NowCapabilities is what the playing item can do (Capabilities of its kind).
-func NowCapabilities() []string { return Capabilities(playingKind()) }
 
 // NowRefusal is the playing item's reason to refuse action, "" when it allows it.
 func NowRefusal(action string) string { return Refusal(playingKind(), action) }
@@ -130,8 +227,11 @@ func NowRefusal(action string) string { return Refusal(playingKind(), action) }
 func KindOf(t deezer.Track) string { return rowKind(t) }
 
 func rowKind(t deezer.Track) string {
-	if t.Live {
+	switch {
+	case t.Live:
 		return "live"
+	case t.Episode:
+		return "episode"
 	}
 	return "track"
 }
@@ -150,21 +250,6 @@ func favoritesKind(kind string) string {
 // ItemKey is an item's key in the favorites set (FavoriteKeys): "track:<id>" for a track's
 // like, "livestream:<id>" for a station, "<kind>:<id>" for the rest.
 func ItemKey(kind, id string) string { return favoritesKind(kind) + ":" + id }
-
-// ItemFavorite is the heart of an item: a track's like, a station's, album's, artist's,
-// playlist's or podcast's favorite. 1 yes, 0 no, -1 unknown.
-func ItemFavorite(kind, id string) int {
-	switch favoritesKind(kind) {
-	case "track":
-		return favorite("track:" + id)
-	case "livestream":
-		if stationFavorite(id) {
-			return 1
-		}
-		return 0
-	}
-	return IsFavorite(kind, id)
-}
 
 // SetItemFavorite likes a track or makes anything else a favorite (on), or undoes it.
 func SetItemFavorite(kind, id string, on bool) error {
@@ -188,15 +273,14 @@ func PlayItem(kind, id string, durationMS int64) PlayResult {
 	return Play(id, durationMS)
 }
 
-// ---- a queue or history row, by its place ----
+// ---- a queue row, by its place ----
 
-// Lists a Row call names.
+// ListQueue is the list a Row call names; ListHistory names the history's rows for a filter
+// (FilterRows), which play by their kind.
 const (
 	ListQueue   = "queue"
 	ListHistory = "history"
 )
-
-var errNoRow = errors.New("no such row: the list changed")
 
 // row is list's row at index as kind and id; id is the row the host shows there, and a row
 // that is another by now (the list changed) is no row.
@@ -214,21 +298,6 @@ func row(list string, index int, id string) (kind, rowID string, durationMS int6
 			return "", "", 0, false
 		}
 		return rowKind(t), t.ID, t.DurationMS, true
-	case ListHistory:
-		st := historyStore()
-		if st == nil || index < 0 {
-			return "", "", 0, false
-		}
-		es, err := st.Recent(index + 1)
-		if err != nil || index >= len(es) || es[index].TrackID != id {
-			return "", "", 0, false
-		}
-		e := es[index]
-		kind := e.Kind
-		if kind == "" {
-			kind = history.KindTrack
-		}
-		return kind, e.TrackID, e.DurationMS, true
 	}
 	return "", "", 0, false
 }
@@ -242,50 +311,21 @@ func RowCapabilities(list string, index int, id string) []string {
 	return Capabilities(kind)
 }
 
-// RowPlay plays list's row at index as what it is: the queue's from its place in the queue,
-// the history's as an item of its kind.
+// RowPlay plays the queue's row at index from its place in the queue.
 func RowPlay(list string, index int, id string) PlayResult {
-	kind, rid, dur, ok := row(list, index, id)
-	switch {
-	case !ok:
+	if _, _, _, ok := row(list, index, id); !ok {
 		return PlayFailed
-	case list == ListQueue:
-		return startResult(engineQueueJump(index))
 	}
-	return PlayItem(kind, rid, dur)
-}
-
-// RowFavorite is the heart of list's row at index: 1 yes, 0 no, -1 unknown or no such row.
-func RowFavorite(list string, index int, id string) int {
-	kind, rid, _, ok := row(list, index, id)
-	if !ok {
-		return -1
-	}
-	return ItemFavorite(kind, rid)
-}
-
-// RowSetFavorite hearts list's row at index (on) or undoes it.
-func RowSetFavorite(list string, index int, id string, on bool) error {
-	kind, rid, _, ok := row(list, index, id)
-	if !ok {
-		return errNoRow
-	}
-	return SetItemFavorite(kind, rid, on)
-}
-
-// RowShareURL is the deezer.com link of list's row at index, "" for no such row.
-func RowShareURL(list string, index int, id string) string {
-	kind, rid, _, ok := row(list, index, id)
-	if !ok {
-		return ""
-	}
-	return ItemShareURL(kind, rid)
+	return startResult(engineQueueJump(index))
 }
 
 // HeartKey is the favorites key an item's heart likes: its own (ItemKey), and for the playing
 // station the song it plays now as a Deezer track ("track:<id>"); "" for a station whose song
 // is not known, or that is not playing. A station's own favorite is on its page or menu.
 func HeartKey(kind, id string) string {
+	if !CanFavorite(kind, id) {
+		return ""
+	}
 	if kind != "live" {
 		return ItemKey(kind, id)
 	}

@@ -26,7 +26,7 @@
 # (No $ErrorActionPreference change: this file is dot-sourced into the caller's shell.)
 
 function Get-GoMinor {
-    $v = (& go env GOVERSION) 2>$null              # e.g. "go1.27.4"
+    $v = (& go env GOVERSION) 2>$null              # e.g. "go1.27.5"
     if ($v -match '^go(\d+)\.(\d+)') { return [int]$Matches[1] * 100 + [int]$Matches[2] }
     return 0
 }

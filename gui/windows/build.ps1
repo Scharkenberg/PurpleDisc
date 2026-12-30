@@ -21,6 +21,11 @@ $here   = $PSScriptRoot
 $root   = (Resolve-Path (Join-Path $here '..\..')).Path   # repo root: module github.com/Scharkenberg/PurpleDisc/v4
 $libDir = Join-Path $here 'lib'
 New-Item -ItemType Directory -Force -Path $libDir | Out-Null
+# A release packs the engine with UPX: found before the builds, so a missing one fails at once.
+if ($Installer) {
+  $upx = if ($env:UPX_EXE) { $env:UPX_EXE } else { (Get-Command upx -ErrorAction SilentlyContinue).Source }
+  if (-not $upx -or -not (Test-Path $upx)) { throw 'UPX not found: put upx.exe on PATH or set UPX_EXE to its path.' }
+}
 
 Write-Host '==> [1/3] building Go c-shared DLL (lib\libdeezercore.dll), alongside step 2' -ForegroundColor Cyan
 # cgo is required (c-shared). go-env.ps1 picks the C toolchain and the static-
@@ -67,6 +72,16 @@ foreach ($name in 'App.xbf', 'PurpleDisc.pri', 'Fonts\InterVariable.ttf') {
   if (-not (Test-Path (Join-Path $outDir $name))) { throw "$name is missing from the publish folder." }
 }
 Copy-Item (Join-Path $libDir 'libdeezercore.dll') $outDir -Force
+# A release packs the engine in the publish folder (docs/UPX.md: --best --lzma, then upx -t);
+# lib\libdeezercore.dll, which check.ps1 and the harness load, stays as built. The app starts
+# loading it on a background thread first thing (Program.Main), so the unpacking is hidden.
+if ($Installer) {
+  $dll = Join-Path $outDir 'libdeezercore.dll'
+  & $upx -q --best --lzma $dll
+  if ($LASTEXITCODE -ne 0) { throw "upx failed ($LASTEXITCODE)" }
+  & $upx -q -t $dll
+  if ($LASTEXITCODE -ne 0) { throw "upx -t failed ($LASTEXITCODE)" }
+}
 
 # Only the published app stays: obj and the rest of bin go, each level beside the path to it.
 Remove-Item -Recurse -Force (Join-Path $here 'obj')
@@ -76,7 +91,6 @@ for ($path = $outDir; $path -ne $bin; $path = Split-Path $path) {
 
 Write-Host "==> done -> $(Join-Path $outDir 'PurpleDisc.exe')" -ForegroundColor Green
 if ($Installer) {
-  & (Join-Path $here 'sfx.ps1') -Publish $outDir -Tui (Join-Path $libDir 'purpledisc-tui.exe')
-  # The terminal app on its own, named as the release asset.
-  Copy-Item (Join-Path $libDir 'purpledisc-tui.exe') (Join-Path $root 'dist\purpledisc-windows-amd64.exe') -Force
+  # The terminal app also on its own, packed as in the installer and named as the release asset.
+  & (Join-Path $here 'sfx.ps1') -Publish $outDir -Tui (Join-Path $libDir 'purpledisc-tui.exe') -TuiOut (Join-Path $root 'dist\purpledisc-windows-amd64.exe')
 }

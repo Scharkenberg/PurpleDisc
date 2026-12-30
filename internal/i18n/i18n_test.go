@@ -52,9 +52,13 @@ func TestParseLocale(t *testing.T) {
 		"ru_RU":                "ru",
 		"ar_EG.UTF-8@modifier": "ar",
 		"hi_IN":                "hi",
+		"he_IL.UTF-8":          "he",
+		"iw_IL":                "he",
+		"sq_AL":                "sq",
+		"de_DE.UTF-8":          "de",
 		"C":                    "",
 		"POSIX":                "",
-		"de_DE":                "",
+		"it_IT":                "",
 		"":                     "",
 	}
 	for in, want := range cases {
@@ -74,10 +78,10 @@ func TestDetectLocale(t *testing.T) {
 		t.Fatalf("DetectLocale LANG=fr_FR.UTF-8 = %q, want fr", got)
 	}
 	// LANGUAGE precedence + colon list, first unsupported skipped.
-	t.Setenv("LANGUAGE", "de:zh_CN")
+	t.Setenv("LANGUAGE", "it:zh_CN")
 	t.Setenv("LANG", "fr_FR.UTF-8")
 	if got := DetectLocale(); got != "zh" {
-		t.Fatalf("DetectLocale LANGUAGE=de:zh_CN = %q, want zh", got)
+		t.Fatalf("DetectLocale LANGUAGE=it:zh_CN = %q, want zh", got)
 	}
 	// LC_ALL wins over LANG.
 	t.Setenv("LANGUAGE", "")
@@ -96,7 +100,7 @@ func TestDetectLocale(t *testing.T) {
 
 func TestSetLocaleUnknownFallsBackToEnglish(t *testing.T) {
 	resetLocale(t)
-	SetLocale("de_DE")
+	SetLocale("it_IT")
 	if Locale() != "en" {
 		t.Fatalf("unknown locale should fall back to en, got %q", Locale())
 	}
@@ -129,6 +133,19 @@ func TestPluralCategoryArabic(t *testing.T) {
 	for n, want := range cases {
 		if got := pluralCategory("ar", n); got != want {
 			t.Errorf("pluralCategory(ar, %d) = %q, want %q", n, got, want)
+		}
+	}
+}
+
+func TestPluralCategoryHebrewAndAlbanian(t *testing.T) {
+	for n, want := range map[int]string{0: "other", 1: "one", 2: "two", 3: "other", 20: "other", 102: "other"} {
+		if got := pluralCategory("he", n); got != want {
+			t.Errorf("pluralCategory(he, %d) = %q, want %q", n, got, want)
+		}
+	}
+	for n, want := range map[int]string{0: "other", 1: "one", 2: "other", 11: "other"} {
+		if got := pluralCategory("sq", n); got != want {
+			t.Errorf("pluralCategory(sq, %d) = %q, want %q", n, got, want)
 		}
 	}
 }
@@ -188,12 +205,12 @@ func TestTnFallbackWhenNoCatalogEntry(t *testing.T) {
 }
 
 func TestEveryCatalogNonEmptyAndComplete(t *testing.T) {
-	en := catalogs["en"]
+	en := catalogFor("en")
 	if en == nil || len(en.strings) == 0 {
 		t.Fatal("en catalog missing or empty")
 	}
 	for _, l := range supported {
-		cat := catalogs[l.Code]
+		cat := catalogFor(l.Code)
 		if cat == nil {
 			t.Fatalf("catalog for %q not embedded", l.Code)
 		}
@@ -238,12 +255,12 @@ func formatVerbs(s string) []string {
 }
 
 func TestPlaceholderParity(t *testing.T) {
-	en := catalogs["en"]
+	en := catalogFor("en")
 	for _, l := range supported {
 		if l.Code == "en" {
 			continue
 		}
-		cat := catalogs[l.Code]
+		cat := catalogFor(l.Code)
 		for k, ev := range en.strings {
 			tv, ok := cat.strings[k]
 			if !ok {
@@ -261,8 +278,8 @@ func TestPlaceholderParity(t *testing.T) {
 
 func TestAvailable(t *testing.T) {
 	got := Available()
-	if len(got) != 7 {
-		t.Fatalf("Available len = %d, want 7", len(got))
+	if len(got) != 10 {
+		t.Fatalf("Available len = %d, want 10", len(got))
 	}
 	if got[0].Code != "en" || got[0].Name != "English" {
 		t.Fatalf("Available[0] = %+v", got[0])
@@ -271,5 +288,25 @@ func TestAvailable(t *testing.T) {
 	got[1].Name = "MUTATED"
 	if Available()[1].Name == "MUTATED" {
 		t.Fatal("Available returned a shared backing array")
+	}
+}
+
+// BenchmarkStart is the parse a process pays at start: English only, the rest on first use.
+func BenchmarkStart(b *testing.B) {
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		catalogs["en"] = &slot{}
+		catalogFor("en")
+	}
+}
+
+// BenchmarkAll is the parse of all ten, which every start paid before.
+func BenchmarkAll(b *testing.B) {
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		for _, l := range supported {
+			catalogs[l.Code] = &slot{}
+			catalogFor(l.Code)
+		}
 	}
 }

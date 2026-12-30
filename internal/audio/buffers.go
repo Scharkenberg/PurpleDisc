@@ -8,19 +8,24 @@ import (
 // pcmRing is a fixed-size circular FIFO of interleaved s16 PCM: the decoder writes
 // (blocking while full), the audio callback reads without blocking (a short read is an
 // underrun padded with silence). flush() drops the PCM and bumps a sequence.
+//
+// A read wakes a writer blocked on a full ring only once a quarter of the ring is free: the
+// decoder refills in a few large batches a second instead of after every device callback,
+// so the CPU sleeps in between.
 type pcmRing struct {
 	mu       sync.Mutex
 	cond     *sync.Cond
 	buf      []byte
 	head     int // read index
 	size     int // bytes currently buffered
+	room     int // the free space at which a read wakes a writer
 	flushSeq uint64
 	closed   bool
 	err      error // what a blocking reader gets once the bytes are read (fail)
 }
 
 func newPCMRing(capacity int) *pcmRing {
-	r := &pcmRing{buf: make([]byte, capacity)}
+	r := &pcmRing{buf: make([]byte, capacity), room: max(capacity/4, frameBytes)}
 	r.cond = sync.NewCond(&r.mu)
 	return r
 }
@@ -104,7 +109,10 @@ func (r *pcmRing) readLocked(p []byte) int {
 		}
 		r.head = (r.head + n) % len(r.buf)
 		r.size -= n
-		r.cond.Broadcast()
+		// Wake a writer as the free space reaches room, and a drainFlush once empty.
+		if free := len(r.buf) - r.size; free >= r.room && free-n < r.room || r.size == 0 {
+			r.cond.Broadcast()
+		}
 	}
 	return n
 }

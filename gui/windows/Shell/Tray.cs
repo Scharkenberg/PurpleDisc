@@ -26,19 +26,21 @@ internal sealed unsafe class Tray(Action restore, Action quit)
             s_instance = this;
             s_taskbarCreated = NativeMethods.RegisterWindowMessageW("TaskbarCreated");
             IntPtr hInstance = NativeMethods.GetModuleHandleW(null);
-            fixed (char* className = "PurpleDiscTrayWnd")
+            if (_hwnd == IntPtr.Zero) // the class and the window once; an Add after Explorer restarts reuses them
             {
-                var wc = new NativeMethods.WNDCLASSEXW
+                fixed (char* className = "PurpleDiscTrayWnd")
                 {
-                    cbSize = (uint)sizeof(NativeMethods.WNDCLASSEXW),
-                    lpfnWndProc = (IntPtr)(delegate* unmanaged<IntPtr, uint, IntPtr, IntPtr, IntPtr>)&WndProc,
-                    hInstance = hInstance,
-                    lpszClassName = (IntPtr)className,
-                };
-                NativeMethods.RegisterClassExW(ref wc);
-            }
-            if (_hwnd == IntPtr.Zero)
+                    var wc = new NativeMethods.WNDCLASSEXW
+                    {
+                        cbSize = (uint)sizeof(NativeMethods.WNDCLASSEXW),
+                        lpfnWndProc = (IntPtr)(delegate* unmanaged<IntPtr, uint, IntPtr, IntPtr, IntPtr>)&WndProc,
+                        hInstance = hInstance,
+                        lpszClassName = (IntPtr)className,
+                    };
+                    NativeMethods.RegisterClassExW(ref wc);
+                }
                 _hwnd = NativeMethods.CreateWindowExW(0, "PurpleDiscTrayWnd", "PurpleDiscTray", 0, 0, 0, 0, 0, IntPtr.Zero, IntPtr.Zero, hInstance, IntPtr.Zero);
+            }
             _nid = new NativeMethods.NOTIFYICONDATAW
             {
                 cbSize = (uint)sizeof(NativeMethods.NOTIFYICONDATAW),
@@ -46,7 +48,7 @@ internal sealed unsafe class Tray(Action restore, Action quit)
                 uID = NativeMethods.TRAY_UID,
                 uFlags = NativeMethods.NIF_ICON | NativeMethods.NIF_MESSAGE | NativeMethods.NIF_TIP,
                 uCallbackMessage = NativeMethods.WM_TRAYCALLBACK,
-                hIcon = LoadIcon(),
+                hIcon = s_icon != IntPtr.Zero ? s_icon : (s_icon = LoadIcon()), // loaded once
             };
             _tip = "Purple Disc";
             fixed (char* tip = _nid.szTip) SetText(tip, 128, _tip);
@@ -93,6 +95,8 @@ internal sealed unsafe class Tray(Action restore, Action quit)
         dst.Clear();
         text.AsSpan(0, Math.Min(text.Length, size - 1)).CopyTo(dst);
     }
+
+    private static IntPtr s_icon;
 
     private static IntPtr LoadIcon()
     {

@@ -1,14 +1,16 @@
 package ui
 
 import (
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 
 	"github.com/Scharkenberg/PurpleDisc/v4/internal/update"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 // updateCheckMsg carries a GitHub release check result (internal/update). A failed
@@ -37,7 +39,7 @@ type installStartedMsg struct{ err error }
 func (m *Model) installUpdateCmd() tea.Cmd {
 	info := m.updateInfo
 	return func() tea.Msg {
-		path := filepath.Join(os.TempDir(), "PurpleDisc-"+info.Latest+"-windows-x64.exe")
+		path := filepath.Join(os.TempDir(), filepath.Base("PurpleDisc-"+info.Latest+"-windows-x64.exe"))
 		err := update.Download(info.Installer, info.InstallerSHA256, path)
 		if err == nil {
 			err = exec.Command(path, "-y").Start()
@@ -46,17 +48,29 @@ func (m *Model) installUpdateCmd() tea.Cmd {
 	}
 }
 
-// openInBrowser opens url with the OS's default handler; errors are ignored, so the UI
-// never blocks or fails on it.
-func openInBrowser(url string) {
+// openInBrowser opens an http or https url with the OS's default handler; any other
+// scheme (file:, UNC paths, custom protocols from a reply) is ignored. Errors are
+// ignored, so the UI never blocks or fails on it.
+func openInBrowser(link string) {
+	if !webLink(link) {
+		return
+	}
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "darwin":
-		cmd = exec.Command("open", url)
+		cmd = exec.Command("open", link)
 	case "windows":
-		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
+		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", link)
 	default: // linux, bsd, etc.
-		cmd = exec.Command("xdg-open", url)
+		cmd = exec.Command("xdg-open", link)
 	}
-	_ = cmd.Start()
+	if cmd.Start() == nil {
+		go func() { _ = cmd.Wait() }() // reaped: no zombie stays on Linux and macOS
+	}
+}
+
+// webLink reports whether link is an absolute http or https URL with a host.
+func webLink(link string) bool {
+	u, err := url.Parse(strings.TrimSpace(link))
+	return err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != ""
 }

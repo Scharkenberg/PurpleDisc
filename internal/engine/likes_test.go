@@ -99,7 +99,7 @@ func TestFavoritesReadOnceAndToggle(t *testing.T) {
 	if reads.Load() != 1 || !slices.Equal(keys, []string{"album:2", "own:3", "track:1"}) {
 		t.Fatalf("reads %d, keys %v", reads.Load(), keys)
 	}
-	if IsFavorite("album", "2") != 1 || IsFavorite("album", "9") != 0 || *likedNow("1") != true {
+	if favorite("album:2") != 1 || favorite("album:9") != 0 || *likedNow("1") != true {
 		t.Fatal("answers from the set are wrong")
 	}
 	v := FavoritesVersion()
