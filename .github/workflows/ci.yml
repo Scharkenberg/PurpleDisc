@@ -54,7 +54,8 @@ jobs:
           if [ "$RUNNER_OS" = "Windows" ]; then
             export CC=x86_64-w64-mingw32-gcc
           fi
-          go test -race -coverprofile=coverage.out ./...
+          # The audio tests alone take 9 minutes on the Mac, close to the default limit of 10.
+          go test -race -timeout 20m -coverprofile=coverage.out ./...
       - name: Coverage summary (ratchet)
         if: runner.os == 'Linux'
         run: |

@@ -28,8 +28,10 @@ func newOutput() (output, error) {
 	if err != nil {
 		return nil, fmt.Errorf("audio init: %w", err)
 	}
+	// Suspended until a play opens it (setDevice): a running context pulls silence.
+	suspendErr := ctx.Suspend()
 	<-ready
-	return &otoOutput{ctx: ctx}, nil
+	return &otoOutput{ctx: ctx, down: suspendErr == nil}, nil
 }
 
 func (o *otoOutput) start(read func(out []byte) int) error {

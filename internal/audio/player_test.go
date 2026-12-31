@@ -246,7 +246,7 @@ func TestResumeFromErroredWithoutSource(t *testing.T) {
 	s.eof.Store(true)
 	p.cur.Store(s)
 	p.state.Store(int32(Playing))
-	waitFor(t, "the failed track to finish", func() bool { return p.cur.Load() == nil })
+	waitFor(t, "the failed track to finish", func() bool { return p.cur.Load() == nil && p.State() != Playing })
 	p.Resume()
 	if p.State() == Playing {
 		t.Fatalf("Resume with no source: state=%v", p.State())

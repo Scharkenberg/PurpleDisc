@@ -45,7 +45,9 @@ app: build
 	cp Info.plist $(APP)/Contents/Info.plist
 	# SwiftPM names its products folder, which differs between its build systems.
 	cp "$$(swift build $(SWIFT_FLAGS) --show-bin-path)/$(BIN)" $(APP)/Contents/MacOS/$(BIN)
-	lipo $(APP)/Contents/MacOS/$(BIN) -verify_arch arm64 x86_64
+	# Both architectures, each for the oldest macOS supported.
+	lipo -archs $(APP)/Contents/MacOS/$(BIN) | grep arm64 | grep x86_64
+	test "$$(vtool -show-build $(APP)/Contents/MacOS/$(BIN) | grep -c 'minos $(MACOSX_DEPLOYMENT_TARGET)')" -eq 2
 	cp $(ROOT)/assets/PurpleDisc.icns $(APP)/Contents/Resources/PurpleDisc.icns
 	# Localized resources (Bundle.module). Its generated accessor searches
 	# Bundle.main.resourceURL, so the .bundle must sit in Contents/Resources —
