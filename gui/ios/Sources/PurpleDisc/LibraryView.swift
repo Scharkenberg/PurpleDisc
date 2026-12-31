@@ -91,10 +91,10 @@ struct LibraryView: View {
                 await library.refreshPlaylists()
             }
         }
-        .alert(Text(verbatim: Engine.text("importPlaylist")), isPresented: Binding(get: { importNote != nil }, set: { if !$0 { importNote = nil } })) {
+        .alert(Engine.text("importPlaylist"), item: $importNote) { _ in
             Button("Done", role: .cancel) {}
-        } message: {
-            Text(verbatim: importNote ?? "")
+        } message: { note in
+            Text(verbatim: note)
         }
         .headerProminence(.increased) // section headers in bold, apart from the rows under them
         .navigationTitle("Library")

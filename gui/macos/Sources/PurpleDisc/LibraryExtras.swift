@@ -534,6 +534,7 @@ struct CacheMoreRows: View {
             }
         }
         Button(L("Clear cache")) {
+            WebPictures.clear()
             Task {
                 let ok = await Task.detached { Core.clearMediaCache() }.value
                 if !ok { app.notice = L("Try again later.") }

@@ -11,11 +11,11 @@ struct MainTabView: View {
     @EnvironmentObject private var updates: UpdateStore
     @EnvironmentObject private var downloads: DownloadStore
 
-    private enum Tab { case home, search, library }
-    @State private var selectedTab: Tab = .home
+    private enum Page { case home, search, library }
+    @State private var selectedTab: Page = .home
     @State private var showNowPlaying = false
     @State private var web: WebPage? // one of Deezer's pages, over the tabs
-    @State private var linked: [Tab: LinkedItem] = [:] // what such a page or a Spotlight result opens, per tab
+    @State private var linked: [Page: LinkedItem] = [:] // what such a page or a Spotlight result opens, per tab
     @Namespace private var nowPlayingZoom
 
     var body: some View {
@@ -84,25 +84,40 @@ struct MainTabView: View {
     }
 
     private var tabs: some View {
-        TabView(selection: $selectedTab) {
-            NavigationStack { HomeView().navigationDestination(item: linkedItem(in: .home)) { $0.destination } }
-                .tabItem { Label("Home", systemImage: "house.fill") }
-                .tag(Tab.home)
+        tabBar
+            .safeAreaInset(edge: .top, spacing: 0) {
+                UpdateBanner()
+            }
+    }
 
-            NavigationStack { SearchView().navigationDestination(item: linkedItem(in: .search)) { $0.destination } }
-                .tabItem { Label("Search", systemImage: "magnifyingglass") }
-                .tag(Tab.search)
-
-            NavigationStack { LibraryView().navigationDestination(item: linkedItem(in: .library)) { $0.destination } }
-                .tabItem { Label("Library", systemImage: "music.note.list") }
-                .tag(Tab.library)
-        }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            UpdateBanner()
+    /// From iOS 27 Search stands apart at the bar's end, under the thumb.
+    @ViewBuilder private var tabBar: some View {
+        if #available(iOS 27.0, *) {
+            TabView(selection: $selectedTab) {
+                Tab("Home", systemImage: "house.fill", value: Page.home) { page(.home) { HomeView() } }
+                Tab("Library", systemImage: "music.note.list", value: Page.library) { page(.library) { LibraryView() } }
+                Tab("Search", systemImage: "magnifyingglass", value: Page.search, role: .prominent) { page(.search) { SearchView() } }
+            }
+        } else {
+            TabView(selection: $selectedTab) {
+                page(.home) { HomeView() }
+                    .tabItem { Label("Home", systemImage: "house.fill") }
+                    .tag(Page.home)
+                page(.search) { SearchView() }
+                    .tabItem { Label("Search", systemImage: "magnifyingglass") }
+                    .tag(Page.search)
+                page(.library) { LibraryView() }
+                    .tabItem { Label("Library", systemImage: "music.note.list") }
+                    .tag(Page.library)
+            }
         }
     }
 
-    private func linkedItem(in tab: Tab) -> Binding<LinkedItem?> {
+    private func page(_ tab: Page, @ViewBuilder _ root: () -> some View) -> some View {
+        NavigationStack { root().navigationDestination(item: linkedItem(in: tab)) { $0.destination } }
+    }
+
+    private func linkedItem(in tab: Page) -> Binding<LinkedItem?> {
         Binding(get: { linked[tab] }, set: { linked[tab] = $0 })
     }
 }

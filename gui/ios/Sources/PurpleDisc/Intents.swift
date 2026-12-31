@@ -12,7 +12,7 @@ struct IntentRefusal: Error, CustomLocalizedStringResourceConvertible {
 
 /// Waits for the session a cold start signs in (a shortcut may run before the app's first page
 /// did); throws when no account is signed in.
-@MainActor private func signedIn() async throws {
+@MainActor func signedIn() async throws {
     let session = SessionStore.shared
     if session.phase == .launching { await session.bootstrap() }
     guard session.phase == .ready else {

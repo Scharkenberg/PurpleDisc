@@ -19,45 +19,22 @@ struct NowPlayingView: View {
     @State private var isScrubbing = false
     @State private var scrubValue: Double = 0
     @State private var endTicks = 0
+    // On a wide screen the lyrics are beside the player; their button hides them.
+    @State private var lyricsBeside = true
 
     var body: some View {
         NavigationStack {
             GeometryReader { geo in
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 0) {
-                        artwork(size: artworkSize(in: geo.size))
-                            .padding(.top, 12)
-
-                        titleRow
-                            .padding(.top, 28)
-                            .padding(.horizontal, 28)
-
-                        if !player.connectedDeviceAddr.isEmpty {
-                            castingBanner
-                                .padding(.top, 16)
-                                .padding(.horizontal, 28)
-                        }
-
-                        scrubber
-                            .sensoryFeedback(.selection, trigger: endTicks)
-                            .padding(.top, 18)
-                            .padding(.horizontal, 28)
-
-                        transport
-                            .padding(.top, 22)
-                            .padding(.horizontal, 12)
-
-                        volumeRow
-                            .padding(.top, 26)
-                            .padding(.horizontal, 28)
-
-                        Spacer(minLength: 16)
-
-                        bottomBar
-                            .padding(.horizontal, 28)
-                            .padding(.bottom, 8)
+                let wide = geo.size.width >= 640 && geo.size.width > geo.size.height
+                if wide, lyricsBeside, let track = player.current, allows("lyrics") {
+                    SideBySide {
+                        page(wide: true)
+                    } panel: {
+                        LyricsView(track: track, clock: player.clock, embedded: true)
+                            .padding([.vertical, .trailing], 16)
                     }
-                    .frame(minHeight: geo.size.height)
+                } else {
+                    page(wide: wide)
                 }
             }
             .background(nowPlayingBackground)
@@ -95,7 +72,7 @@ struct NowPlayingView: View {
         }
         .sheet(isPresented: $showLyrics) {
             if let track = player.current {
-                LyricsView(track: track, clock: player.clock)
+                LyricsView(track: track, clock: player.clock).fadesIn()
             }
         }
         .sheet(isPresented: $showDevices) {
@@ -106,6 +83,47 @@ struct NowPlayingView: View {
         }
         .onChange(of: player.hasNowPlaying) { _, hasNowPlaying in
             if !hasNowPlaying { dismiss() }
+        }
+    }
+
+    private func page(wide: Bool) -> some View {
+        GeometryReader { geo in
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 0) {
+                    artwork(size: artworkSize(in: geo.size))
+                        .padding(.top, 12)
+
+                    titleRow
+                        .padding(.top, 28)
+                        .padding(.horizontal, 28)
+
+                    if !player.connectedDeviceAddr.isEmpty {
+                        castingBanner
+                            .padding(.top, 16)
+                            .padding(.horizontal, 28)
+                    }
+
+                    scrubber
+                        .sensoryFeedback(.selection, trigger: endTicks)
+                        .padding(.top, 18)
+                        .padding(.horizontal, 28)
+
+                    transport
+                        .padding(.top, 22)
+                        .padding(.horizontal, 12)
+
+                    volumeRow
+                        .padding(.top, 26)
+                        .padding(.horizontal, 28)
+
+                    Spacer(minLength: 16)
+
+                    bottomBar(wide: wide)
+                        .padding(.horizontal, 28)
+                        .padding(.bottom, 8)
+                }
+                .frame(minHeight: geo.size.height)
+            }
         }
     }
 
@@ -288,10 +306,10 @@ struct NowPlayingView: View {
         }
     }
 
-    private var bottomBar: some View {
+    private func bottomBar(wide: Bool) -> some View {
         HStack {
-            Button { showLyrics = true } label: {
-                Image(systemName: "quote.bubble")
+            Button { if wide { lyricsBeside.toggle() } else { showLyrics = true } } label: {
+                Image(systemName: wide && lyricsBeside ? "quote.bubble.fill" : "quote.bubble")
                     .font(.inter(size: 18))
                     .frame(width: 44, height: 44)
             }

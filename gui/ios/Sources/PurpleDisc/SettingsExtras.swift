@@ -272,6 +272,7 @@ struct CacheAgeRows: View {
             .onChange(of: days) { _, d in Task { await Engine.setMediaCacheMaxAgeDays(d) } }
         }
         Button("Clear cache") {
+            WebPictures.clear()
             Task { cleared = await Engine.clearMediaCache() }
         }
         .task { days = await Engine.mediaCacheMaxAgeDays() }

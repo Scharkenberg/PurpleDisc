@@ -67,6 +67,7 @@ struct ArtistView: View {
                 .padding(.vertical, 16)
             }
         }
+        .rowsSwipe()
         .navigationTitle(artistName)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { FavoriteToolbarHeart(kind: "artist", id: artistID) } }
         .navigationBarTitleDisplayMode(.inline)

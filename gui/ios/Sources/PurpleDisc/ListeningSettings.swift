@@ -62,7 +62,7 @@ struct ScrobbleSection: View {
             }
         }
         .task { s = await Engine.scrobble() }
-        .alert("Couldn't connect", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {} message: { Text(error ?? "") }
+        .alert("Couldn't connect", item: $error) { _ in } message: { Text(verbatim: $0) }
     }
 
     private func act(_ connected: Bool) async {

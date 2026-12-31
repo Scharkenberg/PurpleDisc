@@ -166,8 +166,15 @@ final class PlayerController: ObservableObject {
     /// suspended in the background).
     private static let outputIdleGrace: TimeInterval = 5
 
+    /// The SystemPlayer that shows this player outside the app, from iOS 27 on.
+    private var systemPlayer: AnyObject?
+
     private init() {
-        configureRemoteCommandCenter()
+        if #available(iOS 27.0, *) {
+            systemPlayer = SystemPlayer(player: self)
+        } else {
+            configureRemoteCommandCenter()
+        }
         observeAudioSessionNotifications()
     }
 
@@ -482,6 +489,11 @@ final class PlayerController: ObservableObject {
         }
     }
 
+    /// Moves the position by some seconds, at most to either end.
+    func skip(by seconds: TimeInterval) {
+        seek(to: min(max(0, positionMs + Int64(seconds * 1000)), durationMs))
+    }
+
     // Next and Previous are the engine's: shuffle, repeat, rows Deezer streams nowhere, and
     // Previous's restart from 3 s in.
     func next() {
@@ -512,7 +524,11 @@ final class PlayerController: ObservableObject {
         resumeMs = 0
         state = .stopped
         isPreview = false
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        if #available(iOS 27.0, *) {
+            (systemPlayer as? SystemPlayer)?.show(nil)
+        } else {
+            MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        }
     }
 
     // MARK: - Up-Next queue editing
@@ -838,7 +854,7 @@ final class PlayerController: ObservableObject {
         }
     }
 
-    // MARK: - Now Playing Info Center + Remote Command Center
+    // MARK: - The player outside the app (lock screen, Control Center, widget)
 
     private struct CommandFlags: Equatable {
         var shuffle: Bool, repeatMode: RepeatMode, next: Bool, prev: Bool
@@ -846,6 +862,20 @@ final class PlayerController: ObservableObject {
     private var lastCommandFlags: CommandFlags?
 
     private func updateNowPlayingInfo() {
+        // The home-screen widget: drawn again only when the track, play/pause or the heart changed.
+        WidgetPublisher.publish(track: current, playing: isPlaying, artwork: artwork, signedIn: SessionStore.shared.phase == .ready)
+
+        if #available(iOS 27.0, *) {
+            (systemPlayer as? SystemPlayer)?.show(current.map { track in
+                SystemPlayer.Shown(
+                    track: track, durationMs: durationMs, state: state, rate: track.isEpisode ? Engine.playbackSpeed : 1,
+                    shuffle: isShuffle, repeatMode: repeatMode, canGoNext: canGoNext,
+                    liked: LibraryStore.shared.heartKey(track) == nil ? nil : LibraryStore.shared.isLiked(track),
+                    positionMs: positionMs)
+            })
+            return
+        }
+
         // Reflect shuffle/repeat on the lock screen / Control Center, and keep
         // skip availability mode-aware (canGoNext already accounts for
         // shuffle/repeat/queue position).
@@ -859,9 +889,6 @@ final class PlayerController: ObservableObject {
             cc.nextTrackCommand.isEnabled = canGoNext
             cc.previousTrackCommand.isEnabled = hasNowPlaying
         }
-
-        // The home-screen widget: drawn again only when the track, play/pause or the heart changed.
-        WidgetPublisher.publish(track: current, playing: isPlaying, artwork: artwork, signedIn: SessionStore.shared.phase == .ready)
 
         guard let track = current else {
             // The queue went: the lock screen shows nothing either (once).

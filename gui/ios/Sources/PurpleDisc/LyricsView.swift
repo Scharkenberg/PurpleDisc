@@ -9,6 +9,8 @@ struct LyricsView: View {
     let track: Track
     /// Read by a small child only (ActiveLine): the page redraws when the line changes, not each tick.
     let clock: PlaybackClock
+    /// Beside the player, without a bar of its own.
+    var embedded = false
     @EnvironmentObject private var player: PlayerController
     @Environment(\.dismiss) private var dismiss
 
@@ -25,32 +27,46 @@ struct LyricsView: View {
     @State private var activeIndex: Int?
 
     var body: some View {
+        Group {
+            if embedded {
+                page.clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            } else {
+                sheet
+            }
+        }
+        // The page is always dark (the blurred cover under it): its text is drawn for dark.
+        .environment(\.colorScheme, .dark)
+    }
+
+    private var page: some View {
+        VStack(spacing: 0) { content }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background { background }
+            .background { ActiveLine(clock: clock, times: syncedLines.map(\.timeMs), active: $activeIndex) }
+            .task(id: track.id) { await load() }
+    }
+
+    private var sheet: some View {
         NavigationStack {
             // background as a .background (not a ZStack sibling) so the blurred,
             // scaledToFill artwork can't inflate the content's width past the
             // screen — that oversize was making the lyric GeometryReader wrap at
             // a too-wide size, clipping lines off the left in portrait.
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background { background }
+            page
                 .navigationTitle(track.name)
-                .background { ActiveLine(clock: clock, times: syncedLines.map(\.timeMs), active: $activeIndex) }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    VStack(spacing: 1) {
-                        Text(track.name).font(.inter(.subheadline).weight(.semibold)).lineLimit(1)
-                        Text(track.artistLine).font(.inter(.caption2)).foregroundStyle(.secondary).lineLimit(1)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .principal) {
+                        VStack(spacing: 1) {
+                            Text(track.name).font(.inter(.subheadline).weight(.semibold)).lineLimit(1)
+                            Text(track.artistLine).font(.inter(.caption2)).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { dismiss() } label: { Image(systemName: "chevron.down").font(.inter(.headline)) }
                     }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { dismiss() } label: { Image(systemName: "chevron.down").font(.inter(.headline)) }
-                }
-            }
-            .task(id: track.id) { await load() }
         }
-        // The page is always dark (the blurred cover under it): its text is drawn for dark.
-        .environment(\.colorScheme, .dark)
     }
 
     @ViewBuilder private var content: some View {

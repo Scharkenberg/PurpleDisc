@@ -55,10 +55,10 @@ struct PlaylistDetailView: View {
                 )
             } else {
                 let all = tracks // mapped once a render, not per row
-                ForEach(Array(trackItems.enumerated()), id: \.element.id) { index, item in
-                    if shown == nil { playlistTrackRow(item, at: index, in: all) }
+                ForEach(rows) { row in
+                    playlistTrackRow(row.item, at: row.index, in: all)
                 }
-                .onMove(perform: canEdit && shown == nil ? move : nil)
+                .rowsMove(canEdit ? move : nil)
                 // Filtered or sorted: the engine's rows, played in the order shown.
                 ForEach(Array((shown ?? []).enumerated()), id: \.offset) { index, track in
                     TrackRow(track: track, tracks: shown ?? [], showArtwork: false, indexLabel: index + 1)
@@ -66,62 +66,25 @@ struct PlaylistDetailView: View {
             }
         }
         .listStyle(.plain)
+        .reorders(PlaylistRow.self, ids: trackItems.map(\.id), enabled: canEdit, move: move)
         .environment(\.editMode, .constant(reordering ? .active : .inactive))
         .arranged("playlist:" + playlist.id, rows: trackItems.map(\.track), shown: $shown)
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $addingWhole) {
             AddToPlaylistSheet(track: Track(id: playlist.id, name: displayName, durationMs: 0), collectionKind: "playlist")
         }
-        .toolbar {
-            if !canEdit {
-                ToolbarItem(placement: .topBarTrailing) { FavoriteToolbarHeart(kind: "playlist", id: playlist.id) }
-            }
-            // The playlist's menu: play next, add to queue, add to a playlist, favorite, share.
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    ItemMenu(kind: "playlist", id: playlist.id, name: displayName, addingToPlaylist: $addingWhole)
+        // The playlist's menu: play next, add to queue, add to a playlist, favorite, share; on a paid
+        // plan its download; on the account's own what edits it.
+        .pageBar(heart: canEdit ? nil : FavoriteToolbarHeart(kind: "playlist", id: playlist.id)) {
+            ItemMenu(kind: "playlist", id: playlist.id, name: displayName, addingToPlaylist: $addingWhole)
+            if isPremium {
+                Button {
+                    downloads.download("playlist", id: playlist.id, name: displayName, isPremium: true)
                 } label: {
-                    Label("More", systemImage: "ellipsis.circle")
+                    Label("Download Playlist", systemImage: "arrow.down.circle")
                 }
             }
-            // The menu carries owner-only edit actions (rename/delete) and, for a
-            // paid plan, a whole-playlist download — so it shows when either applies.
-            if canEdit || isPremium {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        if isPremium {
-                            Button {
-                                downloads.download("playlist", id: playlist.id, name: displayName, isPremium: true)
-                            } label: {
-                                Label("Download Playlist", systemImage: "arrow.down.circle")
-                            }
-                        }
-                        if canEdit {
-                            Button { Task { editing = await Engine.playlistDetails(playlist.id) ?? Engine.PlaylistInfo(title: displayName) } } label: {
-                                Label("Edit details", systemImage: "pencil")
-                            }
-                            Button { reordering.toggle() } label: {
-                                Label(reordering ? "Done" : "Reorder", systemImage: "arrow.up.arrow.down")
-                            }
-                            .disabled(shown != nil || trackItems.count < 2)
-                            Button {
-                                Task {
-                                    let r = await Engine.playlistCleanup(playlist.id)
-                                    if let r, r.question != nil { cleanup = r } else { cleanupNote = r?.line ?? String(localized: "Try again later.") }
-                                }
-                            } label: {
-                                Label(Engine.text("cleanUp"), systemImage: "sparkles")
-                            }
-                            Button(role: .destructive) { showDeleteConfirm = true } label: {
-                                Label("Delete playlist", systemImage: "trash")
-                            }
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                    }
-                    .accessibilityLabel("More")
-                }
-            }
+            if canEdit { editActions }
         }
         .sheet(item: Binding(get: { editing.map { EditingInfo(info: $0) } }, set: { editing = $0?.info })) { e in
             PlaylistEditSheet(info: e.info) { info in
@@ -162,9 +125,8 @@ struct PlaylistDetailView: View {
             Text("Try again later.")
         }
         // Clean up: the engine's question, then its line for what was removed.
-        .confirmationDialog(Text(verbatim: cleanup?.question ?? ""), isPresented: Binding(get: { cleanup != nil }, set: { if !$0 { cleanup = nil } }), titleVisibility: .visible) {
+        .confirmationDialog(Text(verbatim: cleanup?.question ?? ""), item: $cleanup, titleVisibility: .visible) { c in
             Button(role: .destructive) {
-                guard let c = cleanup else { return }
                 Task {
                     let ok = await Engine.removeFromPlaylistAll(playlist.id, c.ids)
                     cleanupNote = ok ? (c.removed ?? "") : String(localized: "Try again later.")
@@ -174,13 +136,38 @@ struct PlaylistDetailView: View {
                 Text(verbatim: Engine.text("cleanUp"))
             }
         }
-        .alert(Text(verbatim: Engine.text("cleanUp")), isPresented: Binding(get: { cleanupNote != nil }, set: { if !$0 { cleanupNote = nil } })) {
+        .alert(Engine.text("cleanUp"), item: $cleanupNote) { _ in
             Button("Done", role: .cancel) {}
-        } message: {
-            Text(verbatim: cleanupNote ?? "")
+        } message: { note in
+            Text(verbatim: note)
         }
         .task { if trackItems.isEmpty { await load() } }
         .refreshable { await load() }
+    }
+
+    @ViewBuilder private var editActions: some View {
+        Divider()
+        Button { Task { editing = await Engine.playlistDetails(playlist.id) ?? Engine.PlaylistInfo(title: displayName) } } label: {
+            Label("Edit details", systemImage: "pencil")
+        }
+        // From iOS 27 the rows drag at any time.
+        if #unavailable(iOS 27.0) {
+            Button { reordering.toggle() } label: {
+                Label(reordering ? "Done" : "Reorder", systemImage: "arrow.up.arrow.down")
+            }
+            .disabled(shown != nil || trackItems.count < 2)
+        }
+        Button {
+            Task {
+                let r = await Engine.playlistCleanup(playlist.id)
+                if let r, r.question != nil { cleanup = r } else { cleanupNote = r?.line ?? String(localized: "Try again later.") }
+            }
+        } label: {
+            Label(Engine.text("cleanUp"), systemImage: "sparkles")
+        }
+        Button(role: .destructive) { showDeleteConfirm = true } label: {
+            Label("Delete playlist", systemImage: "trash")
+        }
     }
 
     private var header: some View {
@@ -250,6 +237,11 @@ struct PlaylistDetailView: View {
 
     private var tracks: [Track] { trackItems.map(\.track) }
 
+    /// The rows in the playlist's own order; none while its list shows filtered or sorted.
+    private var rows: [PlaylistRow] {
+        shown == nil ? trackItems.enumerated().map { PlaylistRow(index: $0.offset, item: $0.element) } : []
+    }
+
     @ViewBuilder
     private func playlistTrackRow(_ item: PlaylistTrackItem, at index: Int, in all: [Track]) -> some View {
         let row = TrackRow(track: item.track, tracks: all, showArtwork: false, indexLabel: index + 1)
@@ -289,6 +281,12 @@ private struct PlaylistTrackItem: Identifiable {
             return PlaylistTrackItem(id: "\(t.id)#\(n)", track: t)
         }
     }
+}
+
+private struct PlaylistRow: Identifiable {
+    let index: Int
+    let item: PlaylistTrackItem
+    var id: String { item.id }
 }
 
 private struct EditingInfo: Identifiable {

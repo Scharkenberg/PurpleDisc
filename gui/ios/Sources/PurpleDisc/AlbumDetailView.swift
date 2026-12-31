@@ -63,22 +63,15 @@ struct AlbumDetailView: View {
         .sheet(isPresented: $addingWhole) {
             AddToPlaylistSheet(track: Track(id: album.id, name: album.name, durationMs: 0), collectionKind: "album")
         }
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { FavoriteToolbarHeart(kind: "album", id: album.id) }
-            // The album's one menu: play next, add to queue, add to a playlist, favorite, share, and
-            // on a paid plan (Free streams but can't download) Download Album.
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    ItemMenu(kind: "album", id: album.id, name: album.name, addingToPlaylist: $addingWhole)
-                    if isPremium {
-                        Button {
-                            downloads.download("album", id: album.id, name: album.name, isPremium: true)
-                        } label: {
-                            Label("Download Album", systemImage: "arrow.down.circle")
-                        }
-                    }
+        // The album's one menu: play next, add to queue, add to a playlist, favorite, share, and
+        // on a paid plan (Free streams but can't download) Download Album.
+        .pageBar(heart: FavoriteToolbarHeart(kind: "album", id: album.id)) {
+            ItemMenu(kind: "album", id: album.id, name: album.name, addingToPlaylist: $addingWhole)
+            if isPremium {
+                Button {
+                    downloads.download("album", id: album.id, name: album.name, isPremium: true)
                 } label: {
-                    Label("More", systemImage: "ellipsis.circle")
+                    Label("Download Album", systemImage: "arrow.down.circle")
                 }
             }
         }

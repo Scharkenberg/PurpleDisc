@@ -52,6 +52,11 @@ targets:
       - framework: Pdmobile.xcframework
         embed: false
         link: true
+      # New in iOS 27: weak, or the app would not start on iOS 17 to 26.
+      - sdk: NowPlaying.framework
+        weak: true
+      - sdk: MediaIntents.framework
+        weak: true
       # The home-screen and lock-screen widget, embedded in the app.
       - target: PurpleDiscWidget
         embed: true

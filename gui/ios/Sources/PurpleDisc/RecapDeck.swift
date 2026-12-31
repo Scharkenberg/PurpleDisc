@@ -99,7 +99,7 @@ struct RecapSlideView: View {
     }
 
     private func picture(_ url: String, _ side: CGFloat, _ round: Bool) -> some View {
-        AsyncImage(url: URL(string: url)) { $0.resizable().scaledToFill() } placeholder: { Color.secondary.opacity(0.2) }
+        AsyncImage(url: URL(string: url)) { $0.resizable().scaledToFill() } placeholder: { Color.secondary.opacity(0.2) }.kept()
             .frame(width: side, height: side)
             .clipShape(round ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: 12, style: .continuous)))
             .accessibilityHidden(true)
@@ -322,7 +322,7 @@ struct RecapYearDeck: View {
         return ZStack {
             if !s.wash.isEmpty {
                 ZStack {
-                    AsyncImage(url: URL(string: s.wash)) { $0.resizable().scaledToFill() } placeholder: { Color.clear }
+                    AsyncImage(url: URL(string: s.wash)) { $0.resizable().scaledToFill() } placeholder: { Color.clear }.kept()
                         .blur(radius: 60)
                     Color(.systemBackground).opacity(0.72)
                 }
@@ -591,7 +591,7 @@ struct ChannelPage: View {
     private func card(_ it: ChannelItemData) -> some View {
         Button { open(it) } label: {
             VStack(alignment: .leading, spacing: 4) {
-                AsyncImage(url: URL(string: it.picture ?? "")) { $0.resizable().scaledToFill() } placeholder: { Color.secondary.opacity(0.2) }
+                AsyncImage(url: URL(string: it.picture ?? "")) { $0.resizable().scaledToFill() } placeholder: { Color.secondary.opacity(0.2) }.kept()
                     .frame(width: 140, height: 140)
                     .clipShape(it.round == true ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: 8)))
                 Text(it.title ?? "").font(.inter(.subheadline).weight(.semibold)).lineLimit(2)

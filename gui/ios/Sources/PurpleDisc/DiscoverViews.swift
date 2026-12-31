@@ -596,8 +596,7 @@ struct GroupsView: View {
                     .accessibilityLabel(Text("Create a group"))
             }
         }
-        .confirmationDialog(Text(verbatim: leaving?.name ?? ""), isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }),
-                            titleVisibility: .visible, presenting: leaving) { g in
+        .confirmationDialog(Text(verbatim: leaving?.name ?? ""), item: $leaving, titleVisibility: .visible) { g in
             Button("Leave the group", role: .destructive) { change("leave", g.id) }
         }
         .alert("Music Together", isPresented: $failed) {

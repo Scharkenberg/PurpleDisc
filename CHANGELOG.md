@@ -7,6 +7,13 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [4.0.0]
 
 ### Added
+- **iOS 27 and macOS 27**: both apps are built with the new systems' own features, and older ones (iOS 17, macOS 13 and later) keep what they had.
+  - The lock screen, Control Center and connected accessories show the player through the new Now Playing framework: the heart, shuffle and repeat, an episode's speed and its 15 seconds back and 30 forward, the cover at the size each asks for. On the Mac, shuffle, repeat and the heart are new there.
+  - iOS: Siri finds songs, albums, artists and playlists on Deezer, plays or queues them, likes them and adds them to a playlist.
+  - Rows are dragged to another place at any time: the queue and your own playlists on iOS, your own playlists on the Mac (before, only by *Move up* and *Move down*, which stay).
+  - An artist's top tracks swipe as a list's do; on the Mac track rows swipe on the trackpad (like, add to queue).
+  - iOS: the lyrics show beside the player on a wide screen (every version; from iOS 27.1 the system arranges the two, around a foldable iPhone's hinge too), Search stands apart in the tab bar, and an album's or playlist's page has one menu instead of two, with the heart always in reach.
+  - The recap's pictures are kept across openings.
 - **Pairing** in every app: with *Require pairing* on, another device needs a six-digit code once before it controls this one, and the app that wants to control it asks for the code. *Pair a device* shows the code and the devices paired now; *Forget paired devices* ends them all.
 - **A listening history for each account** and each Family profile, in its own file. The history so far goes to the first account that signs in.
 - **Autoplay** in every app: when a queue ends with repeat off, the last song's mix plays on (Settings › Playback, on by default).

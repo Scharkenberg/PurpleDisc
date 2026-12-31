@@ -60,6 +60,11 @@ struct Artist: Decodable, Hashable {
     let id: String
     let name: String
 
+    init(id: String, name: String) {
+        self.id = id
+        self.name = name
+    }
+
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: AnyCodingKey.self)
         id = c.first(["id", "ID"])

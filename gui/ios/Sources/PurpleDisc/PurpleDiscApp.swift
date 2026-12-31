@@ -28,7 +28,7 @@ struct PurpleDiscApp: App {
 
     /// `.playback` category so audio keeps going in the background / with the
     /// screen locked, and so the Control Center / lock screen transport (wired
-    /// via MPRemoteCommandCenter in PlayerController) works. Paired with
+    /// via SystemPlayer, or MPRemoteCommandCenter before iOS 27) works. Paired with
     /// `UIBackgroundModes: [audio]` in Info.plist. The session is only
     /// *activated* when playback actually starts (PlayerController) — a
     /// non-mixable session activated here would pause other apps' audio the

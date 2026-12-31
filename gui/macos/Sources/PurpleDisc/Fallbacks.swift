@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// What the app uses from macOS 14, 15 and 26, each with an equivalent from macOS 13 on, so call
+// What the app uses from macOS 14, 15, 26 and 27, each with an equivalent from macOS 13 on, so call
 // sites don't branch. Newer systems get the newest form.
 
 // MARK: - Liquid Glass (macOS 26)
@@ -85,6 +85,67 @@ enum Symbols {
         if #available(macOS 14.0, *) { return "arrow.down.circle.dotted" }
         return "arrow.down.circle"
     }
+}
+
+// MARK: - Rows and pictures (macOS 27)
+
+extension DynamicViewContent {
+    /// Rows a person drags to another place inside a `reorders` container; before macOS 27 they
+    /// stay, and their menu moves them.
+    @ViewBuilder
+    func rowsMove() -> some View {
+        if #available(macOS 27.0, *) { reorderable() } else { self }
+    }
+}
+
+extension View {
+    /// The container of rows that `rowsMove`: ids are its rows' in order; move gets the rows' places
+    /// and the place they go before, as onMove does.
+    @ViewBuilder
+    func reorders<Item: Identifiable>(_ item: Item.Type, ids: [Item.ID], enabled: Bool, move: @escaping (IndexSet, Int) -> Void) -> some View
+    where Item.ID: Sendable {
+        if #available(macOS 27.0, *) {
+            reorderContainer(for: item, isEnabled: enabled) { change in
+                let from = IndexSet(change.sources.compactMap { ids.firstIndex(of: $0) })
+                guard !from.isEmpty else { return }
+                switch change.destination.position {
+                case .before(let id): if let to = ids.firstIndex(of: id) { move(from, to) }
+                case .end: move(from, ids.count)
+                }
+            }
+        } else {
+            self
+        }
+    }
+
+    /// Lets the rows of a scroll view swipe as a list's do, one open at a time; before macOS 27
+    /// only a list's rows swipe.
+    @ViewBuilder
+    func rowsSwipe() -> some View {
+        if #available(macOS 27.0, *) { swipeActionsContainer() } else { self }
+    }
+}
+
+extension AsyncImage {
+    /// Keeps the recap's pictures across openings; before macOS 27 they are fetched each time.
+    @ViewBuilder
+    func kept() -> some View {
+        if #available(macOS 27.0, *) { asyncImageURLSession(WebPictures.session) } else { self }
+    }
+}
+
+enum WebPictures {
+    fileprivate static let session: URLSession = {
+        let c = URLSessionConfiguration.default
+        c.urlCache = URLCache(memoryCapacity: 16 << 20, diskCapacity: 128 << 20, directory:
+            FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+                .appendingPathComponent("dev.scharkenberg.PurpleDisc/recap-pictures"))
+        c.requestCachePolicy = .returnCacheDataElseLoad
+        return URLSession(configuration: c)
+    }()
+
+    /// With the app's other caches (Clear cache).
+    static func clear() { session.configuration.urlCache?.removeAllCachedResponses() }
 }
 
 // MARK: - Changes, keys and search

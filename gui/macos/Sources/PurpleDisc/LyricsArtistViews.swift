@@ -203,6 +203,10 @@ struct ArtistView: View {
     }
 
     private func profileBody(_ p: ArtistProfile) -> some View {
+        profilePage(p).rowsSwipe()
+    }
+
+    private func profilePage(_ p: ArtistProfile) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
                 artistHeader(p.artist)

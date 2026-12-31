@@ -632,8 +632,7 @@ struct GroupsView: View {
         }
         .scrollContentBackground(.hidden)
         .background(DZ.windowBG)
-        .confirmationDialog(leaving?.name ?? "", isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }),
-                            titleVisibility: .visible, presenting: leaving) { g in
+        .confirmationDialog(leaving?.name ?? "", item: $leaving, titleVisibility: .visible) { g in
             Button(L("Leave the group"), role: .destructive) { act { Core.groupChange("leave", g.id) } }
             Button(L("Cancel"), role: .cancel) {}
         }

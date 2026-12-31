@@ -32,8 +32,8 @@ Targets: `make corelib` (Go → `Clib/libdeezercore.a`), `make build`
 (`swift build -c release`), `make app` (assemble and sign `PurpleDisc.app`; ad hoc unless
 `SIGN_ID` names a Developer ID), `make run`.
 
-The app runs on macOS 13 and later. Releases are built with Xcode 27, which
-needs macOS 26.6 or later; Xcode 26 builds it too (`Package.swift` sets `swift-tools-version: 6.2`).
+The app runs on macOS 13 and later. It uses the macOS 27 SDK, so only Xcode 27 or later builds
+it, which needs macOS 26.6 or later; `Fallbacks.swift` holds what older systems get instead.
 Building also needs Go 1.27+. The sign-in (ARL) is kept
 by the engine in `~/Library/Application Support/purpledisc/`, the same file the terminal app
 reads on a Mac (`$DEEZER_ARL` overrides it); an older `~/.config/purpledisc` is moved there once.

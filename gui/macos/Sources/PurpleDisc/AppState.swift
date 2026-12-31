@@ -107,7 +107,7 @@ final class AppState: ObservableObject {
 
     // Liked-track ids: the engine's favorites set (followed by the tick on its version), shown at
     // once on a like and put back when Deezer refuses it.
-    @Published var likedIDs: Set<String> = []
+    @Published var likedIDs: Set<String> = [] { didSet { nowPlaying.followModes() } }
     // Favorite albums, artists, others' playlists and podcasts, as "kind:id".
     @Published var favoriteKeys: Set<String> = []
 
@@ -741,9 +741,15 @@ final class AppState: ObservableObject {
     /// Moves a track of the open own playlist one place (by -1 up, 1 down) in its own order; the
     /// new order goes to Deezer, put back when it refuses.
     func moveInOpenPlaylist(_ t: Track, by d: Int) {
-        guard listKey.hasPrefix("playlist:"), let i = tracks.firstIndex(where: { $0.id == t.id }), tracks.indices.contains(i + d) else { return }
+        guard let i = tracks.firstIndex(where: { $0.id == t.id }), tracks.indices.contains(i + d) else { return }
+        moveInOpenPlaylist(from: [i], to: d > 0 ? i + d + 1 : i + d)
+    }
+
+    /// Moves rows of the open own playlist before another, as onMove gives them.
+    func moveInOpenPlaylist(from source: IndexSet, to destination: Int) {
+        guard listKey.hasPrefix("playlist:") else { return }
         let pid = String(listKey.dropFirst("playlist:".count)), key = listKey, before = tracks
-        tracks.swapAt(i, i + d)
+        tracks.move(fromOffsets: source, toOffset: destination)
         let ids = tracks.map(\.id)
         Task.detached {
             let ok = Core.reorderPlaylist(pid, ids)
@@ -1052,8 +1058,11 @@ final class AppState: ObservableObject {
     func nextSpeed() {
         let speeds = Core.choices("speed")
         guard !speeds.isEmpty else { return }
-        episodeSpeed = speeds[((speeds.firstIndex(of: episodeSpeed) ?? -1) + 1) % speeds.count]
-        Core.playbackSpeed = episodeSpeed
+        setSpeed(speeds[((speeds.firstIndex(of: episodeSpeed) ?? -1) + 1) % speeds.count])
+    }
+    func setSpeed(_ speed: Double) {
+        episodeSpeed = speed
+        Core.playbackSpeed = speed
         nowPlaying.updatePlayback(state: state, positionMs: positionMs, durationMs: durationMs)
     }
 
@@ -1740,6 +1749,9 @@ final class AppState: ObservableObject {
         nowPlaying.updatePlayback(state: state, positionMs: clamped, durationMs: durationMs)
     }
 
+    /// Moves the position by some seconds, at most to either end.
+    func skip(by seconds: TimeInterval) { seek(toMs: positionMs + Int64(seconds * 1000)) }
+
     // MARK: settings
 
     func setQuality(_ level: Int) {
@@ -1772,9 +1784,10 @@ final class AppState: ObservableObject {
     // Advance the repeat cycle (off → all → one → off). Like setShuffle this only
     // sends the command; tick() reconciles `repeatMode` from Core.getRepeat so
     // local and remote changes both show the truth.
-    func cycleRepeat() {
-        let mode = (repeatMode.rawValue + 1) % 3
-        command { Core.setRepeat(mode); await self.pollSoon() }
+    func cycleRepeat() { setRepeat(RepeatMode(rawValue: (repeatMode.rawValue + 1) % 3) ?? .off) }
+
+    func setRepeat(_ mode: RepeatMode) {
+        command { Core.setRepeat(mode.rawValue); await self.pollSoon() }
     }
 
     // Set shuffle locally AND forward it to the engine (the truth tick()
@@ -1978,6 +1991,7 @@ final class AppState: ObservableObject {
             }
             let engRepeat = RepeatMode(fromEngine: Core.getRepeat())
             if engRepeat != repeatMode { repeatMode = engRepeat }
+            nowPlaying.followModes()
             // Casting truth: another client (or a dropped remote) can change the
             // routed device out from under us, so mirror the engine's connected
             // device when it moves — this drives the "Playing on <device>" chip and keeps

@@ -7,11 +7,12 @@ import MediaPlayer
 // keys). It populates MPNowPlayingInfoCenter, sets the macOS-only playbackState
 // (which is what actually claims the active Now Playing slot), and routes
 // MPRemoteCommandCenter events back into AppState's EXISTING handlers — it never
-// duplicates transport logic.
+// duplicates transport logic. From macOS 27 on SystemPlayer does all of it instead.
 @MainActor
 final class NowPlayingController {
     private weak var app: AppState?
-    private let info = MPNowPlayingInfoCenter.default()
+    private var system: AnyObject? // the SystemPlayer, from macOS 27 on
+    private lazy var info = MPNowPlayingInfoCenter.default()
     // Guards against a slow artwork fetch landing on a track the user skipped past.
     private var artworkToken = 0
 
@@ -21,6 +22,10 @@ final class NowPlayingController {
     /// existing transport methods. Called at launch after a successful login.
     func registerCommands(app: AppState) {
         self.app = app
+        if #available(macOS 27.0, *) {
+            system = SystemPlayer(app: app)
+            return
+        }
         let cc = MPRemoteCommandCenter.shared()
 
         // Idempotent: MPRemoteCommandCenter.shared() is a process-wide singleton,
@@ -89,6 +94,11 @@ final class NowPlayingController {
 
     /// At sign-out: the commands go and the system shows nothing playing.
     func unregister() {
+        if #available(macOS 27.0, *) {
+            (system as? SystemPlayer)?.show(nil, state: .stopped, positionMs: 0, durationMs: 0)
+            system = nil
+            return
+        }
         let cc = MPRemoteCommandCenter.shared()
         for cmd in [cc.playCommand, cc.pauseCommand, cc.togglePlayPauseCommand,
                     cc.nextTrackCommand, cc.previousTrackCommand, cc.changePlaybackPositionCommand] {
@@ -98,6 +108,11 @@ final class NowPlayingController {
         update(track: nil, state: .stopped, positionMs: 0, durationMs: 0)
     }
 
+    /// Shuffle, repeat or the heart changed: macOS 27 shows them, older ones have no place for them.
+    func followModes() {
+        if #available(macOS 27.0, *) { (system as? SystemPlayer)?.followModes() }
+    }
+
     // MARK: now-playing info
 
     // An episode plays at its own speed, which the elapsed time runs at.
@@ -105,6 +120,10 @@ final class NowPlayingController {
 
     /// Full metadata push — call on each track change. Artwork loads async.
     func update(track: Track?, state: PlayerState, positionMs: Int64, durationMs: Int64) {
+        if #available(macOS 27.0, *) {
+            (system as? SystemPlayer)?.show(track, state: state, positionMs: positionMs, durationMs: durationMs)
+            return
+        }
         guard let track else {
             artworkToken += 1
             info.nowPlayingInfo = nil
@@ -131,6 +150,10 @@ final class NowPlayingController {
     /// system extrapolates elapsed time from the rate, so this need not run on
     /// every poll tick (only when rate/elapsed actually jump).
     func updatePlayback(state: PlayerState, positionMs: Int64, durationMs: Int64) {
+        if #available(macOS 27.0, *) {
+            (system as? SystemPlayer)?.update(state: state, positionMs: positionMs, durationMs: durationMs)
+            return
+        }
         guard var d = info.nowPlayingInfo else {
             info.playbackState = Self.mpState(state)
             return

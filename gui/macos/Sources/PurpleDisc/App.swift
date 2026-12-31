@@ -163,7 +163,7 @@ struct RootView: View {
         .sheet(isPresented: $app.showDevicePicker) { DevicePickerView() }
         .sheet(isPresented: $app.showQueue) { UpNextView() }
         .sheet(item: $app.web) { WebSheet(page: $0) }
-        .alert(app.notice ?? "", isPresented: Binding(get: { app.notice != nil }, set: { if !$0 { app.notice = nil } })) {
+        .alert(Text(app.notice ?? ""), item: $app.notice) { _ in
             Button(L("Done"), role: .cancel) {}
         }
         .alert(L("Clear queue?"), isPresented: $app.confirmClearQueue) {
@@ -635,13 +635,17 @@ struct TrackListScreen: View {
                 if let shown, shown.isEmpty, !query.isEmpty {
                     NoMatch(text: query) { query = "" }
                 } else {
-                    TrackTable(tracks: shown ?? app.tracks)
+                    // Unfiltered, the account's own playlist can be put in another order.
+                    TrackTable(tracks: shown ?? app.tracks,
+                               onMove: shown == nil && app.listIsOwn && app.listKey.hasPrefix("playlist:")
+                                   ? { app.moveInOpenPlaylist(from: $0, to: $1) } : nil)
                 }
                 // An album's other versions (deluxe, live, ...), under its tracks.
                 if app.listDownloadKind == .album { AlbumVersions(albumID: app.listDownloadID).padding(.top, 12) }
             }
             .padding(.bottom, 96) // clear the floating player bar
         }
+        .rowsSwipe()
         .scrollContentBackground(.hidden)
         .background(DZ.windowBG)
         .modifier(ListArrange(enabled: !app.listKey.isEmpty, query: $query, sort: $sort, focusRequest: app.listFilterRequest))
@@ -833,8 +837,18 @@ struct HeroHeader: View {
 struct TrackTable: View {
     @EnvironmentObject var app: AppState
     let tracks: [Track]
+    /// Takes rows dragged to another place (macOS 27); nil: they stay.
+    var onMove: ((IndexSet, Int) -> Void)? = nil
+
+    // A row by its place: a track twice is two rows.
+    private struct Row: Identifiable {
+        let index: Int
+        let track: Track
+        var id: Int { index }
+    }
 
     var body: some View {
+        let rows = tracks.enumerated().map { Row(index: $0.offset, track: $0.element) }
         LazyVStack(spacing: 0) {
             // column header
             HStack(spacing: 12) {
@@ -848,14 +862,18 @@ struct TrackTable: View {
             .padding(.horizontal, 24).padding(.vertical, 6)
             Divider().overlay(DZ.hairline)
 
-            ForEach(Array(tracks.enumerated()), id: \.offset) { idx, t in // a track twice is two rows
-                TrackRowView(index: idx, track: t,
-                             isCurrent: app.current?.id == t.id) {
-                    app.play(t, in: tracks, at: idx)
+            ForEach(rows) { row in
+                VStack(spacing: 0) {
+                    TrackRowView(index: row.index, track: row.track,
+                                 isCurrent: app.current?.id == row.track.id) {
+                        app.play(row.track, in: tracks, at: row.index)
+                    }
+                    Divider().overlay(DZ.hairline).padding(.leading, 24)
                 }
-                Divider().overlay(DZ.hairline).padding(.leading, 24)
             }
+            .rowsMove()
         }
+        .reorders(Row.self, ids: rows.map(\.id), enabled: onMove != nil) { onMove?($0, $1) }
     }
 }
 
@@ -918,6 +936,19 @@ struct TrackRowView: View {
         .focusable()
         .onKey(.enter) { onPlay() }
         .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hover = h } }
+        // Two fingers on the trackpad: like one way, queue the other.
+        .swipeActions(edge: .trailing) {
+            if app.hasHeart(track) {
+                Button { app.toggleLike(track) } label: {
+                    Label(app.isLiked(track) ? L("Unlike") : L("Like"), systemImage: app.isLiked(track) ? "heart.slash" : "heart")
+                }
+                .tint(DZ.accent)
+            }
+        }
+        .swipeActions(edge: .leading) {
+            Button { app.addToQueue(track) } label: { Label(L("Add to queue"), systemImage: "text.append") }
+                .tint(.blue)
+        }
         .sheet(isPresented: $details) { TrackDetailsSheet(trackID: track.id) }
         .contextMenu {
             Button { onPlay() } label: { Label(L("Play"), systemImage: "play.fill") }
@@ -1048,42 +1079,25 @@ struct PlaylistGrid: View {
             Button(L("Cancel"), role: .cancel) {}
         } message: { Text(L("Name your new playlist.")) }
         // Rename
-        .alert(L("Rename playlist"),
-               isPresented: Binding(get: { app.renameTarget != nil },
-                                    set: { if !$0 { app.renameTarget = nil } })) {
+        .alert(L("Rename playlist"), item: $app.renameTarget) { p in
             TextField(L("Playlist name"), text: $renameText)
-            Button(L("Save")) {
-                if let p = app.renameTarget { app.renamePlaylist(p, to: renameText) }
-                app.renameTarget = nil
-            }
-            .disabled(renameText.trimmingCharacters(in: .whitespaces).isEmpty)
-            Button(L("Cancel"), role: .cancel) { app.renameTarget = nil }
-        } message: { Text(L("Enter a new name.")) }
+            Button(L("Save")) { app.renamePlaylist(p, to: renameText) }
+                .disabled(renameText.trimmingCharacters(in: .whitespaces).isEmpty)
+            Button(L("Cancel"), role: .cancel) {}
+        } message: { _ in Text(L("Enter a new name.")) }
         .onChanged(of: app.renameTarget) { _, p in renameText = p?.name ?? "" }
         // Delete (confirm)
         .confirmationDialog(
-            Lf("Delete “%@”?", app.deleteTarget?.name ?? ""),
-            isPresented: Binding(get: { app.deleteTarget != nil },
-                                 set: { if !$0 { app.deleteTarget = nil } }),
-            titleVisibility: .visible) {
-            Button(L("Delete"), role: .destructive) {
-                if let p = app.deleteTarget { app.deletePlaylist(p) }
-                app.deleteTarget = nil
-            }
-            Button(L("Cancel"), role: .cancel) { app.deleteTarget = nil }
-        } message: { Text(L("This can't be undone.")) }
+            Lf("Delete “%@”?", app.deleteTarget?.name ?? ""), item: $app.deleteTarget, titleVisibility: .visible) { p in
+            Button(L("Delete"), role: .destructive) { app.deletePlaylist(p) }
+            Button(L("Cancel"), role: .cancel) {}
+        } message: { _ in Text(L("This can't be undone.")) }
         // Clean up (confirm): the engine's question.
         .confirmationDialog(
-            app.cleanupAsk?.playlist.name ?? "",
-            isPresented: Binding(get: { app.cleanupAsk != nil },
-                                 set: { if !$0 { app.cleanupAsk = nil } }),
-            titleVisibility: .visible) {
-            Button(Core.text("cleanUp"), role: .destructive) {
-                if let a = app.cleanupAsk { app.cleanUp(a) }
-                app.cleanupAsk = nil
-            }
-            Button(L("Cancel"), role: .cancel) { app.cleanupAsk = nil }
-        } message: { Text(app.cleanupAsk?.found.question ?? "") }
+            app.cleanupAsk?.playlist.name ?? "", item: $app.cleanupAsk, titleVisibility: .visible) { a in
+            Button(Core.text("cleanUp"), role: .destructive) { app.cleanUp(a) }
+            Button(L("Cancel"), role: .cancel) {}
+        } message: { a in Text(a.found.question ?? "") }
     }
 }
 

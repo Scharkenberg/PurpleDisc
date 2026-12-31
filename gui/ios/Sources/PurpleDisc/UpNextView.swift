@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// "Up next" bottom sheet reached from Now Playing: the live play queue with the
-/// current row highlighted, tap-to-jump, swipe-to-remove, drag-to-reorder (via
-/// the toolbar Edit button) and Clear. Every edit routes through
+/// current row highlighted, tap-to-jump, swipe-to-remove, drag-to-reorder and Clear. Every edit routes through
 /// `PlayerController` to the engine, whose queue this is (in play order while
 /// shuffle is on, when rows do not move).
 struct UpNextView: View {
@@ -16,6 +15,13 @@ struct UpNextView: View {
     @State private var saveTitle = ""
     // Moves so far: each one a tap of the haptics as the row drops.
     @State private var moves = 0
+
+    // A row by its place: a queue can hold a song twice.
+    private struct Row: Identifiable {
+        let index: Int
+        let track: Track
+        var id: Int { index }
+    }
 
     var body: some View {
         NavigationStack {
@@ -91,21 +97,25 @@ struct UpNextView: View {
     }
 
     private var queueList: some View {
-        List {
-            ForEach(Array(player.queue.enumerated()), id: \.offset) { index, track in
-                row(index: index, track: track)
-                    .deleteDisabled(player.isCurrentQueueRow(index))
+        let rows = player.queue.enumerated().map { Row(index: $0.offset, track: $0.element) }
+        return List {
+            ForEach(rows) { r in
+                row(index: r.index, track: r.track)
+                    .deleteDisabled(player.isCurrentQueueRow(r.index))
                     .moveDisabled(!player.canReorder)
-            }
-            .onMove { source, destination in
-                player.moveInQueue(fromOffsets: source, toOffset: destination)
-                moves &+= 1
             }
             .onDelete { offsets in
                 player.removeFromQueue(atOffsets: offsets)
             }
+            .rowsMove(move)
         }
+        .reorders(Row.self, ids: rows.map(\.id), enabled: player.canReorder, move: move)
         .listStyle(.plain)
+    }
+
+    private func move(_ source: IndexSet, _ destination: Int) {
+        player.moveInQueue(fromOffsets: source, toOffset: destination)
+        moves &+= 1
     }
 
     @ViewBuilder private func row(index: Int, track: Track) -> some View {

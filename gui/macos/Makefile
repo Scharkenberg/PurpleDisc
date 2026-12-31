@@ -48,6 +48,8 @@ app: build
 	# Both architectures, each for the oldest macOS supported.
 	lipo -archs $(APP)/Contents/MacOS/$(BIN) | grep arm64 | grep x86_64
 	test "$$(vtool -show-build $(APP)/Contents/MacOS/$(BIN) | grep -c 'minos $(MACOSX_DEPLOYMENT_TARGET)')" -eq 2
+	# NowPlaying came with macOS 27: linked weakly, or the app would not start on an older one.
+	otool -l $(APP)/Contents/MacOS/$(BIN) | grep -A2 'cmd LC_LOAD_WEAK_DYLIB' | grep /NowPlaying.framework/
 	cp $(ROOT)/assets/PurpleDisc.icns $(APP)/Contents/Resources/PurpleDisc.icns
 	# Localized resources (Bundle.module). Its generated accessor searches
 	# Bundle.main.resourceURL, so the .bundle must sit in Contents/Resources —
