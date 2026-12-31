@@ -200,13 +200,6 @@ import "C"
 
 import "unsafe"
 
-// aheadBytes is how much the output's ring holds when full (4 s); Go tops it up once it is
-// down to aheadLow (1.5 s), so it wakes about every 2.5 s while music plays.
-const (
-	aheadBytes = 4 * bytesPerSec
-	aheadLow   = 3 * bytesPerSec / 2
-)
-
 // cRing is the ring in C the output device plays from (pd_ring): the device callback reads
 // it without entering Go, and Go fills it ahead.
 type cRing struct {
