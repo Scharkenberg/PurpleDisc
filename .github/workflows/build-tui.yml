@@ -1,7 +1,7 @@
 name: build terminal app
 
 # The decoders and the audio output are C (cgo) on every OS, so each target builds on its own
-# system; macOS x86_64 is cross-built on the arm64 runner.
+# system; both macOS builds use the Intel runner, which is free far more often than the arm64 ones.
 on:
   workflow_dispatch:
     inputs:
@@ -63,7 +63,7 @@ jobs:
         include:
           - { goarch: arm64, clang: arm64 }
           - { goarch: amd64, clang: x86_64 }
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     env:
       OUT: purpledisc-tui-darwin-${{ matrix.goarch }}
     steps:

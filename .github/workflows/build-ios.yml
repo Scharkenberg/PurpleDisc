@@ -5,9 +5,9 @@ on:
   workflow_dispatch:
     inputs:
       image:
-        description: Runner image. xcode-27 builds the release; macos-26 (Xcode 26.6) has more free runners and finds the same compiler errors.
+        description: Runner image. xcode-27 builds the release; the macos-26 ones (Xcode 26.6) find the same compiler errors, and the Intel one is most often free.
         type: choice
-        options: [xcode-27, macos-26]
+        options: [xcode-27, macos-26, macos-26-intel]
         default: xcode-27
       force:
         description: Build even when nothing changed since the last build
@@ -31,7 +31,7 @@ jobs:
   # Xcode 27 runners are scarce: an app whose code did not change is not built again.
   reuse:
     name: iOS, already built?
-    if: ${{ !inputs.force && inputs.image != 'macos-26' }}
+    if: ${{ !inputs.force && !startsWith(inputs.image, 'macos-26') }}
     runs-on: ubuntu-latest
     continue-on-error: true # then it is built
     outputs:
@@ -72,7 +72,7 @@ jobs:
         # newest that is not a beta, which can be a release candidate without its platform.
         uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
         with:
-          xcode-version: ${{ inputs.image == 'macos-26' && '26.6' || '27.2' }}
+          xcode-version: ${{ startsWith(inputs.image, 'macos-26') && '26.6' || '27.2' }}
       - name: Install the iOS platform for this Xcode
         # The image can have the iOS SDK without the platform a device build needs ("iOS ... is not
         # installed"), and -downloadPlatform fails with "Unable to connect to simulator" (exit 70)
@@ -138,7 +138,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           # A test build is no release build, so it is never used again as one.
-          name: ${{ inputs.image == 'macos-26' && 'test-build-ios' || 'PurpleDisc-ios-unsigned' }}
+          name: ${{ startsWith(inputs.image, 'macos-26') && 'test-build-ios' || 'PurpleDisc-ios-unsigned' }}
           path: PurpleDisc-ios-unsigned.ipa
           compression-level: 0
           if-no-files-found: error
