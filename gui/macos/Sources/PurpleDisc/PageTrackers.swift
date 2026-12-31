@@ -29,7 +29,7 @@ enum PageTrackers {
         waiting.append(go)
         if compiling { return }
         compiling = true
-        let rules = Bridge.takeString(DZTrackerRulesJSON())
+        let rules = Core.takeString(DZTrackerRulesJSON())
         let id = "purpledisc-trackers-" + SHA256.hash(data: Data(rules.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
         WKContentRuleListStore.default().lookUpContentRuleList(forIdentifier: id) { found, _ in
             if let found {
