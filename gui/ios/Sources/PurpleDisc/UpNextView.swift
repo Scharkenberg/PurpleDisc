@@ -122,7 +122,7 @@ struct UpNextView: View {
                             ZStack {
                                 Color.black.opacity(0.35)
                                 Image(systemName: player.isPlaying ? "speaker.wave.2.fill" : "pause.fill")
-                                    .symbolEffect(.variableColor.iterative, options: .repeat(.periodic(4)), isActive: player.isPlaying)
+                                    .symbolPlays(player.isPlaying)
                                     .font(.inter(.caption))
                                     .foregroundStyle(.white)
                             }

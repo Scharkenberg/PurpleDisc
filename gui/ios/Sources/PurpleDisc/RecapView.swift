@@ -202,7 +202,7 @@ private struct RecapWebView: UIViewRepresentable {
         func load() {
             attempt = parent.attempt
             guard let web else { return }
-            let go = { web.load(URLRequest(url: self.parent.url)) }
+            let go: @MainActor @Sendable () -> Void = { web.load(URLRequest(url: self.parent.url)) }
             if let arl = KeychainStore.load(key: "arl"), !arl.isEmpty, let cookie = HTTPCookie(properties: [
                 .name: "arl", .value: arl, .domain: ".deezer.com", .path: "/", .secure: "TRUE",
                 HTTPCookiePropertyKey("HttpOnly"): "TRUE",
@@ -348,7 +348,7 @@ struct LibraryBanner<Icon: View>: View {
         // VoiceOver: one button that opens it, its close still reachable.
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction(perform: open)
+        .accessibilityAction { open() }
         .accessibilityAction(named: Text("Close"), close)
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)

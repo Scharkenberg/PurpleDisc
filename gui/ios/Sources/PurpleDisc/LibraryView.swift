@@ -314,7 +314,7 @@ struct TrackRow: View {
                     Image(systemName: "speaker.wave.2.fill")
                         .foregroundStyle(Palette.accent)
                         .font(.inter(.caption))
-                        .symbolEffect(.variableColor.iterative, options: .repeat(.periodic(4)), isActive: player.isPlaying)
+                        .symbolPlays(player.isPlaying)
                         .accessibilityLabel("Playing")
                 } else {
                     Text(track.durationText)

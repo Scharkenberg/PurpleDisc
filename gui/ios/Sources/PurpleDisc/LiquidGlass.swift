@@ -52,4 +52,14 @@ extension View {
             }
         }
     }
+
+    /// The playing row's bars move four times, then rest.
+    @ViewBuilder
+    func symbolPlays(_ playing: Bool) -> some View {
+        if #available(iOS 18.0, *) {
+            symbolEffect(.variableColor.iterative, options: .repeat(.periodic(4)), isActive: playing)
+        } else {
+            symbolEffect(.variableColor.iterative, options: .repeat(4), isActive: playing)
+        }
+    }
 }
