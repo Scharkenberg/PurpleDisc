@@ -2788,13 +2788,14 @@ internal static partial class Harness
             App.Library.FetchReply = realFetch;
         }
         var first = App.Library.GetAsync<TracksReply>(heldKey);
-        App.Library.Drop("album");
-        var second = App.Library.GetAsync<TracksReply>(heldKey);
+        // Its fetch holds the first gate; the pool may start two queued fetches in either order.
         if (!await Started(1))
         {
             ReleaseAll();
             return;
         }
+        App.Library.Drop("album");
+        var second = App.Library.GetAsync<TracksReply>(heldKey);
         lock (gates) gates[0].SetResult();
         await first;
         var third = App.Library.GetAsync<TracksReply>(heldKey);
