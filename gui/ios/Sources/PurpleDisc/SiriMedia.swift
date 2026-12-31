@@ -23,7 +23,15 @@ struct ArtistEntity {
 
     var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
 
-    struct ArtistEntityQuery: EntityQuery {
+    struct ArtistEntityQuery: EntityStringQuery {
+        func entities(matching string: String) async throws -> [ArtistEntity] {
+            try await signedIn()
+            return try await MediaFinder.search(string).compactMap { item in
+                if case .artist(let e) = item { return e }
+                return nil
+            }
+        }
+
         func entities(for identifiers: [ArtistEntity.ID]) async throws -> [ArtistEntity] {
             try await signedIn()
             var found: [ArtistEntity] = []
@@ -56,7 +64,15 @@ struct AlbumEntity {
 
     var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(title)", subtitle: "\(artistName)") }
 
-    struct AlbumEntityQuery: EntityQuery {
+    struct AlbumEntityQuery: EntityStringQuery {
+        func entities(matching string: String) async throws -> [AlbumEntity] {
+            try await signedIn()
+            return try await MediaFinder.search(string).compactMap { item in
+                if case .album(let e) = item { return e }
+                return nil
+            }
+        }
+
         func entities(for identifiers: [AlbumEntity.ID]) async throws -> [AlbumEntity] {
             try await signedIn()
             var found: [AlbumEntity] = []
@@ -100,7 +116,15 @@ struct SongEntity {
 
     var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(title)", subtitle: "\(artistName)") }
 
-    struct SongEntityQuery: EntityQuery {
+    struct SongEntityQuery: EntityStringQuery {
+        func entities(matching string: String) async throws -> [SongEntity] {
+            try await signedIn()
+            return try await MediaFinder.search(string).compactMap { item in
+                if case .song(let e) = item { return e }
+                return nil
+            }
+        }
+
         func entities(for identifiers: [SongEntity.ID]) async throws -> [SongEntity] {
             try await signedIn()
             var found: [SongEntity] = []
@@ -144,7 +168,15 @@ struct PlaylistEntity {
 
     var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(title)") }
 
-    struct PlaylistEntityQuery: EntityQuery {
+    struct PlaylistEntityQuery: EntityStringQuery {
+        func entities(matching string: String) async throws -> [PlaylistEntity] {
+            try await signedIn()
+            return try await MediaFinder.search(string).compactMap { item in
+                if case .playlist(let e) = item { return e }
+                return nil
+            }
+        }
+
         func entities(for identifiers: [PlaylistEntity.ID]) async throws -> [PlaylistEntity] {
             try await signedIn()
             let own = Set((await Engine.ownPlaylists() ?? []).map(\.id))
@@ -309,14 +341,15 @@ struct WarmupAudioQueueResult {
 
     var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(id)") }
 
-    struct WarmupAudioQueueResultQuery: EntityQuery {
+    struct WarmupAudioQueueResultQuery: EntityStringQuery {
+        func entities(matching string: String) async throws -> [WarmupAudioQueueResult] { [] }
         func entities(for identifiers: [WarmupAudioQueueResult.ID]) async throws -> [WarmupAudioQueueResult] { [] }
     }
 }
 
 @available(iOS 27.0, *)
 @AppIntent(schema: .audio.playAudio)
-struct PlayAudioIntent: AudioStartingIntent {
+struct PlayAudioIntent: AudioPlaybackIntent {
     var audioEntity: AudioItem
     var playbackAttributes: Set<PlaybackAttributes>
     var warmupAudioQueueResult: WarmupAudioQueueResult?
