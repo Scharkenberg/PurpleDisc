@@ -1,0 +1,63 @@
+name: restart dropped Apple builds
+
+# GitHub cancels a job that finds no free Mac in 15 minutes. Such a build of the iOS or macOS app
+# is started again until it gets one. A build that ran and failed is left alone.
+on:
+  workflow_run:
+    workflows: [build iOS app, build macOS app]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  restart:
+    name: Restart without a Mac
+    # One job follows all restarts of a run: GitHub starts no workflow for what its own token did.
+    if: ${{ github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.triggering_actor.login != 'github-actions[bot]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          WORKFLOW: ${{ github.event.workflow_run.workflow_id }}
+          RESTARTS: 12
+          PAUSE: 60
+        run: |
+          api="repos/$GITHUB_REPOSITORY/actions"
+          say() { echo "$*" | tee -a "$GITHUB_STEP_SUMMARY"; }
+          for ((n = 1; ; n++)); do
+            result=$(gh api "$api/runs/$RUN/attempts/$ATTEMPT" --jq .conclusion)
+            dropped=$(gh api "$api/runs/$RUN/attempts/$ATTEMPT/jobs" --jq '
+              [.jobs[] | select(.conclusion == "cancelled" and (.runner_id // 0) == 0 and (.steps | length) == 0)] | length')
+            if [ "$result" != failure ] || [ "$dropped" -eq 0 ]; then
+              say "Attempt $ATTEMPT was not dropped for lack of a Mac ($result): nothing to restart."
+              exit 0
+            fi
+            if [ "$(gh api "$api/workflows/$WORKFLOW/runs?per_page=1" --jq '.workflow_runs[0].id')" != "$RUN" ]; then
+              say "There is a newer run of this workflow: this one is not restarted."
+              exit 0
+            fi
+            if [ "$n" -gt "$RESTARTS" ]; then
+              say "No Mac was free in $RESTARTS restarts. Start the build again later."
+              echo "::warning::No Mac was free in $RESTARTS restarts."
+              exit 0
+            fi
+            gh api -X POST "$api/runs/$RUN/rerun-failed-jobs" > /dev/null
+            ATTEMPT=$((ATTEMPT + 1))
+            say "Attempt $((ATTEMPT - 1)) got no Mac: restart $n of $RESTARTS."
+            # A failed request is tried again after the pause.
+            while sleep "$PAUSE"; do
+              if [ "$(gh api "$api/runs/$RUN/attempts/$ATTEMPT" --jq .status || true)" = completed ]; then
+                break
+              fi
+              if [ "$(gh api "$api/runs/$RUN/attempts/$ATTEMPT/jobs" --jq '
+                any(.jobs[]; .status == "in_progress" and (.runner_id // 0) > 0)' || true)" = true ]; then
+                say "Attempt $ATTEMPT has a Mac."
+                exit 0
+              fi
+            done
+          done

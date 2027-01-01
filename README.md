@@ -517,7 +517,8 @@ its release files as artifacts, started from the Actions tab: `build-tui`, `buil
 systems), `build-macos` and `build-ios`. `build-all` runs them
 all, and `release` publishes what `build-all` made when a version tag is pushed. The macOS and
 iOS apps are built only there, and an app that did not change since its last build is not built
-again: that build is used.
+again: that build is used. When GitHub has no free Mac for `build-macos` or `build-ios`,
+`restart-apple-builds` starts it again, up to 12 times.
 
 The packaging recipes (Homebrew, AUR, Scoop, Snap, Flatpak, WinGet, F-Droid,
 Obtainium) are in [packaging/](packaging); [packaging/README.md](packaging/README.md)
